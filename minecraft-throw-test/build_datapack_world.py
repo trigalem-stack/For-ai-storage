@@ -56,14 +56,14 @@ def scan_glass(chunk,out):
         y=int(sec['Y'])*16
         if not 0<=y<=16:continue
         b=sec.get('block_states',{});pal=b.get('palette',[])
-        glass={i:str(p['Name']) for i,p in enumerate(pal) if str(p['Name']) in ('minecraft:glass','minecraft:light_blue_stained_glass')}
+        glass={i:str(p['Name']) for i,p in enumerate(pal) if str(p['Name']).endswith(('glass','glass_pane'))}
         if not glass:continue
         nums=b.get('data',[]);bits=max(4,(len(pal)-1).bit_length());per=64//bits
         for j in range(4096):
             i=(int(nums[j//per])>>(j%per*bits))&((1<<bits)-1) if len(nums) else 0
             x,z=cx*16+(j%16),cz*16+((j//16)%16)
-            if i in glass and -417<=x<=-399 and 84<=z<=112:
-                out[(x,y+j//256,z)]=glass[i]
+            if i in glass and -432<=x<=-399 and 84<=z<=112:
+                st=pal[i]; props=st.get('Properties',{});out[(x,y+j//256,z)]=glass[i]+('['+','.join(f'{k}={v}' for k,v in sorted(props.items()))+']' if props else '')
 
 
 def order(chain):
@@ -120,6 +120,15 @@ def functions(pack,start,crates,glass):
       'data modify entity @e[type=minecraft:block_display,tag=hh_aim_new,distance=..0.1,limit=1,sort=nearest] Rotation set from entity @s Rotation',
       'tag @e[type=minecraft:block_display,tag=hh_aim_new,distance=..0.1,limit=1,sort=nearest] remove hh_aim_new',
     ])
+    write('windows/impact',[
+       'particle minecraft:block{block_state:"minecraft:glass"} ~ ~ ~ 0.25 0.30 0.25 0.08 18 normal',
+       'playsound minecraft:block.glass.break blocks @a[distance=..20] ~ ~ ~ 0.85 1',
+       'setblock ~ ~ ~ minecraft:air',
+    ])
+    names={'minecraft:glass','minecraft:glass_pane','minecraft:tinted_glass'}
+    for color in 'white orange magenta light_blue yellow lime pink gray light_gray cyan purple blue brown green red black'.split():
+        names.update((f'minecraft:{color}_stained_glass',f'minecraft:{color}_stained_glass_pane'))
+    pack.writestr('data/hh/tags/block/breakable_glass.json',json.dumps({'values':sorted(names)}))
     original=[]
     for cmd in crates:
         if "hh_speed=2..4" in cmd and "x_rotation=-4..4" in cmd and cmd.endswith("~ -6"):continue
@@ -128,6 +137,15 @@ def functions(pack,start,crates,glass):
         cmd=cmd.replace("hh_charge=1..26,hh_gap=0..3", "hh_charge=1..26,hh_gap=0..1")
         if cmd=='scoreboard players set @a[tag=hh_mag_user] hh_tmp 0':
             original+=['scoreboard players set #mag hh_tmp 0','execute if entity @a[tag=hh_mag_user] run scoreboard players set #mag hh_tmp 1',cmd];continue
+        if 'summon minecraft:marker' in cmd and 'hh_window' in cmd:
+            # Keep the full-panel path, but register impacts from all glass types.
+            if 'minecraft:glass align xyz' not in cmd:continue
+            cmd=cmd.replace('minecraft:glass align xyz','#hh:breakable_glass align xyz').replace('..-340','..-55').replace('340..','55..')
+            # Keep the correct color tag for the special complete blue panels.
+            blue=cmd.replace('#hh:breakable_glass','minecraft:light_blue_stained_glass').replace('"hh_glass"','"hh_light_blue_stained_glass"')
+            original.append(blue)
+        if cmd=='kill @e[type=minecraft:marker,tag=hh_window]':
+            original.append('execute at @e[type=minecraft:marker,tag=hh_window] if block ~ ~ ~ #hh:breakable_glass run function hh:windows/impact')
         original.append(cheap_idle_physics(cmd) if 'hh_mag_user' in cmd else cmd)
     hn=[c for c in build_commands() if 'forceload add' not in c and 'store result score #flight' not in c]
     # Repair the cabinet fixtures on first arrival, not while their chunks sleep.

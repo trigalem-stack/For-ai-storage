@@ -36,7 +36,7 @@ def build_commands():
  add(*(f'execute unless data storage hh:neighbor ready run {cmd}' for cmd in init),
      'execute unless data storage hh:neighbor ready run data merge storage hh:neighbor {ready:1b}',
      f'execute unless entity {ai} run summon minecraft:husk {" ".join(map(str,HOME))} {{Tags:["hn_neighbor","hn_new"],Invulnerable:1b,PersistenceRequired:1b,Silent:1b,NoAI:1b,NoGravity:1b,CanPickUpLoot:0b,DeathLootTable:"minecraft:empty"}}',
-     'execute as @e[type=minecraft:husk,tag=hn_new] run attribute @s minecraft:movement_speed base set 0.32',
+     'execute as @e[type=minecraft:husk,tag=hn_new] run attribute @s minecraft:movement_speed base set 0.35',
      'execute as @e[type=minecraft:husk,tag=hn_new] run attribute @s minecraft:follow_range base set 24',
      'execute as @e[type=minecraft:husk,tag=hn_new] run attribute @s minecraft:attack_damage base set 0',
      'effect give @e[type=minecraft:husk,tag=hn_new] minecraft:invisibility infinite 0 true',
@@ -173,7 +173,10 @@ def build_commands():
  walkable=['air','brown_carpet','red_carpet','dark_oak_door[open=true]','iron_door[open=true]','spruce_door[open=true]','oak_door[open=true]']
  for foot in walkable:
   for head in dict.fromkeys(('air',foot) if 'door' in foot else ('air',)):
-   add(f'execute as {runner} at @s unless entity @a[scores={{hn_catch=1..}}] if score @s hn_motion matches 0 if entity @p[tag=hn_visible,tag=hn_target,distance=..12] positioned ~ ~-0.65 ~ if entity @a[tag=hn_visible,tag=hn_target,dx=24,dy=1,dz=24] positioned ~ ~0.65 ~ facing entity @p[tag=hn_visible,tag=hn_target] feet rotated ~ 0 positioned ^ ^ ^0.26 if block ~ ~ ~ minecraft:{foot} if block ~ ~1 ~ minecraft:{head} unless block ~ ~-0.35 ~ minecraft:air store success score @s hn_motion run tp @s ~ ~ ~ ~ 0'.replace('positioned ~ ~-0.65 ~ if entity','positioned ~-12 ~-0.65 ~-12 if entity').replace('positioned ~ ~0.65 ~ facing','positioned ~12 ~0.65 ~12 facing'))
+   add(f'execute as {runner} at @s unless entity @a[scores={{hn_catch=1..}}] if score @s hn_motion matches 0 if entity @p[tag=hn_visible,tag=hn_target,distance=..12] positioned ~ ~-0.65 ~ if entity @a[tag=hn_visible,tag=hn_target,dx=24,dy=1,dz=24] positioned ~ ~0.65 ~ facing entity @p[tag=hn_visible,tag=hn_target] feet rotated ~ 0 positioned ^ ^ ^0.28 if block ~ ~ ~ minecraft:{foot} if block ~ ~1 ~ minecraft:{head} unless block ~ ~-0.35 ~ minecraft:air store success score @s hn_motion run tp @s ~ ~ ~ ~ 0'.replace('positioned ~ ~-0.65 ~ if entity','positioned ~-12 ~-0.65 ~-12 if entity').replace('positioned ~ ~0.65 ~ facing','positioned ~12 ~0.65 ~12 facing'))
+ # Retry a low step while chasing. Require a real rise plus two blocks
+ # of clearance, rather than repeatedly pushing against the stair face.
+ add(f'execute as {runner} at @s if score @s hn_motion matches 0 unless entity @a[scores={{hn_catch=1..}}] if entity @p[tag=hn_visible,tag=hn_target,distance=1.4..7] facing entity @p[tag=hn_visible,tag=hn_target] feet rotated ~ 0 positioned ^ ^ ^0.45 if block ~ ~ ~ #minecraft:stairs if block ~ ~1 ~ minecraft:air if block ~ ~2 ~ minecraft:air if block ~ ~3 ~ minecraft:air store success score @s hn_motion run tp @s ~ ~1 ~ ~ 0')
  # Authored two-by-three house panels only. These shortcut lanes have
  # supported approaches on both sides and at least a several-block detour
  # around the wall. Choose them only at close range, across the panel, and
@@ -217,9 +220,9 @@ def build_commands():
  # After losing the player, rejoin a nearby authored waypoint if the old
  # waypoint is no longer reachable. Never reset through a visible wall.
  add(f'tag {ai} remove hn_rejoined')
- for n,(x,y,z) in enumerate(route[:ROOF_START]):
-  add(f'execute as @e[type=minecraft:husk,tag=hn_neighbor,tag=!hn_chase,tag=!hn_rejoined,scores={{hn_stuck=24}}] positioned {x+.5} {y} {z+.5} if entity @s[distance=..1.65] store success score @s hn_motion run scoreboard players set @s hn_stage {n}',
-      'tag @e[type=minecraft:husk,tag=hn_neighbor,scores={hn_motion=1,hn_stuck=24}] add hn_rejoined')
+ for n,(x,y,z) in enumerate(route):
+  add(f'execute as @e[type=minecraft:husk,tag=hn_neighbor,tag=!hn_chase,tag=!hn_rejoined,scores={{hn_stuck=24..25}}] positioned {x+.5} {y} {z+.5} if entity @s[distance=..1.1] store success score @s hn_motion run scoreboard players set @s hn_stage {n}',
+      'tag @e[type=minecraft:husk,tag=hn_neighbor,scores={hn_motion=1,hn_stuck=24..25}] add hn_rejoined')
  add(f'scoreboard players set {ai} hn_motion 0')
  # Only the existing unlatched front wooden door can be opened by the patrol.
  for hinge in ('left','right'):
@@ -257,8 +260,8 @@ def build_commands():
  # Keep the stride pose through waypoint hand-offs, not through long idle
  # periods, and face the visible target during the actual attack decision.
  add('scoreboard players remove @e[type=minecraft:husk,tag=hn_neighbor,scores={hn_gait=1..}] hn_gait 1',
-     'scoreboard players set @e[type=minecraft:husk,tag=hn_neighbor,tag=hn_walk] hn_gait 4',
-     f'execute if score #scan hn_phase matches 0 as {ai} at @s if entity @s[tag=hn_chase] at {visual} unless entity @s[distance=..0.13] run scoreboard players set @s hn_gait 5')
+     'scoreboard players set @e[type=minecraft:husk,tag=hn_neighbor,tag=hn_walk] hn_gait 8',
+     f'execute if score #scan hn_phase matches 0 as {ai} at @s if entity @s[tag=hn_chase] at {visual} unless entity @s[distance=..0.13] run scoreboard players set @s hn_gait 9')
  # Patrol animation and sleep/gym poses are rendered by the external resource pack.
  add(f'execute unless score #scan hn_phase matches 1 unless score #scan hn_phase matches 3 as {visual} at {ai} if entity @a[distance=..32] run tp @s ~ ~ ~ ~180 0',f'scoreboard players set {ai} hn_anim 0')
  poses=['idle','walk_a','walk_b','run_a','run_b','gym_a','gym_b','sleep','spot','throw','stun','grab','grab_lunge']
