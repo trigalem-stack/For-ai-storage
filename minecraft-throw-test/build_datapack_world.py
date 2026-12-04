@@ -89,17 +89,24 @@ def functions(pack,start,crates):
             if g!=guard:flush();guard=g
             group.append((m[2][4:] if m[2].startswith('run ') else 'execute '+m[2]) if m else cmd)
         flush();write(name,out)
+    def split(name,cmds,size=24):
+        parts=[]
+        for i in range(0,len(cmds),size):
+            key=f'{name}/part_{i//size}'
+            write(key,cmds[i:i+size]);parts.append(f'function hh:{key}')
+        return parts
     original=[]
     for cmd in crates:
         if cmd=='scoreboard players set @a[tag=hh_mag_user] hh_tmp 0':
-            original+=['execute store result score #mag hh_tmp if entity @a[tag=hh_mag_user]',cmd];continue
-        if cmd.startswith('scoreboard players add @e[type=minecraft:block_display,tag=hh_fly,tag=!hh_wait,tag=hh_vanish] hh_lock'):
-            original.append('execute store result score #flight hh_tmp if entity @e[type=minecraft:block_display,tag=hh_fly,tag=!hh_wait]')
-        original.append(cheap_idle_physics(cmd))
-    assert any('store result score #flight' in x for x in original)
+            original+=['scoreboard players set #mag hh_tmp 0','execute if entity @a[tag=hh_mag_user] run scoreboard players set #mag hh_tmp 1',cmd];continue
+        original.append(cheap_idle_physics(cmd) if 'hh_mag_user' in cmd else cmd)
     hn=[c for c in build_commands() if 'forceload add' not in c and 'store result score #flight' not in c]
     # Repair the cabinet fixtures on first arrival, not while their chunks sleep.
     hn=[c for c in hn if 'run summon minecraft:interaction' not in c or 'hn_closet' not in c]
+    clock_i=hn.index('scoreboard players add #clock hn_clock 1')
+    bootstrap,hn=hn[:clock_i],hn[clock_i:]
+    write('neighbor/bootstrap',bootstrap)
+    cabinet_ticks=[]
     fixtures=list(cabinet_cmds())
     for n,((x,y,z),(dx,dz)) in enumerate(CLOSETS,1):
         fx,fz=x+.5+.63*dx,z+.5+.63*dz
@@ -108,10 +115,24 @@ def functions(pack,start,crates):
         kw=f'positioned {x} {y} {z} if loaded ~ ~ ~ unless entity @e[type=minecraft:interaction,tag=hn_closet{n},distance=..3]'
         selected=fixtures[(n-1)*8:n*8]+[fixtures[24+n-1]]
         write(f'closet/{n}',[f'kill @e[type=minecraft:block_display,tag=hn_cabinet{n},distance=..3]',*selected])
-        hn.append(f'execute if score #clock hn_clock matches 0 {kw} run function hh:closet/{n}')
-    groups('crates',original);groups('neighbor',hn)
+        cabinet_ticks.append(f'execute {kw} run function hh:closet/{n}')
+    # Each subsystem loads independently: an invalid optional command cannot
+    # prevent throws, cabinet setup, or the Neighbor from initializing.
+    # Launch and housekeeping run unconditionally. Run the full simulation
+    # directly if there is a live display, independent of fake-player scores.
+    begin=next(i for i,c in enumerate(original) if c.startswith('scoreboard players add @e[type=minecraft:block_display,tag=hh_fly,tag=!hh_wait,tag=hh_vanish] hh_lock'))
+    end=next(i for i,c in enumerate(original) if c=='kill @e[type=minecraft:marker,tag=hh_window]')+1
+    assert begin<end
+    write('crates/flight',split('crates/flight',original[begin:end],28))
+    write('crates',split('crates/input',original[:begin],32)+[
+        'execute if entity @e[type=minecraft:block_display,tag=hh_fly,tag=!hh_wait] run function hh:crates/flight'
+        ]+split('crates/finish',original[end:],32))
+    write('neighbor',split('neighbor',hn,24))
+    write('closet/tick',cabinet_ticks)
     write('tick',[f'execute in minecraft:overworld positioned {start[0]+.5} {start[1]+.5} {start[2]+.5} run function hh:crates',
-       'execute in minecraft:overworld positioned -417 5 99 if loaded -420 4 94 if entity @a[gamemode=adventure,distance=..72] run function hh:neighbor'])
+       'execute in minecraft:overworld positioned -417 5 99 if entity @a[distance=..64] run function hh:closet/tick',
+       'execute in minecraft:overworld positioned -417 5 99 if loaded -420 4 94 if entity @a[distance=..64] run function hh:neighbor/bootstrap',
+       'execute in minecraft:overworld positioned -417 5 99 if loaded -420 4 94 if entity @a[distance=..64] run function hh:neighbor'])
     write('load',['execute in minecraft:overworld unless data storage hh:migration done run function hh:migrate'])
     write('migrate',['forceload remove -464 80 -369 127','data merge storage hh:migration {done:1b}'])
     for tag in ('load','tick'):pack.writestr(f'data/minecraft/tags/function/{tag}.json',json.dumps({'values':['hh:'+tag]}))
