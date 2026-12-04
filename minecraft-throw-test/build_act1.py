@@ -87,6 +87,7 @@ for x,y,z in crates: put(x,y,z,'crimson_hyphae',axis='y')
 
 rules={
     'spawnRadius':'0','commandBlockOutput':'false','doMobSpawning':'false',
+    'doInsomnia':'false','doPatrolSpawning':'false','doTraderSpawning':'false','doWardenSpawning':'false',
     'fallDamage':'false','naturalRegeneration':'false','doImmediateRespawn':'true',
     'keepInventory':'true','doDaylightCycle':'false','doWeatherCycle':'false',
 }

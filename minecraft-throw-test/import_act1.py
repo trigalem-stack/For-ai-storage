@@ -45,7 +45,7 @@ for c in act['extra']:
  extra.append(c)
 commands=base['cmd']+extra
 # Hidden in the original spawn chunk, below the grass layer at Y=3.
-route=[(x,z) for z in range(15) for x in (range(15) if z%2==0 else range(14,-1,-1))]
+route=[(x,z) for z in range(16) for x in (range(16) if z%2==0 else range(15,-1,-1))]
 path=[(-448+x,y,80+z) for y in range(3) for x,z in (route if y%2==0 else reversed(route))]
 assert len(commands)<len(path)
 new_tiles={}
@@ -62,9 +62,9 @@ new_tiles[(-451,5,96)]=tile('sign',(-451,5,96),**{f'Text{i}':String(json.dumps({
 by_chunk={}
 for p,s in changes.items(): by_chunk.setdefault((p[0]//16,p[2]//16),{})[p]=s
 
-removed_beds=0; disabled=0; modified=set()
+removed_beds=0; removed_frames=0; disabled=0; modified=set()
 def palette_name(s): return str(s['Name']).split(':')[-1]
-def hidden(s): return palette_name(s).endswith('_bed') or palette_name(s).endswith('command_block')
+def hidden(s): return palette_name(s).endswith('_bed') or palette_name(s).endswith('command_block') or palette_name(s)=='spawner'
 def patch_terrain(raw):
  global removed_beds,disabled
  file=File.parse(io.BytesIO(raw)); c=file['Level']; cx,cz=int(c['xPos']),int(c['zPos']); edits=by_chunk.get((cx,cz),{})
@@ -95,21 +95,30 @@ def patch_terrain(raw):
  if not dirty: return raw
  modified.add((cx,cz))
  c['Sections']=List[Compound](sections[k] for k in sorted(sections)); c['isLightOn']=Byte(0)
- olds=[be for be in c.get('TileEntities',[]) if str(be['id']) not in ('minecraft:bed','minecraft:command_block') and tuple(int(be[k]) for k in 'xyz') not in edits]
+ olds=[be for be in c.get('TileEntities',[]) if str(be['id']) not in ('minecraft:bed','minecraft:command_block','minecraft:mob_spawner') and tuple(int(be[k]) for k in 'xyz') not in edits]
  c['TileEntities']=List[Compound](olds+[new_tiles[p] for p in edits if p in new_tiles])
  if path[0] in edits:
   x,y,z=path[0]
   c['TileTicks']=List[Compound]([*c.get('TileTicks',[]),Compound(i=String('minecraft:repeating_command_block'),x=Int(x),y=Int(y),z=Int(z),t=Int(1),p=Int(0))])
  return nbt(dict(file))
 
-def patch_region(data):
+def patch_entities(raw):
+ global removed_frames
+ f=File.parse(io.BytesIO(raw)); original=f.get('Entities',[])
+ updated=[e for e in original if str(e['id']) not in ('minecraft:item_frame','minecraft:glow_item_frame')]
+ if len(original)==len(updated): return raw
+ removed_frames+=len(original)-len(updated)
+ f['Entities']=List[Compound](updated)
+ return nbt(dict(f))
+
+def patch_region(data, patch=patch_terrain):
  if not data: return data
  header=bytearray(8192); out=bytearray()
  for idx in range(1024):
   offset=int.from_bytes(data[idx*4:idx*4+3],'big')*4096
   if not offset:continue
   size,mode=struct.unpack_from('>IB',data,offset); assert mode==2,mode
-  blob=data[offset+5:offset+4+size]; raw=zlib.decompress(blob); patched=patch_terrain(raw)
+  blob=data[offset+5:offset+4+size]; raw=zlib.decompress(blob); patched=patch(raw)
   if patched is not raw: blob=zlib.compress(patched)
   record=struct.pack('>IB',len(blob)+1,2)+blob
   count=(len(record)+4095)//4096; sector=2+len(out)//4096
@@ -131,9 +140,11 @@ with zipfile.ZipFile(source) as original, zipfile.ZipFile(root/'HH-Act-1-Importe
    out.writestr(world+'/'+rel,gzip.compress(nbt(dict(f))))
   elif re.fullmatch(r'region/r\.-?\d+\.-?\d+\.mca',rel):
    out.writestr(world+'/'+rel,patch_region(original.read(name)))
-  elif rel=='icon.png' or re.fullmatch(r'entities/r\.-?\d+\.-?\d+\.mca',rel):
+  elif re.fullmatch(r'entities/r\.-?\d+\.-?\d+\.mca',rel):
+   out.writestr(world+'/'+rel,patch_region(original.read(name),patch_entities))
+  elif rel=='icon.png':
    out.writestr(world+'/'+rel,original.read(name))
  out.writestr(world+'/CREDITS.txt','Original: Hello Neighbor ACT 1 (1.17.1) by Tamas202020.\nhttps://www.planetminecraft.com/project/hello-neighbor-act-1-1-17-1-java/\nCrate Edition: gameplay overlay for Minecraft Java 1.21.4.\n')
 assert set(by_chunk)<=modified
 assert len(windows)==8 and all(len(w)==6 for w in windows)
-print(f'Imported {len(modified)} modified chunks, disabled {disabled} old command blocks, removed {removed_beds} bed blocks, normalized {len(windows)} windows; {len(commands)} new chain commands')
+print(f'Imported {len(modified)} modified chunks, disabled {disabled} old command blocks, removed {removed_beds} bed blocks and {removed_frames} frames, normalized {len(windows)} windows; {len(commands)} new chain commands')

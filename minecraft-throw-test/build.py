@@ -14,12 +14,14 @@ init=[f'scoreboard objectives add hh_{key} {criterion}' for key,criterion in [('
 add(*(f'execute unless data storage hh:setup ready run {c}' for c in init),'execute unless data storage hh:setup ready run data merge storage hh:setup {ready:1b}',
  'execute unless entity @e[type=minecraft:marker,tag=hh_anchor,distance=..0.1] run forceload add ~-1 ~-1 ~14 ~14',
  'execute unless entity @e[type=minecraft:marker,tag=hh_anchor,distance=..0.1] run summon minecraft:marker ~ ~ ~ {Tags:["hh_anchor"]}',
- f'execute as {i},tag=hh_restore] at @s positioned ~ ~0.08 ~ unless block ~ ~ ~ minecraft:crimson_hyphae run clone ~ ~128 ~ ~ ~128 ~ ~ ~ ~ replace move',
+ f'execute as {i},tag=hh_restore,tag=hh_tall] at @s positioned ~ ~0.08 ~ unless block ~ ~ ~ minecraft:crimson_hyphae run clone ~ ~128 ~ ~ ~129 ~ ~ ~ ~ replace move',
+ f'execute as {i},tag=hh_restore,tag=!hh_tall] at @s positioned ~ ~0.08 ~ unless block ~ ~ ~ minecraft:crimson_hyphae run clone ~ ~128 ~ ~ ~128 ~ ~ ~ ~ replace move',
  f'execute as {i}] at @s unless block ~ ~0.08 ~ minecraft:crimson_hyphae run kill @s',
  f'execute as {i},nbt={{interaction:{{}}}}] on target if items entity @s weapon.mainhand {held} run scoreboard players set @s hh_use 1',
  f'execute as {i},nbt={{interaction:{{}}}}] at @s store success score @s hh_tmp run execute on target unless score @s hh_lock matches 1.. unless items entity @s weapon.mainhand * run item replace entity @s weapon.mainhand with {item}',
  f'execute as {i},scores={{hh_tmp=1}}] on target run scoreboard players set @s hh_lock 9',
- f'execute as {i},scores={{hh_tmp=1}},tag=hh_restore] at @s positioned ~ ~0.08 ~ run clone ~ ~128 ~ ~ ~128 ~ ~ ~ ~ replace move',
+ f'execute as {i},scores={{hh_tmp=1}},tag=hh_restore,tag=hh_tall] at @s positioned ~ ~0.08 ~ run clone ~ ~128 ~ ~ ~129 ~ ~ ~ ~ replace move',
+ f'execute as {i},scores={{hh_tmp=1}},tag=hh_restore,tag=!hh_tall] at @s positioned ~ ~0.08 ~ run clone ~ ~128 ~ ~ ~128 ~ ~ ~ ~ replace move',
  f'execute as {i},scores={{hh_tmp=1}},tag=!hh_restore] at @s run setblock ~ ~0.08 ~ minecraft:air',f'kill {i},scores={{hh_tmp=1}}]',f'execute as {i},nbt={{interaction:{{}}}}] run data remove entity @s interaction',
  f'execute as @a[scores={{hh_charge=1..}}] unless items entity @s weapon.mainhand {held} run title @s actionbar {{"text":""}}',
  f'execute as @a[scores={{hh_charge=1..}}] unless items entity @s weapon.mainhand {held} run scoreboard players set @s hh_charge 0',
@@ -39,12 +41,39 @@ add('tag @a[scores={hh_charge=2,hh_gap=0},x_rotation=82..90] add hh_aimed_down',
     'tag @a[tag=hh_aimed_down,x_rotation=-90..81] remove hh_aimed_down',
     'tag @a[tag=hh_aimed_down,scores={hh_charge=0}] remove hh_aimed_down')
 quick='@a[tag=hh_aimed_down,scores={hh_charge=1..,hh_gap=0..5},x_rotation=82..90]'
-add(f'scoreboard players set {quick} hh_tmp 0',
- f'execute as {quick} at @s positioned ~ ~-1 ~ if block ~ ~ ~ minecraft:air unless block ~ ~-1 ~ minecraft:air store success score @s hh_tmp run setblock ~ ~ ~ minecraft:crimson_hyphae',
- f'execute as {quick} if score @s hh_tmp matches 1 at @s positioned ~ ~-1 ~ align xyz run summon minecraft:interaction ~0.5 ~-0.06 ~0.5 {pick_nbt}',
- f'execute as {quick} if score @s hh_tmp matches 1 run scoreboard players set @s hh_gap 10',
- f'execute as {quick} if score @s hh_tmp matches 1 run tag @s add hh_placed',
- 'tag @e[type=minecraft:block_display] add hh_seen')
+# Vanilla tags cover ordinary flowers, saplings, and replaceable vegetation.
+soft=('minecraft:air','#minecraft:replaceable','#minecraft:flowers','#minecraft:saplings')
+def solid(y='~'):
+ return ' '.join(f'unless block ~ {y} ~ {block}' for block in soft)
+tall_plants=('tall_grass','large_fern','sunflower','lilac','rose_bush','peony','pitcher_plant')
+
+def placement(sel,offset):
+ """Place once; retain any displaced plant as an exact vanilla block-state copy."""
+ pos=f'execute as {sel} at @s {offset}'
+ variants=(('',''),('hh_restore','"hh_restore"'),('hh_tall','"hh_restore","hh_tall"'))
+ add(f'scoreboard players set {sel} hh_tmp 0')
+ for tag in ('hh_saved','hh_pair'):
+  add(f'tag {sel} remove {tag}')
+ add(f'{pos} if block ~ ~ ~ minecraft:air {solid("~-1")} store success score @s hh_tmp run setblock ~ ~ ~ minecraft:crimson_hyphae')
+ for block in tall_plants:
+  add(f'{pos} if block ~ ~ ~ minecraft:{block}[half=lower] run tag @s add hh_pair')
+ for block in soft[1:]:
+  # Copy only the plant, not the original soil. A soil block keeps the backup alive.
+  rule=f'{pos} unless score @s hh_tmp matches 1 if block ~ ~ ~ {block} unless block ~ ~ ~ minecraft:air unless block ~ ~ ~ minecraft:water unless block ~ ~ ~ minecraft:lava {solid("~-1")} if block ~ ~128 ~ minecraft:air'
+  add(rule+' run setblock ~ ~127 ~ minecraft:dirt keep',
+      rule+' unless entity @s[tag=hh_pair] store success score @s hh_tmp run clone ~ ~ ~ ~ ~ ~ ~ ~128 ~ replace move',
+      rule+' if entity @s[tag=hh_pair] if block ~ ~129 ~ minecraft:air store success score @s hh_tmp run clone ~ ~ ~ ~ ~1 ~ ~ ~128 ~ replace move')
+ add(f'{pos} if score @s hh_tmp matches 1 if block ~ ~ ~ minecraft:air run tag @s add hh_saved',
+     f'{pos} if entity @s[tag=hh_saved] run setblock ~ ~ ~ minecraft:crimson_hyphae')
+ for variant,extra in variants:
+  filt='unless entity @s[tag=hh_saved]' if not variant else ('if entity @s[tag=hh_saved,tag=!hh_pair]' if variant=='hh_restore' else 'if entity @s[tag=hh_saved,tag=hh_pair]')
+  conf=pick_nbt.replace('"hh_pick"','"hh_pick",'+extra) if extra else pick_nbt
+  add(f'{pos} if score @s hh_tmp matches 1 {filt} align xyz run summon minecraft:interaction ~0.5 ~-0.06 ~0.5 {conf}')
+
+placement(quick,'positioned ~ ~-1 ~')
+add(f'execute as {quick} if score @s hh_tmp matches 1 run tag @s add hh_placed',
+    'scoreboard players set @a[tag=hh_placed] hh_gap 10',
+    'tag @e[type=minecraft:block_display] add hh_seen')
 for n,rng in tiers:
  add(f'execute as @a[tag=!hh_placed,scores={{hh_charge={rng},hh_gap=10..}}] at @s anchored eyes positioned ^ ^ ^ anchored feet summon minecraft:block_display run tp @s ~ ~ ~ ~ ~',
      f'scoreboard players set @e[type=minecraft:block_display,tag=!hh_seen] hh_speed {[2,3,4,5,7,9,11,13,15][n-1]}',
@@ -77,7 +106,7 @@ add(f'scoreboard players set {new}] hh_rest 0',f'tag {new}] add hh_velocity',
 add(f'tag {p}] remove hh_rescued')
 for dx,dy,dz in [(0,1,0),(1,0,0),(-1,0,0),(0,0,1),(0,0,-1),(0,-1,0)]:
  x,y,z=(f'~{n}' if n else '~' for n in (dx,dy,dz))
- pre=f'execute as {p}] at @s unless block ~ ~ ~ minecraft:air if block {x} {y} {z} minecraft:air run '
+ pre=f'execute as {p}] at @s {solid()} if block {x} {y} {z} minecraft:air run '
  add(pre+'tag @s add hh_rescued',pre+f'tp @s {x} {y} {z}')
 for j,axis in enumerate('xyz'):
  add(f'execute as {p},tag=hh_rescued] store result score @s hh_{axis} run data get entity @s Pos[{j}] 1000',
@@ -93,14 +122,14 @@ for step in range(4):
    for band in ('..-340','340..'):
     pre=f'execute as {p},scores={{{vel}={band}}}] at @s if block ~ ~ ~ minecraft:{glass} align xyz run '
     add(pre+f'summon minecraft:marker ~0.5 ~0.5 ~0.5 {{Tags:["hh_window","hh_{glass}"]}}')
-  add(f'execute as {p}] at @s unless block ~ ~ ~ minecraft:air run tag @s add hh_blocked')
+  add(f'execute as {p}] at @s {solid()} run tag @s add hh_blocked')
   if axis=='y':
-   add(f'execute as {p},scores={{hh_vy=..-1}}] at @s unless block ~ ~-0.23 ~ minecraft:air run tag @s add hh_blocked',
+   add(f'execute as {p},scores={{hh_vy=..-1}}] at @s {solid("~-0.23")} run tag @s add hh_blocked',
        f'tag {p},tag=hh_blocked,scores={{hh_vy=..-1}}] add hh_ground')
   blocked=p+',tag=hh_blocked'
   add(f'tag {blocked}] add hh_contact')
   for k,bands in enumerate((('-329..-120','120..329'),('-549..-330','330..549'),('..-550','550..')),1):
-   for band in bands: add(f'execute as {blocked},scores={{{vel}={band}}}] at @s if block ~ ~ ~ minecraft:crimson_hyphae align xyz positioned ~0.5 ~-0.06 ~0.5 run tag {i},tag=!hh_restore,distance=..0.04] add hh_k{k}')
+   for band in bands: add(f'execute as {blocked},scores={{{vel}={band}}}] at @s if block ~ ~ ~ minecraft:crimson_hyphae align xyz positioned ~0.5 ~-0.06 ~0.5 run tag {i},distance=..0.04] add hh_k{k}')
   add(f'tag {p},tag=!hh_blocked,scores={{{vel}=..-12}}] add hh_moved',
       f'tag {p},tag=!hh_blocked,scores={{{vel}=12..}}] add hh_moved',
       f'execute as {blocked}] run scoreboard players operation @s {coord} = @s hh_old',
@@ -138,16 +167,9 @@ for k in range(12):
  tx,ty=-0.25*(c-d),-0.25*(d+c)
  add(f'execute as {p},scores={{hh_spin={k}}}] run data merge entity @s {{start_interpolation:0,interpolation_duration:1,transformation:{{translation:[{tx:.6f}f,{ty:.6f}f,-0.25f],left_rotation:[0f,0f,{math.sin(angle/2):.6f}f,{math.cos(angle/2):.6f}f],scale:[0.5f,0.5f,0.5f],right_rotation:[0f,0f,0f,1f]}}}}')
 settle=p+',tag=hh_ground,scores={hh_rest=4..}'
-add(f'scoreboard players set {settle}] hh_tmp 0',
-    f'execute as {settle}] at @s unless block ~ ~ ~ minecraft:air if block ~ ~1 ~ minecraft:air run tp @s ~ ~1 ~',
-    f'execute as {settle}] at @s if block ~ ~ ~ minecraft:air unless block ~ ~-1 ~ minecraft:air store success score @s hh_tmp run setblock ~ ~ ~ minecraft:crimson_hyphae',
-    f'execute as {settle}] if score @s hh_tmp matches 1 at @s align xyz run summon minecraft:interaction ~0.5 ~-0.06 ~0.5 {pick_nbt}',
-    # Keep the exact original state/block entity in an altitude-separated cell of the same chunk.
-    f'execute as {settle}] unless score @s hh_tmp matches 1 positioned ~-0.5 ~5 ~-0.5 if entity @s[dx=13,dy=6,dz=12] at @s unless block ~ ~ ~ minecraft:air unless block ~ ~ ~ minecraft:crimson_hyphae if block ~ ~128 ~ minecraft:air store success score @s hh_tmp run clone ~ ~ ~ ~ ~ ~ ~ ~128 ~ replace move',
-    f'execute as {settle}] if score @s hh_tmp matches 1 at @s if block ~ ~ ~ minecraft:air run tag @s add hh_backed',
-    f'execute as {settle},tag=hh_backed] at @s run setblock ~ ~ ~ minecraft:crimson_hyphae',
-    f'execute as {settle},tag=hh_backed] at @s align xyz run summon minecraft:interaction ~0.5 ~-0.06 ~0.5 {{Tags:["hh_pick","hh_restore"],width:1.12f,height:1.12f,response:1b}}',
-    f'execute as {settle}] if score @s hh_tmp matches 1 run kill @s')
+add(f'execute as {settle}] at @s {solid()} if block ~ ~1 ~ minecraft:air run tp @s ~ ~1 ~')
+placement(settle+']','')
+add(f'execute as {settle}] if score @s hh_tmp matches 1 run kill @s')
 
 add('tag @e[type=minecraft:block_display] add hh_seen')
 for k,speed,pitch in [(3,4,16),(2,3,12),(1,2,8)]:
@@ -165,7 +187,9 @@ add(f'scoreboard players set {drop}] hh_tmp 0',
     'scoreboard players set @e[type=minecraft:block_display,tag=hh_support_drop] hh_speed 2',
     'tag @e[type=minecraft:block_display,tag=hh_support_drop] remove hh_support_drop')
 add('tag @e[type=minecraft:block_display,tag=hh_seen] remove hh_seen',
-    f'execute as {i},tag=hh_launched] at @s run setblock ~ ~0.08 ~ minecraft:air',
+    f'execute as {i},tag=hh_launched,tag=hh_restore,tag=hh_tall] at @s positioned ~ ~0.08 ~ run clone ~ ~128 ~ ~ ~129 ~ ~ ~ ~ replace move',
+    f'execute as {i},tag=hh_launched,tag=hh_restore,tag=!hh_tall] at @s positioned ~ ~0.08 ~ run clone ~ ~128 ~ ~ ~128 ~ ~ ~ ~ replace move',
+    f'execute as {i},tag=hh_launched,tag=!hh_restore] at @s run setblock ~ ~0.08 ~ minecraft:air',
     f'kill {i},tag=hh_launched]')
 for k in (1,2,3): add(f'tag {i}] remove hh_k{k}')
 
