@@ -117,35 +117,39 @@ def functions(pack,start,crates,glass):
         return parts
     write('crates/launch',[
       'summon minecraft:block_display ~ ~ ~ {Tags:["hh_aim_new"]}',
-      'data modify entity @e[type=minecraft:block_display,tag=hh_aim_new,distance=..0.1,limit=1,sort=nearest] Rotation set from entity @s Rotation',
+      'execute rotated as @s run tp @e[type=minecraft:block_display,tag=hh_aim_new,distance=..0.1,limit=1,sort=nearest] ~ ~ ~ ~ ~',
       'tag @e[type=minecraft:block_display,tag=hh_aim_new,distance=..0.1,limit=1,sort=nearest] remove hh_aim_new',
     ])
-    write('windows/impact',[
-       'particle minecraft:block{block_state:"minecraft:glass"} ~ ~ ~ 0.25 0.30 0.25 0.08 18 normal',
-       'playsound minecraft:block.glass.break blocks @a[distance=..20] ~ ~ ~ 0.85 1',
-       'setblock ~ ~ ~ minecraft:air',
-    ])
-    names={'minecraft:glass','minecraft:glass_pane','minecraft:tinted_glass'}
-    for color in 'white orange magenta light_blue yellow lime pink gray light_gray cyan purple blue brown green red black'.split():
-        names.update((f'minecraft:{color}_stained_glass',f'minecraft:{color}_stained_glass_pane'))
-    pack.writestr('data/hh/tags/block/breakable_glass.json',json.dumps({'values':sorted(names)}))
+    # Match complete single-plane panels around the actual impact cell.
+    panel=[]
+    for dx,dz in ((1,0),(0,1)):
+      for col in range(2):
+       for row in range(3):
+        offsets=[((u-col)*dx,v-row,(u-col)*dz) for u in range(2) for v in range(3)]
+        rel=lambda pt:' '.join(f'~{n}' if n else '~' for n in pt)
+        check=' '.join(f'if block {rel(pt)} minecraft:glass' for pt in offsets)
+        panel.append(f'execute {check} run return run function hh:windows/break_{len(panel)}')
+        write(f'windows/break_{len(panel)-1}',[
+          'particle minecraft:block{block_state:"minecraft:glass"} ~ ~ ~ 0.35 0.45 0.35 0.08 24 normal',
+          'playsound minecraft:block.glass.break blocks @a[distance=..20] ~ ~ ~ 0.9 1',
+          f'fill {rel(offsets[0])} {rel(offsets[-1])} minecraft:air replace minecraft:glass',
+        ])
+    write('windows/panel',panel)
     original=[]
     for cmd in crates:
         if "hh_speed=2..4" in cmd and "x_rotation=-4..4" in cmd and cmd.endswith("~ -6"):continue
         cmd=cmd.replace('hh_gap=5..','hh_gap=8..').replace('hh_placed] hh_gap 5','hh_placed] hh_gap 8')
-        cmd=cmd.replace('anchored eyes positioned ^ ^ ^ anchored feet summon minecraft:block_display run tp @s ~ ~ ~ ~ ~', 'anchored eyes positioned ^ ^ ^ anchored feet run function hh:crates/launch') if 'hh_charge=' in cmd else cmd
+        cmd=cmd.replace('anchored eyes positioned ^ ^ ^ anchored feet summon minecraft:block_display run tp @s ~ ~ ~ ~ ~', 'anchored eyes positioned ^ ^ ^0.10 anchored feet run function hh:crates/launch') if 'hh_charge=' in cmd else cmd
         cmd=cmd.replace("hh_charge=1..26,hh_gap=0..3", "hh_charge=1..26,hh_gap=0..1")
         if cmd=='scoreboard players set @a[tag=hh_mag_user] hh_tmp 0':
             original+=['scoreboard players set #mag hh_tmp 0','execute if entity @a[tag=hh_mag_user] run scoreboard players set #mag hh_tmp 1',cmd];continue
         if 'summon minecraft:marker' in cmd and 'hh_window' in cmd:
-            # Keep the full-panel path, but register impacts from all glass types.
-            if 'minecraft:glass align xyz' not in cmd:continue
-            cmd=cmd.replace('minecraft:glass align xyz','#hh:breakable_glass align xyz').replace('..-340','..-55').replace('340..','55..')
-            # Keep the correct color tag for the special complete blue panels.
-            blue=cmd.replace('#hh:breakable_glass','minecraft:light_blue_stained_glass').replace('"hh_glass"','"hh_light_blue_stained_glass"')
-            original.append(blue)
+            if 'minecraft:glass align xyz' not in cmd or '=..-340' in cmd:continue
+            cmd=re.sub(r'hh_v[xyz]=340\.\.', 'hh_speed=5..15', cmd)
+            cmd=cmd.replace('tag=!hh_wait,scores=', 'tag=!hh_wait,tag=!hh_vanish,scores=')
+        if 'tag=hh_glass]' in cmd or 'tag=hh_light_blue_stained_glass]' in cmd:continue
         if cmd=='kill @e[type=minecraft:marker,tag=hh_window]':
-            original.append('execute at @e[type=minecraft:marker,tag=hh_window] if block ~ ~ ~ #hh:breakable_glass run function hh:windows/impact')
+            original.append('execute as @e[type=minecraft:marker,tag=hh_window] at @s if block ~ ~ ~ minecraft:glass run function hh:windows/panel')
         original.append(cheap_idle_physics(cmd) if 'hh_mag_user' in cmd else cmd)
     hn=[c for c in build_commands() if 'forceload add' not in c and 'store result score #flight' not in c]
     # Repair the cabinet fixtures on first arrival, not while their chunks sleep.

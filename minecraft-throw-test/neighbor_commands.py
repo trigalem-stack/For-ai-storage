@@ -153,6 +153,7 @@ def build_commands():
      f'execute if entity {chase} as @e[type=minecraft:husk,tag=hn_neighbor,tag=!hn_chase,scores={{hn_notice=..0}}] at @s run playsound minecraft:block.note_block.pling hostile @a[distance=..20] ~ ~ ~ 0.8 0.65',
      f'execute if entity {chase} run scoreboard players set {ai} hn_notice 80',
      f'execute if entity {chase} run tag {ai} add hn_chase',
+     f'execute as {ai} if entity @s[tag=hn_chase] unless score @s hn_engage matches 1.. run scoreboard players set @s hn_stuck 24',
      f'execute as {ai} unless score @s hn_engage matches 1.. run tag @s remove hn_chase',
      f'execute as @e[type=minecraft:husk,tag=hn_neighbor,tag=hn_chase,scores={{hn_stun=..0,hn_alert=..0}},nbt={{NoAI:1b}}] unless entity @a[scores={{hn_catch=1..}}] if entity @a[tag=hn_target,tag=hn_visible] run data merge entity @s {{NoAI:0b,NoGravity:0b}}',
      'execute as @e[type=minecraft:husk,tag=hn_neighbor,nbt=!{NoAI:1b}] unless entity @s[tag=hn_chase,scores={hn_stun=..0,hn_alert=..0}] run data merge entity @s {NoAI:1b,NoGravity:1b,Motion:[0d,0d,0d]}',
@@ -232,16 +233,16 @@ def build_commands():
  # Dispatch the destination once per stage; all stages share one movement probe.
  dest='@e[type=minecraft:marker,tag=hn_waypoint,limit=1]'
  add(f'execute unless entity {dest} run scoreboard players reset #dest hn_stage',
-     f'execute unless entity {dest} run summon minecraft:marker -447 -61 81 {{Tags:["hn_waypoint"]}}',
+     f'execute at {ai} unless entity {dest} run summon minecraft:marker ~ ~ ~ {{Tags:["hn_waypoint"]}}',
      f'scoreboard players set #moving hn_phase 0',
-     f'execute at {patrol}] if entity @a[gamemode=adventure,distance=..30] run scoreboard players set #moving hn_phase 1',
+     f'execute at {patrol}] if entity @a[gamemode=adventure,distance=..56] run scoreboard players set #moving hn_phase 1',
      f'execute if score #moving hn_phase matches 1 run scoreboard players operation #stage hn_stage = {ai} hn_stage')
  for n,(x,y,z) in enumerate(route):
   dst=f'{x+.5:.2f} {y:.2f} {z+.5:.2f}'
-  add(f'execute if score #moving hn_phase matches 1 if score #stage hn_stage matches {n} unless score #dest hn_stage matches {n} run tp {dest} {dst}')
+  add(f'execute if score #moving hn_phase matches 1 if score #stage hn_stage matches {n} run tp {dest} {dst}')
  add('execute if score #moving hn_phase matches 1 run scoreboard players operation #dest hn_stage = #stage hn_stage',
-     f'execute if score #moving hn_phase matches 1 at {dest} run tag @e[type=minecraft:husk,tag=hn_neighbor,distance=..0.18] add hn_advance')
- for n,ticks in ((SLEEP,110),(GYM,125)):
+     f'execute if score #moving hn_phase matches 1 at {dest} run tag @e[type=minecraft:husk,tag=hn_neighbor,distance=..0.30] add hn_advance')
+ for n,ticks in ((SLEEP,155),(GYM,150)):
   add(f'scoreboard players set @e[type=minecraft:husk,tag=hn_advance,scores={{hn_stage={n}}}] hn_pause {ticks}')
  walker=f'@e[type=minecraft:husk,tag=hn_neighbor,tag=!hn_advance,scores={{hn_motion=0}}]'
  for foot in ('air','brown_carpet','red_carpet','ladder','dark_oak_door[open=true]','iron_door[open=true]'):
