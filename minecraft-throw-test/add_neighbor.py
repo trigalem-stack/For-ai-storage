@@ -1,7 +1,7 @@
 """Add the Neighbor to the player's arranged save, without rebuilding that map.
 
-Usage: python add_neighbor.py 'Hello Neighbor Act 1 - Crate Edition.zip'
-Requires nbtlib. The original save and its command block chain are read-only.
+Usage: python add_neighbor.py 'Hello Neighbor Act 1 - Crate Edition.zip' ./assets
+Requires nbtlib and Pillow. The original save and its command block chain are read-only.
 """
 import gzip
 import io
@@ -83,10 +83,10 @@ def patch_region(data, changes, tiles, first):
     return table+records
 
 
-def main(source):
+def main(source,assets):
     commands=build_commands(); changes={};tiles={}
     route=[(x,z) for z in range(1,16) for x in (range(1,16) if z%2 else range(15,0,-1))]
-    space=[(-448+x,y,80+z) for y in range(-62,-56) for x,z in (route if (y+62)%2==0 else reversed(route))]
+    space=[(-448+x,y,80+z) for y in range(-62,-55) for x,z in (route if (y+62)%2==0 else reversed(route))]
     assert len(commands)<len(space)
     for j,(c,p) in enumerate(zip(commands,space)):
         x,y,z=p;xx,yy,zz=space[j+1]
@@ -109,7 +109,7 @@ def main(source):
                 data['LevelName']=String('Hello Neighbor Act 1 — Сосед');data['GameRules']['showDeathMessages']=String('false');b=gzip.compress(encoded(f))
             out.writestr(f'{WORLD}/{rel}',b)
         out.writestr(f'{WORLD}/NEIGHBOR.txt','Neighbor overlay for the hand-arranged save from main.\nInstall HH-Neighbor-Resource-Pack.zip separately.\nRight-click a closet, then sneak to exit.\n')
-    build_pack(ROOT/'HH-Act-1-Resource-Pack.zip',ROOT/'HH-Neighbor-Resource-Pack.zip',ROOT/'Neighbor-Skin.png')
+    build_pack(ROOT/'HH-Act-1-Resource-Pack.zip',ROOT/'HH-Neighbor-Resource-Pack.zip',ROOT/'Neighbor-Skin.png',assets)
     print(f'{len(commands)} Neighbor commands; original crate circuitry and saved entities retained')
 
-if __name__=='__main__': main(Path(sys.argv[1]))
+if __name__=='__main__': main(Path(sys.argv[1]),Path(sys.argv[2]))

@@ -9,8 +9,8 @@ DOMAIN='x=-432,y=3,z=82,dx=40,dy=19,dz=41'
 # Ground route checked against the supplied world's geometry. The optional roof
 # route is entered only after the wrench-locked door has been opened.
 entry=[(-419,4,94),(-418,5,94),(-417,5,94),(-415,5,94),(-414,5,94),(-413,5,94),(-411,5,94),(-411,5,95),(-411,5,96),(-411,5,97),(-410,5,97),(-409,5,97),(-408,5,97),(-408,5,99),(-408,5,100)]
-yard=[(-419,4,94),(-419,4,99),(-419,4,104),(-419,4,109),(-419,4,115),(-412,4,115),(-406,4,115),(-401,4,115),(-401,4,109)]
-roof=[(-401,y,107) for y in (4,7,10,13,16)]+[(-402,17,107),(-403,17,107),(-403,17,106)]
+yard=[(-419,4,94),(-419,4,97),(-418,4,97),(-418,4,102),(-418,4,106),(-416,4,106),(-416,4,111),(-416,4,115),(-412,4,115),(-406,4,115),(-399,4,115),(-399,4,111),(-399,4,107)]
+roof=[(-400,4,107)]+[(-401,y,107) for y in (4,7,10,13,16)]+[(-402,17,107),(-403,17,107),(-403,17,106)]
 route=entry+entry[-2::-1]+yard[1:]+roof+roof[-2::-1]+yard[::-1]
 SLEEP=len(entry)-1
 ROOF_START=len(entry)*2-1+len(yard)-1
@@ -28,7 +28,7 @@ def build_commands():
  chase='@a[gamemode=adventure,tag=hn_target]'
  frozen=lambda tag: f'@e[type=minecraft:interaction,tag={tag}'
  init=['forceload add -464 80 -385 127']
- for name in ('clock','seen','alert','stun','stage','pause','stuck','throw','break','ammo','catch','hide','hidewait','x','screen','motion','anim'):
+ for name in ('clock','seen','alert','stun','stage','pause','stuck','throw','break','ammo','catch','hide','hidewait','x','screen','motion','anim','music'):
   init.append(f'scoreboard objectives add hn_{name} dummy')
  init+=['scoreboard objectives add hn_sneak minecraft.custom:minecraft.sneak_time','scoreboard players set #clock hn_clock 0','scoreboard players set #ammo hn_ammo 0','scoreboard players set #two hn_ammo 2']
  for n,((x,y,z),(dx,dz)) in enumerate(CLOSETS,1):
@@ -119,13 +119,25 @@ def build_commands():
      'execute unless entity @e[type=minecraft:husk,tag=hn_neighbor,tag=hn_chase,scores={hn_alert=..0,hn_stun=..0}] run tag @a remove hn_grab_now',
      'tag @a[tag=hn_grab_now,scores={hn_catch=1..}] remove hn_grab_now',
      'scoreboard players reset @a[tag=hn_grab_now] hn_screen',
-     'title @a[tag=hn_grab_now] times 0 10 3',
+     'stopsound @a[tag=hn_grab_now] music hh:chase',
+     'execute as @a[tag=hn_grab_now] at @s run playsound hh:caught hostile @s ~ ~ ~ 1 1 1',
+     'title @a[tag=hn_grab_now] times 1 12 3',
      'title @a[tag=hn_grab_now] title {"text":"\ue100","font":"hh:neighbor","color":"white"}',
-     'execute as @a[tag=hn_grab_now] at @s run playsound minecraft:entity.ravager.roar hostile @s ~ ~ ~ 0.9 0.75',
      'effect give @a[tag=hn_grab_now] minecraft:slowness 1 8 true',
      'execute as @a[tag=hn_grab_now] at @s facing entity @e[type=minecraft:husk,tag=hn_neighbor,limit=1] eyes run tp @s ~ ~ ~ ~ ~',
-     'scoreboard players set @a[tag=hn_grab_now] hn_catch 10',
+     'scoreboard players set @a[tag=hn_grab_now] hn_catch 16',
+     'execute as @a[scores={hn_catch=1..}] at @s facing entity @e[type=minecraft:husk,tag=hn_neighbor,limit=1] eyes run tp @s ~ ~ ~ ~ ~',
      'scoreboard players set @a[tag=hn_grab_now] hn_hide 0','tag @a[tag=hn_grab_now] remove hn_hidden','tag @a[tag=hn_grab_now] remove hn_exposed','tag @a remove hn_grab_now')
+ # Music is per player, not a global event. The supplied 21.32 second
+ # track is restarted after 427 ticks only while that player is pursued.
+ add('tag @a[tag=hn_target,tag=!hn_hidden,scores={hn_catch=1..}] remove hn_target',
+     'stopsound @a[tag=hn_music,tag=!hn_target] music hh:chase',
+     'tag @a[tag=hn_music,tag=!hn_target] remove hn_music',
+     'scoreboard players set @a[tag=hn_target,tag=!hn_music] hn_music 0',
+     'tag @a[tag=hn_target] add hn_music',
+     'execute as @a[tag=hn_music,scores={hn_music=0}] at @s run playsound hh:chase music @s ~ ~ ~ 0.75 1 0.75',
+     'scoreboard players add @a[tag=hn_music] hn_music 1',
+     'scoreboard players set @a[tag=hn_music,scores={hn_music=427..}] hn_music 0')
  # Native navigation is used for a chase, scripted checkpoints for the routines.
  add(f'execute if entity {chase} as @e[type=minecraft:husk,tag=hn_neighbor,tag=!hn_chase] run scoreboard players set @s hn_alert 10',
      f'execute if entity {chase} as @e[type=minecraft:husk,tag=hn_neighbor,tag=!hn_chase] at @s run playsound minecraft:block.note_block.pling hostile @a[distance=..20] ~ ~ ~ 0.8 0.65',
@@ -164,6 +176,13 @@ def build_commands():
  add(f'tag {ai} remove hn_advance',f'tag {ai} remove hn_walk',f'scoreboard players set {ai} hn_motion 0',
      f'execute as @e[type=minecraft:husk,tag=hn_neighbor,tag=!hn_chase,scores={{hn_pause=1..}}] run scoreboard players remove @s hn_pause 1',
      f'execute as {patrol},scores={{hn_stage={ROOF_START}}}] unless block -400 4 107 minecraft:iron_door[open=true] run scoreboard players set @s hn_stage {ROOF_END+1}'.replace('scores={hn_stun=..0,hn_pause=..0},scores={','scores={hn_stun=..0,hn_pause=..0,'))
+ # After losing the player, rejoin a nearby authored waypoint if the old
+ # waypoint is no longer reachable. Never reset through a visible wall.
+ add(f'tag {ai} remove hn_rejoined')
+ for n,(x,y,z) in enumerate(route[:ROOF_START]):
+  add(f'execute as @e[type=minecraft:husk,tag=hn_neighbor,tag=!hn_chase,tag=!hn_rejoined,scores={{hn_stuck=24}}] positioned {x+.5} {y} {z+.5} if entity @s[distance=..1.65] store success score @s hn_motion run scoreboard players set @s hn_stage {n}',
+      'tag @e[type=minecraft:husk,tag=hn_neighbor,scores={hn_motion=1,hn_stuck=24}] add hn_rejoined')
+ add(f'scoreboard players set {ai} hn_motion 0')
  # Only the existing unlatched front wooden door can be opened by the patrol.
  for hinge in ('left','right'):
   for direction in ('north','south','east','west'):
@@ -172,13 +191,13 @@ def build_commands():
  for n,(x,y,z) in enumerate(route):
   dst=f'{x+.5:.2f} {y:.2f} {z+.5:.2f}'
   walker=f'@e[type=minecraft:husk,tag=hn_neighbor,tag=!hn_chase,tag=!hn_advance,scores={{hn_stun=..0,hn_pause=..0,hn_stage={n}}}]'
-  add(f'execute as {walker} positioned {dst} if entity @s[distance=..0.30] run tag @s add hn_advance')
+  add(f'execute as {walker} positioned {dst} if entity @s[distance=..0.18] run tag @s add hn_advance')
   if n in (SLEEP,GYM):
    add(f'scoreboard players set @e[type=minecraft:husk,tag=hn_advance,scores={{hn_stage={n}}}] hn_pause {110 if n==SLEEP else 125}')
   probe=f'execute as {walker} at @s facing {dst} positioned ^ ^ ^0.27'
   # Probe feet and head (except for the explicitly authored ladders and carpets).
   for foot in ('air','brown_carpet','red_carpet','ladder','dark_oak_door[open=true]','iron_door[open=true]'):
-   for headblock in (('air','ladder') if foot=='ladder' else ('air',foot) if 'door' in foot else ('air',)):
+   for headblock in (('air','ladder') if foot=='ladder' else ('air',foot) if 'door' in foot else ('air','ladder') if n>=ROOF_START and n<=ROOF_END else ('air',)):
     sel=probe.replace('hn_stage=', 'hn_motion=0,hn_stage=')
     pre=f'{sel} if block ~ ~ ~ minecraft:{foot} if block ~ ~1 ~ minecraft:{headblock} run '
     add(pre.replace(' run ', ' store success score @s hn_motion run ' )+'tp @s ~ ~ ~ ~ 0')
@@ -194,7 +213,7 @@ def build_commands():
      f'execute as @e[type=minecraft:husk,tag=hn_neighbor,scores={{hn_stuck=90..}}] positioned {" ".join(map(str,HOME))} if entity @s[distance=..1] run scoreboard players set @s hn_stage 0')
  # Patrol animation and sleep/gym poses are rendered by the external resource pack.
  add(f'execute as {visual} at {ai} run tp @s ~ ~ ~ ~ 0',f'scoreboard players set {ai} hn_anim 0')
- poses=['idle','walk_a','walk_b','run_a','run_b','gym_a','gym_b','sleep','spot','throw','stun','grab']
+ poses=['idle','walk_a','walk_b','run_a','run_b','gym_a','gym_b','sleep','spot','throw','stun','grab','grab_lunge']
  def pose(kind,cond):
   add(f'execute {cond} run scoreboard players set {ai} hn_anim {poses.index(kind)}')
  for phase,(lo,hi) in enumerate(((0,7),(8,15),(16,23),(24,31))):

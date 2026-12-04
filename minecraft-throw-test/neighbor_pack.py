@@ -1,9 +1,8 @@
-"""Original Steve-format pixel art, display poses, and bitmap overlays."""
+"""Pack the supplied Steve skin and audio with display poses and bitmap overlays."""
 import json
 import math
 import struct
 import zlib
-from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 
 
@@ -13,42 +12,13 @@ def png(w,h,pixels):
     return b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',w,h,8,6,0,0,0))+chunk(b'IDAT',zlib.compress(raw))+chunk(b'IEND',b'')
 
 
-def skin():
-    a=[[(0,0,0,0) for _ in range(64)] for _ in range(64)]
-    def point(x,y,c): a[y][x]=(*c,255)
-    def rect(x,y,w,h,c,noise=0):
-        for j in range(h):
-            for i in range(w):
-                d=((i*7+j*11)%5-2)*noise
-                point(x+i,y+j,tuple(max(0,min(255,p+d)) for p in c))
-    # Steve UV grid: top, bottom, right, front, left, back. No borrowed pixels.
-    def limb(x,y,w,h,d,col):
-        for dx,dy,ww,hh,t in [(d,0,w,d,8),(d+w,0,w,d,-14),(0,d,d,h,-9),(d,d,w,h,0),(d+w,d,d,h,-5),(2*d+w,d,w,h,-16)]:
-            rect(x+dx,y+dy,ww,hh,tuple(max(0,min(255,v+t)) for v in col),2)
-    limb(0,0,8,8,8,(204,145,96))
-    for x,y,w,h in [(8,0,8,8),(16,8,8,8),(24,8,8,8),(0,8,8,3),(8,8,8,2)]:rect(x,y,w,h,(62,39,29),3)
-    rect(8,10,1,4,(89,48,35));rect(15,10,1,4,(89,48,35))
-    rect(9,10,2,1,(63,37,29));rect(13,10,2,1,(63,37,29))
-    for x in (9,13):
-        rect(x,11,2,1,(244,231,190));point(x+1,11,(65,128,111))
-    rect(11,12,2,1,(230,155,99));rect(9,13,6,1,(66,38,28));rect(8,12,1,1,(66,38,28));rect(15,12,1,1,(66,38,28))
-    rect(10,14,4,1,(126,64,45))
-    limb(16,16,8,12,4,(50,121,160))
-    for i in range(4):
-        point(20+i,20+i,(230,176,62));point(27-i,20+i,(230,176,62))
-    for j in range(10):
-        for i in range(8):
-            if (i+j)%6==1 or (i-j)%6==1: point(20+i,22+j,(101,174,185))
-            elif (i+j)%6==2 and (i-j)%6==2: point(20+i,22+j,(172,212,185))
-    for ox,oy in [(40,16),(32,48)]:
-        limb(ox,oy,4,12,4,(210,158,52));rect(ox,oy+12,16,4,(144,73,49),2)
-    for ox,oy in [(0,16),(16,48)]:
-        limb(ox,oy,4,12,4,(151,70,52));rect(ox,oy+12,16,4,(54,37,35),2)
-    return a
-
-
-def build_pack(base,out,skin_path):
-    pixels=skin(); atlas=png(64,64,lambda x,y:pixels[y][x]); skin_path.write_bytes(atlas)
+def build_pack(base,out,skin_path,assets):
+    from PIL import Image
+    atlas=(assets/'Hello-Neighbor-on-planetminecraft-com.png').read_bytes()
+    image=Image.open(assets/'Hello-Neighbor-on-planetminecraft-com.png').convert('RGBA')
+    assert image.size==(64,64)
+    pixels=[[image.getpixel((x,y)) for x in range(64)] for y in range(64)]
+    skin_path.write_bytes(atlas)
     # Endpoints use Minecraft model units (16 = one block). The item display
     # origin sits at the fixed point of the character's feet, not eye level.
     parts=[('head',[4,21,4],[12,29,12],(0,0,8,8,8)),('body',[4,10,5.9],[12,22,10.1],(16,16,8,12,4)),
@@ -60,7 +30,7 @@ def build_pack(base,out,skin_path):
         'run_a':{'armL':45,'armR':-45,'legL':-45,'legR':45},
         'run_b':{'armL':-45,'armR':45,'legL':45,'legR':-45},
         'spot':{'head':-22.5,'armL':45,'armR':45}, 'throw':{'armR':-45,'armL':22.5,'head':-22.5},
-        'stun':{'head':22.5,'armL':45,'armR':-45},'grab':{'armL':45,'armR':45,'head':22.5},
+        'stun':{'head':22.5,'armL':45,'armR':-45},'grab':{'armL':45,'armR':45,'head':22.5},'grab_lunge':{'armL':45,'armR':45,'head':-22.5},
         'gym_a':{'armL':-45,'armR':45},'gym_b':{'armL':45,'armR':-45,'legL':-22.5,'legR':22.5},'sleep':{},
     }
     def uv_faces(x,y,w,h,d):
@@ -70,6 +40,8 @@ def build_pack(base,out,skin_path):
         elements=[]
         for part,lo,hi,uv in parts:
             f=uv_faces(*uv); lo=lo[:];hi=hi[:]
+            if name=='grab_lunge' and part=='head':
+                lo[2]+=2;hi[2]+=2
             if name=='sleep':
                 lo,hi=[lo[0],max(0,14-hi[2]),lo[1]-8],[hi[0],max(0,14-lo[2]),hi[1]-8]
                 f={new:f[old] for new,old in {'up':'south','down':'north','south':'up','north':'down','east':'east','west':'west'}.items()}
@@ -99,6 +71,11 @@ def build_pack(base,out,skin_path):
         def doc(name,value):z.writestr(name,json.dumps(value,separators=(',',':')))
         doc('pack.mcmeta',{'pack':{'pack_format':46,'description':'HH Act 1 · Props, Neighbor & HUD'}})
         z.writestr('assets/hh/textures/item/neighbor_skin.png',atlas)
+        doc('assets/hh/sounds.json',{name:{'sounds':[{'name':f'hh:neighbor/{name}','stream':name=='chase','attenuation_distance':256}]} for name in ('chase','caught')})
+        for name in ('chase','caught'):
+            audio=(assets/f'{name}.ogg').read_bytes()
+            assert audio.startswith(b'OggS')
+            z.writestr(f'assets/hh/sounds/neighbor/{name}.ogg',audio)
         for name in poses:
             doc(f'assets/hh/models/item/neighbor_{name}.json',shape(name))
             doc(f'assets/hh/items/neighbor_{name}.json',{'model':{'type':'minecraft:model','model':f'hh:item/neighbor_{name}'}})
