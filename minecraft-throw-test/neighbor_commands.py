@@ -30,7 +30,7 @@ def build_commands():
  init=['forceload add -448 80']
  for name in ('clock','seen','alert','stun','stage','pause','stuck','throw','break','ammo','catch','hide','hidewait','x','screen','motion','anim','music','phase','bodypose'):
   init.append(f'scoreboard objectives add hn_{name} dummy')
- init+=['scoreboard objectives add hn_sneak minecraft.custom:minecraft.sneak_time','scoreboard players set #clock hn_clock 0','scoreboard players set #ammo hn_ammo 0','scoreboard players set #two hn_ammo 2']
+ init+=['scoreboard objectives add hn_sneak minecraft.custom:minecraft.sneak_time','scoreboard players set #clock hn_clock 0','scoreboard players set #ammo hn_ammo 0','scoreboard players set #two hn_ammo 2','scoreboard players set #four hn_phase 4']
  for n,((x,y,z),(dx,dz)) in enumerate(CLOSETS,1):
   init.append(f'summon minecraft:interaction {x+.5+.63*dx:.2f} {y+.08:.2f} {z+.5+.63*dz:.2f} {{Tags:["hn_closet{n}"],width:0.68f,height:1.72f,response:1b}}')
  add(*(f'execute unless data storage hh:neighbor ready run {cmd}' for cmd in init),
@@ -42,10 +42,10 @@ def build_commands():
      'effect give @e[type=minecraft:husk,tag=hn_new] minecraft:invisibility infinite 0 true',
      *(f'scoreboard players set @e[type=minecraft:husk,tag=hn_new] hn_{k} 0' for k in ('stage','pause','stuck','alert','stun','throw','break')),
      'tag @e[type=minecraft:husk,tag=hn_new] remove hn_new',
-     f'execute at {ai} unless entity {visual} run summon minecraft:item_display ~ ~ ~ {{Tags:["hn_body"],item:{{id:"minecraft:paper",count:1,components:{{"minecraft:item_model":"hh:neighbor_idle"}}}},teleport_duration:1,transformation:{{translation:[0f,0.5f,0f],scale:[1f,1f,1f],left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f]}}}}',
+     f'execute at {ai} unless entity {visual} run summon minecraft:item_display ~ ~ ~ {{Tags:["hn_body"],item:{{id:"minecraft:paper",count:1,components:{{"minecraft:item_model":"hh:neighbor_idle"}}}},teleport_duration:3,transformation:{{translation:[0f,0.5f,0f],scale:[1f,1f,1f],left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f]}}}}',
      'scoreboard players add #clock hn_clock 1',
      'scoreboard players operation #scan hn_phase = #clock hn_clock',
-     'scoreboard players operation #scan hn_phase %= #two hn_ammo',
+     'scoreboard players operation #scan hn_phase %= #four hn_phase',
      'execute if score #clock hn_clock matches 32.. run scoreboard players set #clock hn_clock 0')
  # Expiration and a hard boundary on the neighbor's coordinates. Target and chase
  # checks have the same boundary, so it never intentionally pursues across the road.
@@ -65,8 +65,9 @@ def build_commands():
  # but the projectile ray below treats glass as a collision.
  add(f'execute if score #scan hn_phase matches 0 as {active} at {ai} if entity @s[distance=..18] positioned ^ ^ ^7 if entity @s[distance=..13] run tag @s add hn_ray',
      f'execute if score #scan hn_phase matches 0 as {active} at {ai} if entity @s[distance=..4] run tag @s add hn_ray')
+ add('scoreboard players set #ray hn_phase 0', 'execute if entity @a[tag=hn_ray] run scoreboard players set #ray hn_phase 1')
  for step in range(1,41):
-  ray=f'execute if score #scan hn_phase matches 0 as {sight} at {ai} positioned ~ ~1.56 ~ facing entity @s eyes positioned ^ ^ ^{step*.45:.2f}'
+  ray=f'execute if score #ray hn_phase matches 1 as {sight} at {ai} positioned ~ ~1.56 ~ facing entity @s eyes positioned ^ ^ ^{step*.45:.2f}'
   transparent='unless block ~ ~ ~ minecraft:air unless block ~ ~ ~ minecraft:glass unless block ~ ~ ~ minecraft:glass_pane unless block ~ ~ ~ minecraft:light_blue_stained_glass unless block ~ ~ ~ minecraft:light_blue_stained_glass_pane unless block ~ ~ ~ minecraft:iron_door[open=true] unless block ~ ~ ~ minecraft:dark_oak_door[open=true]'
   add(f'{ray} {transparent} run tag @s add hn_ray_blocked',
       f'{ray} positioned ~ ~-1.62 ~ if entity @s[distance=..0.62] run tag @s add hn_visible')
@@ -157,22 +158,40 @@ def build_commands():
  walkable=['air','brown_carpet','red_carpet','dark_oak_door[open=true]','iron_door[open=true]','spruce_door[open=true]','oak_door[open=true]']
  for foot in walkable:
   for head in dict.fromkeys(('air',foot) if 'door' in foot else ('air',)):
-   add(f'execute as {runner} at @s unless entity @a[scores={{hn_catch=1..}}] if score @s hn_motion matches 0 if entity @p[tag=hn_visible,tag=hn_target,distance=..12] positioned ~ ~-0.65 ~ if entity @a[tag=hn_visible,tag=hn_target,dx=24,dy=1,dz=24] positioned ~ ~0.65 ~ facing entity @p[tag=hn_visible,tag=hn_target] feet rotated ~ 0 positioned ^ ^ ^0.32 if block ~ ~ ~ minecraft:{foot} if block ~ ~1 ~ minecraft:{head} unless block ~ ~-0.35 ~ minecraft:air store success score @s hn_motion run tp @s ~ ~ ~ ~ 0'.replace('positioned ~ ~-0.65 ~ if entity','positioned ~-12 ~-0.65 ~-12 if entity').replace('positioned ~ ~0.65 ~ facing','positioned ~12 ~0.65 ~12 facing'))
- # An encountered window can be smashed only close to the neighbor and in the
- # direction of a visible player, never on the other side of a solid wall.
- h='@e[type=minecraft:husk,tag=hn_neighbor,tag=hn_chase,scores={hn_break=..0,hn_stun=..0,hn_alert=..0}]'
- add(f'tag {ai} remove hn_window_stop')
- for step in range(1,7):
-  ray=f'execute if score #scan hn_phase matches 0 as {h} at @s unless entity @s[tag=hn_window_stop] positioned ~ ~1.3 ~ facing entity @p[tag=hn_visible,tag=hn_target] eyes positioned ^ ^ ^{step*.375:.3f}'
-  for glass in ('glass','glass_pane','light_blue_stained_glass','light_blue_stained_glass_pane'):
-   pre=f'{ray} if block ~ ~ ~ minecraft:{glass} run '
-   add(pre+'playsound minecraft:block.glass.break blocks @a[distance=..18] ~ ~ ~ 1 0.85',
-       pre+f'particle minecraft:block{{block_state:"minecraft:{glass}"}} ~ ~ ~ 0.25 0.5 0.25 0.09 25 normal',
-       pre+'tag @s add hn_break_now',
-       pre+'setblock ~ ~ ~ minecraft:air')
-  add(f'{ray} unless block ~ ~ ~ minecraft:air run tag @s add hn_window_stop',
-      f'execute as {h} if entity @s[tag=hn_break_now] run scoreboard players set @s hn_break 28')
- add(f'tag {ai} remove hn_break_now')
+   add(f'execute as {runner} at @s unless entity @a[scores={{hn_catch=1..}}] if score @s hn_motion matches 0 if entity @p[tag=hn_visible,tag=hn_target,distance=..12] positioned ~ ~-0.65 ~ if entity @a[tag=hn_visible,tag=hn_target,dx=24,dy=1,dz=24] positioned ~ ~0.65 ~ facing entity @p[tag=hn_visible,tag=hn_target] feet rotated ~ 0 positioned ^ ^ ^0.39 if block ~ ~ ~ minecraft:{foot} if block ~ ~1 ~ minecraft:{head} unless block ~ ~-0.35 ~ minecraft:air store success score @s hn_motion run tp @s ~ ~ ~ ~ 0'.replace('positioned ~ ~-0.65 ~ if entity','positioned ~-12 ~-0.65 ~-12 if entity').replace('positioned ~ ~0.65 ~ facing','positioned ~12 ~0.65 ~12 facing'))
+ # Authored two-by-three house panels only. These shortcut lanes have
+ # supported approaches on both sides and at least a several-block detour
+ # around the wall. Choose them only at close range, across the panel, and
+ # only if ordinary forward pursuit is blocked. Never attack nearby glass
+ # just because it is in the neighborhood (car, decor, unreachable windows).
+ h='@e[type=minecraft:husk,tag=hn_neighbor,tag=hn_chase,scores={hn_break=..0,hn_stun=..0,hn_alert=..0,hn_motion=0}]'
+ for x,y,z,axis in ((-412,6,98,'x'),(-412,11,100,'x'),(-412,11,103,'x'),(-405,6,112,'z')):
+  tx,tz=(0,1) if axis=='x' else (1,0)
+  nx,nz=(1,0) if axis=='x' else (0,1)
+  for sign in (-1,1):
+   dx,dz=sign*nx,sign*nz
+   ax,az=x-dx,z-dz
+   bx,bz=x+dx,z+dz
+   # The destination box is strictly on the opposite side, not the sill.
+   px,pz=min(bx,bx+dx),min(bz,bz+dz)
+   width,depth=(1,1)
+   near=f'x={ax},y={y-2},z={az},dx={tx},dy=2,dz={tz}'
+   across=f'@a[tag=hn_visible,tag=hn_target,x={px},y={y-2},z={pz},dx={width},dy=2,dz={depth}]'
+   # dy and box intersections are inclusive of block cells. Narrow range
+   # against the plane with separate source and opposite-side selectors.
+   pre=f'execute if score #scan hn_phase matches 0 as {h} if entity @s[{near}] if entity {across}'
+   for k in (0,1):
+    sx,sz=x+tx*k,z+tz*k; lx,lz=sx+dx,sz+dz
+    pre+=f' if block {sx} {y} {sz} minecraft:glass if block {sx} {y+1} {sz} minecraft:glass if block {sx} {y+2} {sz} minecraft:glass if block {lx} {y} {lz} minecraft:air if block {lx} {y+1} {lz} minecraft:air'
+   # Perform visible effects before removing the glass; keep the checks
+   # identical for the committed operation and cooldown.
+   add(f'{pre} run playsound minecraft:block.glass.break blocks @a[x={x},y={y},z={z},distance=..18] {x+.5} {y+1} {z+.5} 1 0.85',
+       f'{pre} run particle minecraft:block{{block_state:"minecraft:glass"}} {x+.5+tx*.5} {y+1} {z+.5+tz*.5} 0.5 0.7 0.5 0.09 28 normal',
+       f'{pre} run tag @s add hn_shortcut')
+   tagged=f'@e[type=minecraft:husk,tag=hn_shortcut,limit=1]'
+   add(f'execute if entity {tagged} run fill {x} {y} {z} {x+tx} {y+2} {z+tz} minecraft:air replace minecraft:glass',
+       f'execute as {tagged} at @s facing entity @p[tag=hn_visible,tag=hn_target] feet run tp @s {x+.5+tx*.5} {y} {z+.5+tz*.5} ~ 0',
+       f'scoreboard players set {tagged} hn_break 45',f'tag {tagged} remove hn_shortcut')
  # Patrol route. Stage transitions are tagged so a tick can advance only once.
  patrol='@e[type=minecraft:husk,tag=hn_neighbor,tag=!hn_chase,scores={hn_stun=..0,hn_pause=..0}'
  add(f'tag {ai} remove hn_advance',f'tag {ai} remove hn_walk',f'scoreboard players set {ai} hn_motion 0',
@@ -194,7 +213,8 @@ def build_commands():
  dest='@e[type=minecraft:marker,tag=hn_waypoint,limit=1]'
  add(f'execute unless entity {dest} run scoreboard players reset #dest hn_stage',
      f'execute unless entity {dest} run summon minecraft:marker -447 -61 81 {{Tags:["hn_waypoint"]}}',
-     f'execute store success score #moving hn_phase if entity {patrol}]',
+     f'scoreboard players set #moving hn_phase 0',
+     f'execute at {patrol}] if entity @a[gamemode=adventure,distance=..30] run scoreboard players set #moving hn_phase 1',
      f'execute if score #moving hn_phase matches 1 run scoreboard players operation #stage hn_stage = {ai} hn_stage')
  for n,(x,y,z) in enumerate(route):
   dst=f'{x+.5:.2f} {y:.2f} {z+.5:.2f}'
@@ -214,11 +234,11 @@ def build_commands():
      'scoreboard players add @e[type=minecraft:husk,tag=hn_advance] hn_stage 1',
      f'scoreboard players set @e[type=minecraft:husk,tag=hn_neighbor,scores={{hn_stage={len(route)}..}}] hn_stage 0',
      f'scoreboard players set @e[type=minecraft:husk,tag=hn_neighbor,tag=hn_walk] hn_stuck 0',
-     f'scoreboard players add @e[type=minecraft:husk,tag=hn_neighbor,tag=!hn_walk,tag=!hn_advance,tag=!hn_chase,scores={{hn_pause=..0,hn_stun=..0}}] hn_stuck 1',
+     f'execute if score #moving hn_phase matches 1 run scoreboard players add @e[type=minecraft:husk,tag=hn_neighbor,tag=!hn_walk,tag=!hn_advance,tag=!hn_chase,scores={{hn_pause=..0,hn_stun=..0}}] hn_stuck 1',
      f'execute as @e[type=minecraft:husk,tag=hn_neighbor,scores={{hn_stuck=90..}}] at @s unless entity @a[distance=..17] run tp @s {" ".join(map(str,HOME))}',
      f'execute as @e[type=minecraft:husk,tag=hn_neighbor,scores={{hn_stuck=90..}}] positioned {" ".join(map(str,HOME))} if entity @s[distance=..1] run scoreboard players set @s hn_stage 0')
  # Patrol animation and sleep/gym poses are rendered by the external resource pack.
- add(f'execute as {visual} at {ai} run tp @s ~ ~ ~ ~180 0',f'scoreboard players set {ai} hn_anim 0')
+ add(f'execute if score #scan hn_phase matches 0..1 as {visual} at {ai} if entity @a[distance=..32] run tp @s ~ ~ ~ ~180 0',f'scoreboard players set {ai} hn_anim 0')
  poses=['idle','walk_a','walk_b','run_a','run_b','gym_a','gym_b','sleep','spot','throw','stun','grab','grab_lunge']
  def pose(kind,cond):
   add(f'execute {cond} run scoreboard players set {ai} hn_anim {poses.index(kind)}')
@@ -231,10 +251,12 @@ def build_commands():
  pose('spot','if entity @e[type=minecraft:husk,tag=hn_neighbor,scores={hn_alert=1..}]')
  pose('throw','if entity @e[type=minecraft:husk,tag=hn_neighbor,scores={hn_throw=86..}]')
  pose('stun','if entity @e[type=minecraft:husk,tag=hn_neighbor,scores={hn_stun=1..}]')
- pose('grab','if entity @a[scores={hn_catch=1..}]')
+ pose('grab','if entity @a[scores={hn_catch=9..}]')
+ pose('grab_lunge','if entity @a[scores={hn_catch=1..8}]')
+ add(f'scoreboard players operation #pose hn_anim = {ai} hn_anim')
  for idx,kind in enumerate(poses):
   holder=f'{{item:{{id:"minecraft:paper",count:1,components:{{"minecraft:item_model":"hh:neighbor_{kind}"}}}}}}'
-  add(f'execute as {visual} if score {ai} hn_anim matches {idx} unless score @s hn_bodypose matches {idx} run data merge entity @s {holder}')
+  add(f'execute if score #pose hn_anim matches {idx} as {visual} unless score @s hn_bodypose matches {idx} run data merge entity @s {holder}')
  add(f'execute if score #clock hn_clock matches 0 at @e[type=minecraft:husk,tag=hn_neighbor,tag=!hn_chase,scores={{hn_stage={SLEEP+1},hn_pause=1..}}] run playsound minecraft:entity.fox.sleep hostile @a[distance=..9] ~ ~ ~ 0.5 0.62',
      f'execute if score #clock hn_clock matches 8 at @e[type=minecraft:husk,tag=hn_neighbor,tag=!hn_chase,scores={{hn_stage={GYM+1},hn_pause=1..}}] run playsound minecraft:entity.player.small_fall hostile @a[distance=..10] ~ ~ ~ 0.45 0.75')
  add(f'execute as {visual} run scoreboard players operation @s hn_bodypose = {ai} hn_anim')
