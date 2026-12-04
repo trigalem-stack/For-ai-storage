@@ -9,17 +9,17 @@ held='minecraft:carrot_on_a_stick[minecraft:custom_data~{hh_throw:1b}]'
 crate_held='minecraft:carrot_on_a_stick[minecraft:custom_data~{hh_crate:1b}]'
 item=item.replace('hh_throw:1b','hh_throw:1b,hh_crate:1b')
 def puzzle_item(kind,n=1):
- names={'key':['Жёлтый ключ','Красный ключ','Ключ автомобиля','Ключ выхода'], 'lock':['Жёлтый замок','Красный замок','Серебристый замок'], 'car_lock':['Замок багажника'], 'pick':['Отмычка'], 'magnet':['Магнит'], 'wrench':['Гаечный ключ']}
- model={'key':['key_yellow','key_red','key_car','key_red'], 'lock':['lock_yellow','lock_red','lock_workshop'], 'car_lock':['car_lock'], 'pick':['pick'], 'magnet':['magnet'], 'wrench':['wrench']}[kind][n-1]
+ names={'key':['Жёлтый ключ','Красный ключ','Ключ автомобиля'], 'lock':['Жёлтый замок','Красный замок','Серебристый замок'], 'car_lock':['Замок багажника'],'wrench_lock':['Замок под гаечный ключ'], 'pick':['Отмычка'], 'magnet':['Магнит'], 'wrench':['Гаечный ключ']}
+ model={'key':['key_yellow','key_red','key_car'], 'lock':['lock_yellow','lock_red','lock_workshop'], 'car_lock':['car_lock'],'wrench_lock':['wrench_lock'], 'pick':['pick'], 'magnet':['magnet'], 'wrench':['wrench']}[kind][n-1]
  name=names[kind][n-1]
  flags=f'hh_{kind}:{n}b'+(',hh_keep:1b' if kind!='magnet' else '')+(',hh_throw:1b' if kind in ('key','pick','wrench') else '')
  return f"""minecraft:carrot_on_a_stick[minecraft:custom_data={{{flags}}},minecraft:unbreakable={{}},minecraft:item_model="hh:{model}",minecraft:item_name='{{"text":"{name}"}}']"""
 def puzzle_held(kind,n=1): return f'minecraft:carrot_on_a_stick[minecraft:custom_data~{{hh_{kind}:{n}b}}]'
 def carrier(name,axis): return f'{{Name:"minecraft:stripped_{name}_hyphae",Properties:{{axis:"{axis}"}}}}'
 key_models={1:carrier('warped','x'),2:carrier('crimson','x'),3:carrier('crimson','z')}
-lock_models={1:carrier('warped','y'),2:carrier('crimson','y'),3:carrier('warped','z'),4:'{Name:"minecraft:stripped_mangrove_wood",Properties:{axis:"z"}}'}
-loose={1:('key',1),2:('key',2),3:('key',3),4:('pick',1),5:('wrench',1),6:('key',4)}
-key_models.update({4:'{Name:"minecraft:stripped_mangrove_wood",Properties:{axis:"x"}}',5:'{Name:"minecraft:stripped_mangrove_wood",Properties:{axis:"y"}}',6:carrier('crimson','x')})
+lock_models={1:carrier('warped','y'),2:carrier('crimson','y'),3:carrier('warped','z'),4:'{Name:"minecraft:stripped_mangrove_wood",Properties:{axis:"z"}}',5:'{Name:"minecraft:stripped_cherry_wood",Properties:{axis:"x"}}'}
+loose={1:('key',1),2:('key',2),3:('key',3),4:('pick',1),5:('wrench',1)}
+key_models.update({4:'{Name:"minecraft:stripped_mangrove_wood",Properties:{axis:"x"}}',5:'{Name:"minecraft:stripped_mangrove_wood",Properties:{axis:"y"}}'})
 not_loose=''.join(f',tag=!hh_key{n}' for n in loose)
 p='@e[type=minecraft:block_display,tag=hh_fly,tag=!hh_wait'
 i='@e[type=minecraft:interaction,tag=hh_pick'
@@ -51,10 +51,10 @@ for n in loose:
 
 # A lock attaches only to an iron door in the right-click ray. Different pairs
 # use different tags; slot 3 is the fixed workshop lock and accepts only the pick.
-for n in (1,2,3,4):
+for n in lock_models:
  lock=f'@e[type=minecraft:interaction,tag=hh_door{n}'
- tool=puzzle_held('pick') if n==3 else puzzle_held('key',3 if n==4 else n)
- attach=puzzle_held('car_lock') if n==4 else puzzle_held('lock',n)
+ tool=puzzle_held('wrench') if n==5 else puzzle_held('pick') if n==3 else puzzle_held('key',3 if n==4 else n)
+ attach=puzzle_held('wrench_lock') if n==5 else puzzle_held('car_lock') if n==4 else puzzle_held('lock',n)
  add(f'execute as {lock},nbt={{interaction:{{}}}}] on target if items entity @s weapon.mainhand {tool} run scoreboard players set @s hh_use 0',
      f'scoreboard players set {lock}] hh_tmp 0',
      f'execute as {lock},nbt={{interaction:{{}}}}] store success score @s hh_tmp run execute on target if items entity @s weapon.mainhand {tool} run scoreboard players set @s hh_use 0',
@@ -171,7 +171,7 @@ add('tag @e[type=minecraft:block_display,tag=hh_seen] remove hh_seen',
  f'execute as {p},tag=!hh_model] run data merge entity @s {{block_state:{{Name:"minecraft:crimson_hyphae"}},transformation:{{translation:[-0.25f,-0.25f,-0.25f],left_rotation:[0f,0f,0f,1f],scale:[0.5f,0.5f,0.5f],right_rotation:[0f,0f,0f,1f]}},teleport_duration:1}}',
  f'execute as {p},tag=!hh_model,scores={{hh_speed=2..4}},x_rotation=-4..4] at @s run tp @s ~ ~ ~ ~ -6',
  *(f'execute as {p},tag=!hh_model,tag=hh_key{n}] run data merge entity @s {{block_state:{key_models[n]}}}' for n in loose),
- *(f'execute as {p},tag=!hh_model,tag=hh_drop_lock{n}] run data merge entity @s {{block_state:{lock_models[n]}}}' for n in (1,2,3,4)),
+ *(f'execute as {p},tag=!hh_model,tag=hh_drop_lock{n}] run data merge entity @s {{block_state:{lock_models[n]}}}' for n in lock_models),
  f'scoreboard players set {p},tag=!hh_model,tag=hh_vanish] hh_speed 2',
  f'tag {p},tag=!hh_model] add hh_model',
  'item replace entity @a[scores={hh_charge=1..,hh_gap=5..}] weapon.mainhand with minecraft:air',
@@ -425,7 +425,7 @@ car_key=recolor(puzzle_model([([1,6.5,4],[7,9.5,12],'dark'),([2,9.4,5],[6,9.7,11
 pick=recolor(puzzle_model([([1,6.5,6],[6,9.5,10],'dark'),([5,7.4,7.25],[13.5,8.6,8.75],'gold'),([12.5,7.4,6],[14.8,8.6,8.75],'gold'),([14,7.4,5.1],[15.6,8.6,6.4],'gold')]),'steel','steel_dark')
 magnet=recolor(puzzle_model([([2,6,4],[5.5,10,13],'gold'),([10.5,6,4],[14,10,13],'gold'),([4,6,10],[12,10,14],'gold'),([2,6,2],[5.5,10,5],'dark'),([10.5,6,2],[14,10,5],'dark')]),'red_metal','steel')
 wrench=recolor(puzzle_model([([2,6.5,6],[12,9.5,10],'gold'),([11,6.5,4],[14,9.5,7],'gold'),([11,6.5,9],[14,9.5,12],'gold'),([13,6.5,4],[16,9.5,6.5],'dark'),([13,6.5,9.5],[16,9.5,12],'dark')]),'steel','steel_dark')
-models={'box':box,'key_yellow':key,'lock_yellow':lock,'key_red':red_key,'lock_red':red_lock,'lock_workshop':recolor(lock,'steel','steel_dark'),'car_lock':recolor(lock,'red_metal','steel_dark'),'key_car':car_key,'pick':pick,'magnet':magnet,'wrench':wrench}
+models={'box':box,'key_yellow':key,'lock_yellow':lock,'key_red':red_key,'lock_red':red_lock,'lock_workshop':recolor(lock,'steel','steel_dark'),'car_lock':recolor(lock,'red_metal','steel_dark'),'wrench_lock':recolor(lock,'steel_dark','brass'),'key_car':car_key,'pick':pick,'magnet':magnet,'wrench':wrench}
 def metal_png(color):
  def section(kind,data): return struct.pack('>I',len(data))+kind+data+struct.pack('>I',zlib.crc32(kind+data))
  rows=[]
@@ -444,6 +444,7 @@ with zipfile.ZipFile(pack,'w',zipfile.ZIP_DEFLATED) as z:
   'assets/minecraft/blockstates/crimson_hyphae.json':{'variants':{f'axis={axis}':{'model':'hh:block/box'} for axis in 'xyz'}},
   'assets/minecraft/blockstates/stripped_warped_hyphae.json':{'variants':{'axis=x':{'model':'hh:block/key_yellow'},'axis=y':{'model':'hh:block/lock_yellow'},'axis=z':{'model':'hh:block/lock_workshop'}}},
   'assets/minecraft/blockstates/stripped_mangrove_wood.json':{'variants':{'axis=x':{'model':'hh:block/pick'},'axis=y':{'model':'hh:block/wrench'},'axis=z':{'model':'hh:block/car_lock'}}},
+  'assets/minecraft/blockstates/stripped_cherry_wood.json':{'variants':{'axis=x':{'model':'hh:block/wrench_lock'},'axis=y':{'model':'minecraft:block/stripped_cherry_wood'},'axis=z':{'model':'minecraft:block/stripped_cherry_wood','x':90}}},
   'assets/minecraft/blockstates/stripped_crimson_hyphae.json':{'variants':{'axis=x':{'model':'hh:block/key_red'},'axis=y':{'model':'hh:block/lock_red'},'axis=z':{'model':'hh:block/key_car'}}},
  }.items(): z.writestr(name,json.dumps(data))
  for name,color in {'brass':(228,177,73),'brass_dark':(119,78,32),'red_metal':(186,45,44),'red_dark':(98,23,22),'steel':(173,187,195),'steel_dark':(45,51,59)}.items():
