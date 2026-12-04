@@ -57,16 +57,24 @@ def install_probe(pack):
              'function hh:runtime_unlock',
              'execute if block -400 4 107 minecraft:dark_oak_door[half=lower] if block -400 5 107 minecraft:dark_oak_door[half=upper] run say HH_PASS_UNLOCK_DOOR']
     if basement:
-        test += ['execute in hh:basement if block 104 51 38 minecraft:exposed_cut_copper if block 22 46 25 minecraft:lever if block 84 46 15 minecraft:lever unless entity @e[type=minecraft:husk,distance=..300] run say HH_PASS_BASEMENT_GEOMETRY',
-          'execute in hh:basement run setblock 22 46 25 minecraft:lever[face=wall,facing=north,powered=true]',
+        test += ['execute in hh:basement run summon minecraft:block_display 96.5 57 38.5 {Tags:["hh_fly","hh_velocity","hh_model","hh_btest"]}']
+        for key,value in {'speed':5,'x':96500,'y':57000,'z':38500,'vx':250,'vy':0,'vz':0,'rest':0,'spin':0}.items():
+            test.append(f'execute in hh:basement run scoreboard players set @e[tag=hh_btest] hh_{key} {value}')
+        test += ['execute in hh:basement run function hh:crates/flight',
+                 'execute in hh:basement positioned 96.5 57 38.5 if entity @e[tag=hh_btest,distance=0.8..2] run say HH_PASS_BASEMENT_THROW']
+    if basement:
+        test += ['execute in hh:basement if block 104 51 38 minecraft:exposed_cut_copper if block 104 53 38 minecraft:stone_button if block 84 48 15 minecraft:stone_button unless entity @e[type=minecraft:husk,distance=..300] run say HH_PASS_BASEMENT_GEOMETRY',
+          'execute in hh:basement run setblock 104 53 38 minecraft:stone_button[face=wall,facing=west,powered=true]',
           'execute in hh:basement run function hh:basement/control',
-          'execute in hh:basement if block 18 45 27 minecraft:air if block 20 47 27 minecraft:air run say HH_PASS_BASEMENT_BREAKER',
-          'execute in hh:basement run setblock 84 46 15 minecraft:lever[face=wall,facing=south,powered=true]',
+          'execute in hh:basement if block 104 52 39 minecraft:air if block 104 54 39 minecraft:air run say HH_PASS_BASEMENT_GATE_OPEN',
+          'execute in hh:basement run setblock 104 53 38 minecraft:stone_button[face=wall,facing=west,powered=false]',
           'execute in hh:basement run function hh:basement/control',
-          'execute in hh:basement if block 80 45 13 minecraft:air if block 82 47 13 minecraft:air run say HH_PASS_BASEMENT_GATE_OPEN',
-          'execute in hh:basement run setblock 84 46 15 minecraft:lever[face=wall,facing=south,powered=false]',
+          'execute in hh:basement run setblock 104 53 38 minecraft:stone_button[face=wall,facing=west,powered=true]',
           'execute in hh:basement run function hh:basement/control',
-          'execute in hh:basement if block 80 45 13 minecraft:iron_bars if block 82 47 13 minecraft:iron_bars run say HH_PASS_BASEMENT_GATE_CLOSE']
+          'execute in hh:basement if block 104 52 39 minecraft:iron_bars if block 104 54 39 minecraft:iron_bars run say HH_PASS_BASEMENT_GATE_CLOSE',
+          'execute in hh:basement run setblock 84 48 15 minecraft:stone_button[face=wall,facing=south,powered=true]',
+          'execute in hh:basement run function hh:basement/control',
+          'execute in hh:basement if data storage hh:basement generator_on if block 14 45 35 minecraft:air if block 14 47 37 minecraft:air run say HH_PASS_BASEMENT_BREAKER']
     test.append('say HH_PROBE_COMPLETED')
     old = pack.read_bytes()
     with ZipFile(io.BytesIO(old)) as src, ZipFile(pack, 'w', ZIP_DEFLATED) as dst:
@@ -137,10 +145,10 @@ def run(jar):
                 if 'HH_PROBE_COMPLETED' in line:
                     break
             expected = {'PATROL_DISPLACEMENT', 'WEAK_SHOT_LEAVES_GLASS', 'FULL_PANEL', 'NOISE_WAKES', 'UNLOCK_DOOR'}
-            if basement:expected.update(('BASEMENT_GEOMETRY','BASEMENT_GATE_OPEN','BASEMENT_GATE_CLOSE','BASEMENT_BREAKER'))
+            if basement:expected.update(('BASEMENT_GEOMETRY','BASEMENT_GATE_OPEN','BASEMENT_GATE_CLOSE','BASEMENT_BREAKER','BASEMENT_THROW'))
             if errors or passes != expected:
                 raise SystemExit(f'FAIL: checks missing {sorted(expected-passes)}\n' + '\n'.join(errors))
-            if basement: print('PASS: basement geometry, no Neighbor, breaker and both yellow gate positions.')
+            if basement: print('PASS: basement geometry, no Neighbor, generator and both yellow gate positions.')
             print('PASS: real engine loaded the functions; patrol reached sleep and woke on noise; weak throw preserved glass, strong throw broke all six blocks.')
         finally:
             if proc.poll() is None:

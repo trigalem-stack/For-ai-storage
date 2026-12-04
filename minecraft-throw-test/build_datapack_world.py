@@ -167,6 +167,12 @@ def functions(pack,start,crates,glass,*,basement=False):
             original.append(cmd)
             original.append('execute as @e[type=minecraft:block_display,tag=hh_fly,tag=!hh_wait,tag=!hh_vanish,tag=hh_blocked,scores={hh_speed=5..15}] at @s if block ~ ~ ~ minecraft:glass align xyz run function hh:windows/panel')
             continue
+        if basement:
+            # @a without a position predicate includes other dimensions.
+            # Run the engine once per loaded dimension without double input.
+            cmd=re.sub(r'@a(?:\[([^\]]*)\])?',lambda m:m[0] if 'distance=' in (m[1] or '') else '@a[distance=..1000000'+(','+m[1] if m[1] else '')+']',cmd)
+            if 'run summon minecraft:marker' in cmd and 'hh_anchor' in cmd:
+                cmd=cmd.replace('execute ', 'execute if dimension minecraft:overworld ',1)
         original.append(cheap_idle_physics(cmd) if 'hh_mag_user' in cmd else cmd)
     hn=[c for c in build_commands() if 'forceload add' not in c and 'store result score #flight' not in c]
     ordinary=[]
@@ -276,8 +282,8 @@ def functions(pack,start,crates,glass,*,basement=False):
        'execute in minecraft:overworld positioned -417 5 99 if entity @a[distance=..64] run function hh:closet/tick',
        'execute in minecraft:overworld positioned -417 5 99 if loaded -420 4 94 if entity @a[distance=..64] run function hh:neighbor/bootstrap',
        'execute in minecraft:overworld positioned -417 5 99 if loaded -420 4 94 if entity @a[distance=..64] run function hh:neighbor',
-       'execute in minecraft:overworld if entity @a[tag=hn_visible,tag=hn_target] run function hh:neighbor/climb']+(['function hh:basement/tick'] if basement else []))
-    write('load',['scoreboard objectives add hh_deaths deathCount','scoreboard objectives add hh_jump minecraft.custom:minecraft.jump',*[f'scoreboard objectives add {n} dummy' for n in ('hh_noise_age','hh_noise_roll','hh_height','hh_peak','hh_drop')],'execute in minecraft:overworld unless data storage hh:migration done run function hh:migrate'])
+       'execute in minecraft:overworld if entity @a[tag=hn_visible,tag=hn_target] run function hh:neighbor/climb']+(['execute in hh:basement positioned 50 48 35 if entity @a[distance=..130] run function hh:crates','function hh:basement/tick'] if basement else []))
+    write('load',['scoreboard objectives add hh_deaths deathCount','scoreboard objectives add hh_jump minecraft.custom:minecraft.jump',*[f'scoreboard objectives add {n} dummy' for n in ('hh_noise_age','hh_noise_roll','hh_height','hh_peak','hh_drop','hh_loading')],'execute in minecraft:overworld unless data storage hh:migration done run function hh:migrate'])
     write('migrate',['forceload remove -464 80 -369 127','data merge storage hh:migration {done:1b}'])
     for tag in ('load','tick'):pack.writestr(f'data/minecraft/tags/function/{tag}.json',json.dumps({'values':['hh:'+tag]}))
     pack.writestr('pack.mcmeta',json.dumps({'pack':{'pack_format':61,'description':'Act 1 | throwing, puzzles and Neighbor'}}))
