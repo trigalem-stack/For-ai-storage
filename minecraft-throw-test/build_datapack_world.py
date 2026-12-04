@@ -9,10 +9,12 @@ from neighbor_commands import build_commands,CLOSETS
 DIR={'north':(0,0,-1),'south':(0,0,1),'east':(1,0,0),'west':(-1,0,0),'up':(0,1,0),'down':(0,-1,0)}
 BLOCKS={f'minecraft:{x}command_block' for x in ('','chain_','repeating_')}
 
-def migrate_region(data,chain):
+def migrate_region(data,chain,glass=None):
     head=bytearray(data[:8192]);head[:4096]=bytes(4096);out=bytearray()
     for slot,blob in decode_records(data):
         raw=zlib.decompress(blob)
+        if glass is not None and b'glass' in raw:
+            scan_glass(File.parse(io.BytesIO(raw)),glass)
         if b'command_block' in raw:
             f=File.parse(io.BytesIO(raw)); changed=False
             x=int(f['xPos'])*16;z=int(f['zPos'])*16
@@ -46,6 +48,24 @@ def migrate_region(data,chain):
         head[slot*4:slot*4+4]=(2+len(out)//4096).to_bytes(3,'big')+bytes([n]);out.extend(packet.ljust(n*4096,b'\0'))
     return head+out
 
+def scan_glass(chunk,out):
+    if 'xPos' not in chunk:return
+    cx,cz=int(chunk['xPos']),int(chunk['zPos'])
+    if cx not in range(-27,-24) or cz not in range(5,8):return
+    for sec in chunk['sections']:
+        y=int(sec['Y'])*16
+        if not 0<=y<=16:continue
+        b=sec.get('block_states',{});pal=b.get('palette',[])
+        glass={i:str(p['Name']) for i,p in enumerate(pal) if str(p['Name']) in ('minecraft:glass','minecraft:light_blue_stained_glass')}
+        if not glass:continue
+        nums=b.get('data',[]);bits=max(4,(len(pal)-1).bit_length());per=64//bits
+        for j in range(4096):
+            i=(int(nums[j//per])>>(j%per*bits))&((1<<bits)-1) if len(nums) else 0
+            x,z=cx*16+(j%16),cz*16+((j//16)%16)
+            if i in glass and -417<=x<=-399 and 84<=z<=112:
+                out[(x,y+j//256,z)]=glass[i]
+
+
 def order(chain):
     starts=[p for p,v in chain.items() if v[0]=='minecraft:repeating_command_block']; assert len(starts)==1,starts
     start=p=starts[0]; cmds=[]; seen=set()
@@ -71,7 +91,7 @@ def cabinet_cmds():
         for a,b,c,sx,sy,sz,mat in parts:
             yield f'summon block_display {x} {y} {z} {{Tags:["hh_seen","hn_cabinet","hn_cabinet{n}"],block_state:{{Name:"minecraft:{mat}"}},transformation:{{translation:[{a}f,{b}f,{c}f],scale:[{sx}f,{sy}f,{sz}f],left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f]}}}}'
 
-def functions(pack,start,crates):
+def functions(pack,start,crates,glass):
     def write(name,lines):pack.writestr(f'data/hh/function/{name}.mcfunction','\n'.join(lines)+'\n')
     def groups(name,cmds):
         # A whole inactive group is skipped, not hundreds of separate checks.
@@ -97,6 +117,7 @@ def functions(pack,start,crates):
         return parts
     original=[]
     for cmd in crates:
+        cmd=cmd.replace("hh_charge=1..26,hh_gap=0..3", "hh_charge=1..26,hh_gap=0..1")
         if cmd=='scoreboard players set @a[tag=hh_mag_user] hh_tmp 0':
             original+=['scoreboard players set #mag hh_tmp 0','execute if entity @a[tag=hh_mag_user] run scoreboard players set #mag hh_tmp 1',cmd];continue
         original.append(cheap_idle_physics(cmd) if 'hh_mag_user' in cmd else cmd)
@@ -129,24 +150,33 @@ def functions(pack,start,crates):
         ]+split('crates/finish',original[end:],32))
     write('neighbor',split('neighbor',hn,24))
     write('closet/tick',cabinet_ticks)
+    assert glass
+    write('windows/restore',[f'execute if loaded {x} {y} {z} if block {x} {y} {z} minecraft:air run setblock {x} {y} {z} {block}' for (x,y,z),block in sorted(glass.items())])
+    write('windows/death',['scoreboard players set @a[scores={hh_deaths=1..}] hh_deaths 0',
+        'scoreboard players set #repair hh_deaths 120','function hh:windows/restore'])
+    write('windows/tick',['execute if entity @a[scores={hh_deaths=1..}] run function hh:windows/death',
+        'scoreboard players remove #repair hh_deaths 1','execute if score #repair hh_deaths matches 60 run function hh:windows/restore',
+        'execute if score #repair hh_deaths matches 0 run function hh:windows/restore',
+        'execute if score #repair hh_deaths matches ..-1 run scoreboard players set #repair hh_deaths -1'])
     write('tick',[f'execute in minecraft:overworld positioned {start[0]+.5} {start[1]+.5} {start[2]+.5} run function hh:crates',
+       'execute in minecraft:overworld run function hh:windows/tick',
        'execute in minecraft:overworld positioned -417 5 99 if entity @a[distance=..64] run function hh:closet/tick',
        'execute in minecraft:overworld positioned -417 5 99 if loaded -420 4 94 if entity @a[distance=..64] run function hh:neighbor/bootstrap',
        'execute in minecraft:overworld positioned -417 5 99 if loaded -420 4 94 if entity @a[distance=..64] run function hh:neighbor'])
-    write('load',['execute in minecraft:overworld unless data storage hh:migration done run function hh:migrate'])
+    write('load',['scoreboard objectives add hh_deaths deathCount','execute in minecraft:overworld unless data storage hh:migration done run function hh:migrate'])
     write('migrate',['forceload remove -464 80 -369 127','data merge storage hh:migration {done:1b}'])
     for tag in ('load','tick'):pack.writestr(f'data/minecraft/tags/function/{tag}.json',json.dumps({'values':['hh:'+tag]}))
     pack.writestr('pack.mcmeta',json.dumps({'pack':{'pack_format':61,'description':'Act 1 | throwing, puzzles and Neighbor'}}))
 
 def main(src):
-    name='Hello Neighbor Act 1 - Datapack Edition';chain={}
+    name='Hello Neighbor Act 1 - Datapack Edition';chain={};glass={}
     with ZipFile(src) as old,ZipFile(ROOT/'HH-Act-1-Datapack-World.zip','w',ZIP_DEFLATED) as new:
         for n in old.namelist():
             if n.endswith('/'):continue
             rel=n.split('/',1)[1]
             if rel in ('session.lock','level.dat_old','resources.zip') or rel.startswith('datapacks/'):continue
             b=old.read(n)
-            if '/region/' in n and rel.endswith('.mca'):b=migrate_region(b,chain)
+            if '/region/' in n and rel.endswith('.mca'):b=migrate_region(b,chain,glass if rel=='region/r.-1.0.mca' else None)
             elif rel=='level.dat':
                 f=File.parse(io.BytesIO(gzip.decompress(b)));d=f['Data'];assert int(d['DataVersion'])==4189
                 d['LevelName']=String(name);p=d['DataPacks'];p['Enabled']=List[String](['vanilla','file/hh-act1.zip']);p['Disabled']=List[String]([])
@@ -154,7 +184,7 @@ def main(src):
             new.writestr(f'{name}/{rel}',b)
         start,cmd=order(chain); print('Migrated',len(chain),'command blocks from',start)
         pack=io.BytesIO()
-        with ZipFile(pack,'w',ZIP_DEFLATED) as p:functions(p,start,cmd)
+        with ZipFile(pack,'w',ZIP_DEFLATED) as p:functions(p,start,cmd,glass)
         new.writestr(f'{name}/datapacks/hh-act1.zip',pack.getvalue())
 
 if __name__=='__main__':main(Path(sys.argv[1]))
