@@ -92,7 +92,8 @@ rules={
     'keepInventory':'true','doDaylightCycle':'false','doWeatherCycle':'false',
 }
 setup=[f'gamerule {k} {v}' for k,v in rules.items()]
-setup+=['scoreboard objectives add hh_fall dummy','forceload add 0 0 63 63']
+setup += [f'scoreboard objectives add hh_{n} dummy' for n in ('fall','fy','prev_y','prev_fall','impact')]
+setup += ['forceload add 0 0 63 63']
 setup += [f'summon minecraft:interaction {x+.5} {y-.06:.2f} {z+.5} {base["pick_nbt"]}' for x,y,z in crates]
 play='@a[gamemode=adventure]'
 protected='minecraft:barrier[minecraft:custom_data={hh_locked:1b},minecraft:item_name=\'{"text":"Закрытый слот"}\']'
@@ -104,7 +105,16 @@ extra+=['execute unless data storage hh:act1 ready run data merge storage hh:act
         f'effect give {play} minecraft:resistance 2 4 true',
         f'effect give {play} minecraft:instant_health 1 4 true',
         f'execute as {play} store result score @s hh_fall run data get entity @s FallDistance 100',
-        'kill @a[gamemode=adventure,scores={hh_fall=1000..}]']
+        f'execute as {play} store result score @s hh_fy run data get entity @s Pos[1] 100',
+        f'scoreboard players set {play} hh_impact 0',
+        'execute as @a[gamemode=adventure,nbt={OnGround:1b},scores={hh_prev_fall=1..}] run scoreboard players operation @s hh_impact = @s hh_prev_y',
+        'execute as @a[gamemode=adventure,nbt={OnGround:1b},scores={hh_prev_fall=1..}] run scoreboard players operation @s hh_impact -= @s hh_fy',
+        'execute as @a[gamemode=adventure,nbt={OnGround:1b},scores={hh_prev_fall=1..}] run scoreboard players operation @s hh_impact += @s hh_prev_fall',
+        f'execute as {play} run scoreboard players operation @s hh_prev_y = @s hh_fy',
+        f'execute as {play} run scoreboard players operation @s hh_prev_fall = @s hh_fall',
+        'kill @a[gamemode=adventure,scores={hh_fall=1000..}]',
+        'kill @a[gamemode=adventure,scores={hh_impact=1000..}]',
+        'scoreboard players set @a[gamemode=adventure,scores={hh_fall=1000..}] hh_prev_fall 0']
 for slot in slots:
     extra.append(f'execute as {play} unless items entity @s {slot} minecraft:barrier[minecraft:custom_data~{{hh_locked:1b}}] run item replace entity @s {slot} with {protected}')
 for n in range(4):
@@ -127,7 +137,7 @@ for n in range(4):
 # Furniture/route helpers stay out of the baseline fixture.
 commands=base['cmd']+extra
 route=[(x,z) for z in range(1,16) for x in (range(1,15) if z%2 else range(14,0,-1))]
-path=[(x,y,z) for k,y in enumerate(range(-60,-56)) for x,z in (route if k%2==0 else reversed(route))]
+path=[(x,y,z) for k,y in enumerate(range(-61,-56)) for x,z in (route if k%2==0 else reversed(route))]
 assert len(commands)<len(path)
 for k,(command,(x,y,z)) in enumerate(zip(commands,path)):
     nx,ny,nz=path[k+1]
@@ -154,7 +164,7 @@ for (cx,cz), local in sorted(chunks.items()):
             words=[sum(n<<(j*bits) for j,n in enumerate(indices[k:k+per])) for k in range(0,4096,per)]
             bs['data']=LongArray([n if n<2**63 else n-2**64 for n in words])
         sections.append(Compound(Y=Byte(sy),block_states=bs,biomes=Compound(palette=List[String](['minecraft:plains']))))
-    ticks=[] if (cx,cz)!=(0,0) else [Compound(i=String('minecraft:repeating_command_block'),x=Int(1),y=Int(-60),z=Int(1),t=Int(1),p=Int(0))]
+    ticks=[] if (cx,cz)!=(0,0) else [Compound(i=String('minecraft:repeating_command_block'),x=Int(1),y=Int(-61),z=Int(1),t=Int(1),p=Int(0))]
     be=[e for e in entities if (e['x']//16,e['z']//16)==(cx,cz)]
     raw=nbt(dict(DataVersion=Int(V),xPos=Int(cx),zPos=Int(cz),yPos=Int(-4),Status=String('minecraft:full'),sections=List[Compound](sections),block_entities=List[Compound](be),block_ticks=List[Compound](ticks),fluid_ticks=List[Compound](),structures=Compound(starts=Compound(),References=Compound()),LastUpdate=Long(0),InhabitedTime=Long(0),isLightOn=Byte(0)))
     compressed=zlib.compress(raw); record=struct.pack('>IB',len(compressed)+1,2)+compressed

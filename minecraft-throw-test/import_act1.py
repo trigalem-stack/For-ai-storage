@@ -35,6 +35,11 @@ for x,y,z,last in [(-412,6,86,89),(-412,6,98,99),(-412,6,101,102),(-412,6,107,11
 changes[(-451,4,96)]=state('command_block',conditional='false',facing='south')
 changes[(-451,4,95)]=state('oak_button',face='wall',facing='north',powered='false')
 changes[(-451,5,96)]=state('oak_sign',rotation='8',waterlogged='false')
+supplies=[(-453,"key",1,"Ключ А"),(-454,"lock",1,"Замок А"),(-455,"key",2,"Ключ Б"),(-456,"lock",2,"Замок Б")]
+for x,kind,n,label in supplies:
+ changes[x,4,96]=state('command_block',conditional='false',facing='south')
+ changes[x,4,95]=state('oak_button',face='wall',facing='north',powered='false')
+ changes[x,5,96]=state('oak_sign',rotation='8',waterlogged='false')
 coords=(int(spawn[0]),int(spawn[1]),int(spawn[2]))
 extra=[]
 for c in act['extra']:
@@ -45,7 +50,7 @@ for c in act['extra']:
  extra.append(c)
 commands=base['cmd']+extra
 # Hidden in the original spawn chunk, below the grass layer at Y=3.
-route=[(x,z) for z in range(16) for x in (range(16) if z%2==0 else range(15,-1,-1))]
+route=[(x,z) for z in range(16) for x in (range(32) if z%2==0 else range(31,-1,-1))]
 path=[(-448+x,y,80+z) for y in range(3) for x,z in (route if y%2==0 else reversed(route))]
 assert len(commands)<len(path)
 new_tiles={}
@@ -59,12 +64,17 @@ for k,(c,p) in enumerate(zip(commands,path)):
  new_tiles[p]=command_tile(p,c,1)
 new_tiles[(-451,4,96)]=command_tile((-451,4,96),f'give @p[distance=..4] {base["item"]} 1',0)
 new_tiles[(-451,5,96)]=tile('sign',(-451,5,96),**{f'Text{i}':String(json.dumps({'text':v},ensure_ascii=False)) for i,v in enumerate(('','Запасная коробка','',''),1)},Color=String('black'),GlowingText=Byte(0))
+for x,kind,n,label in supplies:
+ given=f'#stock_{kind}{n}'
+ new_tiles[x,4,96]=command_tile((x,4,96),f'execute unless score {given} hh_tmp matches 1 store success score {given} hh_tmp run give @p[distance=..4] {base["puzzle_item"](kind,n)} 1',0)
+ new_tiles[x,5,96]=tile('sign',(x,5,96),**{f'Text{i}':String(json.dumps({'text':v},ensure_ascii=False)) for i,v in enumerate(('',label,'Выдача один раз',''),1)},Color=String('black'),GlowingText=Byte(0))
 by_chunk={}
 for p,s in changes.items(): by_chunk.setdefault((p[0]//16,p[2]//16),{})[p]=s
 
 removed_beds=0; removed_frames=0; disabled=0; modified=set()
 def palette_name(s): return str(s['Name']).split(':')[-1]
-def hidden(s): return palette_name(s).endswith('_bed') or palette_name(s).endswith('command_block') or palette_name(s) in ('spawner','grass','short_grass','tall_grass')
+flowers={'dandelion','poppy','blue_orchid','allium','azure_bluet','red_tulip','orange_tulip','white_tulip','pink_tulip','oxeye_daisy','cornflower','lily_of_the_valley','wither_rose','sunflower','lilac','rose_bush','peony','torchflower','pitcher_plant','pink_petals','closed_eyeblossom','open_eyeblossom','wildflowers'}
+def hidden(s): return palette_name(s).removeprefix('potted_') in flowers or palette_name(s).endswith('_bed') or palette_name(s).endswith('command_block') or palette_name(s) in ('spawner','grass','short_grass','tall_grass')
 def patch_terrain(raw):
  global removed_beds,disabled
  file=File.parse(io.BytesIO(raw)); c=file['Level']; cx,cz=int(c['xPos']),int(c['zPos']); edits=by_chunk.get((cx,cz),{})
@@ -105,7 +115,7 @@ def patch_terrain(raw):
 def patch_entities(raw):
  global removed_frames
  f=File.parse(io.BytesIO(raw)); original=f.get('Entities',[])
- updated=[e for e in original if str(e['id']) not in ('minecraft:item_frame','minecraft:glow_item_frame')]
+ updated=[e for e in original if str(e['id']) not in ('minecraft:item_frame','minecraft:glow_item_frame','minecraft:zombie','minecraft:zombie_villager','minecraft:husk')]
  if len(original)==len(updated): return raw
  removed_frames+=len(original)-len(updated)
  f['Entities']=List[Compound](updated)
@@ -147,4 +157,4 @@ with zipfile.ZipFile(source) as original, zipfile.ZipFile(root/'HH-Act-1-Importe
  out.writestr(world+'/CREDITS.txt','Original: Hello Neighbor ACT 1 (1.17.1) by Tamas202020.\nhttps://www.planetminecraft.com/project/hello-neighbor-act-1-1-17-1-java/\nCrate Edition: gameplay overlay for Minecraft Java 1.21.4.\n')
 assert set(by_chunk)<=modified
 assert len(windows)==8 and all(len(w)==6 for w in windows)
-print(f'Imported {len(modified)} modified chunks, disabled {disabled} old command blocks, removed {removed_beds} bed blocks and {removed_frames} frames, normalized {len(windows)} windows; {len(commands)} new chain commands')
+print(f'Imported {len(modified)} modified chunks, disabled {disabled} old command blocks, removed {removed_beds} bed blocks and {removed_frames} frames/zombies, normalized {len(windows)} windows; {len(commands)} new chain commands')
