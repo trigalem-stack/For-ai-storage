@@ -10,7 +10,7 @@ p='@e[type=minecraft:block_display,tag=hh_fly'
 i='@e[type=minecraft:interaction,tag=hh_pick'
 cmd=[]
 def add(*lines): cmd.extend(lines)
-init=[f'scoreboard objectives add hh_{key} {criterion}' for key,criterion in [('use','minecraft.used:minecraft.carrot_on_a_stick'),('charge','dummy'),('gap','dummy'),('tmp','dummy'),('speed','dummy'),('steps','dummy'),('rest','dummy'),('spin','dummy')]]+['forceload add 0 0','scoreboard objectives add hh_lock dummy']
+init=[f'scoreboard objectives add hh_{key} {criterion}' for key,criterion in [('use','minecraft.used:minecraft.carrot_on_a_stick'),('charge','dummy'),('gap','dummy'),('tmp','dummy'),('speed','dummy'),('steps','dummy'),('rest','dummy'),('spin','dummy'),('jam','dummy')]]+['forceload add 0 0','scoreboard objectives add hh_lock dummy']
 add(*(f'execute unless data storage hh:setup ready run {c}' for c in init),'data merge storage hh:setup {ready:1b}',f'give @a[tag=!hh_join] {item} 3','tag @a[tag=!hh_join] add hh_join',
  f'execute as {i},tag=hh_restore] at @s positioned ~ ~0.08 ~ unless block ~ ~ ~ minecraft:oak_planks run clone ~ ~128 ~ ~ ~128 ~ ~ ~ ~ replace move',
  f'execute as {i}] at @s unless block ~ ~0.08 ~ minecraft:oak_planks run kill @s',
@@ -43,10 +43,11 @@ add(f'scoreboard players set {quick} hh_tmp 0',
  'tag @e[type=minecraft:block_display] add hh_seen')
 for n,rng in tiers:
  add(f'execute as @a[tag=!hh_placed,scores={{hh_charge={rng},hh_gap=5..}}] at @s anchored eyes positioned ^ ^ ^ anchored feet summon minecraft:block_display run tp @s ~ ~ ~ ~ ~',
-     f'scoreboard players set @e[type=minecraft:block_display,tag=!hh_seen] hh_speed {[4,5,6,7,8,10,12,14,16][n-1]}',
+     f'scoreboard players set @e[type=minecraft:block_display,tag=!hh_seen] hh_speed {[5,6,7,8,9,10,12,14,16][n-1]}',
      'tag @e[type=minecraft:block_display,tag=!hh_seen] add hh_fly','tag @e[type=minecraft:block_display,tag=!hh_seen] add hh_seen')
 add('tag @e[type=minecraft:block_display,tag=hh_seen] remove hh_seen',
  f'execute as {p},tag=!hh_model] run data merge entity @s {{block_state:{{Name:"minecraft:oak_planks"}},transformation:{{translation:[-0.25f,-0.25f,-0.25f],left_rotation:[0f,0f,0f,1f],scale:[0.5f,0.5f,0.5f],right_rotation:[0f,0f,0f,1f]}},teleport_duration:1}}',
+ f'execute as {p},tag=!hh_model,scores={{hh_speed=5..7}},x_rotation=-8..12] at @s run tp @s ~ ~ ~ ~ -9',
  f'tag {p},tag=!hh_model] add hh_model',
  'item replace entity @a[scores={hh_charge=1..,hh_gap=5..}] weapon.mainhand with minecraft:air',
  'title @a[scores={hh_charge=1..,hh_gap=5..}] actionbar {"text":""}',
@@ -62,7 +63,7 @@ add(f'tag {p}] remove hh_moved',f'tag {p}] remove hh_contact',
 for step in range(16):
  active=free+',scores={hh_steps=1..}'
  for glass,x0,x1 in [('glass',5,6),('light_blue_stained_glass',9,10)]:
-  pre=f'execute as {active}] at @s positioned ^ ^ ^0.20 if block ~ ~ ~ minecraft:{glass} run '
+  pre=f'execute as {free},scores={{hh_steps=1..,hh_speed=9..}}] at @s if block ~ ~ ~ minecraft:air positioned ^ ^ ^0.20 if block ~ ~ ~ minecraft:{glass} run '
   add(pre+f'particle minecraft:block{{block_state:"minecraft:{glass}"}} {x0+1} -53.5 10.5 0.7 1.1 0.15 0.15 55 normal',
       pre+'playsound minecraft:block.glass.break blocks @a[distance=..24] ~ ~ ~ 1 1',
       pre+f'fill {x0} -55 10 {x1} -53 10 minecraft:air replace minecraft:{glass}',
@@ -73,7 +74,9 @@ for step in range(16):
 # Use the exact struck block cell, not the nearest box in the room.
 for k,band in enumerate(('4..6','7..10','11..'),1):
  add(f'execute as {contact},scores={{hh_speed={band}}}] at @s positioned ^ ^ ^0.20 if block ~ ~ ~ minecraft:oak_planks align xyz positioned ~0.5 ~-0.06 ~0.5 run tag {i},tag=!hh_restore,distance=..0.04] add hh_k{k}')
-add(f'tag {p}] remove hh_floor',
+add(f'scoreboard players set {p},tag=hh_moved] hh_jam 0',
+    f'scoreboard players add {contact},tag=!hh_moved] hh_jam 1',
+    f'tag {p}] remove hh_floor',
     f'tag {contact},tag=hh_down] add hh_floor',
     f'execute as {contact},x_rotation=10..] at @s unless block ~ ~-0.20 ~ minecraft:air run tag @s add hh_floor',
     f'execute as {contact},tag=hh_floor] run scoreboard players set @s hh_rest 9',
@@ -83,8 +86,17 @@ add(f'tag {p}] remove hh_floor',
     f'execute as {contact},tag=!hh_floor,x_rotation=-62..-1] at @s run tp @s ~ ~ ~ ~180 -12',
     f'execute as {contact},tag=!hh_floor,x_rotation=..-62] at @s run tp @s ~ ~ ~ ~ 48',
     f'scoreboard players remove {contact},tag=!hh_floor,scores={{hh_speed=4..}}] hh_speed 2',
-    f'execute as {free},tag=!hh_down,x_rotation=..86] at @s run tp @s ~ ~ ~ ~ ~4',
+    f'execute as {free},tag=!hh_down,scores={{hh_speed=..7}},x_rotation=..86] at @s run tp @s ~ ~ ~ ~ ~2',
+    f'execute as {free},tag=!hh_down,scores={{hh_speed=8..}},x_rotation=..86] at @s run tp @s ~ ~ ~ ~ ~4',
     f'execute as {free},tag=!hh_down,x_rotation=86..] at @s run tp @s ~ ~ ~ ~ 90')
+# Repeated zero-distance wall contacts fall vertically from the last safe cell.
+jam=contact+',scores={hh_jam=3..}'
+add(f'execute as {jam}] at @s if block ~ ~ ~ minecraft:air run tp @s ~ ~ ~ ~ 90',
+    f'execute as {jam}] at @s if block ~ ~ ~ minecraft:air run tag @s add hh_down')
+# A different box can occupy the display's cell before it settles. Find a free adjacent cell.
+for dx,dy,dz in [(0,-1,0),(0,1,0),(1,0,0),(-1,0,0),(0,0,1),(0,0,-1)]:
+ x,y,z=(f'~{n}' if n else '~' for n in (dx,dy,dz))
+ add(f'execute as {p}] at @s unless block ~ ~ ~ minecraft:air if block {x} {y} {z} minecraft:air run tp @s {x} {y} {z} ~ 90')
 roll=p+',tag=hh_roll'
 # Drift on the floor, and resume falling if the box rolls off an edge.
 for lo,hi,step in [(7,9,0.23),(4,6,0.15),(1,3,0.07)]:
