@@ -4,7 +4,7 @@ from pathlib import Path
 from zipfile import ZipFile,ZIP_DEFLATED
 from nbtlib import File,Compound,List,LongArray,String
 from add_neighbor import ROOT,decode_records,encoded,state,cheap_idle_physics
-from neighbor_commands import build_commands,CLOSETS
+from neighbor_commands import build_commands,CLOSETS,route
 
 DIR={'north':(0,0,-1),'south':(0,0,1),'east':(1,0,0),'west':(-1,0,0),'up':(0,1,0),'down':(0,-1,0)}
 BLOCKS={f'minecraft:{x}command_block' for x in ('','chain_','repeating_')}
@@ -128,9 +128,9 @@ def functions(pack,start,crates,glass):
         offsets=[((u-col)*dx,v-row,(u-col)*dz) for u in range(2) for v in range(3)]
         rel=lambda pt:' '.join(f'~{n}' if n else '~' for n in pt)
         check=' '.join(f'if block {rel(pt)} minecraft:glass' for pt in offsets)
-        panel.append(f'execute {check} run return run function hh:windows/break_{len(panel)}')
+        panel.append(f'execute {check} run function hh:windows/break_{len(panel)}')
         write(f'windows/break_{len(panel)-1}',[
-          'particle minecraft:block{block_state:"minecraft:glass"} ~ ~ ~ 0.35 0.45 0.35 0.08 24 normal',
+          'particle minecraft:crit ~ ~ ~ 0.35 0.45 0.35 0.08 24 normal',
           'playsound minecraft:block.glass.break blocks @a[distance=..20] ~ ~ ~ 0.9 1',
           f'fill {rel(offsets[0])} {rel(offsets[-1])} minecraft:air replace minecraft:glass',
         ])
@@ -143,15 +143,29 @@ def functions(pack,start,crates,glass):
         cmd=cmd.replace("hh_charge=1..26,hh_gap=0..3", "hh_charge=1..26,hh_gap=0..1")
         if cmd=='scoreboard players set @a[tag=hh_mag_user] hh_tmp 0':
             original+=['scoreboard players set #mag hh_tmp 0','execute if entity @a[tag=hh_mag_user] run scoreboard players set #mag hh_tmp 1',cmd];continue
-        if 'summon minecraft:marker' in cmd and 'hh_window' in cmd:
-            if 'minecraft:glass align xyz' not in cmd or '=..-340' in cmd:continue
-            cmd=re.sub(r'hh_v[xyz]=340\.\.', 'hh_speed=5..15', cmd)
-            cmd=cmd.replace('tag=!hh_wait,scores=', 'tag=!hh_wait,tag=!hh_vanish,scores=')
-        if 'tag=hh_glass]' in cmd or 'tag=hh_light_blue_stained_glass]' in cmd:continue
-        if cmd=='kill @e[type=minecraft:marker,tag=hh_window]':
-            original.append('execute as @e[type=minecraft:marker,tag=hh_window] at @s if block ~ ~ ~ minecraft:glass run function hh:windows/panel')
+        if ('summon minecraft:marker' in cmd and 'hh_window' in cmd) or 'tag=hh_glass]' in cmd or 'tag=hh_light_blue_stained_glass]' in cmd:continue
+        if cmd.endswith('run tag @s add hh_blocked') and 'unless block ~ ~ ~ minecraft:air' in cmd:
+            original.append(cmd)
+            original.append('execute as @e[type=minecraft:block_display,tag=hh_fly,tag=!hh_wait,tag=!hh_vanish,tag=hh_blocked,scores={hh_speed=5..15}] at @s if block ~ ~ ~ minecraft:glass align xyz run function hh:windows/panel')
+            continue
         original.append(cheap_idle_physics(cmd) if 'hh_mag_user' in cmd else cmd)
     hn=[c for c in build_commands() if 'forceload add' not in c and 'store result score #flight' not in c]
+    # No navigation marker or cached coordinates: dispatch the single
+    # active waypoint and keep absolute destination in its own function.
+    marker='@e[type=minecraft:marker,tag=hn_waypoint,limit=1]'
+    motion=[c for c in hn if f'facing entity {marker} feet' in c]
+    assert motion
+    dispatch=[]
+    for idx,(x,y,z) in enumerate(route):
+        dst=f'{x+.5} {y} {z+.5}'
+        steps=[f'execute positioned {dst} run tag @e[type=minecraft:husk,tag=hn_neighbor,distance=..0.30] add hn_advance']
+        steps += [c.replace('execute if score #moving hn_phase matches 1 as ', 'execute as ',1).replace(f'facing entity {marker} feet',f'facing {dst}') for c in motion]
+        write(f'neighbor/waypoint_{idx}',steps)
+        dispatch.append(f'execute if score #stage hn_stage matches {idx} run function hh:neighbor/waypoint_{idx}')
+    write('neighbor/patrol',dispatch)
+    dispatch_i=next(i for i,c in enumerate(hn) if '#stage hn_stage = ' in c)
+    hn.insert(dispatch_i+1,'execute if score #moving hn_phase matches 1 run function hh:neighbor/patrol')
+    hn=[c for c in hn if marker not in c and 'hn_waypoint' not in c and '#dest hn_stage' not in c]
     # Repair the cabinet fixtures on first arrival, not while their chunks sleep.
     hn=[c for c in hn if 'run summon minecraft:interaction' not in c or 'hn_closet' not in c]
     clock_i=hn.index('scoreboard players add #clock hn_clock 1')
