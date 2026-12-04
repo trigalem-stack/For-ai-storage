@@ -28,10 +28,12 @@ kit=[('Коробка',base['item'],4),('Жёлтый ключ',base['puzzle_ite
      ('Красный замок',base['puzzle_item']('lock',2),1),('Ключ машины',base['puzzle_item']('key',3),1),
      ('Замок багажника',base['puzzle_item']('car_lock'),1),('Магнит',base['puzzle_item']('magnet'),1),
      ('Отмычка',base['puzzle_item']('pick'),1),('Серебр. замок',base['puzzle_item']('lock',3),1),
-     ('Гаечный ключ',base['puzzle_item']('wrench'),1),('Ключ выхода',base['puzzle_item']('key',4),1)]
+     ('Гаечный ключ',base['puzzle_item']('wrench'),1),('Ключ выхода',base['puzzle_item']('key',4),1),
+     ('Стекло 3 × 2',base['glass_item'],24)]
 supplies=[]
 for i,(label,item,count) in enumerate(kit):
- x=-451+i%6; y,z=4,96+4*(i//6)
+ x,z=(-445,96) if i==12 else (-451+i%6,96+4*(i//6))
+ y=4
  supplies.append(((x,y,z),label,item,count))
  changes[x,y,z]=state('command_block',conditional='false',facing='south')
  changes[x,y,z-1]=state('oak_button',face='wall',facing='north',powered='false')
