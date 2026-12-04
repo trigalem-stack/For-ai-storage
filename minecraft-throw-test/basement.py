@@ -64,9 +64,8 @@ def write_basement(pack,write):
             for z in range(lo[2],hi[2]+1):put((x,y,z),name)
     put((104,51,37),'exposed_cut_copper')
     for q in ((104,52,40),(104,53,40),(104,52,37),(104,53,37)):blocks.pop(q,None)
-    for y in range(52,55):
-        blocks.pop((104,y,39),None)
-        put((104,y,39),'iron_bars',east='true',west='true',north='false',south='false',waterlogged='false')
+    blocks.pop((25,45,36),None)
+    if (25,44,36) not in blocks:put((25,44,36),'spruce_planks')
     for x in range(80,83):
         for y in range(45,48):blocks.pop((x,y,13),None)
     for x in (82,83,84):
@@ -75,12 +74,13 @@ def write_basement(pack,write):
                 if blocks.get((x,y,z),('',{}))[0].endswith('_wall'):blocks.pop((x,y,z))
     # The two new yellow switches use native lever geometry. The raised
     # generator keeps a vanilla button plus a generous interaction hitbox.
-    for button,back,face in [((104,53,38),(105,53,38),'west'),((22,46,25),(22,46,26),'north'),((84,48,15),(84,48,14),'south')]:
+    for button,back,face in [((22,46,25),(22,46,26),'north'),((84,48,15),(84,48,14),'south')]:
         put(back,'iron_block' if button[0]==84 else 'yellow_concrete')
         put(button,'stone_button' if button[0]==84 else 'lever',face='wall',facing=face,powered='false')
     # Main gate next to the donor's principal door; generator releases it.
     for y in range(45,48):
       for z in range(35,38):put((14,y,z),'iron_bars',north='true',south='true',east='false',west='false',waterlogged='false')
+    original_door={p:blocks[p] for p in ((13,45,36),(13,46,36)) if p in blocks}
     # Rebuild the missing section behind the main door as an enclosed,
     # floor-to-ceiling corridor; no exposed edges from the source crop.
     for z in range(36,68):
@@ -96,6 +96,7 @@ def write_basement(pack,write):
       for x in range(11,23):
         put((x,44+z-61,z),'polished_blackstone_stairs',facing='south',half='bottom',shape='straight',waterlogged='false')
     for z in (42,50,58,65):put((12,48 if z<62 else 52,z),'sea_lantern')
+    blocks.update(original_door)
     # Solid, matte room used for the ending. No resource pack needed.
     box((105,49,65),(110,54,70),'black_concrete')
     for x in range(106,110):
@@ -116,7 +117,7 @@ def write_basement(pack,write):
         places.append(f'place template hh:basement/{label} {cx*16} 43 {cz*16}')
     dims={'type':'minecraft:overworld','generator':{'type':'minecraft:flat','settings':{'biome':'minecraft:the_void','lakes':False,'features':False,'layers':[],'structure_overrides':[]}}}
     pack.writestr('data/hh/dimension/basement.json',json.dumps(dims))
-    gates=[((104,53,38),(104,52,39),(104,54,39),'entry'),((22,46,25),(18,45,27),(20,47,27),'generator_access')]
+    gates=[((22,46,25),(18,45,27),(20,47,27),'generator_access')]
     controls=[]
     for (x,y,z),lo,hi,name in gates:
         p=f'{x} {y} {z}';a=' '.join(map(str,lo));b=' '.join(map(str,hi))

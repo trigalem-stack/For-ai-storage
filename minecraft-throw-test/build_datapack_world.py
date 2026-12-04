@@ -175,15 +175,24 @@ def functions(pack,start,crates,glass,*,basement=False):
                 cmd=cmd.replace('execute ', 'execute if dimension minecraft:overworld ',1)
         original.append(cheap_idle_physics(cmd) if 'hh_mag_user' in cmd else cmd)
     hn=[c for c in build_commands() if 'forceload add' not in c and 'store result score #flight' not in c]
-    ordinary=[]
+    ordinary=[];close=[]
     for wood in ('oak','spruce','birch','jungle','acacia','dark_oak','mangrove','cherry','bamboo','crimson','warped','pale_oak'):
       for face in ('north','south','east','west'):
        for hinge in ('left','right'):
         block=f'minecraft:{wood}_door[half=lower,facing={face},hinge={hinge}'
         ordinary.append(f'execute if block ~ ~ ~ {block},open=false] run setblock ~ ~ ~ {block},open=true,powered=false]')
-    write('neighbor/open_wood',ordinary)
+        close.append(f'execute if block ~ ~ ~ {block},open=true,powered=false] run setblock ~ ~ ~ {block},open=false,powered=false]')
+    write('neighbor/open_wood',ordinary+[
+        'execute if block ~ ~ ~ #minecraft:wooden_doors[half=lower,open=true,powered=false] align xyz positioned ~0.5 ~ ~0.5 unless entity @e[type=minecraft:marker,tag=hn_door_close,distance=..0.2] run summon minecraft:marker ~ ~ ~ {Tags:["hn_door_close"]}'])
+    write('neighbor/close_wood',close+['kill @s'])
+    write('neighbor/doors',[
+        'execute as @e[type=minecraft:marker,tag=hn_door_close] at @s unless entity @e[type=minecraft:husk,tag=hn_neighbor,distance=..1.8] unless entity @a[distance=..1.2] run function hh:neighbor/close_wood'])
+
     i=next(i for i,c in enumerate(hn) if '#stage hn_stage = ' in c)
+    hn.insert(i,'function hh:neighbor/doors')
     hn.insert(i,'execute as @e[type=minecraft:husk,tag=hn_neighbor,tag=!hn_asleep] at @s rotated ~ 0 positioned ^ ^ ^0.8 if block ~ ~ ~ #minecraft:wooden_doors[half=lower,open=false] run function hh:neighbor/open_wood')
+    hn=[re.sub(r'run setblock -414 5 94 minecraft:dark_oak_door.*$', 'positioned -414 5 94 run function hh:neighbor/open_wood',c)
+        if 'run setblock -414 5 94 minecraft:dark_oak_door' in c else c for c in hn]
     # No navigation marker or cached coordinates: dispatch the single
     # active waypoint and keep absolute destination in its own function.
     marker='@e[type=minecraft:marker,tag=hn_waypoint,limit=1]'
