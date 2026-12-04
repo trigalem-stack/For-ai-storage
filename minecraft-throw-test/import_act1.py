@@ -64,7 +64,7 @@ for p,s in changes.items(): by_chunk.setdefault((p[0]//16,p[2]//16),{})[p]=s
 
 removed_beds=0; removed_frames=0; disabled=0; modified=set()
 def palette_name(s): return str(s['Name']).split(':')[-1]
-def hidden(s): return palette_name(s).endswith('_bed') or palette_name(s).endswith('command_block') or palette_name(s)=='spawner'
+def hidden(s): return palette_name(s).endswith('_bed') or palette_name(s).endswith('command_block') or palette_name(s) in ('spawner','grass','short_grass','tall_grass')
 def patch_terrain(raw):
  global removed_beds,disabled
  file=File.parse(io.BytesIO(raw)); c=file['Level']; cx,cz=int(c['xPos']),int(c['zPos']); edits=by_chunk.get((cx,cz),{})
