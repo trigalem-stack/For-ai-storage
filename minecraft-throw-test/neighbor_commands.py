@@ -36,7 +36,7 @@ def build_commands():
  add(*(f'execute unless data storage hh:neighbor ready run {cmd}' for cmd in init),
      'execute unless data storage hh:neighbor ready run data merge storage hh:neighbor {ready:1b}',
      f'execute unless entity {ai} run summon minecraft:husk {" ".join(map(str,HOME))} {{Tags:["hn_neighbor","hn_new"],Invulnerable:1b,PersistenceRequired:1b,Silent:1b,NoAI:1b,NoGravity:1b,CanPickUpLoot:0b,DeathLootTable:"minecraft:empty"}}',
-     'execute as @e[type=minecraft:husk,tag=hn_new] run attribute @s minecraft:movement_speed base set 0.355',
+     'execute as @e[type=minecraft:husk,tag=hn_new] run attribute @s minecraft:movement_speed base set 0.49',
      'execute as @e[type=minecraft:husk,tag=hn_new] run attribute @s minecraft:follow_range base set 24',
      'execute as @e[type=minecraft:husk,tag=hn_new] run attribute @s minecraft:attack_damage base set 0',
      'effect give @e[type=minecraft:husk,tag=hn_new] minecraft:invisibility infinite 0 true',
@@ -135,6 +135,15 @@ def build_commands():
      'execute as @e[type=minecraft:husk,tag=hn_neighbor,nbt=!{NoAI:1b}] unless entity @s[tag=hn_chase,scores={hn_stun=..0,hn_alert=..0}] run data merge entity @s {NoAI:1b,NoGravity:1b,Motion:[0d,0d,0d]}',
      'execute as @e[type=minecraft:husk,tag=hn_neighbor,nbt=!{NoAI:1b}] if entity @a[scores={hn_catch=1..}] run data merge entity @s {NoAI:1b,NoGravity:1b,Motion:[0d,0d,0d]}',
      f'execute as @e[type=minecraft:husk,tag=hn_neighbor,tag=hn_chase,scores={{hn_alert=1..}}] at @s facing entity @p[tag=hn_target] eyes run tp @s ~ ~ ~ ~ 0')
+ # Direct pursuit handles open door collision shapes that can stall vanilla
+ # navigation. Closed doors still block both feet and head. Use native
+ # navigation when the target is around a corner or on another floor.
+ runner='@e[type=minecraft:husk,tag=hn_neighbor,tag=hn_chase,scores={hn_stun=..0,hn_alert=..0}]'
+ add(f'scoreboard players set {ai} hn_motion 0')
+ walkable=['air','brown_carpet','red_carpet','dark_oak_door[open=true]','iron_door[open=true]','spruce_door[open=true]','oak_door[open=true]']
+ for foot in walkable:
+  for head in dict.fromkeys(('air',foot) if 'door' in foot else ('air',)):
+   add(f'execute as {runner} at @s unless entity @a[scores={{hn_catch=1..}}] if score @s hn_motion matches 0 if entity @p[tag=hn_visible,tag=hn_target,distance=..12] positioned ~ ~-0.65 ~ if entity @a[tag=hn_visible,tag=hn_target,dx=24,dy=1,dz=24] positioned ~ ~0.65 ~ facing entity @p[tag=hn_visible,tag=hn_target] feet rotated ~ 0 positioned ^ ^ ^0.32 if block ~ ~ ~ minecraft:{foot} if block ~ ~1 ~ minecraft:{head} unless block ~ ~-0.35 ~ minecraft:air store success score @s hn_motion run tp @s ~ ~ ~ ~ 0'.replace('positioned ~ ~-0.65 ~ if entity','positioned ~-12 ~-0.65 ~-12 if entity').replace('positioned ~ ~0.65 ~ facing','positioned ~12 ~0.65 ~12 facing'))
  # An encountered window can be smashed only close to the neighbor and in the
  # direction of a visible player, never on the other side of a solid wall.
  h='@e[type=minecraft:husk,tag=hn_neighbor,tag=hn_chase,scores={hn_break=..0,hn_stun=..0,hn_alert=..0}]'
@@ -166,10 +175,10 @@ def build_commands():
   add(f'execute as {walker} positioned {dst} if entity @s[distance=..0.30] run tag @s add hn_advance')
   if n in (SLEEP,GYM):
    add(f'scoreboard players set @e[type=minecraft:husk,tag=hn_advance,scores={{hn_stage={n}}}] hn_pause {110 if n==SLEEP else 125}')
-  probe=f'execute as {walker} at @s facing {dst} positioned ^ ^ ^0.19'
+  probe=f'execute as {walker} at @s facing {dst} positioned ^ ^ ^0.27'
   # Probe feet and head (except for the explicitly authored ladders and carpets).
-  for foot in ('air','brown_carpet','red_carpet','ladder','dark_oak_door[open=true]'):
-   for headblock in (('air','ladder') if foot=='ladder' else ('air','dark_oak_door[open=true]') if foot.startswith('dark_oak') else ('air',)):
+  for foot in ('air','brown_carpet','red_carpet','ladder','dark_oak_door[open=true]','iron_door[open=true]'):
+   for headblock in (('air','ladder') if foot=='ladder' else ('air',foot) if 'door' in foot else ('air',)):
     sel=probe.replace('hn_stage=', 'hn_motion=0,hn_stage=')
     pre=f'{sel} if block ~ ~ ~ minecraft:{foot} if block ~ ~1 ~ minecraft:{headblock} run '
     add(pre.replace(' run ', ' store success score @s hn_motion run ' )+'tp @s ~ ~ ~ ~ 0')

@@ -78,12 +78,12 @@ def build_pack(base,out,skin_path):
                 axis='z' if name.startswith('gym') and part.startswith('arm') else 'x'
                 el['rotation']={'origin':[(lo[0]+hi[0])/2,22 if part.startswith('arm') or part=='head' else 10,8],'axis':axis,'angle':angle,'rescale':False}
             elements.append(el)
-        return {'ambientocclusion':False,'textures':{'skin':'hh:entity/neighbor','particle':'hh:entity/neighbor'},'elements':elements}
+        return {'ambientocclusion':False,'textures':{'skin':'hh:item/neighbor_skin','particle':'hh:item/neighbor_skin'},'elements':elements}
     def scare(x,y):
-        r=((x-48)/45)**2+((y-46)/42)**2
+        r=((x-48)/47)**2+((y-46)/45)**2
         if r>1:return (0,0,0,0)
-        if 24<=x<72 and 17<=y<72:
-            rx=min(7,(x-24)//6);ry=min(7,(y-17)//7)
+        if 16<=x<80 and 12<=y<76:
+            rx=min(7,(x-16)//8);ry=min(7,(y-12)//8)
             return pixels[8+ry][8+rx]
         return (21,12,11,210) if r<.88 else (118,20,14,150)
     def splat(x,y):
@@ -98,7 +98,7 @@ def build_pack(base,out,skin_path):
             if n!='pack.mcmeta':z.writestr(n,src.read(n))
         def doc(name,value):z.writestr(name,json.dumps(value,separators=(',',':')))
         doc('pack.mcmeta',{'pack':{'pack_format':46,'description':'HH Act 1 · Props, Neighbor & HUD'}})
-        z.writestr('assets/hh/textures/entity/neighbor.png',atlas)
+        z.writestr('assets/hh/textures/item/neighbor_skin.png',atlas)
         for name in poses:
             doc(f'assets/hh/models/item/neighbor_{name}.json',shape(name))
             doc(f'assets/hh/items/neighbor_{name}.json',{'model':{'type':'minecraft:model','model':f'hh:item/neighbor_{name}'}})
