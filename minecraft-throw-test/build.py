@@ -17,7 +17,7 @@ def puzzle_item(kind,n=1):
 def puzzle_held(kind,n=1): return f'minecraft:carrot_on_a_stick[minecraft:custom_data~{{hh_{kind}:{n}b}}]'
 def carrier(name,axis): return f'{{Name:"minecraft:stripped_{name}_hyphae",Properties:{{axis:"{axis}"}}}}'
 key_models={1:carrier('warped','x'),2:carrier('crimson','x'),3:carrier('crimson','z')}
-lock_models={1:carrier('warped','y'),2:carrier('crimson','y'),3:carrier('warped','z')}
+lock_models={1:carrier('warped','y'),2:carrier('crimson','y'),3:carrier('warped','z'),4:'{Name:"minecraft:stripped_mangrove_wood",Properties:{axis:"z"}}'}
 loose={1:('key',1),2:('key',2),3:('key',3),4:('pick',1),5:('wrench',1),6:('key',4)}
 key_models.update({4:'{Name:"minecraft:stripped_mangrove_wood",Properties:{axis:"x"}}',5:'{Name:"minecraft:stripped_mangrove_wood",Properties:{axis:"y"}}',6:carrier('crimson','x')})
 not_loose=''.join(f',tag=!hh_key{n}' for n in loose)
@@ -51,9 +51,10 @@ for n in loose:
 
 # A lock attaches only to an iron door in the right-click ray. Different pairs
 # use different tags; slot 3 is the fixed workshop lock and accepts only the pick.
-for n in (1,2,3):
+for n in (1,2,3,4):
  lock=f'@e[type=minecraft:interaction,tag=hh_door{n}'
- tool=puzzle_held('pick') if n==3 else puzzle_held('key',n)
+ tool=puzzle_held('pick') if n==3 else puzzle_held('key',3 if n==4 else n)
+ attach=puzzle_held('car_lock') if n==4 else puzzle_held('lock',n)
  add(f'execute as {lock},nbt={{interaction:{{}}}}] on target if items entity @s weapon.mainhand {tool} run scoreboard players set @s hh_use 0',
      f'scoreboard players set {lock}] hh_tmp 0',
      f'execute as {lock},nbt={{interaction:{{}}}}] store success score @s hh_tmp run execute on target if items entity @s weapon.mainhand {tool} run scoreboard players set @s hh_use 0',
@@ -72,14 +73,14 @@ for n in (1,2,3):
      f'kill {lock},scores={{hh_tmp=1}}]',
      f'execute as {lock}] at @s unless block ~ ~ ~ minecraft:iron_door[half=lower] run kill @e[type=minecraft:block_display,tag=hh_latch{n},distance=..2]',
      f'execute as {lock}] at @s unless block ~ ~ ~ minecraft:iron_door[half=lower] run kill @s')
- add('tag @a remove hh_ray_stop',f'execute as @a[scores={{hh_use=1..}}] if items entity @s weapon.mainhand {puzzle_held("lock",n)} run scoreboard players set @s hh_tmp 0')
+ add('tag @a remove hh_ray_stop',f'execute as @a[scores={{hh_use=1..}}] if items entity @s weapon.mainhand {attach} run scoreboard players set @s hh_tmp 0')
  candidate=f'@a[tag=!hh_ray_stop,scores={{hh_use=1..}}]'
  for step in range(1,17):
-  ray=f'execute as {candidate} at @s if items entity @s weapon.mainhand {puzzle_held("lock",n)} anchored eyes positioned ^ ^ ^{step/4:.2f}'
+  ray=f'execute as {candidate} at @s if items entity @s weapon.mainhand {attach} anchored eyes positioned ^ ^ ^{step/4:.2f}'
   for half,off in [('lower',''),('upper',' positioned ~ ~-1 ~')]:
    add(f'{ray} if block ~ ~ ~ minecraft:iron_door[half={half},open=false]{off} align xyz positioned ~0.5 ~0.12 ~0.5 unless entity @e[type=minecraft:interaction,tag=hh_door,distance=..0.1] unless entity {lock}] store success score @s hh_tmp run summon minecraft:interaction ~ ~ ~ {{Tags:["hh_door","hh_door{n}","hh_new_latch"],width:1.18f,height:1.76f,response:1b}}')
   add(f'{ray} unless block ~ ~ ~ minecraft:air run tag @s add hh_ray_stop')
- add(f'execute as @a[scores={{hh_use=1..,hh_tmp=1}}] if items entity @s weapon.mainhand {puzzle_held("lock",n)} run item replace entity @s weapon.mainhand with minecraft:air')
+ add(f'execute as @a[scores={{hh_use=1..,hh_tmp=1}}] if items entity @s weapon.mainhand {attach} run item replace entity @s weapon.mainhand with minecraft:air')
  # A closed door is a thin slab; match its facing and use both sides of that slab.
  for direction,axis,side,yaw in [('north','z',1,0),('south','z',-1,180),('east','x',-1,90),('west','x',1,-90)]:
   for bias in (0.23,0.56):
@@ -170,7 +171,7 @@ add('tag @e[type=minecraft:block_display,tag=hh_seen] remove hh_seen',
  f'execute as {p},tag=!hh_model] run data merge entity @s {{block_state:{{Name:"minecraft:crimson_hyphae"}},transformation:{{translation:[-0.25f,-0.25f,-0.25f],left_rotation:[0f,0f,0f,1f],scale:[0.5f,0.5f,0.5f],right_rotation:[0f,0f,0f,1f]}},teleport_duration:1}}',
  f'execute as {p},tag=!hh_model,scores={{hh_speed=2..4}},x_rotation=-4..4] at @s run tp @s ~ ~ ~ ~ -6',
  *(f'execute as {p},tag=!hh_model,tag=hh_key{n}] run data merge entity @s {{block_state:{key_models[n]}}}' for n in loose),
- *(f'execute as {p},tag=!hh_model,tag=hh_drop_lock{n}] run data merge entity @s {{block_state:{lock_models[n]}}}' for n in (1,2,3)),
+ *(f'execute as {p},tag=!hh_model,tag=hh_drop_lock{n}] run data merge entity @s {{block_state:{lock_models[n]}}}' for n in (1,2,3,4)),
  f'scoreboard players set {p},tag=!hh_model,tag=hh_vanish] hh_speed 2',
  f'tag {p},tag=!hh_model] add hh_model',
  'item replace entity @a[scores={hh_charge=1..,hh_gap=5..}] weapon.mainhand with minecraft:air',

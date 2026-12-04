@@ -147,7 +147,7 @@ for n in range(4):
     extra.append(f'execute as {play} unless items entity @s hotbar.{n} * run scoreboard players add @s hh_free 1')
 # Furniture/route helpers stay out of the baseline fixture.
 commands=base['cmd']+extra
-route=[(x,z) for z in range(1,16) for x in (range(1,16) if z%2 else range(15,0,-1))]
+route=[(x,z) for z in range(1,16) for x in (range(16) if z%2 else range(15,-1,-1))]
 path=[(x,y,z) for k,y in enumerate(range(-64,-56)) for x,z in (route if k%2==0 else reversed(route))]
 assert len(commands)<len(path)
 for k,(command,(x,y,z)) in enumerate(zip(commands,path)):
@@ -175,7 +175,7 @@ for (cx,cz), local in sorted(chunks.items()):
             words=[sum(n<<(j*bits) for j,n in enumerate(indices[k:k+per])) for k in range(0,4096,per)]
             bs['data']=LongArray([n if n<2**63 else n-2**64 for n in words])
         sections.append(Compound(Y=Byte(sy),block_states=bs,biomes=Compound(palette=List[String](['minecraft:plains']))))
-    ticks=[] if (cx,cz)!=(0,0) else [Compound(i=String('minecraft:repeating_command_block'),x=Int(1),y=Int(-64),z=Int(1),t=Int(1),p=Int(0))]
+    ticks=[] if (cx,cz)!=(0,0) else [Compound(i=String('minecraft:repeating_command_block'),x=Int(0),y=Int(-64),z=Int(1),t=Int(1),p=Int(0))]
     be=[e for e in entities if (e['x']//16,e['z']//16)==(cx,cz)]
     raw=nbt(dict(DataVersion=Int(V),xPos=Int(cx),zPos=Int(cz),yPos=Int(-4),Status=String('minecraft:full'),sections=List[Compound](sections),block_entities=List[Compound](be),block_ticks=List[Compound](ticks),fluid_ticks=List[Compound](),structures=Compound(starts=Compound(),References=Compound()),LastUpdate=Long(0),InhabitedTime=Long(0),isLightOn=Byte(0)))
     compressed=zlib.compress(raw); record=struct.pack('>IB',len(compressed)+1,2)+compressed
