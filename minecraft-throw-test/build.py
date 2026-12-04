@@ -17,7 +17,7 @@ def puzzle_item(kind,n=1):
 def puzzle_held(kind,n=1): return f'minecraft:carrot_on_a_stick[minecraft:custom_data~{{hh_{kind}:{n}b}}]'
 def carrier(name,axis): return f'{{Name:"minecraft:stripped_{name}_hyphae",Properties:{{axis:"{axis}"}}}}'
 key_models={1:carrier('warped','x'),2:carrier('crimson','x'),3:carrier('crimson','z')}
-lock_models={1:carrier('warped','y'),2:carrier('crimson','y')}
+lock_models={1:carrier('warped','y'),2:carrier('crimson','y'),3:carrier('warped','z')}
 p='@e[type=minecraft:block_display,tag=hh_fly,tag=!hh_wait'
 i='@e[type=minecraft:interaction,tag=hh_pick'
 cmd=[]
@@ -47,13 +47,13 @@ for n in (1,2,3):
      f'execute as {pick},nbt={{interaction:{{}}}}] run data remove entity @s interaction')
 
 # A lock attaches only to an iron door in the right-click ray. Different pairs
-# use different tags and item components, although their gold models are equal.
-for n in (1,2):
+# use different tags; slot 3 is the fixed workshop lock and accepts only the pick.
+for n in (1,2,3):
  lock=f'@e[type=minecraft:interaction,tag=hh_door{n}'
- add(f'execute as {lock},nbt={{interaction:{{}}}}] on target if items entity @s weapon.mainhand {puzzle_held("key",n)} run scoreboard players set @s hh_use 0',
+ tool=puzzle_held('pick') if n==3 else puzzle_held('key',n)
+ add(f'execute as {lock},nbt={{interaction:{{}}}}] on target if items entity @s weapon.mainhand {tool} run scoreboard players set @s hh_use 0',
      f'scoreboard players set {lock}] hh_tmp 0',
-     f'execute as {lock},nbt={{interaction:{{}}}}] store success score @s hh_tmp run execute on target if items entity @s weapon.mainhand {puzzle_held("key",n)} run scoreboard players set @s hh_use 0',
-     f'execute as {lock},nbt={{interaction:{{}}}},scores={{hh_tmp=0}}] store success score @s hh_tmp run execute on target if items entity @s weapon.mainhand {puzzle_held("pick")} run scoreboard players set @s hh_use 0',
+     f'execute as {lock},nbt={{interaction:{{}}}}] store success score @s hh_tmp run execute on target if items entity @s weapon.mainhand {tool} run scoreboard players set @s hh_use 0',
      f'execute as {lock},nbt={{interaction:{{}}}}] run data remove entity @s interaction',
      f'execute as {lock},scores={{hh_tmp=1}}] at @s if block ~ ~ ~ minecraft:iron_door[half=lower] run summon minecraft:block_display ~ ~0.75 ~ {{Tags:["hh_fly","hh_vanish","hh_drop_lock{n}"],Rotation:[0f,90f]}}',
      f'execute as {lock},scores={{hh_tmp=1}}] at @s run playsound minecraft:block.iron_door.open block @a[distance=..18] ~ ~ ~ 0.8 1.2')
@@ -67,14 +67,15 @@ for n in (1,2):
      f'kill {lock},scores={{hh_tmp=1}}]',
      f'execute as {lock}] at @s unless block ~ ~ ~ minecraft:iron_door[half=lower] run kill @e[type=minecraft:block_display,tag=hh_latch{n},distance=..2]',
      f'execute as {lock}] at @s unless block ~ ~ ~ minecraft:iron_door[half=lower] run kill @s')
- add('tag @a remove hh_ray_stop',f'execute as @a[scores={{hh_use=1..}}] if items entity @s weapon.mainhand {puzzle_held("lock",n)} run scoreboard players set @s hh_tmp 0')
- candidate=f'@a[tag=!hh_ray_stop,scores={{hh_use=1..}}]'
- for step in range(1,17):
-  ray=f'execute as {candidate} at @s if items entity @s weapon.mainhand {puzzle_held("lock",n)} anchored eyes positioned ^ ^ ^{step/4:.2f}'
-  for half,off in [('lower',''),('upper',' positioned ~ ~-1 ~')]:
-   add(f'{ray} if block ~ ~ ~ minecraft:iron_door[half={half},open=false]{off} align xyz positioned ~0.5 ~0.12 ~0.5 unless entity @e[type=minecraft:interaction,tag=hh_door,distance=..0.1] unless entity {lock}] store success score @s hh_tmp run summon minecraft:interaction ~ ~ ~ {{Tags:["hh_door","hh_door{n}","hh_new_latch"],width:1.18f,height:1.76f,response:1b}}')
-  add(f'{ray} unless block ~ ~ ~ minecraft:air run tag @s add hh_ray_stop')
- add(f'execute as @a[scores={{hh_use=1..,hh_tmp=1}}] if items entity @s weapon.mainhand {puzzle_held("lock",n)} run item replace entity @s weapon.mainhand with minecraft:air')
+ if n!=3:
+  add('tag @a remove hh_ray_stop',f'execute as @a[scores={{hh_use=1..}}] if items entity @s weapon.mainhand {puzzle_held("lock",n)} run scoreboard players set @s hh_tmp 0')
+  candidate=f'@a[tag=!hh_ray_stop,scores={{hh_use=1..}}]'
+  for step in range(1,17):
+   ray=f'execute as {candidate} at @s if items entity @s weapon.mainhand {puzzle_held("lock",n)} anchored eyes positioned ^ ^ ^{step/4:.2f}'
+   for half,off in [('lower',''),('upper',' positioned ~ ~-1 ~')]:
+    add(f'{ray} if block ~ ~ ~ minecraft:iron_door[half={half},open=false]{off} align xyz positioned ~0.5 ~0.12 ~0.5 unless entity @e[type=minecraft:interaction,tag=hh_door,distance=..0.1] unless entity {lock}] store success score @s hh_tmp run summon minecraft:interaction ~ ~ ~ {{Tags:["hh_door","hh_door{n}","hh_new_latch"],width:1.18f,height:1.76f,response:1b}}')
+   add(f'{ray} unless block ~ ~ ~ minecraft:air run tag @s add hh_ray_stop')
+  add(f'execute as @a[scores={{hh_use=1..,hh_tmp=1}}] if items entity @s weapon.mainhand {puzzle_held("lock",n)} run item replace entity @s weapon.mainhand with minecraft:air')
  # A closed door is a thin slab; match its facing and use both sides of that slab.
  for direction,axis,side,yaw in [('north','z',1,0),('south','z',-1,180),('east','x',-1,90),('west','x',1,-90)]:
   for bias in (0.23,0.56):
@@ -130,7 +131,7 @@ add('tag @e[type=minecraft:block_display,tag=hh_seen] remove hh_seen',
  f'execute as {p},tag=!hh_model] run data merge entity @s {{block_state:{{Name:"minecraft:crimson_hyphae"}},transformation:{{translation:[-0.25f,-0.25f,-0.25f],left_rotation:[0f,0f,0f,1f],scale:[0.5f,0.5f,0.5f],right_rotation:[0f,0f,0f,1f]}},teleport_duration:1}}',
  f'execute as {p},tag=!hh_model,scores={{hh_speed=2..4}},x_rotation=-4..4] at @s run tp @s ~ ~ ~ ~ -6',
  *(f'execute as {p},tag=!hh_model,tag=hh_key{n}] run data merge entity @s {{block_state:{key_models[n]}}}' for n in (1,2,3)),
- *(f'execute as {p},tag=!hh_model,tag=hh_drop_lock{n}] run data merge entity @s {{block_state:{lock_models[n]}}}' for n in (1,2)),
+ *(f'execute as {p},tag=!hh_model,tag=hh_drop_lock{n}] run data merge entity @s {{block_state:{lock_models[n]}}}' for n in (1,2,3)),
  f'scoreboard players set {p},tag=!hh_model,tag=hh_vanish] hh_speed 2',
  f'tag {p},tag=!hh_model] add hh_model',
  'item replace entity @a[scores={hh_charge=1..,hh_gap=10..}] weapon.mainhand with minecraft:air',
@@ -383,7 +384,7 @@ red_lock=recolor(lock,'red_metal','red_dark')
 car_key=recolor(puzzle_model([([1,6.5,4],[7,9.5,12],'dark'),([2,9.4,5],[6,9.7,11],'gold'),([7,7,7],[15,9,9],'gold'),([11,7,9],[13,9,10.5],'gold'),([14,7,9],[15,9,11],'gold')]),'red_metal','steel_dark')
 pick=recolor(puzzle_model([([1,6.5,6],[6,9.5,10],'dark'),([5,7.4,7.25],[13.5,8.6,8.75],'gold'),([12.5,7.4,6],[14.8,8.6,8.75],'gold'),([14,7.4,5.1],[15.6,8.6,6.4],'gold')]),'steel','steel_dark')
 magnet=recolor(puzzle_model([([2,6,4],[5.5,10,13],'gold'),([10.5,6,4],[14,10,13],'gold'),([4,6,10],[12,10,14],'gold'),([2,6,2],[5.5,10,5],'dark'),([10.5,6,2],[14,10,5],'dark')]),'red_metal','steel')
-models={'box':box,'key_yellow':key,'lock_yellow':lock,'key_red':red_key,'lock_red':red_lock,'key_car':car_key,'pick':pick,'magnet':magnet}
+models={'box':box,'key_yellow':key,'lock_yellow':lock,'key_red':red_key,'lock_red':red_lock,'lock_workshop':recolor(lock,'steel','steel_dark'),'key_car':car_key,'pick':pick,'magnet':magnet}
 def metal_png(color):
  def section(kind,data): return struct.pack('>I',len(data))+kind+data+struct.pack('>I',zlib.crc32(kind+data))
  rows=[]
@@ -400,7 +401,7 @@ with zipfile.ZipFile(pack,'w',zipfile.ZIP_DEFLATED) as z:
   **{f'assets/hh/models/block/{k}.json':v for k,v in models.items()},
   **{f'assets/hh/items/{k}.json':{'model':{'type':'minecraft:model','model':f'hh:block/{k}'}} for k in models},
   'assets/minecraft/blockstates/crimson_hyphae.json':{'variants':{f'axis={axis}':{'model':'hh:block/box'} for axis in 'xyz'}},
-  'assets/minecraft/blockstates/stripped_warped_hyphae.json':{'variants':{'axis=x':{'model':'hh:block/key_yellow'},'axis=y':{'model':'hh:block/lock_yellow'},'axis=z':{'model':'minecraft:block/stripped_warped_hyphae','x':90}}},
+  'assets/minecraft/blockstates/stripped_warped_hyphae.json':{'variants':{'axis=x':{'model':'hh:block/key_yellow'},'axis=y':{'model':'hh:block/lock_yellow'},'axis=z':{'model':'hh:block/lock_workshop'}}},
   'assets/minecraft/blockstates/stripped_crimson_hyphae.json':{'variants':{'axis=x':{'model':'hh:block/key_red'},'axis=y':{'model':'hh:block/lock_red'},'axis=z':{'model':'hh:block/key_car'}}},
  }.items(): z.writestr(name,json.dumps(data))
  for name,color in {'brass':(228,177,73),'brass_dark':(119,78,32),'red_metal':(186,45,44),'red_dark':(98,23,22),'steel':(173,187,195),'steel_dark':(45,51,59)}.items():

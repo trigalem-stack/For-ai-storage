@@ -42,6 +42,7 @@ for c in act['extra']:
  c=c.replace('15 -55 15 -90','-448 4 93 -90').replace('forceload add 0 0 63 63','forceload add -464 80 -385 127')
  if 'data merge storage hh:act1' in c:
   extra.extend(f'execute unless data storage hh:act1 ready run summon minecraft:interaction {x+.5} {y-.06:.2f} {z+.5} {base["pick_nbt"]}' for x,y,z in stations)
+  extra.append('execute unless data storage hh:act1 ready if block -406 5 100 minecraft:iron_door[half=lower] run summon minecraft:interaction -405.5 5.12 100.5 {Tags:["hh_door","hh_door3","hh_new_latch"],width:1.18f,height:1.76f,response:1b}')
  extra.append(c)
 # Supplies are discoverable stations, never an automatic starter kit.
 supplies=[((-450,4,95),'key',1,'Жёлтый ключ'),((-446,4,97),'lock',1,'Жёлтый замок'),
