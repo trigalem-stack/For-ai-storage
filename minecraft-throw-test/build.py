@@ -9,8 +9,8 @@ held='minecraft:carrot_on_a_stick[minecraft:custom_data~{hh_throw:1b}]'
 crate_held='minecraft:carrot_on_a_stick[minecraft:custom_data~{hh_crate:1b}]'
 item=item.replace('hh_throw:1b','hh_throw:1b,hh_crate:1b')
 def puzzle_item(kind,n=1):
- names={'key':['Жёлтый ключ','Красный ключ','Ключ автомобиля'], 'lock':['Жёлтый замок','Красный замок'], 'pick':['Отмычка'], 'magnet':['Магнит'], 'wrench':['Гаечный ключ']}
- model={'key':['key_yellow','key_red','key_car'], 'lock':['lock_yellow','lock_red'], 'pick':['pick'], 'magnet':['magnet'], 'wrench':['wrench']}[kind][n-1]
+ names={'key':['Жёлтый ключ','Красный ключ','Ключ автомобиля','Ключ выхода'], 'lock':['Жёлтый замок','Красный замок'], 'pick':['Отмычка'], 'magnet':['Магнит'], 'wrench':['Гаечный ключ']}
+ model={'key':['key_yellow','key_red','key_car','key_red'], 'lock':['lock_yellow','lock_red'], 'pick':['pick'], 'magnet':['magnet'], 'wrench':['wrench']}[kind][n-1]
  name=names[kind][n-1]
  flags=f'hh_{kind}:{n}b'+(',hh_keep:1b' if kind!='magnet' else '')+(',hh_throw:1b' if kind in ('key','pick','wrench') else '')
  return f"""minecraft:carrot_on_a_stick[minecraft:custom_data={{{flags}}},minecraft:unbreakable={{}},minecraft:item_model="hh:{model}",minecraft:item_name='{{"text":"{name}"}}']"""
@@ -18,8 +18,8 @@ def puzzle_held(kind,n=1): return f'minecraft:carrot_on_a_stick[minecraft:custom
 def carrier(name,axis): return f'{{Name:"minecraft:stripped_{name}_hyphae",Properties:{{axis:"{axis}"}}}}'
 key_models={1:carrier('warped','x'),2:carrier('crimson','x'),3:carrier('crimson','z')}
 lock_models={1:carrier('warped','y'),2:carrier('crimson','y'),3:carrier('warped','z')}
-loose={1:('key',1),2:('key',2),3:('key',3),4:('pick',1),5:('wrench',1)}
-key_models.update({4:'{Name:"minecraft:stripped_mangrove_wood",Properties:{axis:"x"}}',5:'{Name:"minecraft:stripped_mangrove_wood",Properties:{axis:"y"}}'})
+loose={1:('key',1),2:('key',2),3:('key',3),4:('pick',1),5:('wrench',1),6:('key',4)}
+key_models.update({4:'{Name:"minecraft:stripped_mangrove_wood",Properties:{axis:"x"}}',5:'{Name:"minecraft:stripped_mangrove_wood",Properties:{axis:"y"}}',6:carrier('crimson','x')})
 not_loose=''.join(f',tag=!hh_key{n}' for n in loose)
 p='@e[type=minecraft:block_display,tag=hh_fly,tag=!hh_wait'
 i='@e[type=minecraft:interaction,tag=hh_pick'
@@ -66,6 +66,8 @@ for n in (1,2,3):
    pre=f'execute as {lock},scores={{hh_tmp=1}}] at @s if block ~ ~ ~ {original} run '
    for y,half in [('~1','upper'),('~','lower')]:
     add(pre+f'setblock ~ {y} ~ minecraft:iron_door[half={half},facing={facing},hinge={hinge},open=true,powered=true]')
+ if n==2:
+  add(f'execute as {lock},scores={{hh_tmp=1}}] positioned -399.5 4.12 107.5 if entity @s[distance=..0.2] run data merge storage hh:act1 {{basement_open:1b}}')
  add(f'execute as {lock},scores={{hh_tmp=1}}] at @s run kill @e[type=minecraft:block_display,tag=hh_latch{n},distance=..2]',
      f'kill {lock},scores={{hh_tmp=1}}]',
      f'execute as {lock}] at @s unless block ~ ~ ~ minecraft:iron_door[half=lower] run kill @e[type=minecraft:block_display,tag=hh_latch{n},distance=..2]',
@@ -126,7 +128,7 @@ add(f'execute as @a store result score @s hh_slot run data get entity @s Selecte
  'scoreboard players add @a[scores={hh_charge=1..26,hh_gap=0..3}] hh_charge 1')
 tiers=[(n,f'{3*n-2}..{3*n}') for n in range(1,10)]
 for n,rng in tiers:
- add(f'title @a[scores={{hh_charge={rng},hh_gap=0..9}}] actionbar '+json.dumps(dict(text=f'{n}/9  '+('■'*n)+('□'*(9-n)),color='yellow' if n<4 else 'gold' if n<8 else 'green'),ensure_ascii=False))
+ add(f'title @a[scores={{hh_charge={rng},hh_gap=0..4}}] actionbar '+json.dumps(dict(text=f'{n}/9  '+('■'*n)+('□'*(9-n)),color='yellow' if n<4 else 'gold' if n<8 else 'green'),ensure_ascii=False))
 pick_nbt='{Tags:["hh_pick"],width:1.12f,height:1.12f,response:1b}'
 # A recent click plus a steep downward aim buffers placement until the jump clears the block.
 add('tag @a[scores={hh_charge=2,hh_gap=0},x_rotation=82..90] add hh_aimed_down',
@@ -137,11 +139,11 @@ add(f'scoreboard players set {quick} hh_tmp 0',
  f'execute as {quick} at @s if items entity @s weapon.mainhand {crate_held} positioned ~ ~-1 ~ if block ~ ~ ~ minecraft:air unless block ~ ~-1 ~ minecraft:air store success score @s hh_tmp run setblock ~ ~ ~ minecraft:crimson_hyphae',
  f'execute as {quick} if score @s hh_tmp matches 1 at @s positioned ~ ~-1 ~ align xyz run summon minecraft:interaction ~0.5 ~-0.06 ~0.5 {pick_nbt}',
  f'execute as {quick} if score @s hh_tmp matches 1 run tag @s add hh_placed',
- 'scoreboard players set @a[tag=hh_placed] hh_gap 10',
+ 'scoreboard players set @a[tag=hh_placed] hh_gap 5',
  'tag @e[type=minecraft:block_display] add hh_seen')
 for n,rng in tiers:
  for k,kind_held in [(0,crate_held)]+[(k,puzzle_held(*kind)) for k,kind in loose.items()]:
-  add(f'execute as @a[tag=!hh_placed,scores={{hh_charge={rng},hh_gap=10..}}] at @s if items entity @s weapon.mainhand {kind_held} anchored eyes positioned ^ ^ ^ anchored feet summon minecraft:block_display run tp @s ~ ~ ~ ~ ~',
+  add(f'execute as @a[tag=!hh_placed,scores={{hh_charge={rng},hh_gap=5..}}] at @s if items entity @s weapon.mainhand {kind_held} anchored eyes positioned ^ ^ ^ anchored feet summon minecraft:block_display run tp @s ~ ~ ~ ~ ~',
       f'scoreboard players set @e[type=minecraft:block_display,tag=!hh_seen] hh_speed {[2,3,4,5,7,9,11,13,15][n-1]}')
   if k: add(f'tag @e[type=minecraft:block_display,tag=!hh_seen] add hh_key{k}')
   add('tag @e[type=minecraft:block_display,tag=!hh_seen] add hh_fly','tag @e[type=minecraft:block_display,tag=!hh_seen] add hh_seen')
@@ -152,9 +154,9 @@ add('tag @e[type=minecraft:block_display,tag=hh_seen] remove hh_seen',
  *(f'execute as {p},tag=!hh_model,tag=hh_drop_lock{n}] run data merge entity @s {{block_state:{lock_models[n]}}}' for n in (1,2,3)),
  f'scoreboard players set {p},tag=!hh_model,tag=hh_vanish] hh_speed 2',
  f'tag {p},tag=!hh_model] add hh_model',
- 'item replace entity @a[scores={hh_charge=1..,hh_gap=10..}] weapon.mainhand with minecraft:air',
- 'title @a[scores={hh_charge=1..,hh_gap=10..}] actionbar {"text":""}',
- 'scoreboard players set @a[scores={hh_charge=1..,hh_gap=10..}] hh_charge 0','scoreboard players set @a[scores={hh_use=1..}] hh_use 0',
+ 'item replace entity @a[scores={hh_charge=1..,hh_gap=5..}] weapon.mainhand with minecraft:air',
+ 'title @a[scores={hh_charge=1..,hh_gap=5..}] actionbar {"text":""}',
+ 'scoreboard players set @a[scores={hh_charge=1..,hh_gap=5..}] hh_charge 0','scoreboard players set @a[scores={hh_use=1..}] hh_use 0',
  'scoreboard players set @a[tag=hh_placed] hh_lock 6',
  'tag @a[tag=hh_placed] remove hh_placed',
  'tag @a[tag=hh_aimed_down,scores={hh_charge=0}] remove hh_aimed_down')
