@@ -35,11 +35,6 @@ for x,y,z,last in [(-412,6,86,89),(-412,6,98,99),(-412,6,101,102),(-412,6,107,11
 changes[(-451,4,96)]=state('command_block',conditional='false',facing='south')
 changes[(-451,4,95)]=state('oak_button',face='wall',facing='north',powered='false')
 changes[(-451,5,96)]=state('oak_sign',rotation='8',waterlogged='false')
-supplies=[(-453,"key",1,"Ключ А"),(-454,"lock",1,"Замок А"),(-455,"key",2,"Ключ Б"),(-456,"lock",2,"Замок Б")]
-for x,kind,n,label in supplies:
- changes[x,4,96]=state('command_block',conditional='false',facing='south')
- changes[x,4,95]=state('oak_button',face='wall',facing='north',powered='false')
- changes[x,5,96]=state('oak_sign',rotation='8',waterlogged='false')
 coords=(int(spawn[0]),int(spawn[1]),int(spawn[2]))
 extra=[]
 for c in act['extra']:
@@ -48,6 +43,13 @@ for c in act['extra']:
  if 'data merge storage hh:act1' in c:
   extra.extend(f'execute unless data storage hh:act1 ready run summon minecraft:interaction {x+.5} {y-.06:.2f} {z+.5} {base["pick_nbt"]}' for x,y,z in stations)
  extra.append(c)
+# Give both complete pairs directly on first arrival; no dispenser hunt.
+new_player='@a[gamemode=adventure,tag=!hh_puzzle_kit]'
+for n in (1,2):
+ for kind in ('key','lock'):
+  extra.append(f'give {new_player} {base["puzzle_item"](kind,n)} 1')
+extra.extend([f'tellraw {new_player} {{"text":"Ключи и замки А и Б уже в первых четырёх слотах.","color":"gold"}}',
+              f'tag {new_player} add hh_puzzle_kit'])
 commands=base['cmd']+extra
 # Hidden in the original spawn chunk, below the grass layer at Y=3.
 route=[(x,z) for z in range(16) for x in (range(32) if z%2==0 else range(31,-1,-1))]
@@ -64,10 +66,6 @@ for k,(c,p) in enumerate(zip(commands,path)):
  new_tiles[p]=command_tile(p,c,1)
 new_tiles[(-451,4,96)]=command_tile((-451,4,96),f'give @p[distance=..4] {base["item"]} 1',0)
 new_tiles[(-451,5,96)]=tile('sign',(-451,5,96),**{f'Text{i}':String(json.dumps({'text':v},ensure_ascii=False)) for i,v in enumerate(('','Запасная коробка','',''),1)},Color=String('black'),GlowingText=Byte(0))
-for x,kind,n,label in supplies:
- given=f'#stock_{kind}{n}'
- new_tiles[x,4,96]=command_tile((x,4,96),f'execute unless score {given} hh_tmp matches 1 store success score {given} hh_tmp run give @p[distance=..4] {base["puzzle_item"](kind,n)} 1',0)
- new_tiles[x,5,96]=tile('sign',(x,5,96),**{f'Text{i}':String(json.dumps({'text':v},ensure_ascii=False)) for i,v in enumerate(('',label,'Выдача один раз',''),1)},Color=String('black'),GlowingText=Byte(0))
 by_chunk={}
 for p,s in changes.items(): by_chunk.setdefault((p[0]//16,p[2]//16),{})[p]=s
 
