@@ -15,13 +15,13 @@ def migrate_region(data,chain,glass=None):
         raw=zlib.decompress(blob)
         if glass is not None and b'glass' in raw:
             scan_glass(File.parse(io.BytesIO(raw)),glass)
-        if b'command_block' in raw:
+        if b'command_block' in raw or b'_sign' in raw:
             f=File.parse(io.BytesIO(raw)); changed=False
             x=int(f['xPos'])*16;z=int(f['zPos'])*16
             tiles={tuple(int(t[a]) for a in 'xyz'):t for t in f.get('block_entities',[]) if str(t.get('id'))=='minecraft:command_block'}
             for sec in f['sections']:
                 bs=sec.get('block_states',{}); pal=list(bs.get('palette',[]))
-                remove={j for j,b in enumerate(pal) if str(b['Name']) in BLOCKS}
+                remove={j for j,b in enumerate(pal) if str(b['Name']) in BLOCKS or str(b['Name']).endswith('_sign')}
                 if not remove:continue
                 changed=True; y=int(sec['Y'])*16;words=bs.get('data',[])
                 bits=max(4,(len(pal)-1).bit_length());per=64//bits
@@ -117,7 +117,10 @@ def functions(pack,start,crates,glass):
         return parts
     write('crates/launch',[
       'summon minecraft:block_display ~ ~ ~ {Tags:["hh_aim_new"]}',
-      'summon minecraft:marker ~ ~-1 ~ {Tags:["hn_noise"]}',
+      'execute if score @s hh_charge matches 7..12 store result score @s hh_noise_roll run random value 1..100',
+      'execute if score @s hh_charge matches 7..9 if score @s hh_noise_roll matches 1..35 run summon minecraft:marker ~ ~-1 ~ {Tags:["hn_noise","hn_weak_noise"]}',
+      'execute if score @s hh_charge matches 10..12 if score @s hh_noise_roll matches 1..65 run summon minecraft:marker ~ ~-1 ~ {Tags:["hn_noise","hn_weak_noise"]}',
+      'execute if score @s hh_charge matches 13.. run summon minecraft:marker ~ ~-1 ~ {Tags:["hn_noise"]}',
       'execute rotated as @s run tp @e[type=minecraft:block_display,tag=hh_aim_new,distance=..0.1,limit=1,sort=nearest] ~ ~ ~ ~ ~',
       'tag @e[type=minecraft:block_display,tag=hh_aim_new,distance=..0.1,limit=1,sort=nearest] remove hh_aim_new',
     ])
@@ -239,7 +242,7 @@ def functions(pack,start,crates,glass):
        'execute as @a[tag=hh_airborne] run scoreboard players operation @s hh_drop -= @s hh_height',
        'kill @a[gamemode=adventure,tag=hh_airborne,nbt={OnGround:1b},scores={hh_drop=1000..}]',
        'tag @a[nbt={OnGround:1b}] remove hh_airborne'])
-    climb=[]
+    climb=[]; neighbor_climb=[]
     for (x,y,z),block in sorted(glass.items()):
         if block!='minecraft:glass':continue
         for tx,tz,nx,nz in ((1,0,0,1),(0,1,1,0)):
@@ -255,7 +258,12 @@ def functions(pack,start,crates,glass):
                 if nx and sign==1:yaw='40..140'
                 directions=[yaw,'-180..-135'] if not nx and sign==1 else [yaw]
                 src=f'x={ax},y={y-2},z={az},dx=0,dy=2,dz=0'
+                bx,bz=sx-sign*nx,sz-sign*nz
+                px,pz=min(bx,bx-sign*nx*2),min(bz,bz-sign*nz*2)
+                target=f'@a[tag=hn_target,tag=hn_visible,x={px},y={y-2},z={pz},dx={2 if nx else 0},dy=3,dz={2 if nz else 0}]'
+                neighbor_climb.append(f'execute as @e[type=minecraft:husk,tag=hn_neighbor,tag=hn_chase,scores={{hn_break=..0,hn_alert=..0,hn_stun=..0}},{src}] if entity {target} {checks} if block {bx} {y} {bz} minecraft:air if block {bx} {y+1} {bz} minecraft:air run tp @s {sx+.5} {y} {sz+.5}')
                 for yaw in directions:climb.append(f'execute as @a[gamemode=adventure,tag=!hn_hidden,scores={{hh_jump=1..}},{src},y_rotation={yaw}] positioned {sx+.5} {y} {sz+.5} {checks} run tp @s ~ ~ ~')
+    write('neighbor/climb',neighbor_climb)
     write('utility/climb',climb+['scoreboard players reset @a[scores={hh_jump=1..}] hh_jump'])
     write('tick',[f'execute in minecraft:overworld positioned {start[0]+.5} {start[1]+.5} {start[2]+.5} run function hh:crates',
        'execute in minecraft:overworld run function hh:windows/tick',
@@ -264,8 +272,9 @@ def functions(pack,start,crates,glass):
        'execute in minecraft:overworld if entity @a[scores={hh_jump=1..}] run function hh:utility/climb',
        'execute in minecraft:overworld positioned -417 5 99 if entity @a[distance=..64] run function hh:closet/tick',
        'execute in minecraft:overworld positioned -417 5 99 if loaded -420 4 94 if entity @a[distance=..64] run function hh:neighbor/bootstrap',
-       'execute in minecraft:overworld positioned -417 5 99 if loaded -420 4 94 if entity @a[distance=..64] run function hh:neighbor'])
-    write('load',['scoreboard objectives add hh_deaths deathCount','scoreboard objectives add hh_jump minecraft.custom:minecraft.jump',*[f'scoreboard objectives add {n} dummy' for n in ('hh_noise_age','hh_height','hh_peak','hh_drop')],'execute in minecraft:overworld unless data storage hh:migration done run function hh:migrate'])
+       'execute in minecraft:overworld positioned -417 5 99 if loaded -420 4 94 if entity @a[distance=..64] run function hh:neighbor',
+       'execute in minecraft:overworld if entity @a[tag=hn_visible,tag=hn_target] run function hh:neighbor/climb'])
+    write('load',['scoreboard objectives add hh_deaths deathCount','scoreboard objectives add hh_jump minecraft.custom:minecraft.jump',*[f'scoreboard objectives add {n} dummy' for n in ('hh_noise_age','hh_noise_roll','hh_height','hh_peak','hh_drop')],'execute in minecraft:overworld unless data storage hh:migration done run function hh:migrate'])
     write('migrate',['forceload remove -464 80 -369 127','data merge storage hh:migration {done:1b}'])
     for tag in ('load','tick'):pack.writestr(f'data/minecraft/tags/function/{tag}.json',json.dumps({'values':['hh:'+tag]}))
     pack.writestr('pack.mcmeta',json.dumps({'pack':{'pack_format':61,'description':'Act 1 | throwing, puzzles and Neighbor'}}))

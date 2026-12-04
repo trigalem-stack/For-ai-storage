@@ -64,6 +64,8 @@ def install_probe(pack):
                 data = b'{"values":[]}'  # deterministic test ticks
             if '/neighbor/part_' in name and b'@a[gamemode=adventure,distance=..56]' in data:
                 data=data.replace(b'@a[gamemode=adventure,distance=..56]',b'@e[type=minecraft:marker,tag=hn_runtime_observer,distance=..56]')
+            if '/neighbor/part_' in name:
+                data=data.replace(b'store result score @s hn_routine_roll run random value 1..100',b'run scoreboard players set @s hn_routine_roll 1')
             dst.writestr(name, data)
         unlock=[line for name in src.namelist() if '/crates/input/' in name
                 for line in src.read(name).decode().splitlines()
