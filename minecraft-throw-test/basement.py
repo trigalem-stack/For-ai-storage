@@ -74,9 +74,11 @@ def write_basement(pack,write):
                 if blocks.get((x,y,z),('',{}))[0].endswith('_wall'):blocks.pop((x,y,z))
     # The two new yellow switches use native lever geometry. The raised
     # generator keeps a vanilla button plus a generous interaction hitbox.
-    for button,back,face in [((22,46,25),(22,46,26),'north'),((84,48,15),(84,48,14),'south')]:
-        put(back,'iron_block' if button[0]==84 else 'yellow_concrete')
-        put(button,'stone_button' if button[0]==84 else 'lever',face='wall',facing=face,powered='false')
+    for button,back,face in [((22,46,25),(22,46,26),'north'),((102,47,22),(101,47,22),'east')]:
+        put(back,'iron_block' if button[0]==102 else 'yellow_concrete')
+        put(button,'stone_button' if button[0]==102 else 'lever',face='wall',facing=face,powered='false')
+    put((15,45,43),'red_concrete')
+    put((15,46,43),'stone_button',face='floor',facing='west',powered='false')
     # Main gate next to the donor's principal door; generator releases it.
     for y in range(45,48):
       for z in range(35,38):put((14,y,z),'iron_bars',north='true',south='true',east='false',west='false',waterlogged='false')
@@ -130,16 +132,22 @@ def write_basement(pack,write):
         controls.extend([f'execute if block {p} minecraft:lever[powered=true] unless data storage hh:basement {name}_open run function hh:basement/switch/{name}',
            f'execute if block {p} minecraft:lever[powered=false] if data storage hh:basement {name}_open run function hh:basement/close/{name}'])
     controls.extend([
-       'execute if block 84 48 15 minecraft:stone_button[powered=true] unless data storage hh:basement generator_on run function hh:basement/generator',
+       'execute if block 102 47 22 minecraft:stone_button[powered=true] unless data storage hh:basement generator_on run function hh:basement/generator',
        'execute if entity @e[type=minecraft:interaction,tag=hh_generator_button,nbt={interaction:{}}] unless data storage hh:basement generator_on run function hh:basement/generator',
        'execute as @e[type=minecraft:interaction,tag=hh_generator_button,nbt={interaction:{}}] run data remove entity @s interaction'])
-    write('basement/generator',['fill 14 45 35 14 47 37 minecraft:air replace minecraft:iron_bars','data merge storage hh:basement {generator_on:1b}','data merge entity @e[type=minecraft:block_display,tag=hh_generator_light,limit=1] {block_state:{Name:"minecraft:lime_concrete"}}','playsound minecraft:block.note_block.pling block @a[distance=..96] 84 48 15 1 0.8'])
+    controls.append('execute if data storage hh:basement generator_on unless data storage hh:basement exit_open if block 15 46 43 minecraft:stone_button[powered=true] run function hh:basement/exit_gate')
+    write('basement/generator',[
+        'data merge storage hh:basement {generator_on:1b}',
+        'setblock 15 45 43 minecraft:lime_concrete',
+        'data merge entity @e[type=minecraft:block_display,tag=hh_generator_light,limit=1] {block_state:{Name:"minecraft:lime_concrete"}}',
+        'playsound minecraft:block.note_block.pling block @a[distance=..96] 102 47 22 1 0.8'])
+    write('basement/exit_gate',['fill 14 45 35 14 47 37 minecraft:air replace minecraft:iron_bars','data merge storage hh:basement {exit_open:1b}'])
     write('basement/control',controls)
     write('basement/start',['data merge storage hh:basement {started:1b}','forceload add 0 0 111 79','schedule function hh:basement/build 3s replace'])
     write('basement/build',['execute in hh:basement run function hh:basement/place'])
     write('basement/place',[*places,
-        'summon minecraft:interaction 84.5 48.12 15.17 {Tags:["hh_generator_button"],width:0.72f,height:0.70f,response:1b}',
-        'summon minecraft:block_display 84.12 48.68 15.04 {Tags:["hh_generator_light","hh_seen"],block_state:{Name:"minecraft:red_concrete"},transformation:{translation:[0f,0f,0f],scale:[0.24f,0.17f,0.06f],left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f]}}',
+        'summon minecraft:interaction 102.16 47.12 22.5 {Tags:["hh_generator_button"],width:0.72f,height:0.70f,response:1b}',
+        'summon minecraft:block_display 102.03 47.68 22.32 {Tags:["hh_generator_light","hh_seen"],block_state:{Name:"minecraft:red_concrete"},transformation:{translation:[0f,0f,0f],scale:[0.24f,0.17f,0.06f],left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f]}}',
         'data merge storage hh:basement {ready:1b}','forceload remove 0 0 111 79'])
     write('basement/load_player',[
         'scoreboard players set @s hh_loading 44','title @s times 0 50 0','title @s title {"text":"Загрузка…","color":"white"}',
@@ -168,9 +176,9 @@ def write_basement(pack,write):
         'execute in hh:basement positioned 104.5 52 38.5 run scoreboard players remove @a[distance=..200,scores={hh_loading=1..}] hh_loading 1',
         'execute in hh:basement positioned 104.5 52 38.5 as @a[distance=..1.2,scores={hh_loading=0,hn_sneak=1..}] run tag @s add hh_basement_exit',
         'execute in hh:basement positioned 104.5 52 38.5 as @a[distance=..1.2,tag=hh_basement_exit] in minecraft:overworld run tp @s -407.5 5 100.5 90 0',
-        'execute in hh:basement positioned 12.5 45 43.5 if data storage hh:basement generator_on unless data storage hh:basement finale_started if entity @a[gamemode=adventure,x=11,y=45,z=43,dx=2,dy=2,dz=1] run function hh:basement/arrival',
+        'execute in hh:basement positioned 12.5 45 43.5 if data storage hh:basement exit_open unless data storage hh:basement finale_started if entity @a[gamemode=adventure,x=11,y=45,z=43,dx=2,dy=2,dz=1] run function hh:basement/arrival',
         'execute in hh:basement if entity @e[tag=hh_finale_body] run function hh:basement/chase',
-        'execute in hh:basement positioned 21.5 49 66.5 if data storage hh:basement generator_on as @a[gamemode=adventure,distance=..1.35,tag=!hh_basement_finished] run function hh:basement/finish',
+        'execute in hh:basement positioned 21.5 49 66.5 if data storage hh:basement exit_open as @a[gamemode=adventure,distance=..1.35,tag=!hh_basement_finished] run function hh:basement/finish',
         'execute in hh:basement positioned 107.5 50 67.5 as @a[tag=hh_finale_screen,distance=..2] run function hh:basement/ending',
         'execute in hh:basement positioned 50 48 35 run scoreboard players reset @a[distance=..160,scores={hn_sneak=1..}] hn_sneak',
         'execute in minecraft:overworld positioned -405.5 5 100.5 as @a[tag=hh_basement_exit,distance=3.1..] run tag @s remove hh_basement_exit'])

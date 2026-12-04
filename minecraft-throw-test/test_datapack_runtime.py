@@ -67,14 +67,17 @@ def install_probe(pack):
         test += ['execute in hh:basement run function hh:crates/flight',
                  'execute in hh:basement positioned 96.5 57 38.5 if entity @e[tag=hh_btest,distance=0.8..2] run say HH_PASS_BASEMENT_THROW']
     if basement:
-        test += ['execute in hh:basement if block 104 51 38 minecraft:exposed_cut_copper if block 22 46 25 minecraft:lever if block 84 48 15 minecraft:stone_button if block 14 45 36 minecraft:iron_bars if block 13 45 36 minecraft:birch_door if block 25 45 36 minecraft:air if block 13 44 57 minecraft:black_concrete if block 14 46 57 minecraft:black_concrete unless entity @e[type=minecraft:husk,distance=..300] run say HH_PASS_BASEMENT_GEOMETRY',
+        test += ['execute in hh:basement if block 104 51 38 minecraft:exposed_cut_copper if block 22 46 25 minecraft:lever if block 102 47 22 minecraft:stone_button if block 14 45 36 minecraft:iron_bars if block 13 45 36 minecraft:birch_door if block 25 45 36 minecraft:air if block 13 44 57 minecraft:black_concrete if block 14 46 57 minecraft:black_concrete unless entity @e[type=minecraft:husk,distance=..300] run say HH_PASS_BASEMENT_GEOMETRY',
           'execute in hh:basement run setblock 22 46 25 minecraft:lever[face=wall,facing=north,powered=true]',
           'execute in hh:basement run function hh:basement/control',
           'execute in hh:basement if block 18 45 27 minecraft:air if block 20 47 27 minecraft:air run say HH_PASS_BASEMENT_GATE_OPEN',
           'execute in hh:basement run setblock 22 46 25 minecraft:lever[face=wall,facing=north,powered=false]',
           'execute in hh:basement run function hh:basement/control',
           'execute in hh:basement if block 18 45 27 minecraft:iron_bars if block 20 47 27 minecraft:iron_bars run say HH_PASS_BASEMENT_GATE_CLOSE',
-          'execute in hh:basement run setblock 84 48 15 minecraft:stone_button[face=wall,facing=south,powered=true]',
+          'execute in hh:basement run setblock 102 47 22 minecraft:stone_button[face=wall,facing=east,powered=true]',
+          'execute in hh:basement run function hh:basement/control',
+          'execute in hh:basement if data storage hh:basement generator_on if block 14 45 36 minecraft:iron_bars run say HH_PASS_GENERATOR_ARMS',
+          'execute in hh:basement run setblock 15 46 43 minecraft:stone_button[face=floor,facing=west,powered=true]',
           'execute in hh:basement run function hh:basement/control',
           'execute in hh:basement if data storage hh:basement generator_on if block 14 45 35 minecraft:air if block 14 47 37 minecraft:air run say HH_PASS_BASEMENT_BREAKER']
     test.append('say HH_PROBE_COMPLETED')
@@ -147,7 +150,7 @@ def run(jar):
                 if 'HH_PROBE_COMPLETED' in line:
                     break
             expected = {'PATROL_DISPLACEMENT', 'WEAK_SHOT_LEAVES_GLASS', 'FULL_PANEL', 'NOISE_WAKES', 'UNLOCK_DOOR', 'OPEN_WOOD', 'CLOSE_WOOD'}
-            if basement:expected.update(('BASEMENT_GEOMETRY','BASEMENT_GATE_OPEN','BASEMENT_GATE_CLOSE','BASEMENT_BREAKER','BASEMENT_THROW'))
+            if basement:expected.update(('BASEMENT_GEOMETRY','BASEMENT_GATE_OPEN','BASEMENT_GATE_CLOSE','BASEMENT_BREAKER','BASEMENT_THROW','GENERATOR_ARMS'))
             if errors or passes != expected:
                 raise SystemExit(f'FAIL: checks missing {sorted(expected-passes)}\n' + '\n'.join(errors))
             if basement: print('PASS: basement geometry, no Neighbor, generator and both yellow gate positions.')
