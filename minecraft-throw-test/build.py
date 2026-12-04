@@ -4,14 +4,16 @@ from nbtlib import Byte, Compound, File, Float, Int, List, Long, LongArray, Stri
 
 V=4189
 world='HH Throw Test'
-item='minecraft:carrot_on_a_stick[minecraft:custom_data={hh_throw:1b},minecraft:unbreakable={},minecraft:item_model="hh:box"]'
+item='''minecraft:carrot_on_a_stick[minecraft:custom_data={hh_throw:1b},minecraft:unbreakable={},minecraft:item_model="hh:box",minecraft:item_name='{"text":"Коробка"}']'''
 held='minecraft:carrot_on_a_stick[minecraft:custom_data~{hh_throw:1b}]'
 p='@e[type=minecraft:block_display,tag=hh_fly'
 i='@e[type=minecraft:interaction,tag=hh_pick'
 cmd=[]
 def add(*lines): cmd.extend(lines)
-init=[f'scoreboard objectives add hh_{key} {criterion}' for key,criterion in [('use','minecraft.used:minecraft.carrot_on_a_stick'),('charge','dummy'),('gap','dummy'),('tmp','dummy'),('speed','dummy'),('steps','dummy'),('rest','dummy'),('spin','dummy'),('x','dummy'),('y','dummy'),('z','dummy'),('vx','dummy'),('vy','dummy'),('vz','dummy'),('old','dummy')]]+['forceload add 0 0','scoreboard objectives add hh_lock dummy','scoreboard players set #neg hh_tmp -1','scoreboard players set #half hh_tmp 2','scoreboard players set #three hh_tmp 3','scoreboard players set #four hh_tmp 4']
-add(*(f'execute unless data storage hh:setup ready run {c}' for c in init),'data merge storage hh:setup {ready:1b}',
+init=[f'scoreboard objectives add hh_{key} {criterion}' for key,criterion in [('use','minecraft.used:minecraft.carrot_on_a_stick'),('charge','dummy'),('gap','dummy'),('tmp','dummy'),('speed','dummy'),('steps','dummy'),('rest','dummy'),('spin','dummy'),('x','dummy'),('y','dummy'),('z','dummy'),('vx','dummy'),('vy','dummy'),('vz','dummy'),('old','dummy')]]+['scoreboard objectives add hh_lock dummy','scoreboard players set #neg hh_tmp -1','scoreboard players set #half hh_tmp 2','scoreboard players set #three hh_tmp 3','scoreboard players set #four hh_tmp 4']
+add(*(f'execute unless data storage hh:setup ready run {c}' for c in init),'execute unless data storage hh:setup ready run data merge storage hh:setup {ready:1b}',
+ 'execute unless entity @e[type=minecraft:marker,tag=hh_anchor,distance=..0.1] run forceload add ~-1 ~-1 ~14 ~14',
+ 'execute unless entity @e[type=minecraft:marker,tag=hh_anchor,distance=..0.1] run summon minecraft:marker ~ ~ ~ {Tags:["hh_anchor"]}',
  f'execute as {i},tag=hh_restore] at @s positioned ~ ~0.08 ~ unless block ~ ~ ~ minecraft:crimson_hyphae run clone ~ ~128 ~ ~ ~128 ~ ~ ~ ~ replace move',
  f'execute as {i}] at @s unless block ~ ~0.08 ~ minecraft:crimson_hyphae run kill @s',
  f'execute as {i},nbt={{interaction:{{}}}}] on target if items entity @s weapon.mainhand {held} run scoreboard players set @s hh_use 1',
@@ -142,7 +144,7 @@ add(f'scoreboard players set {settle}] hh_tmp 0',
     f'execute as {settle}] at @s if block ~ ~ ~ minecraft:air unless block ~ ~-1 ~ minecraft:air store success score @s hh_tmp run setblock ~ ~ ~ minecraft:crimson_hyphae',
     f'execute as {settle}] if score @s hh_tmp matches 1 at @s align xyz run summon minecraft:interaction ~0.5 ~-0.06 ~0.5 {pick_nbt}',
     # Keep the exact original state/block entity in an altitude-separated cell of the same chunk.
-    f'execute as {settle}] unless score @s hh_tmp matches 1 positioned 1 -55 1 if entity @s[dx=13,dy=6,dz=12] at @s unless block ~ ~ ~ minecraft:air unless block ~ ~ ~ minecraft:crimson_hyphae if block ~ ~128 ~ minecraft:air store success score @s hh_tmp run clone ~ ~ ~ ~ ~ ~ ~ ~128 ~ replace move',
+    f'execute as {settle}] unless score @s hh_tmp matches 1 positioned ~-0.5 ~5 ~-0.5 if entity @s[dx=13,dy=6,dz=12] at @s unless block ~ ~ ~ minecraft:air unless block ~ ~ ~ minecraft:crimson_hyphae if block ~ ~128 ~ minecraft:air store success score @s hh_tmp run clone ~ ~ ~ ~ ~ ~ ~ ~128 ~ replace move',
     f'execute as {settle}] if score @s hh_tmp matches 1 at @s if block ~ ~ ~ minecraft:air run tag @s add hh_backed',
     f'execute as {settle},tag=hh_backed] at @s run setblock ~ ~ ~ minecraft:crimson_hyphae',
     f'execute as {settle},tag=hh_backed] at @s align xyz run summon minecraft:interaction ~0.5 ~-0.06 ~0.5 {{Tags:["hh_pick","hh_restore"],width:1.12f,height:1.12f,response:1b}}',
@@ -207,6 +209,28 @@ for x,c in [(2,f'give @p[distance=..5] {item} 3'),(4,f'give @p[distance=..5] {gl
  for_label = 'Коробки' if x==2 else 'Стекло 2 × 3'
  blocks[x,y+1,z]=state('oak_sign',rotation='8',waterlogged='false')
  entities.append(Compound(id=String('minecraft:sign'),x=Int(x),y=Int(y+1),z=Int(z),is_waxed=Byte(1),front_text=Compound(messages=List[String]([json.dumps({'text':line},ensure_ascii=False) for line in ('',for_label,'','')]),color=String('black'),has_glowing_text=Byte(0))))
+# Export the same build as a vanilla structure, including the command block NBT.
+import gzip
+from copy import deepcopy
+anchor_y=-64
+structure_palette=[]
+structure_blocks=[]
+by_pos={(int(e['x']),int(e['y']),int(e['z'])):e for e in entities}
+for y in range(-64,-48):
+ for z in range(16):
+  for x in range(16):
+   st=blocks.get((x,y,z),state('air'))
+   if st not in structure_palette: structure_palette.append(st)
+   entry=Compound(pos=List[Int]([x,y-anchor_y,z]),state=Int(structure_palette.index(st)))
+   if (x,y,z) in by_pos:
+    entry['nbt']=deepcopy(by_pos[x,y,z])
+    for key in 'xyz': del entry['nbt'][key]
+   structure_blocks.append(entry)
+structure=gzip.compress(nbt(dict(DataVersion=Int(V),size=List[Int]([16,16,16]),palette=List[Compound](structure_palette),blocks=List[Compound](structure_blocks),entities=List[Compound]())))
+# Loader and sign are in the world only, not in the exported structure.
+x,y,z=0,-54,2
+blocks[x,y,z]=state('structure_block',mode='load')
+entities.append(Compound(id=String('minecraft:structure_block'),x=Int(x),y=Int(y),z=Int(z),name=String('hh:arena'),author=String('HH Throw Test'),mode=String('LOAD'),posX=Int(0),posY=Int(-10),posZ=Int(-2),sizeX=Int(16),sizeY=Int(16),sizeZ=Int(16),rotation=String('NONE'),mirror=String('NONE'),ignoreEntities=Byte(1),showboundingbox=Byte(0),integrity=Float(1)))
 sections=[]
 for sy in range(-4,20):
  palette=[state('air')]; indices=[]
@@ -252,7 +276,8 @@ with zipfile.ZipFile(pack,'w',zipfile.ZIP_DEFLATED) as z:
  }.items(): z.writestr(name,json.dumps(data))
 out=Path(__file__).with_name('HH-Throw-Test.zip')
 out.with_name('HH-Box-Resource-Pack.zip').write_bytes(pack.getvalue())
+out.with_name('arena.nbt').write_bytes(structure)
 with zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED) as z:
- z.writestr(world+'/level.dat',gzip.compress(level)); z.writestr(world+'/region/r.0.0.mca',region); z.writestr(world+'/resources.zip',pack.getvalue())
-assert len(entities)==len(cmd)+4 and len(region)==(2+count)*4096
+ z.writestr(world+'/level.dat',gzip.compress(level)); z.writestr(world+'/region/r.0.0.mca',region); z.writestr(world+'/resources.zip',pack.getvalue()); z.writestr(world+'/generated/hh/structures/arena.nbt',structure)
+assert len(entities)==len(cmd)+5 and len(region)==(2+count)*4096
 print(f'{out}: {len(cmd)} chain commands and 2 dispensers')
