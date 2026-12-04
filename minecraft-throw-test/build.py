@@ -59,7 +59,7 @@ add('tag @e[type=minecraft:block_display,tag=hh_seen] remove hh_seen',
 new=p+',tag=!hh_velocity'
 for j,axis in enumerate('xyz'):
  add(f'execute as {new}] store result score @s hh_{axis} run data get entity @s Pos[{j}] 1000')
-for speed in sorted({4,5,6,7,8,9,10,12,14,16}):
+for speed in sorted({2,3,4,5,6,7,8,9,10,12,14,16}):
  add(f'execute as {new},scores={{hh_speed={speed}}}] at @s run tp @s ^ ^ ^{speed*0.05:.2f}')
 for j,axis in enumerate('xyz'):
  add(f'execute as {new}] store result score @s hh_v{axis} run data get entity @s Pos[{j}] 1000',
@@ -88,6 +88,7 @@ for step in range(4):
    for band in ('..-340','340..'):
     pre=f'execute as {p},scores={{{vel}={band}}}] at @s if block ~ ~ ~ minecraft:{glass} run '
     add(pre+f'particle minecraft:block{{block_state:"minecraft:{glass}"}} {x0+1}.0 -53.5 10.5 0.7 1.1 0.15 0.15 55 normal',
+        pre+'tag @s add hh_blocked',
         pre+'playsound minecraft:block.glass.break blocks @a[distance=..24] ~ ~ ~ 1 1',
         pre+f'fill {x0} -55 10 {x1} -53 10 minecraft:air replace minecraft:{glass}',pre+'setblock ~ ~ ~ minecraft:air')
   add(f'execute as {p}] at @s unless block ~ ~ ~ minecraft:air run tag @s add hh_blocked')
@@ -96,8 +97,8 @@ for step in range(4):
        f'tag {p},tag=hh_blocked,scores={{hh_vy=..-1}}] add hh_ground')
   blocked=p+',tag=hh_blocked'
   add(f'tag {blocked}] add hh_contact')
-  for k,band in enumerate(('4..6','7..10','11..'),1):
-   add(f'execute as {blocked},scores={{hh_speed={band}}}] at @s if block ~ ~ ~ minecraft:oak_planks align xyz positioned ~0.5 ~-0.06 ~0.5 run tag {i},tag=!hh_restore,distance=..0.04] add hh_k{k}')
+  for k,bands in enumerate((('-329..-120','120..329'),('-549..-330','330..549'),('..-550','550..')),1):
+   for band in bands: add(f'execute as {blocked},scores={{{vel}={band}}}] at @s if block ~ ~ ~ minecraft:oak_planks align xyz positioned ~0.5 ~-0.06 ~0.5 run tag {i},tag=!hh_restore,distance=..0.04] add hh_k{k}')
   add(f'tag {p},tag=!hh_blocked,scores={{{vel}=..-12}}] add hh_moved',
       f'tag {p},tag=!hh_blocked,scores={{{vel}=12..}}] add hh_moved',
       f'execute as {blocked}] run scoreboard players operation @s {coord} = @s hh_old',
@@ -134,13 +135,20 @@ add(f'scoreboard players set {settle}] hh_tmp 0',
     f'execute as {settle}] if score @s hh_tmp matches 1 run kill @s')
 
 add('tag @e[type=minecraft:block_display] add hh_seen')
-for k,speed,pitch in [(3,8,35),(2,6,27),(1,4,20)]:
+for k,speed,pitch in [(3,4,16),(2,3,12),(1,2,8)]:
  target=i+f',tag=hh_k{k},tag=!hh_launched]'
  add(f'scoreboard players set {target} hh_tmp 0', f'execute as {target} at @s if block ~ ~1.08 ~ minecraft:air facing entity @e[type=minecraft:block_display,tag=hh_contact,limit=1,sort=nearest] feet rotated ~180 -{pitch} positioned ~ ~0.56 ~ store success score @s hh_tmp run execute summon minecraft:block_display run tp @s ~ ~ ~ ~ ~',
      f'tag {i},tag=hh_k{k},tag=!hh_launched,scores={{hh_tmp=1}}] add hh_launched',
      f'scoreboard players set @e[type=minecraft:block_display,tag=!hh_seen] hh_speed {speed}',
      'tag @e[type=minecraft:block_display,tag=!hh_seen] add hh_fly',
      'tag @e[type=minecraft:block_display,tag=!hh_seen] add hh_seen')
+# A normal placed box whose support disappeared resumes simulation as a vertical drop.
+drop=i+',tag=!hh_restore,tag=!hh_launched'
+add(f'scoreboard players set {drop}] hh_tmp 0',
+    f'execute as {drop}] at @s if block ~ ~0.08 ~ minecraft:oak_planks if block ~ ~-0.92 ~ minecraft:air positioned ~ ~0.56 ~ rotated 0 90 store success score @s hh_tmp run execute summon minecraft:block_display run tp @s ~ ~ ~ ~ ~',
+    f'tag {drop},scores={{hh_tmp=1}}] add hh_launched',
+    'scoreboard players set @e[type=minecraft:block_display,tag=!hh_seen] hh_speed 2',
+    'tag @e[type=minecraft:block_display,tag=!hh_seen] add hh_fly')
 add('tag @e[type=minecraft:block_display,tag=hh_seen] remove hh_seen',
     f'execute as {i},tag=hh_launched] at @s run setblock ~ ~0.08 ~ minecraft:air',
     f'kill {i},tag=hh_launched]')
@@ -168,7 +176,7 @@ for x in (4,7,8,11):
 for x in range(2,5):
  blocks[x,-55,5]=state('stone_bricks'); blocks[x,-54,5]=state('stone_bricks')
 route=[(x,z) for z in range(1,16) for x in (range(1,15) if z%2 else range(14,0,-1))]
-path=[(x,y,z) for k,y in enumerate(range(-59,-56)) for x,z in (route if k%2==0 else reversed(route))]
+path=[(x,y,z) for k,y in enumerate(range(-60,-56)) for x,z in (route if k%2==0 else reversed(route))]
 assert len(cmd)<len(path)
 for k,c in enumerate(cmd):
  x,y,z=path[k]; nx,ny,nz=path[k+1]
@@ -190,7 +198,7 @@ for sy in range(-4,20):
   words=[sum(n<<(j*bits) for j,n in enumerate(indices[k:k+per])) for k in range(0,4096,per)]
   bs['data']=LongArray([n if n<2**63 else n-2**64 for n in words])
  sections.append(Compound(Y=Byte(sy),block_states=bs,biomes=Compound(palette=List[String](['minecraft:plains']))))
-chunk=nbt(dict(DataVersion=Int(V),xPos=Int(0),zPos=Int(0),yPos=Int(-4),Status=String('minecraft:full'),sections=List[Compound](sections),block_entities=List[Compound](entities),block_ticks=List[Compound]([Compound(i=String('minecraft:repeating_command_block'),x=Int(1),y=Int(-59),z=Int(1),t=Int(1),p=Int(0))]),fluid_ticks=List[Compound](),structures=Compound(starts=Compound(),References=Compound()),LastUpdate=Long(0),InhabitedTime=Long(0),isLightOn=Byte(0)))
+chunk=nbt(dict(DataVersion=Int(V),xPos=Int(0),zPos=Int(0),yPos=Int(-4),Status=String('minecraft:full'),sections=List[Compound](sections),block_entities=List[Compound](entities),block_ticks=List[Compound]([Compound(i=String('minecraft:repeating_command_block'),x=Int(1),y=Int(-60),z=Int(1),t=Int(1),p=Int(0))]),fluid_ticks=List[Compound](),structures=Compound(starts=Compound(),References=Compound()),LastUpdate=Long(0),InhabitedTime=Long(0),isLightOn=Byte(0)))
 compressed=zlib.compress(chunk); record=struct.pack('>IB',len(compressed)+1,2)+compressed
 count=(len(record)+4095)//4096
 region=bytes([0,0,2,count])+bytes(8188)+record.ljust(count*4096,b'\0')
