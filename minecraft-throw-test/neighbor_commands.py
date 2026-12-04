@@ -28,7 +28,7 @@ def build_commands():
  chase='@a[gamemode=adventure,tag=hn_target]'
  frozen=lambda tag: f'@e[type=minecraft:interaction,tag={tag}'
  init=['forceload add -448 80']
- for name in ('clock','seen','alert','stun','stage','pause','stuck','throw','break','ammo','catch','hide','hidewait','x','screen','motion','anim','music','phase','bodypose','gait'):
+ for name in ('clock','seen','alert','stun','stage','pause','stuck','throw','break','ammo','catch','hide','hidewait','x','screen','motion','anim','music','phase','bodypose','gait','notice','engage','musicgap'):
   init.append(f'scoreboard objectives add hn_{name} dummy')
  init+=['scoreboard objectives add hn_sneak minecraft.custom:minecraft.sneak_time','scoreboard players set #clock hn_clock 0','scoreboard players set #ammo hn_ammo 0','scoreboard players set #two hn_ammo 2','scoreboard players set #four hn_phase 4']
  for n,((x,y,z),(dx,dz)) in enumerate(CLOSETS,1):
@@ -40,7 +40,7 @@ def build_commands():
      'execute as @e[type=minecraft:husk,tag=hn_new] run attribute @s minecraft:follow_range base set 24',
      'execute as @e[type=minecraft:husk,tag=hn_new] run attribute @s minecraft:attack_damage base set 0',
      'effect give @e[type=minecraft:husk,tag=hn_new] minecraft:invisibility infinite 0 true',
-     *(f'scoreboard players set @e[type=minecraft:husk,tag=hn_new] hn_{k} 0' for k in ('stage','pause','stuck','alert','stun','throw','break','gait')),
+     *(f'scoreboard players set @e[type=minecraft:husk,tag=hn_new] hn_{k} 0' for k in ('stage','pause','stuck','alert','stun','throw','break','gait','notice','engage')),
      'tag @e[type=minecraft:husk,tag=hn_new] remove hn_new',
      f'execute at {ai} unless entity {visual} run summon minecraft:item_display ~ ~ ~ {{Tags:["hn_body"],item:{{id:"minecraft:paper",count:1,components:{{"minecraft:item_model":"hh:neighbor_idle"}}}},teleport_duration:3,transformation:{{translation:[0f,0.5f,0f],scale:[1f,1f,1f],left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f]}}}}',
      'execute store result score #flight hh_tmp if entity @e[type=minecraft:block_display,tag=hh_fly,tag=!hh_wait]',
@@ -60,7 +60,7 @@ def build_commands():
      'scoreboard players reset @a[scores={hn_screen=0}] hn_screen',
      'scoreboard players remove @a[scores={hn_catch=1..}] hn_catch 1',
      'kill @a[scores={hn_catch=0}]','scoreboard players reset @a[scores={hn_catch=0}] hn_catch',
-     *(f'scoreboard players remove @e[type=minecraft:husk,tag=hn_neighbor,scores={{hn_{k}=1..}}] hn_{k} 1' for k in ('alert','stun','throw','break','gait')),
+     *(f'scoreboard players remove @e[type=minecraft:husk,tag=hn_neighbor,scores={{hn_{k}=1..}}] hn_{k} 1' for k in ('alert','stun','throw','break','gait','notice','engage')),
      'execute if score #scan hn_phase matches 0 run tag @a[tag=hn_visible] remove hn_visible','tag @a[tag=hn_target] remove hn_target')
  # Sight uses a ray from the head. Solid blocks stop it; glass is transparent,
  # but the projectile ray below treats glass as a collision.
@@ -122,7 +122,8 @@ def build_commands():
      'scoreboard players set @e[tag=hn_hit] hh_vy 175','tag @e[tag=hn_hit] add hn_bounced','tag @e[tag=hn_hit] remove hn_hit')
  # Catch is custom (the invisible husk has zero contact damage).
  add(f'execute as @a[tag=hn_visible,tag=!hn_hidden,tag=hn_target] at {ai} if entity @s[distance=..1.22] if entity @e[type=minecraft:husk,tag=hn_neighbor,tag=hn_chase,scores={{hn_alert=..0,hn_stun=..0}},limit=1] run tag @s add hn_grab_now',
-     'execute unless entity @e[type=minecraft:husk,tag=hn_neighbor,tag=hn_chase,scores={hn_alert=..0,hn_stun=..0}] run tag @a remove hn_grab_now',
+     f'execute as @a[gamemode=adventure,{DOMAIN},tag=!hn_hidden] at {ai} if entity @s[distance=..0.82] positioned ~ ~0.8 ~ facing entity @s eyes positioned ^ ^ ^0.35 if block ~ ~ ~ minecraft:air run tag @s add hn_grab_now',
+     'execute unless entity @e[type=minecraft:husk,tag=hn_neighbor,tag=hn_chase,scores={hn_stun=..0}] run tag @a remove hn_grab_now',
      'tag @a[tag=hn_grab_now,scores={hn_catch=1..}] remove hn_grab_now',
      'scoreboard players reset @a[tag=hn_grab_now] hn_screen',
      'stopsound @a[tag=hn_grab_now] music hh:chase',
@@ -137,18 +138,22 @@ def build_commands():
  # Music is per player, not a global event. The supplied 21.32 second
  # track is restarted after 427 ticks only while that player is pursued.
  add('tag @a[tag=hn_target,tag=!hn_hidden,scores={hn_catch=1..}] remove hn_target',
-     'stopsound @a[tag=hn_music,tag=!hn_target] music hh:chase',
-     'tag @a[tag=hn_music,tag=!hn_target] remove hn_music',
+     'scoreboard players set @a[tag=hn_target] hn_musicgap 0',
+     'scoreboard players add @a[tag=hn_music,tag=!hn_target] hn_musicgap 1',
+     'stopsound @a[tag=hn_music,tag=!hn_target,scores={hn_musicgap=10..}] music hh:chase',
+     'tag @a[tag=hn_music,tag=!hn_target,scores={hn_musicgap=10..}] remove hn_music',
      'scoreboard players set @a[tag=hn_target,tag=!hn_music] hn_music 0',
      'tag @a[tag=hn_target] add hn_music',
-     'execute as @a[tag=hn_music,scores={hn_music=0}] at @s run playsound hh:chase music @s ~ ~ ~ 0.75 1 0.75',
+     'execute as @a[tag=hn_music,tag=hn_target,scores={hn_music=0}] at @s run playsound hh:chase music @s ~ ~ ~ 0.75 1 0.75',
      'scoreboard players add @a[tag=hn_music] hn_music 1',
      'scoreboard players set @a[tag=hn_music,scores={hn_music=427..}] hn_music 0')
  # Native navigation is used for a chase, scripted checkpoints for the routines.
- add(f'execute if entity {chase} as @e[type=minecraft:husk,tag=hn_neighbor,tag=!hn_chase] run scoreboard players set @s hn_alert 10',
-     f'execute if entity {chase} as @e[type=minecraft:husk,tag=hn_neighbor,tag=!hn_chase] at @s run playsound minecraft:block.note_block.pling hostile @a[distance=..20] ~ ~ ~ 0.8 0.65',
+ add(f'execute if entity {chase} run scoreboard players set {ai} hn_engage 9',
+     f'execute if entity {chase} as @e[type=minecraft:husk,tag=hn_neighbor,tag=!hn_chase,scores={{hn_notice=..0}}] run scoreboard players set @s hn_alert 5',
+     f'execute if entity {chase} as @e[type=minecraft:husk,tag=hn_neighbor,tag=!hn_chase,scores={{hn_notice=..0}}] at @s run playsound minecraft:block.note_block.pling hostile @a[distance=..20] ~ ~ ~ 0.8 0.65',
+     f'execute if entity {chase} run scoreboard players set {ai} hn_notice 80',
      f'execute if entity {chase} run tag {ai} add hn_chase',
-     f'execute unless entity {chase} run tag {ai} remove hn_chase',
+     f'execute as {ai} unless score @s hn_engage matches 1.. run tag @s remove hn_chase',
      f'execute as @e[type=minecraft:husk,tag=hn_neighbor,tag=hn_chase,scores={{hn_stun=..0,hn_alert=..0}},nbt={{NoAI:1b}}] unless entity @a[scores={{hn_catch=1..}}] if entity @a[tag=hn_target,tag=hn_visible] run data merge entity @s {{NoAI:0b,NoGravity:0b}}',
      'execute as @e[type=minecraft:husk,tag=hn_neighbor,nbt=!{NoAI:1b}] unless entity @s[tag=hn_chase,scores={hn_stun=..0,hn_alert=..0}] run data merge entity @s {NoAI:1b,NoGravity:1b,Motion:[0d,0d,0d]}',
      'execute as @e[type=minecraft:husk,tag=hn_neighbor,nbt=!{NoAI:1b}] if entity @a[scores={hn_catch=1..}] run data merge entity @s {NoAI:1b,NoGravity:1b,Motion:[0d,0d,0d]}',

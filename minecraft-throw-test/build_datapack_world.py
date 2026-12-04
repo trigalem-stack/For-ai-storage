@@ -115,8 +115,16 @@ def functions(pack,start,crates,glass):
             key=f'{name}/part_{i//size}'
             write(key,cmds[i:i+size]);parts.append(f'function hh:{key}')
         return parts
+    write('crates/launch',[
+      'summon minecraft:block_display ~ ~ ~ {Tags:["hh_aim_new"]}',
+      'data modify entity @e[type=minecraft:block_display,tag=hh_aim_new,distance=..0.1,limit=1,sort=nearest] Rotation set from entity @s Rotation',
+      'tag @e[type=minecraft:block_display,tag=hh_aim_new,distance=..0.1,limit=1,sort=nearest] remove hh_aim_new',
+    ])
     original=[]
     for cmd in crates:
+        if "hh_speed=2..4" in cmd and "x_rotation=-4..4" in cmd and cmd.endswith("~ -6"):continue
+        cmd=cmd.replace('hh_gap=5..','hh_gap=8..').replace('hh_placed] hh_gap 5','hh_placed] hh_gap 8')
+        cmd=cmd.replace('anchored eyes positioned ^ ^ ^ anchored feet summon minecraft:block_display run tp @s ~ ~ ~ ~ ~', 'anchored eyes positioned ^ ^ ^ anchored feet run function hh:crates/launch') if 'hh_charge=' in cmd else cmd
         cmd=cmd.replace("hh_charge=1..26,hh_gap=0..3", "hh_charge=1..26,hh_gap=0..1")
         if cmd=='scoreboard players set @a[tag=hh_mag_user] hh_tmp 0':
             original+=['scoreboard players set #mag hh_tmp 0','execute if entity @a[tag=hh_mag_user] run scoreboard players set #mag hh_tmp 1',cmd];continue
