@@ -38,15 +38,40 @@ def decode_records(data):
         yield j,data[offset+5:offset+4+n]
 
 
+def cheap_idle_physics(command):
+    # Physics remains full-rate once active. Avoid repeating world-wide entity
+    # searches for each substep when the once-per-tick probe found nothing.
+    marker='@e[type=minecraft:marker,tag=hh_'
+    flight='@e[type=minecraft:block_display,tag=hh_fly,tag=!hh_wait'
+    if 'as @a[tag=hh_mag_user,tag=!hh_ray_stop]' in command or command.startswith('tag @a[tag=hh_mag_user,scores={hh_tmp=1}]'):
+        gate='if score #mag hh_tmp matches 1..'
+    elif command.startswith('execute as '+marker) and ('tag=hh_glass]' in command or 'tag=hh_light_blue_stained_glass]' in command):
+        gate='if score #flight hh_tmp matches 1..'
+    elif flight in command and not any(text in command for text in ('hh_model','hh_velocity','hh_vanish',' hh_speed ','hh_support_drop',' at @a','facing entity')):
+        gate='if score #flight hh_tmp matches 1..'
+    else:
+        return command
+    return 'execute '+gate+' '+(command[8:] if command.startswith('execute ') else 'run '+command)
+
+
 def patch_region(data, changes, tiles, first):
     need=defaultdict(dict)
     for (x,y,z),b in changes.items(): need[x//16,z//16][x,y,z]=b
     table=bytearray(data[:8192]);table[:4096]=bytes(4096);records=bytearray();done=set()
     for slot,blob in decode_records(data):
         coord=(slot%32-32,slot//32) # input region r.-1.0.mca
-        if coord in need:
-            edits=need[coord];done.add(coord)
-            f=File.parse(io.BytesIO(zlib.decompress(blob)))
+        raw=zlib.decompress(blob)
+        if coord in need or b'hh_fly' in raw or b'hh_mag_user' in raw:
+            edits=need.get(coord,{})
+            if coord in need: done.add(coord)
+            f=File.parse(io.BytesIO(raw))
+            for tile in f.get('block_entities',[]):
+                cmd=str(tile.get('Command',''))
+                if cmd=='scoreboard players set @a[tag=hh_mag_user] hh_tmp 0':
+                    tile['Command']=String('execute store result score #mag hh_tmp if entity @a[tag=hh_mag_user] run '+cmd)
+                else:
+                    opt=cheap_idle_physics(cmd)
+                    if opt!=cmd:tile['Command']=String(opt)
             assert (f['xPos'],f['zPos'])==coord and int(f['DataVersion'])>=4189
             sections={int(s['Y']):s for s in f['sections']}
             for sy in sorted({y//16 for _,y,_ in edits}):

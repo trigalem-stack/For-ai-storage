@@ -36,13 +36,14 @@ def build_commands():
  add(*(f'execute unless data storage hh:neighbor ready run {cmd}' for cmd in init),
      'execute unless data storage hh:neighbor ready run data merge storage hh:neighbor {ready:1b}',
      f'execute unless entity {ai} run summon minecraft:husk {" ".join(map(str,HOME))} {{Tags:["hn_neighbor","hn_new"],Invulnerable:1b,PersistenceRequired:1b,Silent:1b,NoAI:1b,NoGravity:1b,CanPickUpLoot:0b,DeathLootTable:"minecraft:empty"}}',
-     'execute as @e[type=minecraft:husk,tag=hn_new] run attribute @s minecraft:movement_speed base set 0.49',
+     'execute as @e[type=minecraft:husk,tag=hn_new] run attribute @s minecraft:movement_speed base set 0.57',
      'execute as @e[type=minecraft:husk,tag=hn_new] run attribute @s minecraft:follow_range base set 24',
      'execute as @e[type=minecraft:husk,tag=hn_new] run attribute @s minecraft:attack_damage base set 0',
      'effect give @e[type=minecraft:husk,tag=hn_new] minecraft:invisibility infinite 0 true',
      *(f'scoreboard players set @e[type=minecraft:husk,tag=hn_new] hn_{k} 0' for k in ('stage','pause','stuck','alert','stun','throw','break')),
      'tag @e[type=minecraft:husk,tag=hn_new] remove hn_new',
      f'execute at {ai} unless entity {visual} run summon minecraft:item_display ~ ~ ~ {{Tags:["hn_body"],item:{{id:"minecraft:paper",count:1,components:{{"minecraft:item_model":"hh:neighbor_idle"}}}},teleport_duration:3,transformation:{{translation:[0f,0.5f,0f],scale:[1f,1f,1f],left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f]}}}}',
+     'execute store result score #flight hh_tmp if entity @e[type=minecraft:block_display,tag=hh_fly,tag=!hh_wait]',
      'scoreboard players add #clock hn_clock 1',
      'scoreboard players operation #scan hn_phase = #clock hn_clock',
      'scoreboard players operation #scan hn_phase %= #four hn_phase',
@@ -158,7 +159,7 @@ def build_commands():
  walkable=['air','brown_carpet','red_carpet','dark_oak_door[open=true]','iron_door[open=true]','spruce_door[open=true]','oak_door[open=true]']
  for foot in walkable:
   for head in dict.fromkeys(('air',foot) if 'door' in foot else ('air',)):
-   add(f'execute as {runner} at @s unless entity @a[scores={{hn_catch=1..}}] if score @s hn_motion matches 0 if entity @p[tag=hn_visible,tag=hn_target,distance=..12] positioned ~ ~-0.65 ~ if entity @a[tag=hn_visible,tag=hn_target,dx=24,dy=1,dz=24] positioned ~ ~0.65 ~ facing entity @p[tag=hn_visible,tag=hn_target] feet rotated ~ 0 positioned ^ ^ ^0.39 if block ~ ~ ~ minecraft:{foot} if block ~ ~1 ~ minecraft:{head} unless block ~ ~-0.35 ~ minecraft:air store success score @s hn_motion run tp @s ~ ~ ~ ~ 0'.replace('positioned ~ ~-0.65 ~ if entity','positioned ~-12 ~-0.65 ~-12 if entity').replace('positioned ~ ~0.65 ~ facing','positioned ~12 ~0.65 ~12 facing'))
+   add(f'execute as {runner} at @s unless entity @a[scores={{hn_catch=1..}}] if score @s hn_motion matches 0 if entity @p[tag=hn_visible,tag=hn_target,distance=..12] positioned ~ ~-0.65 ~ if entity @a[tag=hn_visible,tag=hn_target,dx=24,dy=1,dz=24] positioned ~ ~0.65 ~ facing entity @p[tag=hn_visible,tag=hn_target] feet rotated ~ 0 positioned ^ ^ ^0.46 if block ~ ~ ~ minecraft:{foot} if block ~ ~1 ~ minecraft:{head} unless block ~ ~-0.35 ~ minecraft:air store success score @s hn_motion run tp @s ~ ~ ~ ~ 0'.replace('positioned ~ ~-0.65 ~ if entity','positioned ~-12 ~-0.65 ~-12 if entity').replace('positioned ~ ~0.65 ~ facing','positioned ~12 ~0.65 ~12 facing'))
  # Authored two-by-three house panels only. These shortcut lanes have
  # supported approaches on both sides and at least a several-block detour
  # around the wall. Choose them only at close range, across the panel, and
@@ -226,7 +227,7 @@ def build_commands():
  walker=f'@e[type=minecraft:husk,tag=hn_neighbor,tag=!hn_advance,scores={{hn_motion=0}}]'
  for foot in ('air','brown_carpet','red_carpet','ladder','dark_oak_door[open=true]','iron_door[open=true]'):
   for head in (('air',foot) if 'door' in foot else ('air','ladder')):
-   add(f'execute if score #moving hn_phase matches 1 as {walker} at @s facing entity {dest} feet positioned ^ ^ ^0.27 if block ~ ~ ~ minecraft:{foot} if block ~ ~1 ~ minecraft:{head} store success score @s hn_motion run tp @s ~ ~ ~ ~ 0')
+   add(f'execute if score #moving hn_phase matches 1 as {walker} at @s facing entity {dest} feet positioned ^ ^ ^0.30 if block ~ ~ ~ minecraft:{foot} if block ~ ~1 ~ minecraft:{head} store success score @s hn_motion run tp @s ~ ~ ~ ~ 0')
  for n,(x,y,z) in enumerate(route):
   if n and route[n-1][1]<y and x!= -401:
    add(f'execute if score #moving hn_phase matches 1 if score #stage hn_stage matches {n} as {walker} at @s positioned {x+.5:.2f} ~ {z+.5:.2f} if entity @s[distance=..1.12] positioned ~ {y:.2f} ~ if block ~ ~ ~ minecraft:air if block ~ ~1 ~ minecraft:air run tp @s ~ ~ ~')
@@ -238,7 +239,7 @@ def build_commands():
      f'execute as @e[type=minecraft:husk,tag=hn_neighbor,scores={{hn_stuck=90..}}] at @s unless entity @a[distance=..17] run tp @s {" ".join(map(str,HOME))}',
      f'execute as @e[type=minecraft:husk,tag=hn_neighbor,scores={{hn_stuck=90..}}] positioned {" ".join(map(str,HOME))} if entity @s[distance=..1] run scoreboard players set @s hn_stage 0')
  # Patrol animation and sleep/gym poses are rendered by the external resource pack.
- add(f'execute if score #scan hn_phase matches 0..1 as {visual} at {ai} if entity @a[distance=..32] run tp @s ~ ~ ~ ~180 0',f'scoreboard players set {ai} hn_anim 0')
+ add(f'execute unless score #scan hn_phase matches 1 unless score #scan hn_phase matches 3 as {visual} at {ai} if entity @a[distance=..32] run tp @s ~ ~ ~ ~180 0',f'scoreboard players set {ai} hn_anim 0')
  poses=['idle','walk_a','walk_b','run_a','run_b','gym_a','gym_b','sleep','spot','throw','stun','grab','grab_lunge']
  def pose(kind,cond):
   add(f'execute {cond} run scoreboard players set {ai} hn_anim {poses.index(kind)}')
