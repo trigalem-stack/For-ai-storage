@@ -63,13 +63,11 @@ def install_probe(pack):
         test += ['execute in hh:basement run function hh:crates/flight',
                  'execute in hh:basement positioned 96.5 57 38.5 if entity @e[tag=hh_btest,distance=0.8..2] run say HH_PASS_BASEMENT_THROW']
     if basement:
-        test += ['execute in hh:basement if block 104 51 38 minecraft:exposed_cut_copper if block 104 53 38 minecraft:stone_button if block 84 48 15 minecraft:stone_button unless entity @e[type=minecraft:husk,distance=..300] run say HH_PASS_BASEMENT_GEOMETRY',
-          'execute in hh:basement run setblock 104 53 38 minecraft:stone_button[face=wall,facing=west,powered=true]',
+        test += ['execute in hh:basement if block 104 51 38 minecraft:exposed_cut_copper if block 104 53 38 minecraft:lever if block 84 48 15 minecraft:stone_button if block 14 45 36 minecraft:iron_bars if block 13 44 57 minecraft:black_concrete if block 14 46 57 minecraft:black_concrete unless entity @e[type=minecraft:husk,distance=..300] run say HH_PASS_BASEMENT_GEOMETRY',
+          'execute in hh:basement run setblock 104 53 38 minecraft:lever[face=wall,facing=west,powered=true]',
           'execute in hh:basement run function hh:basement/control',
           'execute in hh:basement if block 104 52 39 minecraft:air if block 104 54 39 minecraft:air run say HH_PASS_BASEMENT_GATE_OPEN',
-          'execute in hh:basement run setblock 104 53 38 minecraft:stone_button[face=wall,facing=west,powered=false]',
-          'execute in hh:basement run function hh:basement/control',
-          'execute in hh:basement run setblock 104 53 38 minecraft:stone_button[face=wall,facing=west,powered=true]',
+          'execute in hh:basement run setblock 104 53 38 minecraft:lever[face=wall,facing=west,powered=false]',
           'execute in hh:basement run function hh:basement/control',
           'execute in hh:basement if block 104 52 39 minecraft:iron_bars if block 104 54 39 minecraft:iron_bars run say HH_PASS_BASEMENT_GATE_CLOSE',
           'execute in hh:basement run setblock 84 48 15 minecraft:stone_button[face=wall,facing=south,powered=true]',

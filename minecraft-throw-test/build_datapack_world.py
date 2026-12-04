@@ -277,6 +277,7 @@ def functions(pack,start,crates,glass,*,basement=False):
     write('tick',[f'execute in minecraft:overworld positioned {start[0]+.5} {start[1]+.5} {start[2]+.5} run function hh:crates',
        'execute in minecraft:overworld run function hh:windows/tick',
        'execute in minecraft:overworld run function hh:utility/fall',
+       'execute in minecraft:overworld positioned -421 0 99 as @a[gamemode=adventure,distance=..65,scores={hh_height=..-25}] run tp @s -448.5 4 93.5',
        'execute in minecraft:overworld run function hh:utility/noise',
        'execute in minecraft:overworld if entity @a[scores={hh_jump=1..}] run function hh:utility/climb',
        'execute in minecraft:overworld positioned -417 5 99 if entity @a[distance=..64] run function hh:closet/tick',
