@@ -108,8 +108,15 @@ def patch_region(data, changes, tiles, first):
     return table+records
 
 
-def main(source,assets):
-    commands=build_commands(); changes={};tiles={}
+def main(source,assets,*,lite=False):
+    world='Hello Neighbor Act 1 - Performance Edition' if lite else WORLD
+    filename='HH-Act-1-Performance.zip' if lite else 'HH-Act-1-Neighbor.zip'
+    commands=[
+        'execute store result score #flight hh_tmp if entity @e[type=minecraft:block_display,tag=hh_fly,tag=!hh_wait]',
+        'execute unless data storage hh:perf loaded run forceload add -448 80',
+        'execute unless data storage hh:perf loaded run data merge storage hh:perf {loaded:1b}',
+    ] if lite else build_commands()
+    changes={};tiles={}
     route=[(x,z) for z in range(1,16) for x in (range(1,16) if z%2 else range(15,0,-1))]
     space=[(-448+x,y,80+z) for y in range(-62,-55) for x,z in (route if (y+62)%2==0 else reversed(route))]
     assert len(commands)<len(space)
@@ -118,11 +125,11 @@ def main(source,assets):
         face='up' if yy!=y else ('south' if zz>z else 'north') if zz!=z else ('east' if xx>x else 'west')
         changes[p]=state('repeating_command_block' if j==0 else 'chain_command_block',facing=face,conditional='false')
         tiles[p]=Compound(id=String('minecraft:command_block'),x=Int(x),y=Int(y),z=Int(z),Command=String(c),auto=Byte(1),TrackOutput=Byte(0),powered=Byte(0),conditionMet=Byte(1),UpdateLastExecution=Byte(1))
-    for (x,y,z),(dx,dz) in CLOSETS:
+    for (x,y,z),(dx,dz) in ([] if lite else CLOSETS):
         face='north' if dz==1 else 'south'
         for i,half in enumerate(('lower','upper')):
             changes[x,y+i,z]=state('dark_oak_door',facing=face,half=half,hinge='right',open='false',powered='false')
-    with ZipFile(source) as src, ZipFile(ROOT/'HH-Act-1-Neighbor.zip','w',ZIP_DEFLATED) as out:
+    with ZipFile(source) as src, ZipFile(ROOT/filename,'w',ZIP_DEFLATED) as out:
         for name in src.namelist():
             if name.endswith('/'):continue
             rel=name.split('/',1)[1]
@@ -131,10 +138,12 @@ def main(source,assets):
             if rel=='region/r.-1.0.mca':b=patch_region(b,changes,tiles,space[0])
             elif rel=='level.dat':
                 f=File.parse(io.BytesIO(gzip.decompress(b)));data=f['Data'];assert int(data['DataVersion'])==4189
-                data['LevelName']=String('Hello Neighbor Act 1 — Сосед');data['GameRules']['showDeathMessages']=String('false');b=gzip.compress(encoded(f))
-            out.writestr(f'{WORLD}/{rel}',b)
-        out.writestr(f'{WORLD}/NEIGHBOR.txt','Neighbor overlay for the hand-arranged save from main.\nInstall HH-Neighbor-Resource-Pack.zip separately.\nRight-click a closet, then sneak to exit.\n')
-    build_pack(ROOT/'HH-Act-1-Resource-Pack.zip',ROOT/'HH-Neighbor-Resource-Pack.zip',ROOT/'Neighbor-Skin.png',assets)
-    print(f'{len(commands)} Neighbor commands; original crate circuitry and saved entities retained')
+                data['LevelName']=String(world);data['GameRules']['showDeathMessages']=String('false');b=gzip.compress(encoded(f))
+            out.writestr(f'{world}/{rel}',b)
+        notes='Performance build: Neighbor AI and closets are absent. Throwing and original puzzles remain.\n' if lite else 'Right-click a closet, then sneak to exit.\n'
+        out.writestr(f'{world}/NEIGHBOR.txt',notes+'Install HH-Neighbor-Resource-Pack.zip separately.\n')
+    if not lite:
+        build_pack(ROOT/'HH-Act-1-Resource-Pack.zip',ROOT/'HH-Neighbor-Resource-Pack.zip',ROOT/'Neighbor-Skin.png',assets)
+    print(f'{filename}: {len(commands)} additional commands; original saved entities retained')
 
-if __name__=='__main__': main(Path(sys.argv[1]),Path(sys.argv[2]))
+if __name__=='__main__': main(Path(sys.argv[1]),Path(sys.argv[2]),lite='--lite' in sys.argv[3:])
