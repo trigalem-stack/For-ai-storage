@@ -4,16 +4,16 @@ from nbtlib import Byte, Compound, File, Float, Int, List, Long, LongArray, Stri
 
 V=4189
 world='HH Throw Test'
-item='minecraft:carrot_on_a_stick[minecraft:custom_data={hh_throw:1b},minecraft:unbreakable={}]'
+item='minecraft:carrot_on_a_stick[minecraft:custom_data={hh_throw:1b},minecraft:unbreakable={},minecraft:item_model="hh:box"]'
 held='minecraft:carrot_on_a_stick[minecraft:custom_data~{hh_throw:1b}]'
 p='@e[type=minecraft:block_display,tag=hh_fly'
 i='@e[type=minecraft:interaction,tag=hh_pick'
 cmd=[]
 def add(*lines): cmd.extend(lines)
 init=[f'scoreboard objectives add hh_{key} {criterion}' for key,criterion in [('use','minecraft.used:minecraft.carrot_on_a_stick'),('charge','dummy'),('gap','dummy'),('tmp','dummy'),('speed','dummy'),('steps','dummy'),('rest','dummy'),('spin','dummy'),('x','dummy'),('y','dummy'),('z','dummy'),('vx','dummy'),('vy','dummy'),('vz','dummy'),('old','dummy')]]+['forceload add 0 0','scoreboard objectives add hh_lock dummy','scoreboard players set #neg hh_tmp -1','scoreboard players set #half hh_tmp 2','scoreboard players set #three hh_tmp 3','scoreboard players set #four hh_tmp 4']
-add(*(f'execute unless data storage hh:setup ready run {c}' for c in init),'data merge storage hh:setup {ready:1b}',f'give @a[tag=!hh_join] {item} 3','tag @a[tag=!hh_join] add hh_join',
- f'execute as {i},tag=hh_restore] at @s positioned ~ ~0.08 ~ unless block ~ ~ ~ minecraft:oak_planks run clone ~ ~128 ~ ~ ~128 ~ ~ ~ ~ replace move',
- f'execute as {i}] at @s unless block ~ ~0.08 ~ minecraft:oak_planks run kill @s',
+add(*(f'execute unless data storage hh:setup ready run {c}' for c in init),'data merge storage hh:setup {ready:1b}',
+ f'execute as {i},tag=hh_restore] at @s positioned ~ ~0.08 ~ unless block ~ ~ ~ minecraft:crimson_hyphae run clone ~ ~128 ~ ~ ~128 ~ ~ ~ ~ replace move',
+ f'execute as {i}] at @s unless block ~ ~0.08 ~ minecraft:crimson_hyphae run kill @s',
  f'execute as {i},nbt={{interaction:{{}}}}] on target if items entity @s weapon.mainhand {held} run scoreboard players set @s hh_use 1',
  f'execute as {i},nbt={{interaction:{{}}}}] at @s store success score @s hh_tmp run execute on target unless score @s hh_lock matches 1.. unless items entity @s weapon.mainhand * run item replace entity @s weapon.mainhand with {item}',
  f'execute as {i},scores={{hh_tmp=1}}] on target run scoreboard players set @s hh_lock 9',
@@ -39,7 +39,7 @@ add('tag @a[scores={hh_charge=2,hh_gap=0},x_rotation=82..90] add hh_aimed_down',
     'tag @a[tag=hh_aimed_down,scores={hh_charge=0}] remove hh_aimed_down')
 quick='@a[tag=hh_aimed_down,scores={hh_charge=1..,hh_gap=0..5},x_rotation=82..90]'
 add(f'scoreboard players set {quick} hh_tmp 0',
- f'execute as {quick} at @s positioned ~ ~-1 ~ if block ~ ~ ~ minecraft:air unless block ~ ~-1 ~ minecraft:air store success score @s hh_tmp run setblock ~ ~ ~ minecraft:oak_planks',
+ f'execute as {quick} at @s positioned ~ ~-1 ~ if block ~ ~ ~ minecraft:air unless block ~ ~-1 ~ minecraft:air store success score @s hh_tmp run setblock ~ ~ ~ minecraft:crimson_hyphae',
  f'execute as {quick} if score @s hh_tmp matches 1 at @s positioned ~ ~-1 ~ align xyz run summon minecraft:interaction ~0.5 ~-0.06 ~0.5 {pick_nbt}',
  f'execute as {quick} if score @s hh_tmp matches 1 run scoreboard players set @s hh_gap 5',
  f'execute as {quick} if score @s hh_tmp matches 1 run tag @s add hh_placed',
@@ -49,7 +49,7 @@ for n,rng in tiers:
      f'scoreboard players set @e[type=minecraft:block_display,tag=!hh_seen] hh_speed {[2,3,4,5,7,9,11,13,15][n-1]}',
      'tag @e[type=minecraft:block_display,tag=!hh_seen] add hh_fly','tag @e[type=minecraft:block_display,tag=!hh_seen] add hh_seen')
 add('tag @e[type=minecraft:block_display,tag=hh_seen] remove hh_seen',
- f'execute as {p},tag=!hh_model] run data merge entity @s {{block_state:{{Name:"minecraft:oak_planks"}},transformation:{{translation:[-0.25f,-0.25f,-0.25f],left_rotation:[0f,0f,0f,1f],scale:[0.5f,0.5f,0.5f],right_rotation:[0f,0f,0f,1f]}},teleport_duration:1}}',
+ f'execute as {p},tag=!hh_model] run data merge entity @s {{block_state:{{Name:"minecraft:crimson_hyphae"}},transformation:{{translation:[-0.25f,-0.25f,-0.25f],left_rotation:[0f,0f,0f,1f],scale:[0.5f,0.5f,0.5f],right_rotation:[0f,0f,0f,1f]}},teleport_duration:1}}',
  f'execute as {p},tag=!hh_model,scores={{hh_speed=2..4}},x_rotation=-4..4] at @s run tp @s ~ ~ ~ ~ -6',
  f'tag {p},tag=!hh_model] add hh_model',
  'item replace entity @a[scores={hh_charge=1..,hh_gap=5..}] weapon.mainhand with minecraft:air',
@@ -88,13 +88,10 @@ for step in range(4):
       f'execute as {p}] run scoreboard players operation @s hh_old = @s {coord}',
       f'execute as {p}] run scoreboard players operation @s {coord} += @s {vel}',
       f'execute as {p}] store result entity @s Pos[{j}] double 0.001 run scoreboard players get @s {coord}')
-  for glass,x0,x1 in [('glass',5,6),('light_blue_stained_glass',9,10)]:
+  for glass in ('glass','light_blue_stained_glass'):
    for band in ('..-340','340..'):
-    pre=f'execute as {p},scores={{{vel}={band}}}] at @s if block ~ ~ ~ minecraft:{glass} run '
-    add(pre+f'particle minecraft:block{{block_state:"minecraft:{glass}"}} {x0+1}.0 -53.5 10.5 0.7 1.1 0.15 0.15 55 normal',
-        pre+'tag @s add hh_blocked',
-        pre+'playsound minecraft:block.glass.break blocks @a[distance=..24] ~ ~ ~ 1 1',
-        pre+f'fill {x0} -55 10 {x1} -53 10 minecraft:air replace minecraft:{glass}',pre+'setblock ~ ~ ~ minecraft:air')
+    pre=f'execute as {p},scores={{{vel}={band}}}] at @s if block ~ ~ ~ minecraft:{glass} align xyz run '
+    add(pre+f'summon minecraft:marker ~0.5 ~0.5 ~0.5 {{Tags:["hh_window","hh_{glass}"]}}')
   add(f'execute as {p}] at @s unless block ~ ~ ~ minecraft:air run tag @s add hh_blocked')
   if axis=='y':
    add(f'execute as {p},scores={{hh_vy=..-1}}] at @s unless block ~ ~-0.23 ~ minecraft:air run tag @s add hh_blocked',
@@ -102,7 +99,7 @@ for step in range(4):
   blocked=p+',tag=hh_blocked'
   add(f'tag {blocked}] add hh_contact')
   for k,bands in enumerate((('-329..-120','120..329'),('-549..-330','330..549'),('..-550','550..')),1):
-   for band in bands: add(f'execute as {blocked},scores={{{vel}={band}}}] at @s if block ~ ~ ~ minecraft:oak_planks align xyz positioned ~0.5 ~-0.06 ~0.5 run tag {i},tag=!hh_restore,distance=..0.04] add hh_k{k}')
+   for band in bands: add(f'execute as {blocked},scores={{{vel}={band}}}] at @s if block ~ ~ ~ minecraft:crimson_hyphae align xyz positioned ~0.5 ~-0.06 ~0.5 run tag {i},tag=!hh_restore,distance=..0.04] add hh_k{k}')
   add(f'tag {p},tag=!hh_blocked,scores={{{vel}=..-12}}] add hh_moved',
       f'tag {p},tag=!hh_blocked,scores={{{vel}=12..}}] add hh_moved',
       f'execute as {blocked}] run scoreboard players operation @s {coord} = @s hh_old',
@@ -110,6 +107,19 @@ for step in range(4):
       f'execute as {blocked}] run scoreboard players operation @s {vel} *= #neg hh_tmp',
       f'execute as {blocked}] run scoreboard players operation @s {vel} /= {"#three" if axis=="y" else "#half"} hh_tmp')
   if axis=='y': add(f'scoreboard players set {blocked},tag=hh_ground,scores={{hh_vy=0..34}}] hh_vy 0')
+# Recognize a complete 2-wide by 3-high vertical pane around the actual hit cell.
+for glass in ('glass','light_blue_stained_glass'):
+ for dx,dz in ((1,0),(0,1)):
+  for col in range(2):
+   for row in range(3):
+    cells=[((u-col)*dx,v-row,(u-col)*dz) for u in range(2) for v in range(3)]
+    def rel(cell): return ' '.join(f'~{n}' if n else '~' for n in cell)
+    test=' '.join(f'if block {rel(cell)} minecraft:{glass}' for cell in cells)
+    pre=f'execute as @e[type=minecraft:marker,tag=hh_{glass}] at @s {test} run '
+    add(pre+f'particle minecraft:block{{block_state:"minecraft:{glass}"}} ~ ~ ~ 0.7 1 0.7 0.15 48 normal',
+        pre+'playsound minecraft:block.glass.break blocks @a[distance=..24] ~ ~ ~ 1 1',
+        pre+f'fill {rel(cells[0])} {rel(cells[-1])} minecraft:air replace minecraft:{glass}')
+add('kill @e[type=minecraft:marker,tag=hh_window]')
 # Once on the ground, friction bleeds off horizontal momentum. Stop only when supported.
 for axis in 'xz':
  add(f'execute as {p},tag=hh_ground] run scoreboard players operation @s hh_v{axis} *= #three hh_tmp',
@@ -129,12 +139,12 @@ for k in range(12):
 settle=p+',tag=hh_ground,scores={hh_rest=4..}'
 add(f'scoreboard players set {settle}] hh_tmp 0',
     f'execute as {settle}] at @s unless block ~ ~ ~ minecraft:air if block ~ ~1 ~ minecraft:air run tp @s ~ ~1 ~',
-    f'execute as {settle}] at @s if block ~ ~ ~ minecraft:air unless block ~ ~-1 ~ minecraft:air store success score @s hh_tmp run setblock ~ ~ ~ minecraft:oak_planks',
+    f'execute as {settle}] at @s if block ~ ~ ~ minecraft:air unless block ~ ~-1 ~ minecraft:air store success score @s hh_tmp run setblock ~ ~ ~ minecraft:crimson_hyphae',
     f'execute as {settle}] if score @s hh_tmp matches 1 at @s align xyz run summon minecraft:interaction ~0.5 ~-0.06 ~0.5 {pick_nbt}',
     # Keep the exact original state/block entity in an altitude-separated cell of the same chunk.
-    f'execute as {settle}] unless score @s hh_tmp matches 1 positioned 1 -55 1 if entity @s[dx=13,dy=6,dz=12] at @s unless block ~ ~ ~ minecraft:air unless block ~ ~ ~ minecraft:oak_planks if block ~ ~128 ~ minecraft:air store success score @s hh_tmp run clone ~ ~ ~ ~ ~ ~ ~ ~128 ~ replace move',
+    f'execute as {settle}] unless score @s hh_tmp matches 1 positioned 1 -55 1 if entity @s[dx=13,dy=6,dz=12] at @s unless block ~ ~ ~ minecraft:air unless block ~ ~ ~ minecraft:crimson_hyphae if block ~ ~128 ~ minecraft:air store success score @s hh_tmp run clone ~ ~ ~ ~ ~ ~ ~ ~128 ~ replace move',
     f'execute as {settle}] if score @s hh_tmp matches 1 at @s if block ~ ~ ~ minecraft:air run tag @s add hh_backed',
-    f'execute as {settle},tag=hh_backed] at @s run setblock ~ ~ ~ minecraft:oak_planks',
+    f'execute as {settle},tag=hh_backed] at @s run setblock ~ ~ ~ minecraft:crimson_hyphae',
     f'execute as {settle},tag=hh_backed] at @s align xyz run summon minecraft:interaction ~0.5 ~-0.06 ~0.5 {{Tags:["hh_pick","hh_restore"],width:1.12f,height:1.12f,response:1b}}',
     f'execute as {settle}] if score @s hh_tmp matches 1 run kill @s')
 
@@ -149,7 +159,7 @@ for k,speed,pitch in [(3,4,16),(2,3,12),(1,2,8)]:
 # A normal placed box whose support disappeared resumes simulation as a vertical drop.
 drop=i+',tag=!hh_restore,tag=!hh_launched'
 add(f'scoreboard players set {drop}] hh_tmp 0',
-    f'execute as {drop}] at @s positioned ~ ~0.08 ~ align xyz if block ~ ~ ~ minecraft:oak_planks if block ~ ~-1 ~ minecraft:air store success score @s hh_tmp run summon minecraft:block_display ~0.5 ~0.5 ~0.5 {{Tags:["hh_fly","hh_support_drop"],Rotation:[0f,90f]}}',
+    f'execute as {drop}] at @s positioned ~ ~0.08 ~ align xyz if block ~ ~ ~ minecraft:crimson_hyphae if block ~ ~-1 ~ minecraft:air store success score @s hh_tmp run summon minecraft:block_display ~0.5 ~0.5 ~0.5 {{Tags:["hh_fly","hh_support_drop"],Rotation:[0f,90f]}}',
     f'tag {drop},scores={{hh_tmp=1}}] add hh_launched',
     'scoreboard players set @e[type=minecraft:block_display,tag=hh_support_drop] hh_speed 2',
     'tag @e[type=minecraft:block_display,tag=hh_support_drop] remove hh_support_drop')
@@ -187,6 +197,16 @@ for k,c in enumerate(cmd):
  facing='up' if ny!=y else ('south' if nz>z else 'north') if nz!=z else ('east' if nx>x else 'west')
  blocks[x,y,z]=state('repeating_command_block' if not k else 'chain_command_block',conditional='false',facing=facing)
  entities.append(Compound(id=String('minecraft:command_block'),x=Int(x),y=Int(y),z=Int(z),Command=String(c),auto=Byte(1),TrackOutput=Byte(0),powered=Byte(0),conditionMet=Byte(1),UpdateLastExecution=Byte(1)))
+# Adventure-mode dispensers. A vanilla button itself does not report who pressed it.
+glass_item='minecraft:glass[minecraft:can_place_on={predicates:[{}]}]'
+for x,c in [(2,f'give @p[distance=..5] {item} 3'),(4,f'give @p[distance=..5] {glass_item} 24')]:
+ y,z=-55,3
+ blocks[x,y,z]=state('command_block',conditional='false',facing='south')
+ blocks[x,y,z-1]=state('oak_button',face='wall',facing='north',powered='false')
+ entities.append(Compound(id=String('minecraft:command_block'),x=Int(x),y=Int(y),z=Int(z),Command=String(c),auto=Byte(0),TrackOutput=Byte(0),powered=Byte(0),conditionMet=Byte(1),UpdateLastExecution=Byte(1)))
+ for_label = 'Коробки' if x==2 else 'Стекло 2 × 3'
+ blocks[x,y+1,z]=state('oak_sign',rotation='8',waterlogged='false')
+ entities.append(Compound(id=String('minecraft:sign'),x=Int(x),y=Int(y+1),z=Int(z),is_waxed=Byte(1),front_text=Compound(messages=List[String]([json.dumps({'text':line},ensure_ascii=False) for line in ('',for_label,'','')]),color=String('black'),has_glowing_text=Byte(0))))
 sections=[]
 for sy in range(-4,20):
  palette=[state('air')]; indices=[]
@@ -209,8 +229,30 @@ region=bytes([0,0,2,count])+bytes(8188)+record.ljust(count*4096,b'\0')
 flat=Compound(type=String('minecraft:flat'),settings=Compound(biome=String('minecraft:plains'),lakes=Byte(0),features=Byte(0),structure_overrides=List[String](),layers=List[Compound]([Compound(block=String('minecraft:'+name),height=Int(height)) for name,height in [('bedrock',1),('dirt',2),('grass_block',1)]])))
 level=nbt(dict(Data=Compound(DataVersion=Int(V),version=Int(19133),Version=Compound(Id=Int(V),Name=String('1.21.4'),Series=String('main'),Snapshot=Byte(0)),LevelName=String(world),initialized=Byte(1),allowCommands=Byte(1),GameType=Int(2),Difficulty=Byte(0),SpawnX=Int(7),SpawnY=Int(-55),SpawnZ=Int(2),SpawnAngle=Float(0),GameRules=Compound(spawnRadius=String('0'),commandBlockOutput=String('false'),doMobSpawning=String('false')),WorldGenSettings=Compound(seed=Long(5),generate_features=Byte(0),bonus_chest=Byte(0),dimensions=Compound({'minecraft:overworld':Compound(type=String('minecraft:overworld'),generator=flat),'minecraft:the_nether':Compound(type=String('minecraft:the_nether'),generator=Compound(type=String('minecraft:noise'),settings=String('minecraft:nether'),biome_source=Compound(type=String('minecraft:multi_noise'),preset=String('minecraft:nether')))),'minecraft:the_end':Compound(type=String('minecraft:the_end'),generator=Compound(type=String('minecraft:noise'),settings=String('minecraft:end'),biome_source=Compound(type=String('minecraft:the_end'))))})),DataPacks=Compound(Enabled=List[String](['vanilla']),Disabled=List[String]()))))
 import gzip
+pack=io.BytesIO()
+box={"textures":{"body":"minecraft:block/oak_planks","rim":"minecraft:block/dark_oak_planks","particle":"minecraft:block/oak_planks"},"elements":[]}
+def cuboid(lo,hi,tex,cull=False):
+ faces={side:{"texture":"#"+tex,**({"cullface":side} if cull else {})} for side in ('north','south','east','west','up','down')}
+ return {"from":lo,"to":hi,"faces":faces}
+box['elements'].append(cuboid([0,0,0],[16,16,16],'body',True))
+for lo,hi in [([-.03,1,-.03],[16.03,3,16.03]),([-.03,13,-.03],[16.03,15,16.03]),([2,15.99,0],[4,16.08,16]),([12,15.99,0],[14,16.08,16])]: box['elements'].append(cuboid(lo,hi,'rim'))
+box['display']={
+ 'gui':{'rotation':[30,225,0],'scale':[.65,.65,.65]},
+ 'firstperson_righthand':{'rotation':[0,45,0],'translation':[0,2,0],'scale':[.42,.42,.42]},
+ 'firstperson_lefthand':{'rotation':[0,225,0],'translation':[0,2,0],'scale':[.42,.42,.42]},
+ 'thirdperson_righthand':{'rotation':[75,45,0],'translation':[0,2.5,0],'scale':[.38,.38,.38]},
+ 'thirdperson_lefthand':{'rotation':[75,45,0],'translation':[0,2.5,0],'scale':[.38,.38,.38]},
+ 'ground':{'translation':[0,2,0],'scale':[.3,.3,.3]}, 'fixed':{'scale':[.5,.5,.5]}}
+with zipfile.ZipFile(pack,'w',zipfile.ZIP_DEFLATED) as z:
+ for name,data in {
+  'pack.mcmeta':{'pack':{'pack_format':46,'description':'HH Throw Test - 3D wooden crate'}},
+  'assets/hh/models/block/box.json':box,
+  'assets/hh/items/box.json':{'model':{'type':'minecraft:model','model':'hh:block/box'}},
+  'assets/minecraft/blockstates/crimson_hyphae.json':{'variants':{f'axis={axis}':{'model':'hh:block/box'} for axis in 'xyz'}},
+ }.items(): z.writestr(name,json.dumps(data))
 out=Path(__file__).with_name('HH-Throw-Test.zip')
+out.with_name('HH-Box-Resource-Pack.zip').write_bytes(pack.getvalue())
 with zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED) as z:
- z.writestr(world+'/level.dat',gzip.compress(level)); z.writestr(world+'/region/r.0.0.mca',region)
-assert len(entities)==len(cmd) and len(region)==(2+count)*4096
-print(f'{out}: {len(cmd)} command blocks')
+ z.writestr(world+'/level.dat',gzip.compress(level)); z.writestr(world+'/region/r.0.0.mca',region); z.writestr(world+'/resources.zip',pack.getvalue())
+assert len(entities)==len(cmd)+4 and len(region)==(2+count)*4096
+print(f'{out}: {len(cmd)} chain commands and 2 dispensers')
