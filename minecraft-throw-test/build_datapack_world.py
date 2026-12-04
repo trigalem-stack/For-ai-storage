@@ -1,0 +1,139 @@
+"""Migrate the exact arranged 1.21.4 save to a command-block-free world."""
+import gzip,io,json,struct,sys,zlib,re
+from pathlib import Path
+from zipfile import ZipFile,ZIP_DEFLATED
+from nbtlib import File,Compound,List,LongArray,String
+from add_neighbor import ROOT,decode_records,encoded,state,cheap_idle_physics
+from neighbor_commands import build_commands,CLOSETS
+
+DIR={'north':(0,0,-1),'south':(0,0,1),'east':(1,0,0),'west':(-1,0,0),'up':(0,1,0),'down':(0,-1,0)}
+BLOCKS={f'minecraft:{x}command_block' for x in ('','chain_','repeating_')}
+
+def migrate_region(data,chain):
+    head=bytearray(data[:8192]);head[:4096]=bytes(4096);out=bytearray()
+    for slot,blob in decode_records(data):
+        raw=zlib.decompress(blob)
+        if b'command_block' in raw:
+            f=File.parse(io.BytesIO(raw)); changed=False
+            x=int(f['xPos'])*16;z=int(f['zPos'])*16
+            tiles={tuple(int(t[a]) for a in 'xyz'):t for t in f.get('block_entities',[]) if str(t.get('id'))=='minecraft:command_block'}
+            for sec in f['sections']:
+                bs=sec.get('block_states',{}); pal=list(bs.get('palette',[]))
+                remove={j for j,b in enumerate(pal) if str(b['Name']) in BLOCKS}
+                if not remove:continue
+                changed=True; y=int(sec['Y'])*16;words=bs.get('data',[])
+                bits=max(4,(len(pal)-1).bit_length());per=64//bits
+                vals=[(int(words[j//per])>>(bits*(j%per)))&((1<<bits)-1) if len(words) else 0 for j in range(4096)]
+                kept=[v for j,v in enumerate(pal) if j not in remove];air=state('air')
+                if air not in kept:kept.append(air)
+                remap={j:kept.index(air if j in remove else v) for j,v in enumerate(pal)}
+                for j,v in enumerate(vals):
+                    if v not in remove:continue
+                    p=(x+j%16,y+j//256,z+j//16%16);t=tiles.get(p)
+                    if t is not None:
+                        chain[p]=(str(pal[v]['Name']),str(pal[v]['Properties']['facing']),str(t['Command']),str(pal[v]['Properties']['conditional']))
+                bs['palette']=List[Compound](kept)
+                if len(kept)==1:bs.pop('data',None)
+                else:
+                    bits=max(4,(len(kept)-1).bit_length());per=64//bits
+                    packed=[sum(remap[v]<<(j*bits) for j,v in enumerate(vals[k:k+per])) for k in range(0,4096,per)]
+                    bs['data']=LongArray([v if v<2**63 else v-2**64 for v in packed])
+            if changed:
+                f['block_entities']=List[Compound]([t for t in f.get('block_entities',[]) if str(t.get('id'))!='minecraft:command_block'])
+                f['block_ticks']=List[Compound]([t for t in f.get('block_ticks',[]) if str(t.get('i')) not in BLOCKS])
+                blob=zlib.compress(encoded(f))
+        packet=struct.pack('>IB',len(blob)+1,2)+blob;n=(len(packet)+4095)//4096
+        head[slot*4:slot*4+4]=(2+len(out)//4096).to_bytes(3,'big')+bytes([n]);out.extend(packet.ljust(n*4096,b'\0'))
+    return head+out
+
+def order(chain):
+    starts=[p for p,v in chain.items() if v[0]=='minecraft:repeating_command_block']; assert len(starts)==1,starts
+    start=p=starts[0]; cmds=[]; seen=set()
+    while p in chain and p not in seen:
+        seen.add(p); _,f,cmd,conditional=chain[p];assert conditional=='false',p
+        if cmd and 'forceload add' not in cmd:
+            if 'run summon minecraft:marker ~ ~ ~ {Tags:["hh_anchor"]}' in cmd:
+                cmd='execute positioned '+' '.join(str(a+.5) for a in p)+' '+cmd[8:]
+            cmds.append(cmd)
+        p=tuple(a+b for a,b in zip(p,DIR[f]))
+    assert len(seen)==len(chain),(len(seen),len(chain))
+    return start,cmds
+
+def cabinet_cmds():
+    # Closed wooden furniture facade with a back, two side walls, a top,
+    # and handles. Display geometry leaves the original collision map alone.
+    for n,((x,y,z),(_,dz)) in enumerate(CLOSETS,1):
+        front=.82 if dz==1 else .08
+        parts=[(.02,0,.04,.10,1.98,.92,'dark_oak_planks'),(.88,0,.04,.10,1.98,.92,'dark_oak_planks'),
+          (.11,0,.04 if dz==1 else .86,.78,1.98,.10,'dark_oak_planks'),(.01,1.96,.02,.98,.12,.96,'dark_oak_planks'),
+          (.12,.04,front,.37,1.90,.10,'spruce_planks'),(.51,.04,front,.37,1.90,.10,'spruce_planks'),
+          (.41,.89,front+(.11 if dz==1 else -.05),.055,.19,.045,'polished_blackstone'),(.535,.89,front+(.11 if dz==1 else -.05),.055,.19,.045,'polished_blackstone')]
+        for a,b,c,sx,sy,sz,mat in parts:
+            yield f'summon block_display {x} {y} {z} {{Tags:["hh_seen","hn_cabinet","hn_cabinet{n}"],block_state:{{Name:"minecraft:{mat}"}},transformation:{{translation:[{a}f,{b}f,{c}f],scale:[{sx}f,{sy}f,{sz}f],left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f]}}}}'
+
+def functions(pack,start,crates):
+    def write(name,lines):pack.writestr(f'data/hh/function/{name}.mcfunction','\n'.join(lines)+'\n')
+    def groups(name,cmds):
+        # A whole inactive group is skipped, not hundreds of separate checks.
+        out=[];guard=None;group=[];count=0
+        def flush():
+            nonlocal count
+            if not group:return
+            if guard:
+                key=f'{name}/batch_{count}';count+=1;write(key,group);out.append(f'execute {guard} run function hh:{key}')
+            else:out.extend(group)
+            group.clear()
+        for cmd in cmds:
+            m=re.match(r'execute (if score #(?:mag|flight) hh_tmp matches 1\.\.|if score #ray hn_phase matches 1|if score #moving hn_phase matches 1) (.*)',cmd)
+            g=m[1] if m else None
+            if g!=guard:flush();guard=g
+            group.append((m[2][4:] if m[2].startswith('run ') else 'execute '+m[2]) if m else cmd)
+        flush();write(name,out)
+    original=[]
+    for cmd in crates:
+        if cmd=='scoreboard players set @a[tag=hh_mag_user] hh_tmp 0':
+            original+=['execute store result score #mag hh_tmp if entity @a[tag=hh_mag_user]',cmd];continue
+        if cmd.startswith('scoreboard players add @e[type=minecraft:block_display,tag=hh_fly,tag=!hh_wait,tag=hh_vanish] hh_lock'):
+            original.append('execute store result score #flight hh_tmp if entity @e[type=minecraft:block_display,tag=hh_fly,tag=!hh_wait]')
+        original.append(cheap_idle_physics(cmd))
+    assert any('store result score #flight' in x for x in original)
+    hn=[c for c in build_commands() if 'forceload add' not in c and 'store result score #flight' not in c]
+    # Repair the cabinet fixtures on first arrival, not while their chunks sleep.
+    hn=[c for c in hn if 'run summon minecraft:interaction' not in c or 'hn_closet' not in c]
+    fixtures=list(cabinet_cmds())
+    for n,((x,y,z),(dx,dz)) in enumerate(CLOSETS,1):
+        fx,fz=x+.5+.63*dx,z+.5+.63*dz
+        fixtures.append(f'summon interaction {fx:.2f} {y+.08} {fz:.2f} {{Tags:["hn_closet{n}"],width:0.7f,height:1.76f,response:1b}}')
+    for n,((x,y,z),_) in enumerate(CLOSETS,1):
+        kw=f'positioned {x} {y} {z} if loaded ~ ~ ~ unless entity @e[type=minecraft:interaction,tag=hn_closet{n},distance=..3]'
+        selected=fixtures[(n-1)*8:n*8]+[fixtures[24+n-1]]
+        write(f'closet/{n}',[f'kill @e[type=minecraft:block_display,tag=hn_cabinet{n},distance=..3]',*selected])
+        hn.append(f'execute if score #clock hn_clock matches 0 {kw} run function hh:closet/{n}')
+    groups('crates',original);groups('neighbor',hn)
+    write('tick',[f'execute in minecraft:overworld positioned {start[0]+.5} {start[1]+.5} {start[2]+.5} run function hh:crates',
+       'execute in minecraft:overworld positioned -417 5 99 if loaded -420 4 94 if entity @a[gamemode=adventure,distance=..72] run function hh:neighbor'])
+    write('load',['execute in minecraft:overworld unless data storage hh:migration done run function hh:migrate'])
+    write('migrate',['forceload remove -464 80 -369 127','data merge storage hh:migration {done:1b}'])
+    for tag in ('load','tick'):pack.writestr(f'data/minecraft/tags/function/{tag}.json',json.dumps({'values':['hh:'+tag]}))
+    pack.writestr('pack.mcmeta',json.dumps({'pack':{'pack_format':61,'description':'Act 1 | throwing, puzzles and Neighbor'}}))
+
+def main(src):
+    name='Hello Neighbor Act 1 - Datapack Edition';chain={}
+    with ZipFile(src) as old,ZipFile(ROOT/'HH-Act-1-Datapack-World.zip','w',ZIP_DEFLATED) as new:
+        for n in old.namelist():
+            if n.endswith('/'):continue
+            rel=n.split('/',1)[1]
+            if rel in ('session.lock','level.dat_old','resources.zip') or rel.startswith('datapacks/'):continue
+            b=old.read(n)
+            if '/region/' in n and rel.endswith('.mca'):b=migrate_region(b,chain)
+            elif rel=='level.dat':
+                f=File.parse(io.BytesIO(gzip.decompress(b)));d=f['Data'];assert int(d['DataVersion'])==4189
+                d['LevelName']=String(name);p=d['DataPacks'];p['Enabled']=List[String](['vanilla','file/hh-act1.zip']);p['Disabled']=List[String]([])
+                b=gzip.compress(encoded(f))
+            new.writestr(f'{name}/{rel}',b)
+        start,cmd=order(chain); print('Migrated',len(chain),'command blocks from',start)
+        pack=io.BytesIO()
+        with ZipFile(pack,'w',ZIP_DEFLATED) as p:functions(p,start,cmd)
+        new.writestr(f'{name}/datapacks/hh-act1.zip',pack.getvalue())
+
+if __name__=='__main__':main(Path(sys.argv[1]))
