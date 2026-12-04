@@ -204,7 +204,7 @@ def build_commands():
     pre+=f' if block {sx} {y} {sz} minecraft:glass if block {sx} {y+1} {sz} minecraft:glass if block {sx} {y+2} {sz} minecraft:glass if block {lx} {y} {lz} minecraft:air if block {lx} {y+1} {lz} minecraft:air'
    # Perform visible effects before removing the glass; keep the checks
    # identical for the committed operation and cooldown.
-   add(f'{pre} run playsound minecraft:block.glass.break blocks @a[x={x},y={y},z={z},distance=..18] {x+.5} {y+1} {z+.5} 1 0.85',
+   add(f'{pre} run playsound minecraft:block.glass.break block @a[x={x},y={y},z={z},distance=..18] {x+.5} {y+1} {z+.5} 1 0.85',
        f'{pre} run particle minecraft:block{{block_state:"minecraft:glass"}} {x+.5+tx*.5} {y+1} {z+.5+tz*.5} 0.5 0.7 0.5 0.09 28 normal',
        f'{pre} run tag @s add hn_shortcut')
    tagged=f'@e[type=minecraft:husk,tag=hn_shortcut,limit=1]'

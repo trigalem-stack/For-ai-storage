@@ -131,12 +131,13 @@ def functions(pack,start,crates,glass):
         panel.append(f'execute {check} run function hh:windows/break_{len(panel)}')
         write(f'windows/break_{len(panel)-1}',[
           'particle minecraft:crit ~ ~ ~ 0.35 0.45 0.35 0.08 24 normal',
-          'playsound minecraft:block.glass.break blocks @a[distance=..20] ~ ~ ~ 0.9 1',
+          'playsound minecraft:block.glass.break block @a[distance=..20] ~ ~ ~ 0.9 1',
           f'fill {rel(offsets[0])} {rel(offsets[-1])} minecraft:air replace minecraft:glass',
         ])
     write('windows/panel',panel)
     original=[]
     for cmd in crates:
+        cmd=cmd.replace("glass.break blocks ","glass.break block ")
         if "hh_speed=2..4" in cmd and "x_rotation=-4..4" in cmd and cmd.endswith("~ -6"):continue
         cmd=cmd.replace('hh_gap=5..','hh_gap=8..').replace('hh_placed] hh_gap 5','hh_placed] hh_gap 8')
         cmd=cmd.replace('anchored eyes positioned ^ ^ ^ anchored feet summon minecraft:block_display run tp @s ~ ~ ~ ~ ~', 'anchored eyes positioned ^ ^ ^0.10 anchored feet run function hh:crates/launch') if 'hh_charge=' in cmd else cmd
