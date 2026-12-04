@@ -147,7 +147,7 @@ for n in range(4):
     extra.append(f'execute as {play} unless items entity @s hotbar.{n} * run scoreboard players add @s hh_free 1')
 # Furniture/route helpers stay out of the baseline fixture.
 commands=base['cmd']+extra
-route=[(x,z) for z in range(1,16) for x in (range(1,15) if z%2 else range(14,0,-1))]
+route=[(x,z) for z in range(1,16) for x in (range(1,16) if z%2 else range(15,0,-1))]
 path=[(x,y,z) for k,y in enumerate(range(-64,-56)) for x,z in (route if k%2==0 else reversed(route))]
 assert len(commands)<len(path)
 for k,(command,(x,y,z)) in enumerate(zip(commands,path)):
@@ -192,20 +192,8 @@ with zipfile.ZipFile(root/'HH-Act-1.zip','w',zipfile.ZIP_DEFLATED) as z:
 # Optional cosmetic HUD layer is distributed separately, never embedded in the map.
 def png_chunk(kind,data): return struct.pack('>I',len(data))+kind+data+struct.pack('>I',zlib.crc32(kind+data))
 transparent=b'\x89PNG\r\n\x1a\n'+png_chunk(b'IHDR',struct.pack('>IIBBBBB',9,9,8,6,0,0,0))+png_chunk(b'IDAT',zlib.compress(bytes(9*(1+9*4))))+png_chunk(b'IEND',b'')
-# The imported bedroom's existing 2x2 painting uses the void slot.
-# Give that surface a floral design instead of changing its collision or size.
-def floral_pixel(x,y):
-    if x in (0,1,30,31) or y in (0,1,30,31): return (95,61,36,255)
-    if y>=15 and 14<=x<=17: return (83,124,42,255)
-    if 18<=y<=21 and 17<=x<=23 or 20<=y<=24 and 8<=x<=14: return (105,143,49,255)
-    for cx,cy in ((16,7),(22,11),(20,16),(12,16),(10,11)):
-        if (x-cx)**2+(y-cy)**2<=15: return (237,173,61,255)
-    if (x-16)**2+(y-11)**2<=10: return (135,75,32,255)
-    return (43+((x+y)%4),52+((x*3+y)%5),77+((x+y*3)%6),255)
-flowers=b'\x89PNG\r\n\x1a\n'+png_chunk(b'IHDR',struct.pack('>IIBBBBB',32,32,8,6,0,0,0))+png_chunk(b'IDAT',zlib.compress(b''.join(bytes([0])+b''.join(bytes(floral_pixel(x,y)) for x in range(32)) for y in range(32))))+png_chunk(b'IEND',b'')
 with zipfile.ZipFile(root/'HH-Box-Resource-Pack.zip') as src, zipfile.ZipFile(root/'HH-Act-1-Resource-Pack.zip','w',zipfile.ZIP_DEFLATED) as out:
     for name in src.namelist(): out.writestr(name,src.read(name))
-    out.writestr("assets/minecraft/textures/painting/void.png",flowers)
     for name in ['food_empty','food_half','food_full','food_empty_hunger','food_half_hunger','food_full_hunger','armor_empty','armor_half','armor_full','air','air_burst']:
         out.writestr(f'assets/minecraft/textures/gui/sprites/hud/{name}.png',transparent)
     for name in ('container','container_blinking','full','full_blinking','half','half_blinking','hardcore_full','hardcore_half','hardcore_full_blinking','hardcore_half_blinking'):
