@@ -44,19 +44,39 @@ for c in act['extra']:
   extra.extend(f'execute unless data storage hh:act1 ready run summon minecraft:interaction {x+.5} {y-.06:.2f} {z+.5} {base["pick_nbt"]}' for x,y,z in stations)
   extra.append('execute unless data storage hh:act1 ready if block -406 5 100 minecraft:iron_door[half=lower] run summon minecraft:interaction -405.5 5.12 100.5 {Tags:["hh_door","hh_door3","hh_new_latch"],width:1.18f,height:1.76f,response:1b}')
  extra.append(c)
-# Supplies are discoverable stations, never an automatic starter kit.
-supplies=[((-450,4,95),'key',1,'Жёлтый ключ'),((-446,4,97),'lock',1,'Жёлтый замок'),
-          ((-444,4,97),'pick',1,'Отмычка'),((-408,5,99),'magnet',1,'Магнит'),
-          ((-408,5,104),'lock',2,'Красный замок'),((-410,11,102),'key',2,'Красный ключ'),
-          ((-408,11,100),'key',3,'Ключ автомобиля')]
-for (x,y,z),kind,n,label in supplies:
- changes[x,y,z]=state('command_block',conditional='false',facing='south')
- changes[x,y,z-1]=state('oak_button',face='wall',facing='north',powered='false')
- changes[x,y+1,z]=state('oak_sign',rotation='8',waterlogged='false')
+# The original car already has a trunk at -430 4 86. Replace its legacy inventory
+# with a locked panel; the car key turns it into a normal chest.
+changes[-430,4,86]=state('red_concrete')
+# Insulated ladder starts two rungs higher until the wrench removes its gate.
+for y in (5,6): changes[-401,y,107]=state('iron_bars',north='false',south='false',east='false',west='false',waterlogged='false')
+# A narrow opening to the shelf, with a solid sill so it isn't a walk-in door.
+changes[-412,7,101]=state('air')
+changes[-411,6,101]=state('spruce_planks')
+# An upper roof hatch above the room containing the red basement key.
+for y in range(15,20): changes[-408,y,94]=state('air')
+changes[-408,10,94]=state('lime_terracotta')
 for pos in [(-449,4,99),(-409,5,103)]: changes[pos]=state('barrel',facing='up',open='false')
+
+# Physical puzzle items, not command-dispenser buttons. Positions are display centers.
+props=[(1,-410.5,11.30,102.5),(3,-405.5,11.30,91.5),
+       (4,-410.5,7.24,101.5),(5,-409.5,5.30,100.5),(2,-407.5,11.30,94.5)]
+fixed_locks=[(1,-406,11,92),(2,-400,4,107)]
+seed='execute unless data storage hh:act1 ready'
+for n,x,y,z in props:
+ display=f'{{Tags:["hh_key{n}","hh_key_rest","hh_model"],block_state:{base["key_models"][n]},transformation:{{translation:[-0.25f,-0.43f,-0.25f],scale:[0.5f,0.5f,0.5f],left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f]}}}}'
+ extra.append(f'{seed} run summon minecraft:block_display {x} {y} {z} {display}')
+ extra.append(f'{seed} run summon minecraft:interaction {x} {y-.16:.2f} {z} {{Tags:["hh_key_pick{n}"],width:0.65f,height:0.42f,response:1b}}')
+for n,x,y,z in fixed_locks:
+ extra.append(f'{seed} if block {x} {y} {z} minecraft:iron_door[half=lower] run summon minecraft:interaction {x+.5} {y+.12:.2f} {z+.5} {{Tags:["hh_door","hh_door{n}","hh_new_latch"],width:1.18f,height:1.76f,response:1b}}')
+extra.extend([f'{seed} run summon minecraft:interaction -430.04 4.08 86.5 {{Tags:["hh_trunk"],width:0.9f,height:0.92f,response:1b}}',
+              f'{seed} run summon minecraft:interaction -400.42 5.1 107.5 {{Tags:["hh_ladder_gate"],width:0.95f,height:1.5f,response:1b}}'])
+# Insert before the one-time setup flag, after the forced chunks are ready.
+setup_end=next(i for i,c in enumerate(extra) if 'run data merge storage hh:act1' in c)
+seed_begin=next(i for i,c in enumerate(extra) if 'run summon minecraft:block_display' in c)
+extra=extra[:setup_end]+extra[seed_begin:]+extra[setup_end:seed_begin]
 commands=base['cmd']+extra
 # Hidden in the original spawn chunk, below the grass layer at Y=3.
-route=[(x,z) for z in range(16) for x in (range(32) if z%2==0 else range(31,-1,-1))]
+route=[(x,z) for z in range(20) for x in (range(32) if z%2==0 else range(31,-1,-1))]
 path=[(-448+x,y,80+z) for y in range(3) for x,z in (route if y%2==0 else reversed(route))]
 assert len(commands)<len(path)
 new_tiles={}
@@ -70,10 +90,6 @@ for k,(c,p) in enumerate(zip(commands,path)):
  new_tiles[p]=command_tile(p,c,1)
 new_tiles[(-451,4,96)]=command_tile((-451,4,96),f'give @p[distance=..4] {base["item"]} 1',0)
 new_tiles[(-451,5,96)]=tile('sign',(-451,5,96),**{f'Text{i}':String(json.dumps({'text':v},ensure_ascii=False)) for i,v in enumerate(('','Запасная коробка','',''),1)},Color=String('black'),GlowingText=Byte(0))
-for (x,y,z),kind,n,label in supplies:
- score=f'#supply_{kind}{n}'
- new_tiles[x,y,z]=command_tile((x,y,z),f'execute unless score {score} hh_tmp matches 1 store success score {score} hh_tmp run give @p[distance=..4,scores={{hh_free=1..}}] {base["puzzle_item"](kind,n)} 1',0)
- new_tiles[x,y+1,z]=tile('sign',(x,y+1,z),**{f'Text{i}':String(json.dumps({'text':v},ensure_ascii=False)) for i,v in enumerate(('',label,'Нажми кнопку',''),1)},Color=String('black'),GlowingText=Byte(0))
 for pos in [(-449,4,99),(-409,5,103)]: new_tiles[pos]=tile('barrel',pos,Items=List[Compound]())
 by_chunk={}
 for p,s in changes.items(): by_chunk.setdefault((p[0]//16,p[2]//16),{})[p]=s

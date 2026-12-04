@@ -9,15 +9,18 @@ held='minecraft:carrot_on_a_stick[minecraft:custom_data~{hh_throw:1b}]'
 crate_held='minecraft:carrot_on_a_stick[minecraft:custom_data~{hh_crate:1b}]'
 item=item.replace('hh_throw:1b','hh_throw:1b,hh_crate:1b')
 def puzzle_item(kind,n=1):
- names={'key':['Жёлтый ключ','Красный ключ','Ключ автомобиля'], 'lock':['Жёлтый замок','Красный замок'], 'pick':['Отмычка'], 'magnet':['Магнит']}
- model={'key':['key_yellow','key_red','key_car'], 'lock':['lock_yellow','lock_red'], 'pick':['pick'], 'magnet':['magnet']}[kind][n-1]
+ names={'key':['Жёлтый ключ','Красный ключ','Ключ автомобиля'], 'lock':['Жёлтый замок','Красный замок'], 'pick':['Отмычка'], 'magnet':['Магнит'], 'wrench':['Гаечный ключ']}
+ model={'key':['key_yellow','key_red','key_car'], 'lock':['lock_yellow','lock_red'], 'pick':['pick'], 'magnet':['magnet'], 'wrench':['wrench']}[kind][n-1]
  name=names[kind][n-1]
- flags=f'hh_{kind}:{n}b,hh_keep:1b'+(',hh_throw:1b' if kind=='key' else '')
+ flags=f'hh_{kind}:{n}b'+(',hh_keep:1b' if kind!='magnet' else '')+(',hh_throw:1b' if kind in ('key','pick','wrench') else '')
  return f"""minecraft:carrot_on_a_stick[minecraft:custom_data={{{flags}}},minecraft:unbreakable={{}},minecraft:item_model="hh:{model}",minecraft:item_name='{{"text":"{name}"}}']"""
 def puzzle_held(kind,n=1): return f'minecraft:carrot_on_a_stick[minecraft:custom_data~{{hh_{kind}:{n}b}}]'
 def carrier(name,axis): return f'{{Name:"minecraft:stripped_{name}_hyphae",Properties:{{axis:"{axis}"}}}}'
 key_models={1:carrier('warped','x'),2:carrier('crimson','x'),3:carrier('crimson','z')}
 lock_models={1:carrier('warped','y'),2:carrier('crimson','y'),3:carrier('warped','z')}
+loose={1:('key',1),2:('key',2),3:('key',3),4:('pick',1),5:('wrench',1)}
+key_models.update({4:'{Name:"minecraft:stripped_mangrove_wood",Properties:{axis:"x"}}',5:'{Name:"minecraft:stripped_mangrove_wood",Properties:{axis:"y"}}'})
+not_loose=''.join(f',tag=!hh_key{n}' for n in loose)
 p='@e[type=minecraft:block_display,tag=hh_fly,tag=!hh_wait'
 i='@e[type=minecraft:interaction,tag=hh_pick'
 cmd=[]
@@ -35,12 +38,12 @@ add(*(f'execute unless data storage hh:setup ready run {c}' for c in init),'exec
  f'execute as {i},scores={{hh_tmp=1}},tag=!hh_restore] at @s run setblock ~ ~0.08 ~ minecraft:air',f'kill {i},scores={{hh_tmp=1}}]',f'execute as {i},nbt={{interaction:{{}}}}] run data remove entity @s interaction',
  )
 # Settled keys have their own small hitbox, independent of the crate block.
-for n in (1,2,3):
+for n in loose:
  pick=f'@e[type=minecraft:interaction,tag=hh_key_pick{n}'
  add(f'execute as {pick},nbt={{interaction:{{}}}}] on target if items entity @s weapon.mainhand {held} run scoreboard players set @s hh_use 1',
      f'execute as {pick},nbt={{interaction:{{}}}}] on target if items entity @s weapon.mainhand {puzzle_held("magnet")} run scoreboard players set @s hh_use 1',
      f'scoreboard players set {pick}] hh_tmp 0',
-     f'execute as {pick},nbt={{interaction:{{}}}}] store success score @s hh_tmp run execute on target unless score @s hh_lock matches 1.. unless items entity @s weapon.mainhand * run item replace entity @s weapon.mainhand with {puzzle_item("key",n)}',
+     f'execute as {pick},nbt={{interaction:{{}}}}] store success score @s hh_tmp run execute on target unless score @s hh_lock matches 1.. unless items entity @s weapon.mainhand * run item replace entity @s weapon.mainhand with {puzzle_item(*loose[n])}',
      f'execute as {pick},scores={{hh_tmp=1}}] on target run scoreboard players set @s hh_lock 6',
      f'execute as {pick},scores={{hh_tmp=1}}] at @s positioned ~ ~0.16 ~ run kill @e[type=minecraft:block_display,tag=hh_key{n},tag=hh_key_rest,distance=..0.05,limit=1]',
      f'kill {pick},scores={{hh_tmp=1}}]',
@@ -82,6 +85,21 @@ for n in (1,2,3):
    d=side*bias; x=d if axis=='x' else 0; z=d if axis=='z' else 0
    add(f'execute as {lock},tag=hh_new_latch] at @s if block ~ ~ ~ minecraft:iron_door[half=lower,facing={direction}] run summon minecraft:block_display ~{x:.2f} ~0.75 ~{z:.2f} {{Tags:["hh_latch{n}"],Rotation:[{yaw}f,0f],block_state:{lock_models[n]},transformation:{{translation:[-0.28f,-0.28f,-0.28f],scale:[0.56f,0.56f,0.56f],left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f]}}}}')
  add(f'tag {lock},tag=hh_new_latch] remove hh_new_latch')
+# Imported map fixtures: use the car key on the trunk, or the wrench on the ladder gate.
+for tag,kind,n in [('hh_trunk','key',3),('hh_ladder_gate','wrench',1)]:
+ fixture=f'@e[type=minecraft:interaction,tag={tag}'
+ add(f'scoreboard players set {fixture}] hh_tmp 0',
+     f'execute as {fixture},nbt={{interaction:{{}}}}] store success score @s hh_tmp run execute on target if items entity @s weapon.mainhand {puzzle_held(kind,n)} run scoreboard players set @s hh_use 0',
+     f'execute as {fixture},nbt={{interaction:{{}}}}] run data remove entity @s interaction')
+ opened=fixture+',scores={hh_tmp=1}]'
+ if tag=='hh_trunk':
+  add(f'execute if entity {opened} run setblock -430 5 86 minecraft:air',
+      f'execute if entity {opened} run setblock -430 4 86 minecraft:chest[facing=west]',
+      f'execute if entity {opened} run item replace block -430 4 86 container.0 with {puzzle_item("magnet")}')
+ else:
+  add(f'execute if entity {opened} run setblock -401 5 107 minecraft:ladder[facing=east]',
+      f'execute if entity {opened} run setblock -401 6 107 minecraft:ladder[facing=east]')
+ add(f'execute as {opened} at @s run playsound minecraft:block.iron_door.open block @a[distance=..16] ~ ~ ~ 1 1',f'kill {opened}')
 # Magnet ray stops at the first non-air cell; only a frozen key in the ray is eligible.
 add('tag @a remove hh_ray_stop','tag @a remove hh_mag_user')
 mag=puzzle_held('magnet')
@@ -90,7 +108,7 @@ add(f'execute as @a[scores={{hh_use=1..}}] if items entity @s weapon.mainhand {m
 for step in range(1,65):
  ray=f'execute as @a[tag=hh_mag_user,tag=!hh_ray_stop] at @s anchored eyes positioned ^ ^ ^{step/4:.2f}'
  add(f'{ray} unless block ~ ~ ~ minecraft:air run tag @s add hh_ray_stop',
-     f'{ray} store success score @s hh_tmp run tag @e[type=minecraft:block_display,tag=hh_key_rest,tag=!hh_magnet_target,distance=..0.31,sort=nearest,limit=1] add hh_magnet_target',
+     f'{ray} store success score @s hh_tmp run tag @e[type=minecraft:block_display,tag=hh_key_rest,tag=!hh_key5,tag=!hh_magnet_target,distance=..0.31,sort=nearest,limit=1] add hh_magnet_target',
      'tag @a[tag=hh_mag_user,scores={hh_tmp=1}] add hh_ray_stop')
 add('tag @a remove hh_ray_stop')
 add(f'execute as @a store result score @s hh_slot run data get entity @s SelectedItemSlot',
@@ -122,7 +140,7 @@ add(f'scoreboard players set {quick} hh_tmp 0',
  'scoreboard players set @a[tag=hh_placed] hh_gap 10',
  'tag @e[type=minecraft:block_display] add hh_seen')
 for n,rng in tiers:
- for k,kind_held in ((0,crate_held),(1,puzzle_held('key',1)),(2,puzzle_held('key',2)),(3,puzzle_held('key',3))):
+ for k,kind_held in [(0,crate_held)]+[(k,puzzle_held(*kind)) for k,kind in loose.items()]:
   add(f'execute as @a[tag=!hh_placed,scores={{hh_charge={rng},hh_gap=10..}}] at @s if items entity @s weapon.mainhand {kind_held} anchored eyes positioned ^ ^ ^ anchored feet summon minecraft:block_display run tp @s ~ ~ ~ ~ ~',
       f'scoreboard players set @e[type=minecraft:block_display,tag=!hh_seen] hh_speed {[2,3,4,5,7,9,11,13,15][n-1]}')
   if k: add(f'tag @e[type=minecraft:block_display,tag=!hh_seen] add hh_key{k}')
@@ -130,7 +148,7 @@ for n,rng in tiers:
 add('tag @e[type=minecraft:block_display,tag=hh_seen] remove hh_seen',
  f'execute as {p},tag=!hh_model] run data merge entity @s {{block_state:{{Name:"minecraft:crimson_hyphae"}},transformation:{{translation:[-0.25f,-0.25f,-0.25f],left_rotation:[0f,0f,0f,1f],scale:[0.5f,0.5f,0.5f],right_rotation:[0f,0f,0f,1f]}},teleport_duration:1}}',
  f'execute as {p},tag=!hh_model,scores={{hh_speed=2..4}},x_rotation=-4..4] at @s run tp @s ~ ~ ~ ~ -6',
- *(f'execute as {p},tag=!hh_model,tag=hh_key{n}] run data merge entity @s {{block_state:{key_models[n]}}}' for n in (1,2,3)),
+ *(f'execute as {p},tag=!hh_model,tag=hh_key{n}] run data merge entity @s {{block_state:{key_models[n]}}}' for n in loose),
  *(f'execute as {p},tag=!hh_model,tag=hh_drop_lock{n}] run data merge entity @s {{block_state:{lock_models[n]}}}' for n in (1,2,3)),
  f'scoreboard players set {p},tag=!hh_model,tag=hh_vanish] hh_speed 2',
  f'tag {p},tag=!hh_model] add hh_model',
@@ -225,23 +243,23 @@ for k in range(12):
 settle=p+',tag=hh_ground,scores={hh_rest=4..}'
 # Park the display at the landing cell until that exact cell is free and supported.
 # Excluding parked displays from physics prevents jitter and overwrite of map blocks.
-for n in (1,2,3):
+for n in loose:
  landed=settle+f',tag=hh_key{n}]'
  add(f'execute as {landed} at @s run tp @s ~ ~ ~ ~ 0',
      f'execute as {landed} run data merge entity @s {{interpolation_duration:1,start_interpolation:0,transformation:{{translation:[-0.25f,-0.43f,-0.25f],scale:[0.5f,0.5f,0.5f],left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f]}}}}',
      f'execute as {landed} at @s run summon minecraft:interaction ~ ~-0.16 ~ {{Tags:["hh_key_pick{n}"],width:0.65f,height:0.42f,response:1b}}',
      f'tag {landed} add hh_key_rest',f'tag {landed} remove hh_fly')
-add(f'kill {settle},tag=hh_vanish]',f'tag {settle},tag=!hh_key1,tag=!hh_key2,tag=!hh_key3,tag=!hh_vanish] add hh_wait')
+add(f'kill {settle},tag=hh_vanish]',f'tag {settle}{not_loose},tag=!hh_vanish] add hh_wait')
 # A nearby moving crate transfers a small impulse to a key on the ground.
-for n in (1,2,3):
+for n in loose:
  frozen=f'@e[type=minecraft:block_display,tag=hh_key{n},tag=hh_key_rest'
  for vel in ('hh_vx','hh_vz'):
   for band in ('..-105','105..'):
-   add(f'execute as {p},tag=!hh_key1,tag=!hh_key2,tag=!hh_key3,tag=!hh_vanish,scores={{{vel}={band}}}] at @s run tag {frozen},distance=..0.62] add hh_nudge')
+   add(f'execute as {p}{not_loose},tag=!hh_vanish,scores={{{vel}={band}}}] at @s run tag {frozen},distance=..0.62] add hh_nudge')
  add(f'tag {frozen},tag=hh_magnet_target] add hh_nudge')
  moved=f'{frozen},tag=hh_nudge]'
  add(f'execute as {moved} at @s positioned ~ ~-0.16 ~ run kill @e[type=minecraft:interaction,tag=hh_key_pick{n},distance=..0.05,limit=1]',
-     f'execute as {frozen},tag=hh_nudge,tag=!hh_magnet_target] at @s facing entity @e[type=minecraft:block_display,tag=hh_fly,tag=!hh_key1,tag=!hh_key2,tag=!hh_key3,tag=!hh_vanish,sort=nearest,limit=1] feet rotated ~180 -12 run tp @s ~ ~ ~ ~ ~',
+     f'execute as {frozen},tag=hh_nudge,tag=!hh_magnet_target] at @s facing entity @e[type=minecraft:block_display,tag=hh_fly{not_loose},tag=!hh_vanish,sort=nearest,limit=1] feet rotated ~180 -12 run tp @s ~ ~ ~ ~ ~',
      f'execute as {frozen},tag=hh_magnet_target] at @s facing entity @p[tag=hh_mag_user] eyes run tp @s ~ ~ ~ ~ ~',
      f'scoreboard players set {moved} hh_speed 2',
      f'scoreboard players set {frozen},tag=hh_magnet_target] hh_speed 8',
@@ -297,7 +315,7 @@ for x in (4,7,8,11):
 for x in range(2,5):
  blocks[x,-55,5]=state('stone_bricks'); blocks[x,-54,5]=state('stone_bricks')
 route=[(x,z) for z in range(1,16) for x in (range(1,15) if z%2 else range(14,0,-1))]
-path=[(x,y,z) for k,y in enumerate(range(-63,-56)) for x,z in (route if k%2==0 else reversed(route))]
+path=[(x,y,z) for k,y in enumerate(range(-64,-56)) for x,z in (route if k%2==0 else reversed(route))]
 assert len(cmd)<len(path)
 for k,c in enumerate(cmd):
  x,y,z=path[k]; nx,ny,nz=path[k+1]
@@ -351,7 +369,7 @@ for sy in range(-4,20):
   words=[sum(n<<(j*bits) for j,n in enumerate(indices[k:k+per])) for k in range(0,4096,per)]
   bs['data']=LongArray([n if n<2**63 else n-2**64 for n in words])
  sections.append(Compound(Y=Byte(sy),block_states=bs,biomes=Compound(palette=List[String](['minecraft:plains']))))
-chunk=nbt(dict(DataVersion=Int(V),xPos=Int(0),zPos=Int(0),yPos=Int(-4),Status=String('minecraft:full'),sections=List[Compound](sections),block_entities=List[Compound](entities),block_ticks=List[Compound]([Compound(i=String('minecraft:repeating_command_block'),x=Int(1),y=Int(-63),z=Int(1),t=Int(1),p=Int(0))]),fluid_ticks=List[Compound](),structures=Compound(starts=Compound(),References=Compound()),LastUpdate=Long(0),InhabitedTime=Long(0),isLightOn=Byte(0)))
+chunk=nbt(dict(DataVersion=Int(V),xPos=Int(0),zPos=Int(0),yPos=Int(-4),Status=String('minecraft:full'),sections=List[Compound](sections),block_entities=List[Compound](entities),block_ticks=List[Compound]([Compound(i=String('minecraft:repeating_command_block'),x=Int(1),y=Int(-64),z=Int(1),t=Int(1),p=Int(0))]),fluid_ticks=List[Compound](),structures=Compound(starts=Compound(),References=Compound()),LastUpdate=Long(0),InhabitedTime=Long(0),isLightOn=Byte(0)))
 compressed=zlib.compress(chunk); record=struct.pack('>IB',len(compressed)+1,2)+compressed
 count=(len(record)+4095)//4096
 region=bytes([0,0,2,count])+bytes(8188)+record.ljust(count*4096,b'\0')
@@ -384,7 +402,8 @@ red_lock=recolor(lock,'red_metal','red_dark')
 car_key=recolor(puzzle_model([([1,6.5,4],[7,9.5,12],'dark'),([2,9.4,5],[6,9.7,11],'gold'),([7,7,7],[15,9,9],'gold'),([11,7,9],[13,9,10.5],'gold'),([14,7,9],[15,9,11],'gold')]),'red_metal','steel_dark')
 pick=recolor(puzzle_model([([1,6.5,6],[6,9.5,10],'dark'),([5,7.4,7.25],[13.5,8.6,8.75],'gold'),([12.5,7.4,6],[14.8,8.6,8.75],'gold'),([14,7.4,5.1],[15.6,8.6,6.4],'gold')]),'steel','steel_dark')
 magnet=recolor(puzzle_model([([2,6,4],[5.5,10,13],'gold'),([10.5,6,4],[14,10,13],'gold'),([4,6,10],[12,10,14],'gold'),([2,6,2],[5.5,10,5],'dark'),([10.5,6,2],[14,10,5],'dark')]),'red_metal','steel')
-models={'box':box,'key_yellow':key,'lock_yellow':lock,'key_red':red_key,'lock_red':red_lock,'lock_workshop':recolor(lock,'steel','steel_dark'),'key_car':car_key,'pick':pick,'magnet':magnet}
+wrench=recolor(puzzle_model([([2,6.5,6],[12,9.5,10],'gold'),([11,6.5,4],[14,9.5,7],'gold'),([11,6.5,9],[14,9.5,12],'gold'),([13,6.5,4],[16,9.5,6.5],'dark'),([13,6.5,9.5],[16,9.5,12],'dark')]),'steel','steel_dark')
+models={'box':box,'key_yellow':key,'lock_yellow':lock,'key_red':red_key,'lock_red':red_lock,'lock_workshop':recolor(lock,'steel','steel_dark'),'key_car':car_key,'pick':pick,'magnet':magnet,'wrench':wrench}
 def metal_png(color):
  def section(kind,data): return struct.pack('>I',len(data))+kind+data+struct.pack('>I',zlib.crc32(kind+data))
  rows=[]
@@ -402,6 +421,7 @@ with zipfile.ZipFile(pack,'w',zipfile.ZIP_DEFLATED) as z:
   **{f'assets/hh/items/{k}.json':{'model':{'type':'minecraft:model','model':f'hh:block/{k}'}} for k in models},
   'assets/minecraft/blockstates/crimson_hyphae.json':{'variants':{f'axis={axis}':{'model':'hh:block/box'} for axis in 'xyz'}},
   'assets/minecraft/blockstates/stripped_warped_hyphae.json':{'variants':{'axis=x':{'model':'hh:block/key_yellow'},'axis=y':{'model':'hh:block/lock_yellow'},'axis=z':{'model':'hh:block/lock_workshop'}}},
+  'assets/minecraft/blockstates/stripped_mangrove_wood.json':{'variants':{'axis=x':{'model':'hh:block/pick'},'axis=y':{'model':'hh:block/wrench'},'axis=z':{'model':'minecraft:block/stripped_mangrove_wood'}}},
   'assets/minecraft/blockstates/stripped_crimson_hyphae.json':{'variants':{'axis=x':{'model':'hh:block/key_red'},'axis=y':{'model':'hh:block/lock_red'},'axis=z':{'model':'hh:block/key_car'}}},
  }.items(): z.writestr(name,json.dumps(data))
  for name,color in {'brass':(228,177,73),'brass_dark':(119,78,32),'red_metal':(186,45,44),'red_dark':(98,23,22),'steel':(173,187,195),'steel_dark':(45,51,59)}.items():
