@@ -43,13 +43,16 @@ for c in act['extra']:
  if 'data merge storage hh:act1' in c:
   extra.extend(f'execute unless data storage hh:act1 ready run summon minecraft:interaction {x+.5} {y-.06:.2f} {z+.5} {base["pick_nbt"]}' for x,y,z in stations)
  extra.append(c)
-# Give both complete pairs directly on first arrival; no dispenser hunt.
-new_player='@a[gamemode=adventure,tag=!hh_puzzle_kit]'
-for n in (1,2):
- for kind in ('key','lock'):
-  extra.append(f'give {new_player} {base["puzzle_item"](kind,n)} 1')
-extra.extend([f'tellraw {new_player} {{"text":"Ключи и замки А и Б уже в первых четырёх слотах.","color":"gold"}}',
-              f'tag {new_player} add hh_puzzle_kit'])
+# Supplies are discoverable stations, never an automatic starter kit.
+supplies=[((-450,4,95),'key',1,'Жёлтый ключ'),((-446,4,97),'lock',1,'Жёлтый замок'),
+          ((-444,4,97),'pick',1,'Отмычка'),((-408,5,99),'magnet',1,'Магнит'),
+          ((-408,5,104),'lock',2,'Красный замок'),((-410,11,102),'key',2,'Красный ключ'),
+          ((-408,11,100),'key',3,'Ключ автомобиля')]
+for (x,y,z),kind,n,label in supplies:
+ changes[x,y,z]=state('command_block',conditional='false',facing='south')
+ changes[x,y,z-1]=state('oak_button',face='wall',facing='north',powered='false')
+ changes[x,y+1,z]=state('oak_sign',rotation='8',waterlogged='false')
+for pos in [(-449,4,99),(-409,5,103)]: changes[pos]=state('barrel',facing='up',open='false')
 commands=base['cmd']+extra
 # Hidden in the original spawn chunk, below the grass layer at Y=3.
 route=[(x,z) for z in range(16) for x in (range(32) if z%2==0 else range(31,-1,-1))]
@@ -66,13 +69,18 @@ for k,(c,p) in enumerate(zip(commands,path)):
  new_tiles[p]=command_tile(p,c,1)
 new_tiles[(-451,4,96)]=command_tile((-451,4,96),f'give @p[distance=..4] {base["item"]} 1',0)
 new_tiles[(-451,5,96)]=tile('sign',(-451,5,96),**{f'Text{i}':String(json.dumps({'text':v},ensure_ascii=False)) for i,v in enumerate(('','Запасная коробка','',''),1)},Color=String('black'),GlowingText=Byte(0))
+for (x,y,z),kind,n,label in supplies:
+ score=f'#supply_{kind}{n}'
+ new_tiles[x,y,z]=command_tile((x,y,z),f'execute unless score {score} hh_tmp matches 1 store success score {score} hh_tmp run give @p[distance=..4,scores={{hh_free=1..}}] {base["puzzle_item"](kind,n)} 1',0)
+ new_tiles[x,y+1,z]=tile('sign',(x,y+1,z),**{f'Text{i}':String(json.dumps({'text':v},ensure_ascii=False)) for i,v in enumerate(('',label,'Нажми кнопку',''),1)},Color=String('black'),GlowingText=Byte(0))
+for pos in [(-449,4,99),(-409,5,103)]: new_tiles[pos]=tile('barrel',pos,Items=List[Compound]())
 by_chunk={}
 for p,s in changes.items(): by_chunk.setdefault((p[0]//16,p[2]//16),{})[p]=s
 
 removed_beds=0; removed_frames=0; disabled=0; modified=set()
 def palette_name(s): return str(s['Name']).split(':')[-1]
 flowers={'dandelion','poppy','blue_orchid','allium','azure_bluet','red_tulip','orange_tulip','white_tulip','pink_tulip','oxeye_daisy','cornflower','lily_of_the_valley','wither_rose','sunflower','lilac','rose_bush','peony','torchflower','pitcher_plant','pink_petals','closed_eyeblossom','open_eyeblossom','wildflowers'}
-def hidden(s): return palette_name(s).removeprefix('potted_') in flowers or palette_name(s).endswith('_bed') or palette_name(s).endswith('command_block') or palette_name(s) in ('spawner','grass','short_grass','tall_grass')
+def hidden(s): return palette_name(s).removeprefix('potted_') in flowers or palette_name(s).endswith('_bed') or palette_name(s).endswith('command_block') or palette_name(s) in ('spawner','grass','short_grass','tall_grass','chest','trapped_chest','ender_chest')
 def patch_terrain(raw):
  global removed_beds,disabled
  file=File.parse(io.BytesIO(raw)); c=file['Level']; cx,cz=int(c['xPos']),int(c['zPos']); edits=by_chunk.get((cx,cz),{})
@@ -103,7 +111,7 @@ def patch_terrain(raw):
  if not dirty: return raw
  modified.add((cx,cz))
  c['Sections']=List[Compound](sections[k] for k in sorted(sections)); c['isLightOn']=Byte(0)
- olds=[be for be in c.get('TileEntities',[]) if str(be['id']) not in ('minecraft:bed','minecraft:command_block','minecraft:mob_spawner') and tuple(int(be[k]) for k in 'xyz') not in edits]
+ olds=[be for be in c.get('TileEntities',[]) if str(be['id']) not in ('minecraft:bed','minecraft:command_block','minecraft:mob_spawner','minecraft:chest','minecraft:trapped_chest','minecraft:ender_chest') and tuple(int(be[k]) for k in 'xyz') not in edits]
  c['TileEntities']=List[Compound](olds+[new_tiles[p] for p in edits if p in new_tiles])
  if path[0] in edits:
   x,y,z=path[0]
@@ -113,7 +121,7 @@ def patch_terrain(raw):
 def patch_entities(raw):
  global removed_frames
  f=File.parse(io.BytesIO(raw)); original=f.get('Entities',[])
- updated=[e for e in original if str(e['id']) not in ('minecraft:item_frame','minecraft:glow_item_frame','minecraft:zombie','minecraft:zombie_villager','minecraft:husk')]
+ updated=[e for e in original if str(e['id']) not in ('minecraft:item_frame','minecraft:glow_item_frame','minecraft:zombie','minecraft:zombie_villager','minecraft:husk','minecraft:chest_minecart')]
  if len(original)==len(updated): return raw
  removed_frames+=len(original)-len(updated)
  f['Entities']=List[Compound](updated)

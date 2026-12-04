@@ -92,7 +92,7 @@ rules={
     'keepInventory':'true','doDaylightCycle':'false','doWeatherCycle':'false',
 }
 setup=[f'gamerule {k} {v}' for k,v in rules.items()]
-setup += [f'scoreboard objectives add hh_{n} dummy' for n in ('fall','fy','prev_y','prev_fall','impact')]
+setup += [f'scoreboard objectives add hh_{n} dummy' for n in ('fall','fy','prev_y','prev_fall','impact','free')]
 setup += ['forceload add 0 0 63 63']
 setup += [f'summon minecraft:interaction {x+.5} {y-.06:.2f} {z+.5} {base["pick_nbt"]}' for x,y,z in crates]
 play='@a[gamemode=adventure]'
@@ -115,10 +115,18 @@ extra+=['execute unless data storage hh:act1 ready run data merge storage hh:act
         'kill @a[gamemode=adventure,scores={hh_fall=1000..}]',
         'kill @a[gamemode=adventure,scores={hh_impact=1000..}]',
         'scoreboard players set @a[gamemode=adventure,scores={hh_fall=1000..}] hh_prev_fall 0']
-for slot in slots:
-    extra.append(f'execute as {play} unless items entity @s {slot} minecraft:barrier[minecraft:custom_data~{{hh_locked:1b}}] run item replace entity @s {slot} with {protected}')
+# F swaps the real item with the blocked offhand. Move it back before refilling.
+blocker='minecraft:barrier[minecraft:custom_data~{hh_locked:1b}]'
+extra += [f'scoreboard players set {play} hh_tmp 0',f'execute as {play} if items entity @s weapon.offhand * unless items entity @s weapon.offhand {blocker} if items entity @s weapon.mainhand {blocker} store success score @s hh_tmp run item replace entity @s weapon.mainhand from entity @s weapon.offhand',
+          f'execute as {play} if score @s hh_tmp matches 1 if items entity @s weapon.offhand * unless items entity @s weapon.offhand {blocker} run item replace entity @s weapon.offhand with {protected}',f'scoreboard players set {play} hh_tmp 0']
 for n in range(4):
-    extra.append(f'execute as {play} if items entity @s hotbar.{n} minecraft:barrier[minecraft:custom_data~{{hh_locked:1b}}] run item replace entity @s hotbar.{n} with minecraft:air')
+    extra.append(f'execute as {play} if items entity @s hotbar.{n} {blocker} run item replace entity @s hotbar.{n} with minecraft:air')
+for slot in slots:
+    # Never overwrite a real stack even if it was moved into a blocked slot.
+    extra.extend([f'execute as {play} unless items entity @s {slot} * run item replace entity @s {slot} with {protected}',
+                  f'execute as {play} if items entity @s {slot} * unless items entity @s {slot} {blocker} unless items entity @s weapon.mainhand * store success score @s hh_tmp run item replace entity @s weapon.mainhand from entity @s {slot}',
+                  f'execute as {play} if score @s hh_tmp matches 1 if items entity @s {slot} * unless items entity @s {slot} {blocker} run item replace entity @s {slot} with {protected}',
+                  f'scoreboard players set {play} hh_tmp 0'])
 extra += ['kill @e[type=minecraft:item,nbt={Item:{components:{"minecraft:custom_data":{hh_locked:1b}}}}]']
 # Q still makes a dropped-item packet; reclaim exactly that stack for its thrower.
 # Serial selection avoids assigning one player's stack to another overlapping player.
@@ -134,10 +142,13 @@ for n in range(4):
     extra += [f'scoreboard players set {current} hh_tmp 0',
               f'execute as {current} store success score @s hh_tmp run execute on origin if entity @s[gamemode=adventure] unless items entity @s hotbar.{n} * run item replace entity @s hotbar.{n} from entity {current} contents',
               'kill @e[type=minecraft:item,tag=hh_returning,scores={hh_tmp=1}]']
+extra.append(f'scoreboard players set {play} hh_free 0')
+for n in range(4):
+    extra.append(f'execute as {play} unless items entity @s hotbar.{n} * run scoreboard players add @s hh_free 1')
 # Furniture/route helpers stay out of the baseline fixture.
 commands=base['cmd']+extra
 route=[(x,z) for z in range(1,16) for x in (range(1,15) if z%2 else range(14,0,-1))]
-path=[(x,y,z) for k,y in enumerate(range(-61,-56)) for x,z in (route if k%2==0 else reversed(route))]
+path=[(x,y,z) for k,y in enumerate(range(-63,-56)) for x,z in (route if k%2==0 else reversed(route))]
 assert len(commands)<len(path)
 for k,(command,(x,y,z)) in enumerate(zip(commands,path)):
     nx,ny,nz=path[k+1]
@@ -164,7 +175,7 @@ for (cx,cz), local in sorted(chunks.items()):
             words=[sum(n<<(j*bits) for j,n in enumerate(indices[k:k+per])) for k in range(0,4096,per)]
             bs['data']=LongArray([n if n<2**63 else n-2**64 for n in words])
         sections.append(Compound(Y=Byte(sy),block_states=bs,biomes=Compound(palette=List[String](['minecraft:plains']))))
-    ticks=[] if (cx,cz)!=(0,0) else [Compound(i=String('minecraft:repeating_command_block'),x=Int(1),y=Int(-61),z=Int(1),t=Int(1),p=Int(0))]
+    ticks=[] if (cx,cz)!=(0,0) else [Compound(i=String('minecraft:repeating_command_block'),x=Int(1),y=Int(-63),z=Int(1),t=Int(1),p=Int(0))]
     be=[e for e in entities if (e['x']//16,e['z']//16)==(cx,cz)]
     raw=nbt(dict(DataVersion=Int(V),xPos=Int(cx),zPos=Int(cz),yPos=Int(-4),Status=String('minecraft:full'),sections=List[Compound](sections),block_entities=List[Compound](be),block_ticks=List[Compound](ticks),fluid_ticks=List[Compound](),structures=Compound(starts=Compound(),References=Compound()),LastUpdate=Long(0),InhabitedTime=Long(0),isLightOn=Byte(0)))
     compressed=zlib.compress(raw); record=struct.pack('>IB',len(compressed)+1,2)+compressed
