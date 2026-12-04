@@ -30,7 +30,8 @@ add(*(f'execute unless data storage hh:setup ready run {c}' for c in init),'data
  'scoreboard players add @a[scores={hh_charge=1..17,hh_gap=0..3}] hh_charge 1')
 tiers=[(n,f'{2*n-1}..{2*n}') for n in range(1,10)]
 for n,rng in tiers:
- add(f'title @a[scores={{hh_charge={rng},hh_gap=0..4}}] actionbar '+json.dumps(dict(text=f'{n}/9  '+('■'*n)+('□'*(9-n)),color='yellow' if n<4 else 'gold' if n<8 else 'green'),ensure_ascii=False))
+ add(f'title @a[scores={{hh_charge={rng},hh_gap=0..3}}] actionbar '+json.dumps(dict(text=f'{n}/9  '+('■'*n)+('□'*(9-n)),color='yellow' if n<4 else 'gold' if n<8 else 'green'),ensure_ascii=False))
+add('title @a[scores={hh_charge=1..,hh_gap=4}] actionbar {"text":""}')
 pick_nbt='{Tags:["hh_pick"],width:1.12f,height:1.12f,response:1b}'
 # A recent click plus a steep downward aim buffers placement until the jump clears the block.
 quick='@a[scores={hh_charge=1..,hh_gap=0..5},x_rotation=65..]'
@@ -42,7 +43,7 @@ add(f'scoreboard players set {quick} hh_tmp 0',
  'tag @e[type=minecraft:block_display] add hh_seen')
 for n,rng in tiers:
  add(f'execute as @a[tag=!hh_placed,scores={{hh_charge={rng},hh_gap=5..}}] at @s anchored eyes positioned ^ ^ ^ anchored feet summon minecraft:block_display run tp @s ~ ~ ~ ~ ~',
-     f'scoreboard players set @e[type=minecraft:block_display,tag=!hh_seen] hh_speed {2*n}',
+     f'scoreboard players set @e[type=minecraft:block_display,tag=!hh_seen] hh_speed {[4,5,6,7,8,10,12,14,16][n-1]}',
      'tag @e[type=minecraft:block_display,tag=!hh_seen] add hh_fly','tag @e[type=minecraft:block_display,tag=!hh_seen] add hh_seen')
 add('tag @e[type=minecraft:block_display,tag=hh_seen] remove hh_seen',
  f'execute as {p},tag=!hh_model] run data merge entity @s {{block_state:{{Name:"minecraft:oak_planks"}},transformation:{{translation:[-0.25f,-0.25f,-0.25f],left_rotation:[0f,0f,0f,1f],scale:[0.5f,0.5f,0.5f],right_rotation:[0f,0f,0f,1f]}},teleport_duration:1}}',
@@ -53,40 +54,49 @@ add('tag @e[type=minecraft:block_display,tag=hh_seen] remove hh_seen',
  'scoreboard players set @a[tag=hh_placed] hh_lock 9',
  'tag @a[tag=hh_placed] remove hh_placed')
 moving=p+',tag=!hh_roll'
-add(f'execute as {moving}] run scoreboard players operation @s hh_steps = @s hh_speed',
-    f'scoreboard players set {moving},tag=hh_down] hh_steps 8')
-for step in range(18):
- active=moving+',scores={hh_steps=1..}'
- add(f'tag {moving}] remove hh_hit')
+free=moving+',tag=!hh_contact'
+contact=moving+',tag=hh_contact'
+add(f'tag {p}] remove hh_moved',f'tag {p}] remove hh_contact',
+    f'execute as {moving}] run scoreboard players operation @s hh_steps = @s hh_speed',
+    f'scoreboard players set {moving},tag=hh_down] hh_steps 7')
+for step in range(16):
+ active=free+',scores={hh_steps=1..}'
  for glass,x0,x1 in [('glass',5,6),('light_blue_stained_glass',9,10)]:
-  pre=f'execute as {moving},scores={{hh_steps=1..,hh_speed=8..}}] at @s positioned ^ ^ ^0.20 if block ~ ~ ~ minecraft:{glass} run '
-  add(pre+f'particle minecraft:block{{block_state:"minecraft:{glass}"}} ~ ~ ~ 0.3 1 0.3 0.15 45 normal',
+  pre=f'execute as {active}] at @s positioned ^ ^ ^0.20 if block ~ ~ ~ minecraft:{glass} run '
+  add(pre+f'particle minecraft:block{{block_state:"minecraft:{glass}"}} {x0+1} -53.5 10.5 0.7 1.1 0.15 0.15 55 normal',
       pre+'playsound minecraft:block.glass.break blocks @a[distance=..24] ~ ~ ~ 1 1',
-      f'execute as {moving},scores={{hh_steps=1..,hh_speed=16..}}] at @s positioned ^ ^ ^0.20 if block ~ ~ ~ minecraft:{glass} run fill {x0} -55 10 {x1} -53 10 minecraft:air replace minecraft:{glass}',
+      pre+f'fill {x0} -55 10 {x1} -53 10 minecraft:air replace minecraft:{glass}',
       pre+'setblock ~ ~ ~ minecraft:air')
- add(f'execute as {active}] at @s unless block ^ ^ ^0.20 minecraft:air run tag @s add hh_hit',
-     f'execute as {active},tag=!hh_hit] at @s run tp @s ^ ^ ^0.20',
-     f'execute as {active},tag=hh_hit,tag=hh_down] run scoreboard players set @s hh_rest 10',
-     f'tag {active},tag=hh_hit,tag=hh_down] add hh_roll',
-     f'execute as {active},tag=hh_hit] at @s run tp @s ~ ~ ~ ~ 90',
-     f'tag {active},tag=hh_hit] add hh_down',
+ add(f'execute as {active}] at @s unless block ^ ^ ^0.20 minecraft:air run tag @s add hh_contact',
+     f'tag {active}] add hh_moved',f'execute as {active}] at @s run tp @s ^ ^ ^0.20',
      f'scoreboard players remove {active}] hh_steps 1')
-add(f'execute as {moving},tag=!hh_down,x_rotation=..87] at @s run tp @s ~ ~ ~ ~ ~3',
-    f'execute as {moving},tag=!hh_down,x_rotation=87..] at @s run tp @s ~ ~ ~ ~ 90')
+# Use the exact struck block cell, not the nearest box in the room.
+for k,band in enumerate(('4..6','7..10','11..'),1):
+ add(f'execute as {contact},scores={{hh_speed={band}}}] at @s positioned ^ ^ ^0.20 if block ~ ~ ~ minecraft:oak_planks align xyz positioned ~0.5 ~-0.06 ~0.5 run tag {i},tag=!hh_restore,distance=..0.04] add hh_k{k}')
+add(f'tag {p}] remove hh_floor',
+    f'tag {contact},tag=hh_down] add hh_floor',
+    f'execute as {contact},x_rotation=10..] at @s unless block ~ ~-0.20 ~ minecraft:air run tag @s add hh_floor',
+    f'execute as {contact},tag=hh_floor] run scoreboard players set @s hh_rest 9',
+    f'tag {contact},tag=hh_floor] add hh_roll',
+    # Walls reflect the heading and damp speed; a ceiling reverses the vertical trajectory.
+    f'execute as {contact},tag=!hh_floor,x_rotation=-1..] at @s run tp @s ~ ~ ~ ~180 30',
+    f'execute as {contact},tag=!hh_floor,x_rotation=-62..-1] at @s run tp @s ~ ~ ~ ~180 -12',
+    f'execute as {contact},tag=!hh_floor,x_rotation=..-62] at @s run tp @s ~ ~ ~ ~ 48',
+    f'scoreboard players remove {contact},tag=!hh_floor,scores={{hh_speed=4..}}] hh_speed 2',
+    f'execute as {free},tag=!hh_down,x_rotation=..86] at @s run tp @s ~ ~ ~ ~ ~4',
+    f'execute as {free},tag=!hh_down,x_rotation=86..] at @s run tp @s ~ ~ ~ ~ 90')
 roll=p+',tag=hh_roll'
-# Roll along the original heading, slowly losing speed; a low obstacle can be hopped.
-add(f'execute as {roll},scores={{hh_rest=9..10}}] at @s if block ~ ~0.1 ~ minecraft:air run tp @s ~ ~0.1 ~',
-    f'execute as {roll},scores={{hh_rest=7..8}}] at @s if block ~ ~-0.1 ~ minecraft:air run tp @s ~ ~-0.1 ~',
-    f'scoreboard players set {roll},scores={{hh_rest=7..10}}] hh_tmp 0',
-    f'execute as {roll},tag=!hh_hopped,scores={{hh_rest=7..10,hh_speed=8..}}] at @s rotated ~ 0 positioned ^ ^ ^0.27 unless block ~ ~ ~ minecraft:air if block ~ ~1 ~ minecraft:air store success score @s hh_tmp run tp @s ~ ~1 ~',
-    f'execute as {roll},scores={{hh_rest=7..10,hh_speed=8..,hh_tmp=1}}] run tag @s add hh_hopped')
-for lo,hi,step in [(7,10,0.26),(4,6,0.17),(1,3,0.08)]:
- add(f'execute as {roll},scores={{hh_rest={lo}..{hi}}}] at @s rotated ~ 0 positioned ^ ^ ^{step} if block ~ ~ ~ minecraft:air run tp @s ~ ~ ~')
-add(f'execute as {roll}] at @s if block ~ ~-1 ~ minecraft:air run tag @s remove hh_roll',
+# Drift on the floor, and resume falling if the box rolls off an edge.
+for lo,hi,step in [(7,9,0.23),(4,6,0.15),(1,3,0.07)]:
+ sel=roll+f',scores={{hh_rest={lo}..{hi}}}]'
+ pos=f'execute as {sel} at @s rotated ~ 0 positioned ^ ^ ^{step} if block ~ ~ ~ minecraft:air run '
+ add(pos+'tag @s add hh_moved',pos+'tp @s ~ ~ ~')
+add(f'execute as {roll}] at @s if block ~ ~-1 ~ minecraft:air run tag @s add hh_down',
+    f'execute as {roll},tag=hh_down] at @s if block ~ ~-1 ~ minecraft:air run tp @s ~ ~ ~ ~ 90',
+    f'execute as {roll},tag=hh_down] at @s if block ~ ~-1 ~ minecraft:air run tag @s remove hh_roll',
     f'scoreboard players remove {roll},scores={{hh_rest=1..}}] hh_rest 1',
-    f'scoreboard players add {p},tag=!hh_roll] hh_spin 2',
-    f'scoreboard players add {roll},scores={{hh_rest=5..}}] hh_spin 2',
-    f'scoreboard players add {roll},scores={{hh_rest=1..4}}] hh_spin 1',
+    f'scoreboard players add {p},tag=hh_moved,tag=!hh_roll] hh_spin 2',
+    f'scoreboard players add {roll},tag=hh_moved] hh_spin 1',
     f'scoreboard players remove {p},scores={{hh_spin=12..}}] hh_spin 12')
 # Rotate the visual independently of the heading, keeping its center fixed.
 for k in range(12):
@@ -97,7 +107,7 @@ for k in range(12):
 settle=roll+',scores={hh_rest=0}'
 add(f'scoreboard players set {settle}] hh_tmp 0',
     f'execute as {settle}] at @s unless block ~ ~ ~ minecraft:air if block ~ ~1 ~ minecraft:air run tp @s ~ ~1 ~',
-    f'execute as {settle}] at @s if block ~ ~ ~ minecraft:air store success score @s hh_tmp run setblock ~ ~ ~ minecraft:oak_planks',
+    f'execute as {settle}] at @s if block ~ ~ ~ minecraft:air unless block ~ ~-1 ~ minecraft:air store success score @s hh_tmp run setblock ~ ~ ~ minecraft:oak_planks',
     f'execute as {settle}] if score @s hh_tmp matches 1 at @s align xyz run summon minecraft:interaction ~0.5 ~-0.06 ~0.5 {pick_nbt}',
     # Keep the exact original state/block entity in an altitude-separated cell of the same chunk.
     f'execute as {settle}] unless score @s hh_tmp matches 1 positioned 1 -55 1 if entity @s[dx=13,dy=6,dz=12] at @s unless block ~ ~ ~ minecraft:air unless block ~ ~ ~ minecraft:oak_planks if block ~ ~128 ~ minecraft:air store success score @s hh_tmp run clone ~ ~ ~ ~ ~ ~ ~ ~128 ~ replace move',
@@ -105,6 +115,19 @@ add(f'scoreboard players set {settle}] hh_tmp 0',
     f'execute as {settle},tag=hh_backed] at @s run setblock ~ ~ ~ minecraft:oak_planks',
     f'execute as {settle},tag=hh_backed] at @s align xyz run summon minecraft:interaction ~0.5 ~-0.06 ~0.5 {{Tags:["hh_pick","hh_restore"],width:1.12f,height:1.12f,response:1b}}',
     f'execute as {settle}] if score @s hh_tmp matches 1 run kill @s')
+
+add('tag @e[type=minecraft:block_display] add hh_seen')
+for k,speed,pitch in [(3,8,35),(2,6,27),(1,4,20)]:
+ target=i+f',tag=hh_k{k},tag=!hh_launched]'
+ add(f'scoreboard players set {target} hh_tmp 0', f'execute as {target} at @s if block ~ ~1.08 ~ minecraft:air facing entity @e[type=minecraft:block_display,tag=hh_contact,limit=1,sort=nearest] feet rotated ~180 -{pitch} positioned ~ ~0.56 ~ store success score @s hh_tmp run execute summon minecraft:block_display run tp @s ~ ~ ~ ~ ~',
+     f'tag {i},tag=hh_k{k},tag=!hh_launched,scores={{hh_tmp=1}}] add hh_launched',
+     f'scoreboard players set @e[type=minecraft:block_display,tag=!hh_seen] hh_speed {speed}',
+     'tag @e[type=minecraft:block_display,tag=!hh_seen] add hh_fly',
+     'tag @e[type=minecraft:block_display,tag=!hh_seen] add hh_seen')
+add('tag @e[type=minecraft:block_display,tag=hh_seen] remove hh_seen',
+    f'execute as {i},tag=hh_launched] at @s run setblock ~ ~0.08 ~ minecraft:air',
+    f'kill {i},tag=hh_launched]')
+for k in (1,2,3): add(f'tag {i}] remove hh_k{k}')
 
 # Single prebuilt full chunk, surrounded by vanilla flat terrain.
 def nbt(data):
