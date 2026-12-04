@@ -32,8 +32,7 @@ add(*(f'execute unless data storage hh:setup ready run {c}' for c in init),'exec
  'scoreboard players add @a[scores={hh_charge=1..26,hh_gap=0..3}] hh_charge 1')
 tiers=[(n,f'{3*n-2}..{3*n}') for n in range(1,10)]
 for n,rng in tiers:
- add(f'title @a[scores={{hh_charge={rng},hh_gap=0..3}}] actionbar '+json.dumps(dict(text=f'{n}/9  '+('■'*n)+('□'*(9-n)),color='yellow' if n<4 else 'gold' if n<8 else 'green'),ensure_ascii=False))
-add('title @a[scores={hh_charge=1..,hh_gap=4}] actionbar {"text":""}')
+ add(f'title @a[scores={{hh_charge={rng},hh_gap=0..9}}] actionbar '+json.dumps(dict(text=f'{n}/9  '+('■'*n)+('□'*(9-n)),color='yellow' if n<4 else 'gold' if n<8 else 'green'),ensure_ascii=False))
 pick_nbt='{Tags:["hh_pick"],width:1.12f,height:1.12f,response:1b}'
 # A recent click plus a steep downward aim buffers placement until the jump clears the block.
 add('tag @a[scores={hh_charge=2,hh_gap=0},x_rotation=82..90] add hh_aimed_down',
@@ -43,20 +42,20 @@ quick='@a[tag=hh_aimed_down,scores={hh_charge=1..,hh_gap=0..5},x_rotation=82..90
 add(f'scoreboard players set {quick} hh_tmp 0',
  f'execute as {quick} at @s positioned ~ ~-1 ~ if block ~ ~ ~ minecraft:air unless block ~ ~-1 ~ minecraft:air store success score @s hh_tmp run setblock ~ ~ ~ minecraft:crimson_hyphae',
  f'execute as {quick} if score @s hh_tmp matches 1 at @s positioned ~ ~-1 ~ align xyz run summon minecraft:interaction ~0.5 ~-0.06 ~0.5 {pick_nbt}',
- f'execute as {quick} if score @s hh_tmp matches 1 run scoreboard players set @s hh_gap 5',
+ f'execute as {quick} if score @s hh_tmp matches 1 run scoreboard players set @s hh_gap 10',
  f'execute as {quick} if score @s hh_tmp matches 1 run tag @s add hh_placed',
  'tag @e[type=minecraft:block_display] add hh_seen')
 for n,rng in tiers:
- add(f'execute as @a[tag=!hh_placed,scores={{hh_charge={rng},hh_gap=5..}}] at @s anchored eyes positioned ^ ^ ^ anchored feet summon minecraft:block_display run tp @s ~ ~ ~ ~ ~',
+ add(f'execute as @a[tag=!hh_placed,scores={{hh_charge={rng},hh_gap=10..}}] at @s anchored eyes positioned ^ ^ ^ anchored feet summon minecraft:block_display run tp @s ~ ~ ~ ~ ~',
      f'scoreboard players set @e[type=minecraft:block_display,tag=!hh_seen] hh_speed {[2,3,4,5,7,9,11,13,15][n-1]}',
      'tag @e[type=minecraft:block_display,tag=!hh_seen] add hh_fly','tag @e[type=minecraft:block_display,tag=!hh_seen] add hh_seen')
 add('tag @e[type=minecraft:block_display,tag=hh_seen] remove hh_seen',
  f'execute as {p},tag=!hh_model] run data merge entity @s {{block_state:{{Name:"minecraft:crimson_hyphae"}},transformation:{{translation:[-0.25f,-0.25f,-0.25f],left_rotation:[0f,0f,0f,1f],scale:[0.5f,0.5f,0.5f],right_rotation:[0f,0f,0f,1f]}},teleport_duration:1}}',
  f'execute as {p},tag=!hh_model,scores={{hh_speed=2..4}},x_rotation=-4..4] at @s run tp @s ~ ~ ~ ~ -6',
  f'tag {p},tag=!hh_model] add hh_model',
- 'item replace entity @a[scores={hh_charge=1..,hh_gap=5..}] weapon.mainhand with minecraft:air',
- 'title @a[scores={hh_charge=1..,hh_gap=5..}] actionbar {"text":""}',
- 'scoreboard players set @a[scores={hh_charge=1..,hh_gap=5..}] hh_charge 0','scoreboard players set @a[scores={hh_use=1..}] hh_use 0',
+ 'item replace entity @a[scores={hh_charge=1..,hh_gap=10..}] weapon.mainhand with minecraft:air',
+ 'title @a[scores={hh_charge=1..,hh_gap=10..}] actionbar {"text":""}',
+ 'scoreboard players set @a[scores={hh_charge=1..,hh_gap=10..}] hh_charge 0','scoreboard players set @a[scores={hh_use=1..}] hh_use 0',
  'scoreboard players set @a[tag=hh_placed] hh_lock 9',
  'tag @a[tag=hh_placed] remove hh_placed',
  'tag @a[tag=hh_aimed_down,scores={hh_charge=0}] remove hh_aimed_down')
