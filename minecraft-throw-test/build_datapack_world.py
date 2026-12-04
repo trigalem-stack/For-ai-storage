@@ -2,7 +2,7 @@
 import gzip,io,json,struct,sys,zlib,re
 from pathlib import Path
 from zipfile import ZipFile,ZIP_DEFLATED
-from nbtlib import File,Compound,List,LongArray,String
+from nbtlib import File,Compound,List,LongArray,String,Int
 from add_neighbor import ROOT,decode_records,encoded,state,cheap_idle_physics
 from neighbor_commands import build_commands,CLOSETS,route
 
@@ -117,6 +117,7 @@ def functions(pack,start,crates,glass):
         return parts
     write('crates/launch',[
       'summon minecraft:block_display ~ ~ ~ {Tags:["hh_aim_new"]}',
+      'summon minecraft:marker ~ ~-1 ~ {Tags:["hn_noise"]}',
       'execute rotated as @s run tp @e[type=minecraft:block_display,tag=hh_aim_new,distance=..0.1,limit=1,sort=nearest] ~ ~ ~ ~ ~',
       'tag @e[type=minecraft:block_display,tag=hh_aim_new,distance=..0.1,limit=1,sort=nearest] remove hh_aim_new',
     ])
@@ -132,11 +133,25 @@ def functions(pack,start,crates,glass):
         write(f'windows/break_{len(panel)-1}',[
           'particle minecraft:crit ~ ~ ~ 0.35 0.45 0.35 0.08 24 normal',
           'playsound minecraft:block.glass.break block @a[distance=..20] ~ ~ ~ 0.9 1',
+          'summon minecraft:marker ~ ~-1 ~ {Tags:["hn_noise"]}',
           f'fill {rel(offsets[0])} {rel(offsets[-1])} minecraft:air replace minecraft:glass',
         ])
     write('windows/panel',panel)
+    for face in ('north','south','east','west'):
+      for hinge in ('left','right'):
+        palette=[state('dark_oak_door',half=half,facing=face,hinge=hinge,open='true',powered='false') for half in ('lower','upper')]
+        template=File({'DataVersion':Int(4189),'size':List[Int]([1,2,1]),'palette':List[Compound](palette),
+                       'blocks':List[Compound]([Compound(pos=List[Int]([0,j,0]),state=Int(j)) for j in range(2)]),
+                       'entities':List[Compound]([])})
+        pack.writestr(f'data/hh/structure/door/{face}_{hinge}.nbt',gzip.compress(encoded(template)))
     original=[]
     for cmd in crates:
+        if 'hh_fall' in cmd and ('FallDistance' in cmd or cmd.startswith('kill ')):continue
+        if ' run setblock ' in cmd and 'minecraft:iron_door' in cmd and 'open=true,powered=true]' in cmd:
+            pre,post=cmd.split(' run setblock ',1)
+            if 'half=upper' in post:continue
+            face,hinge=re.search(r'facing=(\w+),hinge=(\w+)',post).groups()
+            cmd=pre+f' run place template hh:door/{face}_{hinge} ~ ~ ~'
         cmd=cmd.replace("glass.break blocks ","glass.break block ")
         if "hh_speed=2..4" in cmd and "x_rotation=-4..4" in cmd and cmd.endswith("~ -6"):continue
         cmd=cmd.replace('hh_gap=5..','hh_gap=8..').replace('hh_placed] hh_gap 5','hh_placed] hh_gap 8')
@@ -151,6 +166,15 @@ def functions(pack,start,crates,glass):
             continue
         original.append(cheap_idle_physics(cmd) if 'hh_mag_user' in cmd else cmd)
     hn=[c for c in build_commands() if 'forceload add' not in c and 'store result score #flight' not in c]
+    ordinary=[]
+    for wood in ('oak','spruce','birch','jungle','acacia','dark_oak','mangrove','cherry','bamboo','crimson','warped','pale_oak'):
+      for face in ('north','south','east','west'):
+       for hinge in ('left','right'):
+        block=f'minecraft:{wood}_door[half=lower,facing={face},hinge={hinge}'
+        ordinary.append(f'execute if block ~ ~ ~ {block},open=false] run setblock ~ ~ ~ {block},open=true,powered=false]')
+    write('neighbor/open_wood',ordinary)
+    i=next(i for i,c in enumerate(hn) if '#stage hn_stage = ' in c)
+    hn.insert(i,'execute as @e[type=minecraft:husk,tag=hn_neighbor,tag=!hn_asleep] at @s rotated ~ 0 positioned ^ ^ ^0.8 if block ~ ~ ~ #minecraft:wooden_doors[half=lower,open=false] run function hh:neighbor/open_wood')
     # No navigation marker or cached coordinates: dispatch the single
     # active waypoint and keep absolute destination in its own function.
     marker='@e[type=minecraft:marker,tag=hn_waypoint,limit=1]'
@@ -203,12 +227,45 @@ def functions(pack,start,crates,glass):
         'scoreboard players remove #repair hh_deaths 1','execute if score #repair hh_deaths matches 60 run function hh:windows/restore',
         'execute if score #repair hh_deaths matches 0 run function hh:windows/restore',
         'execute if score #repair hh_deaths matches ..-1 run scoreboard players set #repair hh_deaths -1'])
+    write('utility/noise',[
+       'scoreboard players add @e[type=minecraft:marker,tag=hn_noise] hh_noise_age 1',
+       'kill @e[type=minecraft:marker,tag=hn_noise,scores={hh_noise_age=27..}]'])
+    write('utility/fall',[
+       'execute as @a[gamemode=adventure] store result score @s hh_height run data get entity @s Pos[1] 100',
+       'execute as @a[gamemode=adventure,tag=!hh_airborne] run scoreboard players operation @s hh_peak = @s hh_height',
+       'tag @a[gamemode=adventure,nbt={OnGround:0b}] add hh_airborne',
+       'execute as @a[tag=hh_airborne] run scoreboard players operation @s hh_peak > @s hh_height',
+       'execute as @a[tag=hh_airborne] run scoreboard players operation @s hh_drop = @s hh_peak',
+       'execute as @a[tag=hh_airborne] run scoreboard players operation @s hh_drop -= @s hh_height',
+       'kill @a[gamemode=adventure,tag=hh_airborne,nbt={OnGround:1b},scores={hh_drop=1000..}]',
+       'tag @a[nbt={OnGround:1b}] remove hh_airborne'])
+    climb=[]
+    for (x,y,z),block in sorted(glass.items()):
+        if block!='minecraft:glass':continue
+        for tx,tz,nx,nz in ((1,0,0,1),(0,1,1,0)):
+            if not all(glass.get((x+i*tx,y+j,z+i*tz))=='minecraft:glass' for i in (0,1) for j in (0,1,2)):continue
+            if glass.get((x,y-1,z))=='minecraft:glass':continue
+            checks=' '.join(f'if block {x+i*tx} {y+j} {z+i*tz} minecraft:air' for i in (0,1) for j in (0,1,2))
+            for i in (0,1):
+              sx,sz=x+i*tx,z+i*tz
+              for sign in (-1,1):
+                ax,az=sx+sign*nx,sz+sign*nz
+                # Player must jump beside the original panel and point toward it.
+                yaw = ('90..140' if sign==1 else '-140..-40') if nx else ('135..180' if sign==1 else '-45..45')
+                if nx and sign==1:yaw='40..140'
+                directions=[yaw,'-180..-135'] if not nx and sign==1 else [yaw]
+                src=f'x={ax},y={y-2},z={az},dx=0,dy=2,dz=0'
+                for yaw in directions:climb.append(f'execute as @a[gamemode=adventure,tag=!hn_hidden,scores={{hh_jump=1..}},{src},y_rotation={yaw}] positioned {sx+.5} {y} {sz+.5} {checks} run tp @s ~ ~ ~')
+    write('utility/climb',climb+['scoreboard players reset @a[scores={hh_jump=1..}] hh_jump'])
     write('tick',[f'execute in minecraft:overworld positioned {start[0]+.5} {start[1]+.5} {start[2]+.5} run function hh:crates',
        'execute in minecraft:overworld run function hh:windows/tick',
+       'execute in minecraft:overworld run function hh:utility/fall',
+       'execute in minecraft:overworld run function hh:utility/noise',
+       'execute in minecraft:overworld if entity @a[scores={hh_jump=1..}] run function hh:utility/climb',
        'execute in minecraft:overworld positioned -417 5 99 if entity @a[distance=..64] run function hh:closet/tick',
        'execute in minecraft:overworld positioned -417 5 99 if loaded -420 4 94 if entity @a[distance=..64] run function hh:neighbor/bootstrap',
        'execute in minecraft:overworld positioned -417 5 99 if loaded -420 4 94 if entity @a[distance=..64] run function hh:neighbor'])
-    write('load',['scoreboard objectives add hh_deaths deathCount','execute in minecraft:overworld unless data storage hh:migration done run function hh:migrate'])
+    write('load',['scoreboard objectives add hh_deaths deathCount','scoreboard objectives add hh_jump minecraft.custom:minecraft.jump',*[f'scoreboard objectives add {n} dummy' for n in ('hh_noise_age','hh_height','hh_peak','hh_drop')],'execute in minecraft:overworld unless data storage hh:migration done run function hh:migrate'])
     write('migrate',['forceload remove -464 80 -369 127','data merge storage hh:migration {done:1b}'])
     for tag in ('load','tick'):pack.writestr(f'data/minecraft/tags/function/{tag}.json',json.dumps({'values':['hh:'+tag]}))
     pack.writestr('pack.mcmeta',json.dumps({'pack':{'pack_format':61,'description':'Act 1 | throwing, puzzles and Neighbor'}}))

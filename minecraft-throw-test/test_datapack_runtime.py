@@ -43,12 +43,18 @@ def install_probe(pack):
     test = ['execute if entity @e[type=minecraft:husk,tag=hn_neighbor,scores={hn_stage=15,hn_pause=1..}] run say HH_PASS_PATROL_DISPLACEMENT',
              'data get entity @e[type=minecraft:husk,tag=hn_neighbor,limit=1] Pos',
              'scoreboard players get @e[type=minecraft:husk,tag=hn_neighbor,limit=1] hn_stage']
+    test += ['execute at @e[type=minecraft:husk,tag=hn_neighbor,limit=1] run summon minecraft:marker ~1 ~ ~ {Tags:["hn_noise"]}',
+             'function hh:neighbor',
+             'execute if entity @e[type=minecraft:husk,tag=hn_neighbor,scores={hn_pause=0,hn_sleep_lock=1..}] run say HH_PASS_NOISE_WAKES']
     fixture(test, 4)  # tier 3 has internal speed 4
     intact = ' '.join(f'if block -431 {y} {z} minecraft:glass' for y in range(5, 8) for z in (89, 90))
     test.append(f'execute {intact} run say HH_PASS_WEAK_SHOT_LEAVES_GLASS')
     fixture(test, 5)  # tier 4 has internal speed 5
     check = ' '.join(f'if block -431 {y} {z} minecraft:air' for y in range(5, 8) for z in (89, 90))
     test.append(f'execute {check} run say HH_PASS_FULL_PANEL')
+    test += ['scoreboard players set @e[type=minecraft:interaction,tag=hh_door5] hh_tmp 1',
+             'function hh:runtime_unlock',
+             'execute if block -400 4 107 minecraft:dark_oak_door[half=lower] if block -400 5 107 minecraft:dark_oak_door[half=upper] run say HH_PASS_UNLOCK_DOOR']
     test.append('say HH_PROBE_COMPLETED')
     old = pack.read_bytes()
     with ZipFile(io.BytesIO(old)) as src, ZipFile(pack, 'w', ZIP_DEFLATED) as dst:
@@ -59,6 +65,11 @@ def install_probe(pack):
             if '/neighbor/part_' in name and b'@a[gamemode=adventure,distance=..56]' in data:
                 data=data.replace(b'@a[gamemode=adventure,distance=..56]',b'@e[type=minecraft:marker,tag=hn_runtime_observer,distance=..56]')
             dst.writestr(name, data)
+        unlock=[line for name in src.namelist() if '/crates/input/' in name
+                for line in src.read(name).decode().splitlines()
+                if 'tag=hh_door5,scores={hh_tmp=1}' in line and 'run place template hh:door/' in line]
+        assert len(unlock)==8
+        dst.writestr('data/hh/function/runtime_unlock.mcfunction','\n'.join(unlock)+'\n')
         dst.writestr('data/hh/function/runtime_probe.mcfunction', '\n'.join(setup) + '\n')
         dst.writestr('data/hh/function/runtime_walk.mcfunction', '\n'.join([
           'function hh:neighbor', 'scoreboard players add #runtime hn_clock 1',
@@ -107,10 +118,10 @@ def run(jar):
                     passes.add(line.split('HH_PASS_', 1)[1].strip())
                 if 'HH_PROBE_COMPLETED' in line:
                     break
-            expected = {'PATROL_DISPLACEMENT', 'WEAK_SHOT_LEAVES_GLASS', 'FULL_PANEL'}
+            expected = {'PATROL_DISPLACEMENT', 'WEAK_SHOT_LEAVES_GLASS', 'FULL_PANEL', 'NOISE_WAKES', 'UNLOCK_DOOR'}
             if errors or passes != expected:
                 raise SystemExit(f'FAIL: checks missing {sorted(expected-passes)}\n' + '\n'.join(errors))
-            print('PASS: real engine loaded the functions; patrol reached its indoor sleep checkpoint, weak throw preserved glass, strong throw broke all six blocks.')
+            print('PASS: real engine loaded the functions; patrol reached sleep and woke on noise; weak throw preserved glass, strong throw broke all six blocks.')
         finally:
             if proc.poll() is None:
                 proc.stdin.write('stop\n');proc.stdin.flush()
