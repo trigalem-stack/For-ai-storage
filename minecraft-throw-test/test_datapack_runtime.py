@@ -17,7 +17,7 @@ import time
 from zipfile import ZipFile, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parent
-WORLD = ROOT / 'HH-Act-1-Datapack-World.zip'
+WORLD = Path(os.environ.get('HH_TEST_WORLD',ROOT / 'HH-Act-1-Datapack-World.zip'))
 
 
 def fixture(commands, tier):
@@ -35,6 +35,7 @@ def fixture(commands, tier):
 
 
 def install_probe(pack):
+    with ZipFile(pack) as z:basement='data/hh/dimension/basement.json' in z.namelist()
     test = ['function hh:crates', 'function hh:neighbor/bootstrap',
             'summon minecraft:marker -419.5 4 94.5 {Tags:["hn_runtime_observer"]}',
             'tp @e[type=minecraft:husk,tag=hn_neighbor,limit=1] -419.5 4 94.5',
@@ -55,6 +56,17 @@ def install_probe(pack):
     test += ['scoreboard players set @e[type=minecraft:interaction,tag=hh_door5] hh_tmp 1',
              'function hh:runtime_unlock',
              'execute if block -400 4 107 minecraft:dark_oak_door[half=lower] if block -400 5 107 minecraft:dark_oak_door[half=upper] run say HH_PASS_UNLOCK_DOOR']
+    if basement:
+        test += ['execute in hh:basement if block 104 51 38 minecraft:exposed_cut_copper if block 22 46 25 minecraft:lever if block 84 46 15 minecraft:lever unless entity @e[type=minecraft:husk,distance=..300] run say HH_PASS_BASEMENT_GEOMETRY',
+          'execute in hh:basement run setblock 22 46 25 minecraft:lever[face=wall,facing=north,powered=true]',
+          'execute in hh:basement run function hh:basement/control',
+          'execute in hh:basement if block 18 45 27 minecraft:air if block 20 47 27 minecraft:air run say HH_PASS_BASEMENT_BREAKER',
+          'execute in hh:basement run setblock 84 46 15 minecraft:lever[face=wall,facing=south,powered=true]',
+          'execute in hh:basement run function hh:basement/control',
+          'execute in hh:basement if block 80 45 13 minecraft:air if block 82 47 13 minecraft:air run say HH_PASS_BASEMENT_GATE_OPEN',
+          'execute in hh:basement run setblock 84 46 15 minecraft:lever[face=wall,facing=south,powered=false]',
+          'execute in hh:basement run function hh:basement/control',
+          'execute in hh:basement if block 80 45 13 minecraft:iron_bars if block 82 47 13 minecraft:iron_bars run say HH_PASS_BASEMENT_GATE_CLOSE']
     test.append('say HH_PROBE_COMPLETED')
     old = pack.read_bytes()
     with ZipFile(io.BytesIO(old)) as src, ZipFile(pack, 'w', ZIP_DEFLATED) as dst:
@@ -66,12 +78,15 @@ def install_probe(pack):
                 data=data.replace(b'@a[gamemode=adventure,distance=..56]',b'@e[type=minecraft:marker,tag=hn_runtime_observer,distance=..56]')
             if '/neighbor/part_' in name:
                 data=data.replace(b'store result score @s hn_routine_roll run random value 1..100',b'run scoreboard players set @s hn_routine_roll 1')
+            if basement and name=='data/hh/function/basement/place.mcfunction':
+                data=data.replace(b'forceload remove 0 0 111 79\n',b'')
             dst.writestr(name, data)
         unlock=[line for name in src.namelist() if '/crates/input/' in name
                 for line in src.read(name).decode().splitlines()
                 if 'tag=hh_door5,scores={hh_tmp=1}' in line and 'run place template hh:door/' in line]
         assert len(unlock)==8
         dst.writestr('data/hh/function/runtime_unlock.mcfunction','\n'.join(unlock)+'\n')
+        if basement:setup.insert(0,'execute in hh:basement run function hh:basement/start')
         dst.writestr('data/hh/function/runtime_probe.mcfunction', '\n'.join(setup) + '\n')
         dst.writestr('data/hh/function/runtime_walk.mcfunction', '\n'.join([
           'function hh:neighbor', 'scoreboard players add #runtime hn_clock 1',
@@ -95,6 +110,7 @@ def run(jar):
             folder = world.namelist()[0].split('/')[0]
             world.extractall(work)
         install_probe(work / folder / 'datapacks/hh-act1.zip')
+        basement='Basement Edition' in folder
         (work / 'eula.txt').write_text('eula=true\n')
         (work / 'server.properties').write_text(f'level-name={folder}\nserver-ip=127.0.0.1\nserver-port=0\nview-distance=3\nsimulation-distance=3\n')
         proc = subprocess.Popen([java, '-Xmx2G', '-jar', str(jar), 'nogui'], cwd=work, text=True,
@@ -121,8 +137,10 @@ def run(jar):
                 if 'HH_PROBE_COMPLETED' in line:
                     break
             expected = {'PATROL_DISPLACEMENT', 'WEAK_SHOT_LEAVES_GLASS', 'FULL_PANEL', 'NOISE_WAKES', 'UNLOCK_DOOR'}
+            if basement:expected.update(('BASEMENT_GEOMETRY','BASEMENT_GATE_OPEN','BASEMENT_GATE_CLOSE','BASEMENT_BREAKER'))
             if errors or passes != expected:
                 raise SystemExit(f'FAIL: checks missing {sorted(expected-passes)}\n' + '\n'.join(errors))
+            if basement: print('PASS: basement geometry, no Neighbor, breaker and both yellow gate positions.')
             print('PASS: real engine loaded the functions; patrol reached sleep and woke on noise; weak throw preserved glass, strong throw broke all six blocks.')
         finally:
             if proc.poll() is None:

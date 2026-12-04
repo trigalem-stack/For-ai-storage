@@ -91,7 +91,7 @@ def cabinet_cmds():
         for a,b,c,sx,sy,sz,mat in parts:
             yield f'summon block_display {x} {y} {z} {{Tags:["hh_seen","hn_cabinet","hn_cabinet{n}"],block_state:{{Name:"minecraft:{mat}"}},transformation:{{translation:[{a}f,{b}f,{c}f],scale:[{sx}f,{sy}f,{sz}f],left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f]}}}}'
 
-def functions(pack,start,crates,glass):
+def functions(pack,start,crates,glass,*,basement=False):
     def write(name,lines):pack.writestr(f'data/hh/function/{name}.mcfunction','\n'.join(lines)+'\n')
     def groups(name,cmds):
         # A whole inactive group is skipped, not hundreds of separate checks.
@@ -265,6 +265,9 @@ def functions(pack,start,crates,glass):
                 for yaw in directions:climb.append(f'execute as @a[gamemode=adventure,tag=!hn_hidden,scores={{hh_jump=1..}},{src},y_rotation={yaw}] positioned {sx+.5} {y} {sz+.5} {checks} run tp @s ~ ~ ~')
     write('neighbor/climb',neighbor_climb)
     write('utility/climb',climb+['scoreboard players reset @a[scores={hh_jump=1..}] hh_jump'])
+    if basement:
+        from basement import write_basement
+        print('Basement blocks and templates:',write_basement(pack,write))
     write('tick',[f'execute in minecraft:overworld positioned {start[0]+.5} {start[1]+.5} {start[2]+.5} run function hh:crates',
        'execute in minecraft:overworld run function hh:windows/tick',
        'execute in minecraft:overworld run function hh:utility/fall',
@@ -273,15 +276,15 @@ def functions(pack,start,crates,glass):
        'execute in minecraft:overworld positioned -417 5 99 if entity @a[distance=..64] run function hh:closet/tick',
        'execute in minecraft:overworld positioned -417 5 99 if loaded -420 4 94 if entity @a[distance=..64] run function hh:neighbor/bootstrap',
        'execute in minecraft:overworld positioned -417 5 99 if loaded -420 4 94 if entity @a[distance=..64] run function hh:neighbor',
-       'execute in minecraft:overworld if entity @a[tag=hn_visible,tag=hn_target] run function hh:neighbor/climb'])
+       'execute in minecraft:overworld if entity @a[tag=hn_visible,tag=hn_target] run function hh:neighbor/climb']+(['function hh:basement/tick'] if basement else []))
     write('load',['scoreboard objectives add hh_deaths deathCount','scoreboard objectives add hh_jump minecraft.custom:minecraft.jump',*[f'scoreboard objectives add {n} dummy' for n in ('hh_noise_age','hh_noise_roll','hh_height','hh_peak','hh_drop')],'execute in minecraft:overworld unless data storage hh:migration done run function hh:migrate'])
     write('migrate',['forceload remove -464 80 -369 127','data merge storage hh:migration {done:1b}'])
     for tag in ('load','tick'):pack.writestr(f'data/minecraft/tags/function/{tag}.json',json.dumps({'values':['hh:'+tag]}))
     pack.writestr('pack.mcmeta',json.dumps({'pack':{'pack_format':61,'description':'Act 1 | throwing, puzzles and Neighbor'}}))
 
-def main(src):
-    name='Hello Neighbor Act 1 - Datapack Edition';chain={};glass={}
-    with ZipFile(src) as old,ZipFile(ROOT/'HH-Act-1-Datapack-World.zip','w',ZIP_DEFLATED) as new:
+def main(src,donor=None):
+    name='Hello Neighbor Act 1 - Basement Edition' if donor else 'Hello Neighbor Act 1 - Datapack Edition';chain={};glass={}
+    with ZipFile(src) as old,ZipFile(ROOT/('HH-Act-1-Basement-World.zip' if donor else 'HH-Act-1-Datapack-World.zip'),'w',ZIP_DEFLATED) as new:
         for n in old.namelist():
             if n.endswith('/'):continue
             rel=n.split('/',1)[1]
@@ -295,7 +298,11 @@ def main(src):
             new.writestr(f'{name}/{rel}',b)
         start,cmd=order(chain); print('Migrated',len(chain),'command blocks from',start)
         pack=io.BytesIO()
-        with ZipFile(pack,'w',ZIP_DEFLATED) as p:functions(p,start,cmd,glass)
+        with ZipFile(pack,'w',ZIP_DEFLATED) as p:functions(p,start,cmd,glass,basement=bool(donor))
         new.writestr(f'{name}/datapacks/hh-act1.zip',pack.getvalue())
 
-if __name__=='__main__':main(Path(sys.argv[1]))
+    if donor:
+        from basement import merge_resources
+        merge_resources(donor)
+
+if __name__=='__main__':main(Path(sys.argv[1]),Path(sys.argv[2]) if len(sys.argv)>2 else None)
