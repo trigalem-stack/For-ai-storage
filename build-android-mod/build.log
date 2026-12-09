@@ -1,0 +1,1243 @@
++ sudo apt-get update
+Get:1 file:/etc/apt/apt-mirrors.txt Mirrorlist [152 B]
+Hit:2 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble InRelease
+Get:3 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-updates InRelease [126 kB]
+Get:4 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-backports InRelease [126 kB]
+Get:5 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-security InRelease [126 kB]
+Get:6 https://packages.microsoft.com/ubuntu/24.04/prod noble InRelease [3600 B]
+Get:7 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-updates/main amd64 Packages [1549 kB]
+Get:8 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-updates/main Translation-en [329 kB]
+Get:9 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-updates/universe amd64 Packages [1756 kB]
+Get:10 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-updates/universe Translation-en [363 kB]
+Get:11 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-updates/restricted amd64 Packages [2082 kB]
+Get:12 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-updates/restricted Translation-en [471 kB]
+Get:13 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-updates/multiverse amd64 Packages [50.7 kB]
+Get:14 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-updates/multiverse Translation-en [14.9 kB]
+Get:15 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-backports/universe amd64 Packages [31.2 kB]
+Get:16 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-security/main amd64 Packages [1309 kB]
+Get:17 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-security/main Translation-en [259 kB]
+Get:18 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-security/universe amd64 Packages [1288 kB]
+Get:19 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-security/universe Translation-en [273 kB]
+Get:20 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-security/restricted amd64 Packages [1979 kB]
+Get:24 https://packages.microsoft.com/ubuntu/24.04/prod noble/main arm64 Packages [840 kB]
+Get:21 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-security/restricted Translation-en [451 kB]
+Get:22 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-security/multiverse amd64 Packages [54.3 kB]
+Get:23 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-security/multiverse Translation-en [13.5 kB]
+Get:25 https://packages.microsoft.com/ubuntu/24.04/prod noble/main armhf Packages [12.7 kB]
+Get:26 https://packages.microsoft.com/ubuntu/24.04/prod noble/main amd64 Packages [919 kB]
+Fetched 14.4 MB in 1s (11.5 MB/s)
+Reading package lists...
++ sudo apt-get install -y --no-install-recommends build-essential pkg-config unzip curl git
+Reading package lists...
+Building dependency tree...
+Reading state information...
+pkg-config is already the newest version (1.8.1-2build1).
+unzip is already the newest version (6.0-28ubuntu4.1).
+curl is already the newest version (8.5.0-2ubuntu10.16).
+git is already the newest version (1:2.56.1-0ppa1~ubuntu24.04.1).
+git set to manually installed.
+The following NEW packages will be installed:
+  build-essential
+0 upgraded, 1 newly installed, 0 to remove and 90 not upgraded.
+Need to get 4928 B of archives.
+After this operation, 17.4 kB of additional disk space will be used.
+Get:1 file:/etc/apt/apt-mirrors.txt Mirrorlist [152 B]
+Get:2 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble/main amd64 build-essential amd64 12.10ubuntu1 [4928 B]
+Fetched 4928 B in 0s (233 kB/s)
+Selecting previously unselected package build-essential.
+(Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 216822 files and directories currently installed.)
+Preparing to unpack .../build-essential_12.10ubuntu1_amd64.deb ...
+Unpacking build-essential (12.10ubuntu1) ...
+Setting up build-essential (12.10ubuntu1) ...
+
+Running kernel seems to be up-to-date.
+
+No services need to be restarted.
+
+No containers need to be restarted.
+
+No user sessions are running outdated binaries.
+
+No VM guests are running outdated hypervisor (qemu) binaries on this host.
++ rustup toolchain install 1.95.0 --profile minimal --component clippy --component rustfmt --target aarch64-linux-android
+info: syncing channel updates for 1.95.0-x86_64-unknown-linux-gnu
+info: latest update on 2026-04-16 for version 1.95.0 (59807616e 2026-04-14)
+info: downloading 6 components
+
+  1.95.0-x86_64-unknown-linux-gnu installed - rustc 1.95.0 (59807616e 2026-04-14)
+
++ rustup default 1.95.0
+info: using existing install for 1.95.0-x86_64-unknown-linux-gnu
+info: default toolchain set to 1.95.0-x86_64-unknown-linux-gnu
+
+  1.95.0-x86_64-unknown-linux-gnu unchanged - rustc 1.95.0 (59807616e 2026-04-14)
+
++ rustc --version
+rustc 1.95.0 (59807616e 2026-04-14)
++ cargo --version
+cargo 1.95.0 (f2d3ce0bd 2026-03-21)
++ sdk=/usr/local/lib/android/sdk
++ test -n /usr/local/lib/android/sdk
++ echo ANDROID_HOME=/usr/local/lib/android/sdk
++ manager=/usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager
++ '[' -x /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager ']'
++ test -x /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager
++ yes
++ /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager --sdk_root=/usr/local/lib/android/sdk --licenses
+yes: standard output: Broken pipe
++ true
++ /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager --sdk_root=/usr/local/lib/android/sdk 'ndk;28.2.13676358' 'platforms;android-36' 'build-tools;35.0.0'
+Loading package information...                                                  Loading local repository...                                                     [                                       ] 3% Loading local repository...        [                                       ] 3% Fetch remote repository...         [=                                      ] 3% Fetch remote repository...         [=                                      ] 4% Fetch remote repository...         [=                                      ] 5% Fetch remote repository...         [==                                     ] 5% Fetch remote repository...         [==                                     ] 6% Fetch remote repository...         [==                                     ] 7% Fetch remote repository...         [==                                     ] 7% Computing updates...               [===                                    ] 8% Computing updates...               [===                                    ] 10% Computing updates...              [===                                    ] 10% Installing NDK (Side by side) 28.2[===                                    ] 10% Downloading android-ndk-r28c-linux[====                                   ] 10% Downloading android-ndk-r28c-linux[====                                   ] 11% Downloading android-ndk-r28c-linux[====                                   ] 12% Downloading android-ndk-r28c-linux[=====                                  ] 13% Downloading android-ndk-r28c-linux[=====                                  ] 14% Downloading android-ndk-r28c-linux[=====                                  ] 15% Downloading android-ndk-r28c-linux[======                                 ] 15% Downloading android-ndk-r28c-linux[======                                 ] 16% Downloading android-ndk-r28c-linux[======                                 ] 17% Downloading android-ndk-r28c-linux[=======                                ] 18% Downloading android-ndk-r28c-linux[=======                                ] 19% Downloading android-ndk-r28c-linux[=======                                ] 20% Downloading android-ndk-r28c-linux[========                               ] 20% Downloading android-ndk-r28c-linux[========                               ] 21% Downloading android-ndk-r28c-linux[========                               ] 22% Downloading android-ndk-r28c-linux[=========                              ] 23% Downloading android-ndk-r28c-linux[=========                              ] 24% Downloading android-ndk-r28c-linux[=========                              ] 25% Downloading android-ndk-r28c-linux[==========                             ] 25% Downloading android-ndk-r28c-linux[==========                             ] 26% Downloading android-ndk-r28c-linux[==========                             ] 27% Downloading android-ndk-r28c-linux[===========                            ] 28% Downloading android-ndk-r28c-linux[===========                            ] 29% Downloading android-ndk-r28c-linux[===========                            ] 30% Downloading android-ndk-r28c-linux[============                           ] 30% Downloading android-ndk-r28c-linux[============                           ] 31% Downloading android-ndk-r28c-linux[============                           ] 32% Downloading android-ndk-r28c-linux[============                           ] 33% Downloading android-ndk-r28c-linux[============                           ] 33% Unzipping...                      [============                           ] 33% Unzipping... android-ndk-r28c/    [============                           ] 33% Unzipping... android-ndk-r28c/READ[=============                          ] 33% Unzipping... android-ndk-r28c/READ[=============                          ] 33% Unzipping... android-ndk-r28c/meta[=============                          ] 33% Unzipping... android-ndk-r28c/shad[=============                          ] 33% Unzipping... android-ndk-r28c/ndk-[=============                          ] 33% Unzipping... android-ndk-r28c/wrap[=============                          ] 33% Unzipping... android-ndk-r28c/ndk-[=============                          ] 33% Unzipping... android-ndk-r28c/tool[=============                          ] 34% Unzipping... android-ndk-r28c/tool[=============                          ] 35% Unzipping... android-ndk-r28c/tool[==============                         ] 35% Unzipping... android-ndk-r28c/tool[==============                         ] 36% Unzipping... android-ndk-r28c/tool[==============                         ] 37% Unzipping... android-ndk-r28c/tool[===============                        ] 38% Unzipping... android-ndk-r28c/tool[===============                        ] 39% Unzipping... android-ndk-r28c/tool[===============                        ] 40% Unzipping... android-ndk-r28c/tool[================                       ] 40% Unzipping... android-ndk-r28c/tool[================                       ] 41% Unzipping... android-ndk-r28c/tool[================                       ] 42% Unzipping... android-ndk-r28c/tool[=================                      ] 43% Unzipping... android-ndk-r28c/tool[=================                      ] 44% Unzipping... android-ndk-r28c/tool[=================                      ] 45% Unzipping... android-ndk-r28c/tool[==================                     ] 45% Unzipping... android-ndk-r28c/tool[==================                     ] 46% Unzipping... android-ndk-r28c/tool[==================                     ] 47% Unzipping... android-ndk-r28c/tool[===================                    ] 48% Unzipping... android-ndk-r28c/tool[===================                    ] 49% Unzipping... android-ndk-r28c/tool[===================                    ] 50% Unzipping... android-ndk-r28c/tool[====================                   ] 50% Unzipping... android-ndk-r28c/tool[====================                   ] 51% Unzipping... android-ndk-r28c/tool[====================                   ] 52% Unzipping... android-ndk-r28c/tool[=====================                  ] 53% Unzipping... android-ndk-r28c/tool[=====================                  ] 54% Unzipping... android-ndk-r28c/tool[=====================                  ] 54% Unzipping... android-ndk-r28c/buil[=====================                  ] 54% Unzipping... android-ndk-r28c/sour[=====================                  ] 54% Unzipping... android-ndk-r28c/NOTI[=====================                  ] 54% Unzipping... android-ndk-r28c/ndk-[=====================                  ] 54% Unzipping... android-ndk-r28c/NOTI[=====================                  ] 54% Unzipping... android-ndk-r28c/pyth[=====================                  ] 54% Unzipping... android-ndk-r28c/preb[=====================                  ] 54% Unzipping... android-ndk-r28c/ndk-[=====================                  ] 54% Unzipping... android-ndk-r28c/sour[=====================                  ] 54% Unzipping... android-ndk-r28c/simp[=====================                  ] 55% Unzipping... android-ndk-r28c/simp[=====================                  ] 55% Unzipping... android-ndk-r28c/CHAN[=======================================] 100% Unzipping... android-ndk-r28c/CHA
+
++ echo ANDROID_NDK_HOME=/usr/local/lib/android/sdk/ndk/28.2.13676358
++ echo JAVA_HOME=/usr/lib/jvm/temurin-17-jdk-amd64
++ cargo install --locked cargo-ndk --version 3.5.4
+    Updating crates.io index
+ Downloading crates ...
+  Downloaded cargo-ndk v3.5.4
+  Installing cargo-ndk v3.5.4
+    Updating crates.io index
+    Updating crates.io index
+ Downloading crates ...
+  Downloaded bitflags v2.4.1
+  Downloaded unicode-ident v1.0.12
+  Downloaded anyhow v1.0.75
+  Downloaded gumdrop_derive v0.8.1
+  Downloaded camino v1.1.6
+  Downloaded cargo_metadata v0.18.1
+  Downloaded dunce v1.0.4
+  Downloaded equivalent v1.0.1
+  Downloaded errno v0.3.8
+  Downloaded iref v1.4.3
+  Downloaded percent-encoding v2.3.1
+  Downloaded is-terminal v0.4.9
+  Downloaded cargo-platform v0.1.5
+  Downloaded pct-str v1.2.0
+  Downloaded log v0.4.20
+  Downloaded eieio v1.0.0
+  Downloaded os_str_bytes v2.4.0
+  Downloaded toml_datetime v0.6.5
+  Downloaded thiserror-impl v1.0.50
+  Downloaded version_check v0.9.4
+  Downloaded pathos v0.3.0
+  Downloaded smallvec v1.11.2
+  Downloaded toml v0.8.8
+  Downloaded serde v1.0.197
+  Downloaded toml_edit v0.21.0
+  Downloaded memchr v2.6.4
+  Downloaded syn v1.0.109
+  Downloaded winnow v0.5.26
+  Downloaded serde_json v1.0.115
+  Downloaded hashbrown v0.14.3
+  Downloaded indexmap v2.1.0
+  Downloaded syn v2.0.58
+  Downloaded serde_derive v1.0.197
+  Downloaded proc-macro2 v1.0.79
+  Downloaded ryu v1.0.15
+  Downloaded once_cell v1.19.0
+  Downloaded gumdrop v0.8.1
+  Downloaded itoa v1.0.9
+  Downloaded utf8-decode v1.0.1
+  Downloaded rustix v0.38.27
+  Downloaded thiserror v1.0.50
+  Downloaded termcolor v1.4.0
+  Downloaded semver v1.0.20
+  Downloaded quote v1.0.36
+  Downloaded serde_spanned v0.6.4
+  Downloaded libc v0.2.150
+  Downloaded linux-raw-sys v0.4.12
+   Compiling proc-macro2 v1.0.79
+   Compiling unicode-ident v1.0.12
+   Compiling serde v1.0.197
+   Compiling thiserror v1.0.50
+   Compiling syn v1.0.109
+   Compiling hashbrown v0.14.3
+   Compiling equivalent v1.0.1
+   Compiling semver v1.0.20
+   Compiling rustix v0.38.27
+   Compiling serde_json v1.0.115
+   Compiling utf8-decode v1.0.1
+   Compiling libc v0.2.150
+   Compiling camino v1.1.6
+   Compiling quote v1.0.36
+   Compiling pct-str v1.2.0
+   Compiling syn v2.0.58
+   Compiling indexmap v2.1.0
+   Compiling linux-raw-sys v0.4.12
+   Compiling winnow v0.5.26
+   Compiling ryu v1.0.15
+   Compiling bitflags v2.4.1
+   Compiling anyhow v1.0.75
+   Compiling smallvec v1.11.2
+   Compiling itoa v1.0.9
+   Compiling iref v1.4.3
+   Compiling serde_derive v1.0.197
+   Compiling thiserror-impl v1.0.50
+   Compiling gumdrop_derive v0.8.1
+   Compiling log v0.4.20
+   Compiling percent-encoding v2.3.1
+   Compiling once_cell v1.19.0
+   Compiling os_str_bytes v2.4.0
+   Compiling eieio v1.0.0
+   Compiling gumdrop v0.8.1
+   Compiling is-terminal v0.4.9
+   Compiling pathos v0.3.0
+   Compiling dunce v1.0.4
+   Compiling version_check v0.9.4
+   Compiling termcolor v1.4.0
+   Compiling toml_datetime v0.6.5
+   Compiling serde_spanned v0.6.4
+   Compiling cargo-platform v0.1.5
+   Compiling toml_edit v0.21.0
+   Compiling cargo_metadata v0.18.1
+   Compiling toml v0.8.8
+   Compiling cargo-ndk v3.5.4
+    Finished `release` profile [optimized] target(s) in 12.88s
+  Installing /home/runner/.cargo/bin/cargo-ndk
+  Installing /home/runner/.cargo/bin/cargo-ndk-env
+   Installed package `cargo-ndk v3.5.4` (executables `cargo-ndk`, `cargo-ndk-env`)
++ repo=/home/runner/work/_temp/horizon-android
++ git clone --depth 1 --branch v1.0.1 https://github.com/GoyDevv/Horizon-Android /home/runner/work/_temp/horizon-android
+Cloning into '/home/runner/work/_temp/horizon-android'...
+warning: refs/tags/v1.0.1 118ee62e8ff066d25acd195045ca8193a1ce4b2c is not a commit!
+Note: switching to 'f1a105d2745a866fe287a8159738c0a20421f772'.
+
+You are in 'detached HEAD' state. You can look around, make experimental
+changes and commit them, and you can discard any commits you make in this
+state without impacting any branches by switching back to a branch.
+
+If you want to create a new branch to retain commits you create, you may
+do so (now or later) by using -c with the switch command. Example:
+
+  git switch -c <new-branch-name>
+
+Or undo this operation with:
+
+  git switch -
+
+Turn off this advice by setting config variable advice.detachedHead to false
+
++ cd /home/runner/work/_temp/horizon-android
++ git log --oneline -1
+f1a105d fix(client): add explicit type annotation for content_ids and live_ids in non-mods build
++ echo SOURCE=/home/runner/work/_temp/horizon-android
++ bundle=/home/runner/work/For-ai-storage/For-ai-storage/horizon-mods/ely_tech_mechanics
++ out=/home/runner/work/_temp/out
++ mkdir -p /home/runner/work/_temp/out
++ grep -q '^\[\[injection\]\]' /home/runner/work/For-ai-storage/For-ai-storage/horizon-mods/ely_tech_mechanics/horizon-mixin.toml
++ cd /home/runner/work/_temp/horizon-android
++ python3 - /home/runner/work/_temp/horizon-android /home/runner/work/For-ai-storage/For-ai-storage/horizon-mods/ely_tech_mechanics /home/runner/work/_temp
+native_build: staged ['ely_tech_mechanics']
+native_build: commit f1a105d2745a866fe287a8159738c0a20421f772
++ build=/home/runner/work/_temp/work/stage
++ cd /home/runner/work/_temp/work/stage
++ python3 packaging/android/native_stage_bundles.py --wire-api /home/runner/work/_temp/work /home/runner/work/_temp/work/stage
++ python3 - /home/runner/work/_temp/work/stage
+workspace members added: ['ely_tech_mechanics']
+android-state-ids on for ely_tech_mechanics
+entry makes the object itself for ely_tech_mechanics
++ NATIVE_LIBRARY_ONLY=1
++ python3 packaging/android/build_apk.py --profile fast --library-only
++ cargo ndk -t arm64-v8a --platform 26 build --profile fast -p horizon-android
+warning: Environment variable `ANDROID_NDK_HOME = "/usr/local/lib/android/sdk/ndk/28.2.13676358"` doesn't match `ANDROID_NDK_ROOT = "/usr/local/lib/android/sdk/ndk/27.3.13750724"`
+    Building arm64-v8a (aarch64-linux-android)
+    Updating crates.io index
+     Locking 5 packages to latest compatible versions
+      Adding byteorder v1.5.1
+      Adding socks v0.3.4
+      Adding winapi v0.3.9
+      Adding winapi-i686-pc-windows-gnu v0.4.0
+      Adding winapi-x86_64-pc-windows-gnu v0.4.0
+ Downloading crates ...
+  Downloaded ahash v0.8.12
+  Downloaded displaydoc v0.2.7
+  Downloaded futures-task v0.3.34
+  Downloaded gif v0.14.2
+  Downloaded foldhash v0.1.5
+  Downloaded encoding_rs v0.8.42
+  Downloaded pulley-macros v48.0.8
+  Downloaded cranelift-control v0.135.8
+  Downloaded os_pipe v1.2.3
+  Downloaded rand_core v0.6.4
+  Downloaded libloading v0.8.9
+  Downloaded crypto-common v0.1.7
+  Downloaded percent-encoding v2.3.2
+  Downloaded num-derive v0.4.2
+  Downloaded presser v0.3.1
+  Downloaded num_enum v0.7.6
+  Downloaded litrs v1.0.0
+  Downloaded miniz_oxide v0.8.9
+  Downloaded generic-array v0.14.7
+  Downloaded poly1305 v0.8.0
+  Downloaded hmac v0.12.1
+  Downloaded jni-sys v0.4.1
+  Downloaded pp-rs v0.2.1
+  Downloaded image-webp v0.2.4
+  Downloaded proc-macro-crate v3.5.0
+  Downloaded leb128fmt v0.1.0
+  Downloaded quick-error v2.0.1
+  Downloaded ndk-context v0.1.1
+  Downloaded profiling v1.0.18
+  Downloaded pollster v0.4.0
+  Downloaded pin-project-lite v0.2.17
+  Downloaded opaque-debug v0.3.1
+  Downloaded num_enum_derive v0.7.6
+  Downloaded id-arena v2.3.0
+  Downloaded lock_api v0.4.14
+  Downloaded same-file v1.0.6
+  Downloaded socks v0.3.4
+  Downloaded stable_deref_trait v1.2.1
+  Downloaded subtle v2.6.1
+  Downloaded symphonia-utils-xiph v0.5.5
+  Downloaded pkg-config v0.3.34
+  Downloaded spake2 v0.4.0
+  Downloaded thiserror-impl v1.0.69
+  Downloaded toml_writer v1.1.3+spec-1.1.0
+  Downloaded version_check v0.9.5
+  Downloaded toml_edit v0.25.15+spec-1.1.0
+  Downloaded png v0.18.1
+  Downloaded utf8_iter v1.0.4
+  Downloaded wasmtime-internal-component-util v48.0.8
+  Downloaded glow v0.17.0
+  Downloaded wasmtime-internal-jit-icache-coherence v48.0.8
+  Downloaded wasmtime-internal-unwinder v48.0.8
+  Downloaded wgpu-naga-bridge v30.0.1
+  Downloaded zmij v1.0.23
+  Downloaded ttf-parser v0.25.1
+  Downloaded wgpu-core-deps-windows-linux-android v30.0.1
+  Downloaded zerofrom-derive v0.1.8
+  Downloaded wasmtime-internal-cranelift v48.0.8
+  Downloaded zerovec-derive v0.11.6
+  Downloaded zune-core v0.5.3
+  Downloaded zopfli v0.8.4
+  Downloaded x11-dl v2.21.0
+  Downloaded wasmtime-internal-component-macro v48.0.8
+  Downloaded zune-jpeg v0.5.15
+  Downloaded icu_normalizer v2.3.0
+  Downloaded zerocopy-derive v0.8.60
+  Downloaded zerovec v0.11.8
+  Downloaded wit-parser v0.254.2
+  Downloaded zlib-rs v0.6.8
+  Downloaded zip v9.1.3
+  Downloaded x11rb v0.13.2
+  Downloaded wit-component v0.254.2
+  Downloaded wgpu v30.0.1
+  Downloaded webpki-roots v1.0.10
+  Downloaded glam v0.30.10
+  Downloaded zerocopy v0.8.60
+  Downloaded wgpu-core v30.0.1
+  Downloaded petgraph v0.8.3
+  Downloaded tracing v0.1.44
+  Downloaded zerotrie v0.2.5
+  Downloaded wayland-protocols-plasma v0.3.12
+  Downloaded libc v0.2.190
+  Downloaded wayland-protocols v0.32.13
+  Downloaded weezl v0.1.12
+  Downloaded x11rb-protocol v0.13.2
+  Downloaded rustc_version v0.4.1
+  Downloaded rustc-hash v2.1.3
+  Downloaded renderdoc-sys v1.1.0
+  Downloaded futures-io v0.3.34
+  Downloaded android_log-sys v0.3.2
+  Downloaded yoke v0.8.3
+  Downloaded wl-clipboard-rs v0.9.4
+  Downloaded winnow v1.0.4
+  Downloaded wasmtime-internal-wit-bindgen v48.0.8
+  Downloaded wasmtime-environ v48.0.8
+  Downloaded libmimalloc-sys v0.1.49
+  Downloaded form_urlencoded v1.2.2
+  Downloaded cranelift-codegen-shared v0.135.8
+  Downloaded zeroize v1.9.1
+  Downloaded xkeysym v0.2.1
+  Downloaded xkbcommon-dl v0.4.2
+  Downloaded fnv v1.0.7
+  Downloaded errno v0.3.14
+  Downloaded cursor-icon v1.2.0
+  Downloaded xcursor v0.3.11
+  Downloaded wayland-scanner v0.31.11
+  Downloaded wayland-backend v0.3.17
+  Downloaded yoke-derive v0.8.4
+  Downloaded wasmtime v48.0.8
+  Downloaded cranelift-srcgen v0.135.8
+  Downloaded cesu8 v1.1.0
+  Downloaded android_system_properties v0.1.6
+  Downloaded xxhash-rust v0.8.19
+  Downloaded wayland-sys v0.31.11
+  Downloaded wayland-csd-frame v0.3.0
+  Downloaded rustix v1.1.5
+  Downloaded equivalent v1.0.2
+  Downloaded aead v0.5.2
+  Downloaded adler2 v2.0.1
+  Downloaded embedded-io v0.4.0
+  Downloaded document-features v0.2.12
+  Downloaded curve25519-dalek-derive v0.1.1
+  Downloaded calloop-wayland-source v0.3.0
+  Downloaded zerofrom v0.1.8
+  Downloaded writeable v0.6.4
+  Downloaded cpufeatures v0.2.17
+  Downloaded dpi v0.1.2
+  Downloaded ab_glyph_rasterizer v0.1.10
+  Downloaded wgpu-types v30.0.1
+  Downloaded webpki-roots v0.26.11
+  Downloaded wayland-cursor v0.31.14
+  Downloaded wasmparser v0.254.2
+  Downloaded downcast-rs v1.2.1
+  Downloaded dasp_sample v0.11.0
+  Downloaded cobs v0.3.0
+  Downloaded cfg-if v1.0.5
+  Downloaded byteorder-lite v0.1.0
+  Downloaded block-buffer v0.10.4
+  Downloaded android-properties v0.2.2
+  Downloaded rustc-hash v1.1.0
+  Downloaded cranelift-bitset v0.135.8
+  Downloaded cfg_aliases v0.2.2
+  Downloaded unicode-width v0.2.2
+  Downloaded sha1 v0.10.7
+  Downloaded bytemuck_derive v1.12.1
+  Downloaded find-msvc-tools v0.1.14
+  Downloaded cranelift-entity v0.135.8
+  Downloaded serde_spanned v1.1.2
+  Downloaded sha2 v0.10.9
+  Downloaded semver v1.0.28
+  Downloaded sctk-adwaita v0.10.1
+  Downloaded pulley-interpreter v48.0.8
+  Downloaded serde_core v1.0.229
+  Downloaded ruzstd v0.9.1
+  Downloaded cpal v0.16.0
+  Downloaded regex v1.13.1
+  Downloaded regalloc2 v0.15.2
+  Downloaded serde_json v1.0.151
+  Downloaded cc v1.6.0
+  Downloaded cranelift-codegen-meta v0.135.8
+  Downloaded quick-xml v0.41.0
+  Downloaded chrono v0.4.45
+  Downloaded combine v4.6.8
+  Downloaded chacha20poly1305 v0.10.1
+  Downloaded serde v1.0.229
+  Downloaded curve25519-dalek v4.1.3
+  Downloaded regex-syntax v0.8.11
+  Downloaded rustls v0.23.46
+  Downloaded android-activity v0.6.1
+  Downloaded rustls-webpki v0.103.16
+  Downloaded ash v0.38.0+1.3.281
+  Downloaded flate2 v1.1.10
+  Downloaded cranelift-isle v0.135.8
+  Downloaded cranelift-frontend v0.135.8
+  Downloaded calloop v0.13.0
+  Downloaded base64 v0.22.1
+  Downloaded arboard v3.6.1
+  Downloaded alsa v0.9.1
+  Downloaded bytemuck v1.25.2
+  Downloaded bitflags v2.13.2
+  Downloaded linux-raw-sys v0.4.15
+  Downloaded regex-automata v0.4.18
+  Downloaded futures v0.3.34
+  Downloaded fs4 v1.1.0
+  Downloaded either v1.19.0
+  Downloaded cranelift-assembler-x64-meta v0.135.8
+  Downloaded chacha20 v0.9.1
+  Downloaded arrayvec v0.7.8
+  Downloaded arbitrary v1.5.0
+  Downloaded anyhow v1.0.104
+  Downloaded rustls-pki-types v1.15.1
+  Downloaded futures-channel v0.3.34
+  Downloaded crc32fast v1.5.2
+  Downloaded linux-raw-sys v0.12.1
+  Downloaded alsa-sys v0.3.1
+  Downloaded pxfm v0.1.30
+  Downloaded rustversion v1.0.23
+  Downloaded fdeflate v0.3.7
+  Downloaded cranelift-bforest v0.135.8
+  Downloaded bit-set v0.10.0
+  Downloaded async-trait v0.1.92
+  Downloaded android_logger v0.15.1
+  Downloaded scopeguard v1.2.0
+  Downloaded scoped-tls v1.0.1
+  Downloaded rustc-demangle v0.1.28
+  Downloaded quote v1.0.47
+  Downloaded foldhash v0.2.0
+  Downloaded cranelift-native v0.135.8
+  Downloaded cipher v0.4.4
+  Downloaded rustix v0.38.44
+  Downloaded object v0.39.1
+  Downloaded cranelift-codegen v0.135.8
+  Downloaded syn v3.0.6
+  Downloaded syn v2.0.119
+  Downloaded simd_cesu8 v1.2.0
+  Downloaded ndk-sys v0.6.0+11769913
+  Downloaded wayland-client v0.31.15
+  Downloaded image v0.25.10
+  Downloaded wayland-protocols-wlr v0.3.12
+  Downloaded wasmtime-internal-versioned-export-macros v48.0.8
+  Downloaded wasmtime-internal-core v48.0.8
+  Downloaded typed-path v0.13.0
+  Downloaded wasmtime-internal-jit-debug v48.0.8
+  Downloaded wasmtime-internal-fiber v48.0.8
+  Downloaded wasmprinter v0.254.2
+  Downloaded url v2.5.8
+  Downloaded ureq v2.12.1
+  Downloaded universal-hash v0.5.1
+  Downloaded typenum v1.20.1
+  Downloaded ring v0.17.14
+  Downloaded tiny-skia v0.11.4
+  Downloaded jni v0.22.4
+  Downloaded wasm-encoder v0.254.2
+  Downloaded moxcms v0.8.1
+  Downloaded wasm-metadata v0.254.2
+  Downloaded walkdir v2.5.0
+  Downloaded unicode-ident v1.0.26
+  Downloaded unicode-bidi v0.3.18
+  Downloaded twox-hash v2.1.5
+  Downloaded smithay-client-toolkit v0.19.2
+  Downloaded nom v8.0.0
+  Downloaded libm v0.2.16
+  Downloaded itertools v0.14.0
+  Downloaded idna v1.1.0
+  Downloaded hkdf v0.12.4
+  Downloaded hashbrown v0.16.1
+  Downloaded futures-util v0.3.34
+  Downloaded env_filter v0.1.4
+  Downloaded untrusted v0.9.0
+  Downloaded unicode-xid v0.2.6
+  Downloaded tree_magic_mini v3.2.2
+  Downloaded symphonia-core v0.5.5
+  Downloaded hashbrown v0.17.1
+  Downloaded indexmap v2.14.2
+  Downloaded icu_properties v2.3.0
+  Downloaded hashbrown v0.15.5
+  Downloaded tracing-core v0.1.36
+  Downloaded toml v1.1.6+spec-1.1.0
+  Downloaded tiny-skia-path v0.11.4
+  Downloaded memchr v2.8.3
+  Downloaded jni v0.21.1
+  Downloaded icu_collections v2.3.0
+  Downloaded toml_parser v1.1.3+spec-1.1.0
+  Downloaded toml_datetime v1.1.1+spec-1.1.0
+  Downloaded tinystr v0.8.4
+  Downloaded thiserror-impl v2.0.21
+  Downloaded thiserror v2.0.21
+  Downloaded termcolor v1.4.1
+  Downloaded target-lexicon v0.13.5
+  Downloaded synstructure v0.14.0
+  Downloaded symphonia-metadata v0.5.5
+  Downloaded serde_derive v1.0.229
+  Downloaded icu_normalizer_data v2.3.0
+  Downloaded thiserror v1.0.69
+  Downloaded symphonia-format-ogg v0.5.5
+  Downloaded symphonia-codec-vorbis v0.5.5
+  Downloaded static_assertions v1.1.0
+  Downloaded spirv v0.4.0+sdk-1.4.341.0
+  Downloaded socket2 v0.5.10
+  Downloaded smallvec v1.16.2
+  Downloaded shlex v2.0.1
+  Downloaded proc-macro2 v1.0.107
+  Downloaded polling v3.11.0
+  Downloaded num-traits v0.2.19
+  Downloaded lz4_flex v0.14.0
+  Downloaded icu_locale_core v2.3.0
+  Downloaded half v2.7.1
+  Downloaded gpu-allocator v0.28.0
+  Downloaded getrandom v0.3.4
+  Downloaded slab v0.4.12
+  Downloaded ndk v0.9.0
+  Downloaded icu_provider v2.3.1
+  Downloaded symphonia v0.5.5
+  Downloaded strict-num v0.1.1
+  Downloaded litemap v0.8.3
+  Downloaded getrandom v0.4.3
+  Downloaded getrandom v0.2.17
+  Downloaded raw-window-handle v0.6.2
+  Downloaded parking_lot_core v0.9.12
+  Downloaded simdutf8 v0.1.5
+  Downloaded simd-adler32 v0.3.10
+  Downloaded postcard v1.1.3
+  Downloaded khronos-egl v6.0.0
+  Downloaded smol_str v0.2.2
+  Downloaded miniz_oxide v0.9.1
+  Downloaded minisign-verify v0.3.0
+  Downloaded log v0.4.34
+  Downloaded jni-macros v0.22.4
+  Downloaded parking_lot v0.12.5
+  Downloaded once_cell v1.21.4
+  Downloaded memmap2 v0.9.11
+  Downloaded jobserver v0.1.35
+  Downloaded icu_properties_data v2.3.0
+  Downloaded inout v0.1.4
+  Downloaded owned_ttf_parser v0.25.1
+  Downloaded naga-types v30.0.1
+  Downloaded multiversion_no_op v1.0.0
+  Downloaded jni-sys-macros v0.4.1
+  Downloaded if-addrs v0.13.4
+  Downloaded idna_adapter v1.2.2
+  Downloaded gethostname v1.1.0
+  Downloaded mimalloc v0.1.52
+  Downloaded ordered-float v5.5.0
+  Downloaded lazy_static v1.5.1
+  Downloaded heck v0.5.0
+  Downloaded potential_utf v0.1.6
+  Downloaded memfd v0.6.6
+  Downloaded jni-sys v0.3.1
+  Downloaded itoa v1.0.18
+  Downloaded iana-time-zone v0.1.65
+  Downloaded codespan-reporting v0.13.1
+  Downloaded arrayref v0.3.9
+  Downloaded allocator-api2 v0.2.21
+  Downloaded futures-core v0.3.34
+  Downloaded dlib v0.5.3
+  Downloaded cranelift-assembler-x64 v0.135.8
+  Downloaded bumpalo v3.20.3
+  Downloaded autocfg v1.5.1
+  Downloaded aho-corasick v1.1.5
+  Downloaded embedded-io v0.6.1
+  Downloaded digest v0.10.7
+  Downloaded core_detect v1.0.0
+  Downloaded bytes v1.12.1
+  Downloaded as-raw-xcb-connection v1.0.1
+  Downloaded gimli v0.33.0
+  Downloaded byteorder v1.5.1
+  Downloaded addr2line v0.26.1
+  Downloaded cpp_demangle v0.5.1
+  Downloaded bit-vec v0.9.1
+  Downloaded cty v0.2.2
+  Downloaded color_quant v1.1.0
+  Downloaded futures-sink v0.3.34
+  Downloaded fixedbitset v0.5.7
+  Downloaded bitflags v1.3.2
+  Downloaded ab_glyph v0.2.32
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.26
+   Compiling serde_core v1.0.229
+   Compiling libc v0.2.190
+   Compiling cfg-if v1.0.5
+   Compiling log v0.4.34
+   Compiling libm v0.2.16
+   Compiling serde v1.0.229
+   Compiling syn v3.0.6
+   Compiling syn v2.0.119
+   Compiling getrandom v0.2.17
+   Compiling foldhash v0.2.0
+   Compiling version_check v0.9.5
+   Compiling thiserror v2.0.21
+   Compiling generic-array v0.14.7
+   Compiling memchr v2.8.3
+   Compiling typenum v1.20.1
+   Compiling hashbrown v0.17.1
+   Compiling rand_core v0.6.4
+   Compiling subtle v2.6.1
+   Compiling crypto-common v0.1.7
+   Compiling bitflags v2.13.2
+   Compiling equivalent v1.0.2
+   Compiling zmij v1.0.23
+   Compiling find-msvc-tools v0.1.14
+   Compiling shlex v2.0.1
+   Compiling indexmap v2.14.2
+   Compiling block-buffer v0.10.4
+   Compiling digest v0.10.7
+   Compiling allocator-api2 v0.2.21
+   Compiling serde_derive v1.0.229
+   Compiling thiserror-impl v2.0.21
+   Compiling jobserver v0.1.35
+   Compiling semver v1.0.28
+   Compiling cc v1.6.0
+   Compiling crc32fast v1.5.2
+   Compiling cfg_aliases v0.2.2
+   Compiling synstructure v0.14.0
+   Compiling cpufeatures v0.2.17
+   Compiling autocfg v1.5.1
+   Compiling sha2 v0.10.9
+   Compiling num-traits v0.2.19
+   Compiling zerofrom-derive v0.1.8
+   Compiling smallvec v1.16.2
+   Compiling rustversion v1.0.23
+   Compiling simd-adler32 v0.3.10
+   Compiling zerofrom v0.1.8
+   Compiling yoke-derive v0.8.4
+   Compiling bytemuck_derive v1.12.1
+   Compiling once_cell v1.21.4
+   Compiling serde_json v1.0.151
+   Compiling stable_deref_trait v1.2.1
+   Compiling yoke v0.8.3
+   Compiling cobs v0.3.0
+   Compiling termcolor v1.4.1
+   Compiling bytemuck v1.25.2
+   Compiling arrayvec v0.7.8
+   Compiling adler2 v2.0.1
+   Compiling itoa v1.0.18
+   Compiling postcard v1.1.3
+   Compiling hashbrown v0.16.1
+   Compiling zerovec-derive v0.11.6
+   Compiling scopeguard v1.2.0
+   Compiling miniz_oxide v0.9.1
+   Compiling displaydoc v0.2.7
+   Compiling zerovec v0.11.8
+   Compiling jni-sys-macros v0.4.1
+   Compiling zlib-rs v0.6.8
+   Compiling wasmtime-internal-core v48.0.8
+   Compiling jni-sys v0.4.1
+   Compiling cranelift-srcgen v0.135.8
+   Compiling zerocopy v0.8.60
+   Compiling jni-sys v0.3.1
+   Compiling zeroize v1.9.1
+   Compiling simdutf8 v0.1.5
+   Compiling cranelift-assembler-x64-meta v0.135.8
+   Compiling flate2 v1.1.10
+   Compiling bumpalo v3.20.3
+   Compiling zerocopy-derive v0.8.60
+   Compiling rustc-hash v1.1.0
+   Compiling naga-types v30.0.1
+   Compiling tinystr v0.8.4
+   Compiling naga v30.0.1 (/home/runner/work/_temp/work/stage/third_party/naga)
+   Compiling rustc_version v0.4.1
+   Compiling pulley-macros v48.0.8
+   Compiling bit-vec v0.9.1
+   Compiling raw-window-handle v0.6.2
+   Compiling litemap v0.8.3
+   Compiling heck v0.5.0
+   Compiling unicode-xid v0.2.6
+   Compiling writeable v0.6.4
+   Compiling unicode-width v0.2.2
+   Compiling pp-rs v0.2.1
+   Compiling codespan-reporting v0.13.1
+   Compiling icu_locale_core v2.3.0
+   Compiling bit-set v0.10.0
+   Compiling cranelift-bitset v0.135.8
+   Compiling potential_utf v0.1.6
+   Compiling zerotrie v0.2.5
+   Compiling spirv v0.4.0+sdk-1.4.341.0
+   Compiling cranelift-isle v0.135.8
+   Compiling icu_properties_data v2.3.0
+   Compiling utf8_iter v1.0.4
+   Compiling icu_normalizer_data v2.3.0
+   Compiling icu_collections v2.3.0
+   Compiling icu_provider v2.3.1
+   Compiling pulley-interpreter v48.0.8
+   Compiling half v2.7.1
+   Compiling ndk-sys v0.6.0+11769913
+   Compiling encoding_rs v0.8.42
+   Compiling ring v0.17.14
+   Compiling libloading v0.8.9
+   Compiling winnow v1.0.4
+   Compiling target-lexicon v0.13.5
+   Compiling cranelift-codegen-shared v0.135.8
+   Compiling cranelift-codegen-meta v0.135.8
+   Compiling toml_parser v1.1.3+spec-1.1.0
+   Compiling cranelift-entity v0.135.8
+   Compiling cranelift-assembler-x64 v0.135.8
+   Compiling rustls-pki-types v1.15.1
+   Compiling horizon-core v0.1.0 (/home/runner/work/_temp/work/stage/crates/horizon-core)
+   Compiling fnv v1.0.7
+   Compiling multiversion_no_op v1.0.0
+   Compiling anyhow v1.0.104
+   Compiling toml_datetime v1.1.1+spec-1.1.0
+   Compiling wasmparser v0.254.2
+   Compiling toml_edit v0.25.15+spec-1.1.0
+warning: field `internal` is never read
+  --> third_party/naga/src/front/glsl/ast.rs:62:9
+   |
+52 | pub struct Overload {
+   |            -------- field in this struct
+...
+62 |     pub internal: bool,
+   |         ^^^^^^^^
+   |
+   = note: `Overload` has a derived impl for the trait `Debug`, but this is intentionally ignored during dead code analysis
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+   Compiling gimli v0.33.0
+   Compiling cranelift-codegen v0.135.8
+   Compiling cranelift-bforest v0.135.8
+   Compiling icu_normalizer v2.3.0
+   Compiling icu_properties v2.3.0
+   Compiling parking_lot_core v0.9.12
+   Compiling ash v0.38.0+1.3.281
+   Compiling untrusted v0.9.0
+   Compiling getrandom v0.3.4
+   Compiling pkg-config v0.3.34
+   Compiling arbitrary v1.5.0
+   Compiling rustc-hash v2.1.3
+   Compiling thiserror v1.0.69
+   Compiling regalloc2 v0.15.2
+   Compiling cranelift-control v0.135.8
+   Compiling wayland-sys v0.31.11
+   Compiling idna_adapter v1.2.2
+   Compiling proc-macro-crate v3.5.0
+   Compiling miniz_oxide v0.8.9
+   Compiling fdeflate v0.3.7
+   Compiling thiserror-impl v1.0.69
+   Compiling android_system_properties v0.1.6
+   Compiling percent-encoding v2.3.2
+   Compiling xxhash-rust v0.8.19
+   Compiling static_assertions v1.1.0
+   Compiling rustls v0.23.46
+   Compiling getrandom v0.4.3
+   Compiling same-file v1.0.6
+   Compiling lz4_flex v0.14.0
+   Compiling object v0.39.1
+   Compiling leb128fmt v0.1.0
+   Compiling khronos-egl v6.0.0
+   Compiling bytes v1.12.1
+   Compiling wasm-encoder v0.254.2
+   Compiling combine v4.6.8
+   Compiling horizon-world v0.1.0 (/home/runner/work/_temp/work/stage/crates/horizon-world)
+   Compiling walkdir v2.5.0
+   Compiling wgpu-types v30.0.1
+   Compiling form_urlencoded v1.2.2
+warning: `naga` (lib) generated 1 warning
+   Compiling png v0.18.1
+   Compiling num_enum_derive v0.7.6
+   Compiling rustls-webpki v0.103.16
+   Compiling idna v1.1.0
+   Compiling webpki-roots v1.0.10
+   Compiling dlib v0.5.3
+   Compiling jni-macros v0.22.4
+   Compiling lock_api v0.4.14
+   Compiling wgpu-hal v30.0.1 (/home/runner/work/_temp/work/stage/third_party/wgpu-hal)
+   Compiling serde_spanned v1.1.2
+   Compiling bitflags v1.3.2
+   Compiling id-arena v2.3.0
+   Compiling rustix v1.1.5
+   Compiling byteorder v1.5.1
+   Compiling toml_writer v1.1.3+spec-1.1.0
+   Compiling lazy_static v1.5.1
+   Compiling presser v0.3.1
+   Compiling symphonia-core v0.5.5
+   Compiling toml v1.1.6+spec-1.1.0
+   Compiling gpu-allocator v0.28.0
+   Compiling socks v0.3.4
+   Compiling wit-parser v0.254.2
+   Compiling simd_cesu8 v1.2.0
+   Compiling parking_lot v0.12.5
+   Compiling webpki-roots v0.26.11
+   Compiling wasmprinter v0.254.2
+   Compiling url v2.5.8
+   Compiling num_enum v0.7.6
+   Compiling wgpu-naga-bridge v30.0.1
+   Compiling jni v0.22.4
+   Compiling wasm-metadata v0.254.2
+   Compiling zopfli v0.8.4
+   Compiling ordered-float v5.5.0
+   Compiling wasmtime-internal-versioned-export-macros v48.0.8
+   Compiling errno v0.3.14
+   Compiling glow v0.17.0
+   Compiling wasmtime-internal-component-util v48.0.8
+   Compiling wasmtime-internal-unwinder v48.0.8
+   Compiling renderdoc-sys v1.1.0
+   Compiling typed-path v0.13.0
+   Compiling base64 v0.22.1
+   Compiling profiling v1.0.18
+   Compiling linux-raw-sys v0.12.1
+   Compiling ureq v2.12.1
+   Compiling zip v9.1.3
+   Compiling wasmtime-environ v48.0.8
+   Compiling wit-component v0.254.2
+   Compiling ndk v0.9.0
+   Compiling symphonia-metadata v0.5.5
+   Compiling android-activity v0.6.1
+   Compiling libmimalloc-sys v0.1.49
+   Compiling sha1 v0.10.7
+   Compiling wgpu-core v30.0.1
+   Compiling wasmtime-internal-component-macro v48.0.8
+   Compiling ndk-context v0.1.1
+   Compiling either v1.19.0
+   Compiling litrs v1.0.0
+   Compiling wasmtime-internal-cranelift v48.0.8
+   Compiling document-features v0.2.12
+   Compiling itertools v0.14.0
+   Compiling symphonia-utils-xiph v0.5.5
+   Compiling wasmtime-internal-wit-bindgen v48.0.8
+   Compiling wgpu-core-deps-windows-linux-android v30.0.1
+   Compiling wasmtime v48.0.8
+   Compiling cranelift-frontend v0.135.8
+   Compiling cranelift-native v0.135.8
+   Compiling horizon-client-core v0.1.0 (/home/runner/work/_temp/work/stage/crates/horizon-client-core)
+   Compiling curve25519-dalek v4.1.3
+   Compiling winit v0.30.13 (/home/runner/work/_temp/work/stage/third_party/winit)
+   Compiling wgpu v30.0.1
+   Compiling inout v0.1.4
+   Compiling twox-hash v2.1.5
+   Compiling android-properties v0.2.2
+   Compiling pin-project-lite v0.2.17
+   Compiling cty v0.2.2
+   Compiling tracing-core v0.1.36
+   Compiling tracing v0.1.44
+   Compiling ruzstd v0.9.1
+   Compiling cipher v0.4.4
+   Compiling horizon-protocol v0.1.0 (/home/runner/work/_temp/work/stage/crates/horizon-protocol)
+   Compiling horizon-shader-api v0.1.0 (/home/runner/work/_temp/work/stage/crates/horizon-shader-api)
+   Compiling wasmtime-internal-jit-icache-coherence v48.0.8
+   Compiling async-trait v0.1.92
+   Compiling hmac v0.12.1
+   Compiling universal-hash v0.5.1
+   Compiling cursor-icon v1.2.0
+   Compiling dpi v0.1.2
+   Compiling cesu8 v1.1.0
+   Compiling opaque-debug v0.3.1
+   Compiling cpal v0.16.0
+   Compiling ttf-parser v0.25.1
+   Compiling smol_str v0.2.2
+   Compiling owned_ttf_parser v0.25.1
+   Compiling poly1305 v0.8.0
+   Compiling jni v0.21.1
+   Compiling hkdf v0.12.4
+   Compiling chacha20 v0.9.1
+   Compiling horizon-telemetry v0.1.0 (/home/runner/work/_temp/work/stage/crates/horizon-telemetry)
+   Compiling mimalloc v0.1.52
+   Compiling symphonia-codec-vorbis v0.5.5
+   Compiling symphonia-format-ogg v0.5.5
+   Compiling iana-time-zone v0.1.65
+   Compiling num-derive v0.4.2
+   Compiling aead v0.5.2
+   Compiling aho-corasick v1.1.5
+   Compiling ab_glyph_rasterizer v0.1.10
+   Compiling dasp_sample v0.11.0
+   Compiling minisign-verify v0.3.0
+   Compiling horizon-theme v0.1.0 (/home/runner/work/_temp/work/stage/crates/horizon-theme)
+   Compiling regex-syntax v0.8.11
+   Compiling horizon-client-input v0.1.0 (/home/runner/work/_temp/work/stage/crates/horizon-client-input)
+   Compiling regex-automata v0.4.18
+   Compiling horizon-mods v0.1.0 (/home/runner/work/_temp/work/stage/crates/horizon-mods)
+   Compiling ab_glyph v0.2.32
+   Compiling chacha20poly1305 v0.10.1
+   Compiling chrono v0.4.45
+   Compiling symphonia v0.5.5
+   Compiling horizon-bench v0.1.0 (/home/runner/work/_temp/work/stage/crates/horizon-bench)
+   Compiling horizon-threads v0.1.0 (/home/runner/work/_temp/work/stage/crates/horizon-threads)
+warning: unexpected `cfg` condition value: `alloc-census`
+   --> crates/horizon-threads/src/lib.rs:485:36
+    |
+485 | pub const HEAP_CENSUS: bool = cfg!(feature = "alloc-census");
+    |                                    ^^^^^^^^^^^^^^^^^^^^^^^^ help: remove the condition
+    |
+    = note: no expected values for `feature`
+    = help: consider adding `alloc-census` as a feature in `Cargo.toml`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+    = note: `#[warn(unexpected_cfgs)]` on by default
+
+warning: `horizon-threads` (lib) generated 1 warning
+   Compiling spake2 v0.4.0
+   Compiling horizon-hdr v0.1.0 (/home/runner/work/_temp/work/stage/crates/horizon-hdr)
+   Compiling horizon-command v0.1.0 (/home/runner/work/_temp/work/stage/crates/horizon-command)
+   Compiling horizon-items v0.1.0 (/home/runner/work/_temp/work/stage/crates/horizon-items)
+   Compiling horizon-shaders v0.1.0 (/home/runner/work/_temp/work/stage/crates/horizon-shaders)
+   Compiling horizon-assets v0.1.0 (/home/runner/work/_temp/work/stage/crates/horizon-assets)
+   Compiling if-addrs v0.13.4
+   Compiling socket2 v0.5.10
+   Compiling horizon-narrator v0.1.0 (/home/runner/work/_temp/work/stage/crates/horizon-narrator)
+   Compiling pollster v0.4.0
+   Compiling glam v0.30.10
+   Compiling horizon-client v0.1.0 (/home/runner/work/_temp/work/stage/crates/horizon-client)
+   Compiling unicode-bidi v0.3.18
+   Compiling horizon-friends v0.1.0 (/home/runner/work/_temp/work/stage/crates/horizon-friends)
+   Compiling horizon-client-render v0.1.0 (/home/runner/work/_temp/work/stage/crates/horizon-client-render)
+warning: unused import: `Val`
+  --> crates/horizon-client-render/src/gfx/pack_post.rs:17:50
+   |
+17 | use horizon_shaders::{Format, Group, Kind, Post, Val};
+   |                                                  ^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+   Compiling horizon-port-pack v0.1.0 (/home/runner/work/_temp/work/stage/crates/horizon-port-pack)
+   Compiling regex v1.13.1
+   Compiling horizon-server-files v0.1.0 (/home/runner/work/_temp/work/stage/crates/horizon-server-files)
+warning: type `pack_post::World<'_>` is more private than the item `PackPost::new`
+    --> crates/horizon-client-render/src/gfx/pack_post.rs:2033:5
+     |
+2033 | /     pub fn new(
+2034 | |         device: &wgpu::Device,
+2035 | |         queue: &wgpu::Queue,
+2036 | |         adapter: &wgpu::Adapter,
+...    |
+2039 | |         world: World<'_>,
+2040 | |     ) -> Self {
+     | |_____________^ associated function `PackPost::new` is reachable at visibility `pub`
+     |
+note: but type `pack_post::World<'_>` is only usable at visibility `pub(in crate::gfx)`
+    --> crates/horizon-client-render/src/gfx/pack_post.rs:611:1
+     |
+ 611 | pub(super) struct World<'a> {
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     = note: `#[warn(private_interfaces)]` on by default
+
+warning: type `Clouds` is more private than the item `PackPost::set_clouds`
+    --> crates/horizon-client-render/src/gfx/pack_post.rs:3506:5
+     |
+3506 |     pub fn set_clouds(&mut self, clouds: Option<Clouds>) {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ method `PackPost::set_clouds` is reachable at visibility `pub`
+     |
+note: but type `Clouds` is only usable at visibility `pub(in crate::gfx)`
+    --> crates/horizon-client-render/src/gfx/pack_post.rs:631:1
+     |
+ 631 | pub(super) struct Clouds {
+     | ^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `pack_post::Weather` is more private than the item `PackPost::set_weather`
+    --> crates/horizon-client-render/src/gfx/pack_post.rs:3592:5
+     |
+3592 |     pub fn set_weather(&mut self, weather: Option<Weather>) {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ method `PackPost::set_weather` is reachable at visibility `pub`
+     |
+note: but type `pack_post::Weather` is only usable at visibility `pub(in crate::gfx)`
+    --> crates/horizon-client-render/src/gfx/pack_post.rs:640:1
+     |
+ 640 | pub(super) struct Weather {
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `ShadowView` is more private than the item `PackPost::shadow_view`
+    --> crates/horizon-client-render/src/gfx/pack_post.rs:3623:5
+     |
+3623 |     pub fn shadow_view(&self, frame: &super::Frame) -> Option<ShadowView> {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ method `PackPost::shadow_view` is reachable at visibility `pub`
+     |
+note: but type `ShadowView` is only usable at visibility `pub(in crate::gfx)`
+    --> crates/horizon-client-render/src/gfx/pack_post.rs:1122:1
+     |
+1122 | pub(super) struct ShadowView {
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `TerrainList` is more private than the item `PackPost::run`
+    --> crates/horizon-client-render/src/gfx/pack_post.rs:4128:5
+     |
+4128 | /     pub fn run(
+4129 | |         &mut self,
+4130 | |         device: &wgpu::Device,
+4131 | |         queue: &wgpu::Queue,
+...    |
+4142 | |         terrain: &mut TerrainDraw<'_>,
+4143 | |     ) {
+     | |_____^ method `PackPost::run` is reachable at visibility `pub`
+     |
+note: but type `TerrainList` is only usable at visibility `pub(in crate::gfx)`
+    --> crates/horizon-client-render/src/gfx/pack_post.rs:1095:1
+     |
+1095 | pub(super) enum TerrainList {
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `default_output_name` is never used
+   --> crates/horizon-client-render/src/audio.rs:763:4
+    |
+763 | fn default_output_name() -> Option<String> {
+    |    ^^^^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `card_fingerprint` is never used
+   --> crates/horizon-client-render/src/audio.rs:774:4
+    |
+774 | fn card_fingerprint() -> Option<String> {
+    |    ^^^^^^^^^^^^^^^^
+
+warning: function `cards_changed` is never used
+   --> crates/horizon-client-render/src/audio.rs:798:4
+    |
+798 | fn cards_changed(seen: Option<&str>, cards: Option<&str>) -> bool {
+    |    ^^^^^^^^^^^^^
+
+warning: method `start_device_probe` is never used
+    --> crates/horizon-client-render/src/audio.rs:1137:8
+     |
+ 864 | impl Audio {
+     | ---------- method in this implementation
+...
+1137 |     fn start_device_probe(&self) -> Option<std::sync::mpsc::Receiver<DeviceProbe>> {
+     |        ^^^^^^^^^^^^^^^^^^
+
+warning: method `terrain_inputs` is never used
+   --> crates/horizon-client-render/src/gfx/pack_atlas.rs:153:12
+    |
+150 | impl PackAtlas {
+    | -------------- method in this implementation
+...
+153 |     pub fn terrain_inputs(&self, flat: bool) -> horizon_shaders::GbuffersInputs {
+    |            ^^^^^^^^^^^^^^
+
+warning: field `blends` is never read
+   --> crates/horizon-client-render/src/gfx/pack_post.rs:522:5
+    |
+509 | struct Pass {
+    |        ---- field in this struct
+...
+522 |     blends: u16,
+    |     ^^^^^^
+    |
+    = note: `Pass` has a derived impl for the trait `Clone`, but this is intentionally ignored during dead code analysis
+
+   Compiling fs4 v1.1.0
+   Compiling horizon-chat-filter v0.1.0 (/home/runner/work/_temp/work/stage/crates/horizon-chat-filter)
+   Compiling horizon-anticheat v0.1.0 (/home/runner/work/_temp/work/stage/crates/horizon-anticheat)
+   Compiling quick-error v2.0.1
+   Compiling pxfm v0.1.30
+   Compiling zune-core v0.5.3
+   Compiling byteorder-lite v0.1.0
+   Compiling color_quant v1.1.0
+   Compiling weezl v0.1.12
+   Compiling moxcms v0.8.1
+   Compiling gif v0.14.2
+   Compiling image-webp v0.2.4
+   Compiling zune-jpeg v0.5.15
+   Compiling env_filter v0.1.4
+   Compiling horizon-android v0.1.0 (/home/runner/work/_temp/work/stage/crates/horizon-android)
+   Compiling android_log-sys v0.3.2
+   Compiling android_logger v0.15.1
+   Compiling image v0.25.10
+warning: function `player_chat` is never used
+  --> crates/horizon-client/src/native_client_hooks.rs:62:15
+   |
+62 | pub(crate) fn player_chat(
+   |               ^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `player_chat_v2` is never used
+  --> crates/horizon-client/src/native_client_hooks.rs:74:15
+   |
+74 | pub(crate) fn player_chat_v2(
+   |               ^^^^^^^^^^^^^^
+
+warning: function `chat_decorate` is never used
+  --> crates/horizon-client/src/native_client_hooks.rs:87:15
+   |
+87 | pub(crate) fn chat_decorate(
+   |               ^^^^^^^^^^^^^
+
+warning: function `register_goals` is never used
+   --> crates/horizon-client/src/native_client_hooks.rs:154:15
+    |
+154 | pub(crate) fn register_goals(mob: &mut crate::mobs::Mob) {
+    |               ^^^^^^^^^^^^^^
+
+warning: function `player_pre_login` is never used
+   --> crates/horizon-client/src/native_client_hooks.rs:160:15
+    |
+160 | pub(crate) fn player_pre_login(
+    |               ^^^^^^^^^^^^^^^^
+
+warning: function `player_profile` is never used
+   --> crates/horizon-client/src/native_client_hooks.rs:171:15
+    |
+171 | pub(crate) fn player_profile(
+    |               ^^^^^^^^^^^^^^
+
+warning: function `handshake` is never used
+   --> crates/horizon-client/src/native_client_hooks.rs:218:15
+    |
+218 | pub(crate) fn handshake(
+    |               ^^^^^^^^^
+
+warning: function `sound_play` is never used
+   --> crates/horizon-client/src/native_client_hooks.rs:230:15
+    |
+230 | pub(crate) fn sound_play(
+    |               ^^^^^^^^^^
+
+warning: function `draw_mcpe_custom_plate` is never used
+    --> crates/horizon-client/src/touch_ui.rs:1615:4
+     |
+1615 | fn draw_mcpe_custom_plate(
+     |    ^^^^^^^^^^^^^^^^^^^^^^
+
+   Compiling horizon_native_mod_0_ely_tech_mechanics v1.0.0 (/home/runner/work/_temp/work/stage/native-api/ely_tech_mechanics)
+warning: constant `HARD` is never used
+   --> native-api/ely_tech_mechanics/src/headless.rs:270:11
+    |
+270 | pub const HARD: &[&str] = &[
+    |           ^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `is_any` is never used
+   --> native-api/ely_tech_mechanics/src/support.rs:373:8
+    |
+373 | pub fn is_any(host: &dyn Host, pos: [i32; 3], names: &[&str]) -> bool {
+    |        ^^^^^^
+
+warning: function `direction_name` is never used
+   --> native-api/ely_tech_mechanics/src/support.rs:476:8
+    |
+476 | pub fn direction_name(step: [i32; 3]) -> Option<&'static str> {
+    |        ^^^^^^^^^^^^^^
+
+warning: function `opposite` is never used
+   --> native-api/ely_tech_mechanics/src/support.rs:492:8
+    |
+492 | pub fn opposite(step: [i32; 3]) -> [i32; 3] {
+    |        ^^^^^^^^
+
+warning: function `touching` is never used
+   --> native-api/ely_tech_mechanics/src/support.rs:506:8
+    |
+506 | pub fn touching(a: [i32; 3], b: [i32; 3]) -> bool {
+    |        ^^^^^^^^
+
+warning: `horizon_native_mod_0_ely_tech_mechanics` (lib) generated 5 warnings
+warning: `horizon-client-render` (lib) generated 12 warnings (run `cargo fix --lib -p horizon-client-render` to apply 1 suggestion)
+warning: `horizon-client` (lib) generated 9 warnings
+warning: unused imports: `AttachmentResult`, `Attachments`, `EquipmentSlot`, `Holder`, `HudMode`, `NativeBossBar`, `NativeCamera`, and `NativeLootOdds`
+   --> crates/horizon-android/../horizon-client/src/game/native_hooks.rs:283:11
+    |
+283 |     self, AttachmentResult, Attachments, BiomeColors, BlockProperties, ClientboundPlayPacket,
+    |           ^^^^^^^^^^^^^^^^  ^^^^^^^^^^^
+284 |     EntityDataValue, EquipmentSlot, Holder, HudMode, ItemEnergyBuffer, LayerDefinition,
+    |                      ^^^^^^^^^^^^^  ^^^^^^  ^^^^^^^
+285 |     ModEnergyBuffer, Music, MusicLayer, NativeBlockRim, NativeBossBar, NativeCamera,
+    |                                                         ^^^^^^^^^^^^^  ^^^^^^^^^^^^
+...
+289 |     NativeLootOdds, NativeMapDecoration, NativeMapInfo, NativeMinimap, NativeMobRender, NativeMod,
+    |     ^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused imports: `CameraEntity`, `FogData`, `FogType`, `FovPlayer`, `GuiDraw`, `HealthHud`, and `HealthInputs`
+   --> crates/horizon-android/../horizon-client/src/game/native_hooks.rs:296:14
+    |
+296 |     camera::{CameraEntity, FovPlayer},
+    |              ^^^^^^^^^^^^  ^^^^^^^^^
+297 |     fog::{FogData, FogType},
+    |           ^^^^^^^  ^^^^^^^
+298 |     hud_layout::{GuiDraw, HealthHud, HealthInputs},
+    |                  ^^^^^^^  ^^^^^^^^^  ^^^^^^^^^^^^
+
+warning: unused imports: `HomeLockGuard` and `try_lock_home`
+  --> crates/horizon-android/../horizon-client/src/../../../launcher/src/browser.rs:31:27
+   |
+31 | pub use lock::{lock_home, try_lock_home, HomeLockGuard};
+   |                           ^^^^^^^^^^^^^  ^^^^^^^^^^^^^
+
+error[E0277]: the trait bound `std::boxed::Box<dyn Hooks>: Hooks` is not satisfied
+   --> crates/horizon-android/../horizon-client/src/android_main.rs:203:78
+    |
+203 | ...(std::sync::Arc::from(vec![Box::new(horizon_native_mod_0_ely_tech_mechanics::hooks()) as Box<dyn horizon_client::mod_api::Hooks>...
+    |                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `Hooks` is not implemented for `std::boxed::Box<dyn Hooks>`
+    |
+help: the trait `Hooks` is implemented for `horizon_native_mod_0_ely_tech_mechanics::Mod`
+   --> native-api/ely_tech_mechanics/src/lib.rs:209:1
+    |
+209 | impl Hooks for Mod {
+    | ^^^^^^^^^^^^^^^^^^
+    = note: required for the cast from `std::boxed::Box<std::boxed::Box<dyn Hooks>>` to `std::boxed::Box<dyn Hooks>`
+
+For more information about this error, try `rustc --explain E0277`.
+warning: `horizon-android` (lib) generated 3 warnings
+error: could not compile `horizon-android` (lib) due to 1 previous error; 3 warnings emitted
+note: If the build failed due to a missing target, you can run this command:
+note: 
+note:     rustup target install aarch64-linux-android
+Traceback (most recent call last):
+  File "/home/runner/work/_temp/work/stage/packaging/android/build_apk.py", line 318, in <module>
+    main()
+  File "/home/runner/work/_temp/work/stage/packaging/android/build_apk.py", line 279, in main
+    build_library(args.profile, ndk, sdk)
+  File "/home/runner/work/_temp/work/stage/packaging/android/build_apk.py", line 100, in build_library
+    run(
+  File "/home/runner/work/_temp/work/stage/packaging/android/build_apk.py", line 89, in run
+    subprocess.run([str(a) for a in args], check=True, **kwargs)
+  File "/usr/lib/python3.12/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['cargo', 'ndk', '-t', 'arm64-v8a', '--platform', '26', 'build', '--profile', 'fast', '-p', 'horizon-android']' returned non-zero exit status 101.
++ echo '::error::build_apk.py failed'
+::error::build_apk.py failed
++ exit 1
++ lib=/home/runner/work/_temp/out/libhorizon_android.so
++ test -f /home/runner/work/_temp/out/libhorizon_android.so
++ exit 1
