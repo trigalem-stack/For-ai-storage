@@ -1,0 +1,17 @@
+{
+  "key": "android-local",
+  "version": "1.0.1",
+  "commit": "f1a105d2745a866fe287a8159738c0a20421f772",
+  "profile": "fast",
+  "mixins": "none",
+  "mods": [
+    {
+      "id": "ely_tech_mechanics",
+      "version": "1.0.0"
+    }
+  ],
+  "permissions": [],
+  "sha256": "af19ed5672f10ce7cf2a4b67c38f57f7725f9a1c8419b1ee0d640d18b1081055",
+  "size": 75739808,
+  "source": "GoyDevv/Horizon-Android v1.0.1"
+}
