@@ -94,15 +94,19 @@ jobs:
           rev=$(grep -E '^horizon_revision' horizon-mods/ely_tech_mechanics/horizon-mixin.toml \
                 | sed -E 's/.*"([0-9a-f]{40})".*/\1/')
           echo "revision=$rev" >> "$GITHUB_OUTPUT"
-          echo "HORIZON=$RUNNER_TEMP/horizon" >> "$GITHUB_ENV"
-          mkdir -p "$RUNNER_TEMP/horizon"
+          # On Windows the runner's temp folder is a Windows path (`D:\a\_temp`),
+          # which the shell's tools want as a Unix one.
+          root="$RUNNER_TEMP"
+          if command -v cygpath > /dev/null; then root=$(cygpath -u "$RUNNER_TEMP"); fi
+          echo "HORIZON=$root/horizon" >> "$GITHUB_ENV"
+          mkdir -p "$root/horizon"
           # The pinned revision lives in the public mirror this bundle was written
           # against; the launcher's own download host does not publish it.
           curl -fsSL --retry 3 \
             "https://codeload.github.com/kkerneldev/Elyhorizon/tar.gz/$rev" \
-            | tar -xz -C "$RUNNER_TEMP/horizon" --strip-components=1
-          test -f "$RUNNER_TEMP/horizon/Cargo.toml"
-          cd "$RUNNER_TEMP/horizon"
+            | tar -xz -C "$root/horizon" --strip-components=1
+          test -f "$root/horizon/Cargo.toml"
+          cd "$root/horizon"
           cargo fetch --locked
 
       - name: Stage the trait package
