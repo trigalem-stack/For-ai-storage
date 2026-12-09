@@ -1,0 +1,167 @@
+name: build native mod (Android)
+
+# Builds horizon-mods/ely_tech_mechanics into an Android native library for
+# GoyDevv/Horizon-Android (the "Horizon Android 1.0.1" APK), using that fork's
+# own packaging script:
+#
+#   packaging/android/native_build.sh SOURCE OUT BUNDLE...
+#
+# which is exactly what the game's own "Compile" button runs on its build
+# server: horizon-mixins applies the bundles, native_stage_bundles.py wires the
+# mod's [api] trait package into horizon-android, and build_apk.py compiles
+# libhorizon_android.so (NATIVE_LIBRARY_ONLY=1, no APK).
+#
+# The result is published to the branch ci-bin/ely_tech_mechanics-android as
+#   ely_tech_mechanics/libhorizon_android.so
+#   ely_tech_mechanics/build.json
+#   ely_tech_mechanics/SHA256SUMS-android.txt
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'horizon-mods/ely_tech_mechanics/**'
+      - '.github/workflows/build-android-mod.yml'
+
+concurrency:
+  group: build-android-mod-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+env:
+  LOG: ${{ github.workspace }}/.ci/android.log
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 350
+
+    steps:
+      - name: Check out the bundle
+        uses: actions/checkout@v4
+
+      - name: Install the build dependencies
+        run: |
+          set -euxo pipefail
+          mkdir -p "$(dirname "$LOG")"
+          exec > >(tee -a "$LOG") 2>&1
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config unzip curl git
+          # The fork pins Rust 1.95.0 (rust-toolchain.toml) and needs the Android target.
+          rustup toolchain install 1.95.0 --profile minimal --target aarch64-linux-android
+          rustup default 1.95.0
+          rustc --version
+          cargo --version
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: build-android-mod
+
+      - id: sdk
+        name: Android SDK, NDK and the JDK
+        run: |
+          set -euxo pipefail
+          exec > >(tee -a "$LOG") 2>&1
+          # The runner image ships the SDK; the NDK it has may not be the pinned one.
+          echo "ANDROID_HOME=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}" >> "$GITHUB_ENV"
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$sdk" || { echo '::error::no Android SDK on the runner'; exit 1; }
+          yes | "$sdk/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$sdk/cmdline-tools/latest/bin/sdkmanager" \
+            "ndk;28.2.13676358" "platforms;android-36" "build-tools;35.0.0" > /dev/null
+          echo "ANDROID_NDK_HOME=$sdk/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          echo "JAVA_HOME=${JAVA_HOME_17_X64:-$JAVA_HOME}" >> "$GITHUB_ENV"
+          ls "$sdk/ndk/28.2.13676358" | head
+          cargo install --locked cargo-ndk --version 3.5.4 || cargo install --locked cargo-ndk
+
+      - name: Fetch Horizon Android at its v1.0.1 revision
+        run: |
+          set -euxo pipefail
+          exec > >(tee -a "$LOG") 2>&1
+          repo="$GITHUB_WORKSPACE/../horizon-android"
+          git clone --depth 1 --branch android \
+            https://github.com/GoyDevv/Horizon-Android "$repo"
+          cd "$repo"
+          git log --oneline -1
+          echo "SOURCE=$repo" >> "$GITHUB_ENV"
+
+      - name: Build libhorizon_android.so with the mod linked in
+        run: |
+          set -euxo pipefail
+          exec > >(tee -a "$LOG") 2>&1
+          bundle="$GITHUB_WORKSPACE/horizon-mods/ely_tech_mechanics"
+          out="$RUNNER_TEMP/out"
+          mkdir -p "$out"
+          # NATIVE_LIBRARY_ONLY: the library, not an APK; the APK stays the release.
+          NATIVE_LIBRARY_ONLY=1 PROFILE=fast \
+            bash "$SOURCE/packaging/android/native_build.sh" "$SOURCE" "$out" "$bundle"
+          ls -la "$out"
+          cat "$out/build.json"
+
+      - name: Check the library
+        run: |
+          set -euxo pipefail
+          exec > >(tee -a "$LOG") 2>&1
+          lib="$RUNNER_TEMP/out/libhorizon_android.so"
+          test -f "$lib"
+          echo "aarch64:"; (readelf -h "$lib" | grep -i machine) || true
+          echo "elytech strings:"; strings -a "$lib" | grep -c 'elytech' || true
+          strings -a "$lib" | grep -q 'elytech headless' || { echo '::error::the mod is not in the library'; exit 1; }
+          sha256sum "$lib"
+
+      - name: Publish the library
+        if: always()
+        continue-on-error: true
+        run: |
+          set -euxo pipefail
+          exec > >(tee -a "$LOG") 2>&1
+          lib="$RUNNER_TEMP/out/libhorizon_android.so"
+          test -f "$lib" || exit 1
+          mkdir -p "$RUNNER_TEMP/binrepo/ely_tech_mechanics"
+          cd "$RUNNER_TEMP/binrepo"
+          git init -q
+          git config user.name "ci"
+          git config user.email "ci@users.noreply.github.com"
+          cp "$lib" ely_tech_mechanics/libhorizon_android.so
+          cp "$RUNNER_TEMP/out/build.json" ely_tech_mechanics/build.json
+          ( cd ely_tech_mechanics && sha256sum libhorizon_android.so > SHA256SUMS-android.txt )
+          printf 'run %s, %s\n' "$GITHUB_RUN_ID" "$(date -u)" > ely_tech_mechanics/BUILD-android.txt
+          ls -la ely_tech_mechanics
+          cat ely_tech_mechanics/build.json
+          git add -A
+          git commit -q -m "libhorizon_android.so for ely_tech_mechanics, run $GITHUB_RUN_ID"
+          git push -f -q \
+            "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" \
+            HEAD:ci-bin/ely_tech_mechanics-android
+
+      - name: Artifact too
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: horizon-android-native-ely_tech_mechanics
+          path: |
+            ${{ runner.temp }}/out/libhorizon_android.so
+            ${{ runner.temp }}/out/build.json
+
+      - name: Publish the log
+        if: always()
+        continue-on-error: true
+        run: |
+          set -euxo pipefail
+          ls -la "$LOG" || exit 0
+          mkdir -p "$RUNNER_TEMP/logrepo"
+          cd "$RUNNER_TEMP/logrepo"
+          git init -q
+          git config user.name "ci"
+          git config user.email "ci@users.noreply.github.com"
+          mkdir -p build-android-mod
+          cp "$LOG" build-android-mod/build.log
+          git add -A
+          git commit -q -m "log of run $GITHUB_RUN_ID (android)"
+          git push -f -q \
+            "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" \
+            HEAD:ci-logs/build-android-mod
