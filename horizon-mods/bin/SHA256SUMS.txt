@@ -1,0 +1,2 @@
+b1f385eb5b0245982cfacd2204da1775af072d7983000c4ba7893284c0c5fb26  horizon-client-linux-x64.gz
+d671083d62c1ce548f7c76379144dba09fd768e33a4750c842919b77acb6d36b  horizon-client-windows-x64.exe.gz

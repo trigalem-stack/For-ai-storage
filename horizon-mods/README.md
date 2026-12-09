@@ -14,25 +14,49 @@ restores three vanilla Java Edition technical mechanics for single player and LA
 * `ely_tech_mechanics/docs/BUILD.md` — step-by-step build instructions.
 * `ely_tech_mechanics/docs/README.md` — how each mechanic is implemented.
 
-## Build it
+## Get it running
+
+Two compiled game executables (Horizon with this mod linked in) are in `bin/`:
+
+| file | for |
+|---|---|
+| `bin/horizon-client-linux-x64.gz` (28 MB → 64 MB) | Linux x86-64, glibc 2.35+ (Ubuntu 22.04+) |
+| `bin/horizon-client-windows-x64.exe.gz` (29 MB → 73 MB) | Windows 10/11 x64 |
 
 ```bash
-sudo apt install build-essential pkg-config libasound2-dev libudev-dev   # Linux
-mkdir -p "$HOME/.local/share/horizon/horizon-native-mods"
-cp -r horizon-mods/ely_tech_mechanics "$HOME/.local/share/horizon/horizon-native-mods/"
-horizon-launcher native-build \
-  "$HOME/.local/share/horizon/horizon-native-mods/ely_tech_mechanics" --trust-native-code
+gunzip -k bin/horizon-client-linux-x64.gz
+horizon-launcher import-build ./horizon-client-linux-x64 --trust-unsigned
 ```
 
-Then Options ▸ Mods ▸ *Ely Tech Mechanics*, and in game `/elytech status`.
+`docs/INSTALL.md` is the full walkthrough (2 minutes, including the Windows
+commands and how to check the SHA-256s in `bin/SHA256SUMS.txt`). In game:
+Options ▸ Mods ▸ *Ely Tech Mechanics*, and `/elytech status`.
 
-## Honest status of this checkout
+* `ely_tech_mechanics/` — the source bundle (also packed as
+  `ely_tech_mechanics-1.0.0.hnmod`).
+* `ely_tech_mechanics/docs/BUILD.md` — build it yourself: the launcher's route, and CI.
+* `ely_tech_mechanics/docs/README.md` — how each mechanic is implemented.
 
-The source is complete and written against Horizon's real trait API (commit
-`faf034f0b769d1967316fb52a381799413618c6a`: `Hooks` signatures, `Host` helpers,
-`mod_api` re-exports, `BlockStateId`/`Compound`/`Tag` shapes, the piston resolver's
-ordering, the vanilla command tree). **It has not been through `rustc` here**: this
-sandbox has no Rust toolchain and no network path to `static.rust-lang.org` or
-`crates.io`, so the compile step has to happen on a machine that can reach them —
-`docs/BUILD.md` §A is the shortest route (the launcher brings its own toolchain and
-its own copy of Horizon, so there is nothing else to install).
+## How it was compiled
+
+Not by hand and not on a developer's machine: `.github/workflows/build-native-mod.yml`
+mirrors what `horizon-launcher native-build` does — fetch Horizon at the pinned
+revision, `cargo fetch --locked`, stage `engine/` as
+`crates/native-api/ely_tech_mechanics`, generate `crates/native-game` with
+`main_with(vec![mod_0::hooks()])`, `cargo metadata` to fold the path packages into
+`Cargo.lock`, then `cargo build --locked --release -p horizon-native-game`. It runs on
+`ubuntu-22.04` (Rust 1.99.1, the launcher's version) and `windows-latest` with the
+static CRT, and publishes each executable to a `ci-bin/…` branch plus a build log to
+`ci-logs/…`. The source compiles clean: 5 dead-code warnings, nothing else.
+
+Then the mod is really in: `strings horizon-client | grep elytech` shows the command
+tree (`elytech carpets|tnt|headless|verbose <on:boolean>`) and the messages.
+
+## Honest status
+
+Compiled and present in the binaries. What has *not* happened is a play test in a
+real world — this was assembled and compiled in a sandbox with no Minecraft install,
+so the three mechanics were written and type-checked against Horizon's API but not
+yet watched firing in game. `/elytech status` and `/elytech hud` are how to watch
+them; if one does not fire, the counts say whether the mod saw the placement at all.
+
