@@ -175,7 +175,7 @@ jobs:
               text = text.replace("members = [\n", "members = [\n" + lines, 1)
               root.write_text(text)
           print("workspace members added:", members)
-          PY
+          PYMEM
           NATIVE_LIBRARY_ONLY=1 python3 packaging/android/build_apk.py --profile fast --library-only || {
             echo '::error::build_apk.py failed'; exit 1; }
           lib="$build/target/android/libhorizon_android.so"
