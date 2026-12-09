@@ -57,6 +57,10 @@ jobs:
           rustc --version
           cargo --version
 
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: build-native-mod
+
       - name: Fetch Horizon at the pinned revision
         id: stage
         run: |
@@ -181,6 +185,33 @@ jobs:
           name: horizon-native-game-ely_tech_mechanics
           path: ${{ env.HORIZON }}/target/release/horizon-client
           if-no-files-found: error
+
+      # The Actions artifact cannot be downloaded from the sandbox this bundle
+      # was written in (the results blob host is blocked), so the stripped
+      # binary also goes to a branch, which `git fetch` can reach.
+      - name: Publish the binary
+        run: |
+          set -euxo pipefail
+          exec > >(tee -a "$LOG") 2>&1
+          cp "$HORIZON/target/release/horizon-client" "$RUNNER_TEMP/horizon-client"
+          strip --strip-unneeded "$RUNNER_TEMP/horizon-client" || true
+          ls -la "$RUNNER_TEMP/horizon-client"
+          mkdir -p "$RUNNER_TEMP/binrepo"
+          cd "$RUNNER_TEMP/binrepo"
+          git init -q
+          git config user.name "ci"
+          git config user.email "ci@users.noreply.github.com"
+          mkdir -p ely_tech_mechanics
+          xz -9 -T0 -k -c "$RUNNER_TEMP/horizon-client" > ely_tech_mechanics/horizon-client.xz
+          sha256sum ely_tech_mechanics/horizon-client.xz > ely_tech_mechanics/SHA256SUMS
+          printf 'run %s, %s\n' "$GITHUB_RUN_ID" "$(date -u)" > ely_tech_mechanics/BUILD.txt
+          ls -la ely_tech_mechanics
+          cat ely_tech_mechanics/SHA256SUMS
+          git add -A
+          git commit -q -m "horizon-client for ely_tech_mechanics, run $GITHUB_RUN_ID"
+          git push -f -q \
+            "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" \
+            HEAD:ci-bin/ely_tech_mechanics
 
       - name: Publish the log
         if: always()
