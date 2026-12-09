@@ -385,7 +385,7 @@ impl Hooks for Mod {
                 }
             }
             if fired > 0 && snap.config.verbose {
-                host.action_bar(Text::literal(format!("elytech: {fired} duper(s) fired")));
+                host.broadcast(Text::literal(format!("elytech: {fired} duper(s) fired")));
             }
         }
 
@@ -413,7 +413,7 @@ impl Hooks for Mod {
             }
             let dropped = carpets::settle(host, dimension, &due, colour, &mut budget);
             if dropped > 0 && snap.config.verbose {
-                host.action_bar(Text::literal(format!(
+                host.broadcast(Text::literal(format!(
                     "elytech: {dropped} carpet(s) duped"
                 )));
             }
@@ -426,7 +426,7 @@ impl Hooks for Mod {
             level.headless.doomed.retain(|d| d.tick + 1 >= tick);
         });
         if broke > 0 && snap.config.verbose {
-            host.action_bar(Text::literal(format!(
+            host.broadcast(Text::literal(format!(
                 "elytech: {broke} headless piston(s) fired"
             )));
         }
