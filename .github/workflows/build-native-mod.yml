@@ -11,11 +11,11 @@ name: build native mod
 #   5. cargo metadata (adds the path packages to Cargo.lock, as the launcher's
 #      offline metadata call does),
 #   6. cargo build --locked --release -p horizon-native-game,
-#   7. upload target/release/horizon-client as the downloadable artifact.
+#   7. upload target/release/horizon-client as the downloadable artifact and push
+#      it to `ci-bin/<platform>` too: the artifact host is unreachable from the
+#      sandbox the bundle was written in, `git fetch` is not.
 #
-# The whole log also goes to the `ci-logs/build-native-mod` branch: the sandbox
-# this workflow was written from cannot read Actions logs (the blob host is
-# blocked), so the log is published where it can be read.
+# The whole log also goes to the `ci-logs/build-native-mod` branch.
 
 on:
   workflow_dispatch:
@@ -36,8 +36,23 @@ env:
 
 jobs:
   build:
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-x64
+            os: ubuntu-24.04
+            exe: ''
+            py: python3
+          - name: windows-x64
+            os: windows-latest
+            exe: '.exe'
+            py: python
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 350
+    defaults:
+      run:
+        shell: bash
 
     steps:
       - name: Check out the bundle
@@ -48,10 +63,12 @@ jobs:
           set -euxo pipefail
           mkdir -p "$(dirname "$LOG")"
           exec > >(tee -a "$LOG") 2>&1
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            build-essential pkg-config libasound2-dev libudev-dev \
-            libxkbcommon-dev libwayland-dev libx11-dev libxi-dev libxcursor-dev
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends \
+              build-essential pkg-config libasound2-dev libudev-dev \
+              libxkbcommon-dev libwayland-dev libx11-dev libxi-dev libxcursor-dev
+          fi
           rustup toolchain install 1.99.1 --profile minimal
           rustup default 1.99.1
           rustc --version
@@ -59,7 +76,7 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          shared-key: build-native-mod
+          shared-key: build-native-mod-${{ matrix.name }}
 
       - name: Fetch Horizon at the pinned revision
         id: stage
@@ -89,7 +106,7 @@ jobs:
           mkdir -p "$dest"
           cp -r "$bundle/engine/." "$dest/"
           rm -rf "$dest/target"
-          python3 - "$dest/Cargo.toml" <<'PY'
+          ${{ matrix.py }} - "$dest/Cargo.toml" <<'PY'
           import re, sys
           path = sys.argv[1]
           text = open(path).read()
@@ -145,7 +162,7 @@ jobs:
               horizon_client::entry::main_with(mods);
           }
           RUST
-          python3 - "$HORIZON/Cargo.toml" <<'PY'
+          ${{ matrix.py }} - "$HORIZON/Cargo.toml" <<'PY'
           import sys
           path = sys.argv[1]
           text = open(path).read()
@@ -174,47 +191,54 @@ jobs:
         run: |
           set -euxo pipefail
           exec > >(tee -a "$LOG") 2>&1
-          bin="$HORIZON/target/release/horizon-client"
-          test -x "$bin"
+          bin="$HORIZON/target/release/horizon-client${{ matrix.exe }}"
+          test -f "$bin"
           ls -la "$bin"
-          file "$bin"
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            file "$bin"
+            # The mod is in: its command tree and messages are in the program.
+            strings -a "$bin" | grep -q 'elytech headless' || { echo '::error::the mod is not in the binary'; exit 1; }
+          fi
 
       - name: Upload the game executable
         uses: actions/upload-artifact@v4
         with:
-          name: horizon-native-game-ely_tech_mechanics
-          path: ${{ env.HORIZON }}/target/release/horizon-client
+          name: horizon-native-game-ely_tech_mechanics-${{ matrix.name }}
+          path: ${{ env.HORIZON }}/target/release/horizon-client${{ matrix.exe }}
           if-no-files-found: error
 
       # The Actions artifact cannot be downloaded from the sandbox this bundle
       # was written in (the results blob host is blocked), so the stripped
       # binary also goes to a branch, which `git fetch` can reach.
       - name: Publish the binary
+        continue-on-error: true
         run: |
           set -euxo pipefail
           exec > >(tee -a "$LOG") 2>&1
-          cp "$HORIZON/target/release/horizon-client" "$RUNNER_TEMP/horizon-client"
-          strip --strip-unneeded "$RUNNER_TEMP/horizon-client" || true
-          ls -la "$RUNNER_TEMP/horizon-client"
+          name="horizon-client-${{ matrix.name }}${{ matrix.exe }}"
+          cp "$HORIZON/target/release/horizon-client${{ matrix.exe }}" "$RUNNER_TEMP/$name"
+          strip --strip-unneeded "$RUNNER_TEMP/$name" 2>/dev/null || true
+          ls -la "$RUNNER_TEMP/$name"
           mkdir -p "$RUNNER_TEMP/binrepo"
           cd "$RUNNER_TEMP/binrepo"
           git init -q
           git config user.name "ci"
           git config user.email "ci@users.noreply.github.com"
           mkdir -p ely_tech_mechanics
-          xz -9 -T0 -k -c "$RUNNER_TEMP/horizon-client" > ely_tech_mechanics/horizon-client.xz
-          sha256sum ely_tech_mechanics/horizon-client.xz > ely_tech_mechanics/SHA256SUMS
-          printf 'run %s, %s\n' "$GITHUB_RUN_ID" "$(date -u)" > ely_tech_mechanics/BUILD.txt
+          gzip -9 -c "$RUNNER_TEMP/$name" > "ely_tech_mechanics/$name.gz"
+          ( cd ely_tech_mechanics && sha256sum "$name.gz" > "SHA256SUMS-${{ matrix.name }}.txt" )
+          printf 'run %s, %s, %s\n' "$GITHUB_RUN_ID" "${{ matrix.name }}" "$(date -u)" > "ely_tech_mechanics/BUILD-${{ matrix.name }}.txt"
           ls -la ely_tech_mechanics
-          cat ely_tech_mechanics/SHA256SUMS
+          cat "ely_tech_mechanics/SHA256SUMS-${{ matrix.name }}.txt"
           git add -A
-          git commit -q -m "horizon-client for ely_tech_mechanics, run $GITHUB_RUN_ID"
+          git commit -q -m "horizon-client ${{ matrix.name }} for ely_tech_mechanics, run $GITHUB_RUN_ID"
           git push -f -q \
             "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" \
-            HEAD:ci-bin/ely_tech_mechanics
+            HEAD:ci-bin/ely_tech_mechanics-${{ matrix.name }}
 
       - name: Publish the log
         if: always()
+        continue-on-error: true
         run: |
           set -euxo pipefail
           ls -la "$LOG" || exit 0
@@ -223,12 +247,12 @@ jobs:
           git init -q
           git config user.name "ci"
           git config user.email "ci@users.noreply.github.com"
-          mkdir -p build-native-mod
-          cp "$LOG" build-native-mod/build.log
+          mkdir -p "build-native-mod/${{ matrix.name }}"
+          cp "$LOG" "build-native-mod/${{ matrix.name }}/build.log"
           printf 'run %s, branch %s, %s\n' "$GITHUB_RUN_ID" "$GITHUB_REF_NAME" "$(date -u)" \
-            > build-native-mod/build.log.txt
+            > "build-native-mod/${{ matrix.name }}/build.log.txt"
           git add -A
-          git commit -q -m "log of run $GITHUB_RUN_ID"
+          git commit -q -m "log of run $GITHUB_RUN_ID (${{ matrix.name }})"
           git push -f -q \
             "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" \
-            HEAD:ci-logs/build-native-mod
+            HEAD:ci-logs/build-native-mod-${{ matrix.name }}
