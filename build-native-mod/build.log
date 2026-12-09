@@ -1,0 +1,1195 @@
++ sudo apt-get update
+Get:1 file:/etc/apt/apt-mirrors.txt Mirrorlist [152 B]
+Hit:2 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble InRelease
+Get:3 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-updates InRelease [126 kB]
+Get:4 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-backports InRelease [126 kB]
+Get:6 https://packages.microsoft.com/ubuntu/24.04/prod noble InRelease [3600 B]
+Get:5 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-security InRelease [126 kB]
+Get:7 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-updates/main amd64 Packages [1549 kB]
+Get:8 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-updates/main Translation-en [329 kB]
+Get:9 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-updates/universe amd64 Packages [1756 kB]
+Get:10 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-updates/universe Translation-en [363 kB]
+Get:11 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-updates/restricted amd64 Packages [2082 kB]
+Get:12 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-updates/restricted Translation-en [471 kB]
+Get:13 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-updates/multiverse amd64 Packages [50.7 kB]
+Get:16 https://packages.microsoft.com/ubuntu/24.04/prod noble/main amd64 Packages [919 kB]
+Get:14 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-updates/multiverse Translation-en [14.9 kB]
+Get:15 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-backports/universe amd64 Packages [31.2 kB]
+Get:17 https://packages.microsoft.com/ubuntu/24.04/prod noble/main armhf Packages [12.7 kB]
+Get:18 https://packages.microsoft.com/ubuntu/24.04/prod noble/main arm64 Packages [840 kB]
+Get:19 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-security/main amd64 Packages [1309 kB]
+Get:20 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-security/main Translation-en [259 kB]
+Get:21 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-security/universe amd64 Packages [1288 kB]
+Get:22 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-security/universe Translation-en [273 kB]
+Get:23 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-security/restricted amd64 Packages [1979 kB]
+Get:24 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-security/restricted Translation-en [451 kB]
+Get:25 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-security/multiverse amd64 Packages [54.3 kB]
+Get:26 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-security/multiverse Translation-en [13.5 kB]
+Fetched 14.4 MB in 1s (11.1 MB/s)
+Reading package lists...
++ sudo apt-get install -y --no-install-recommends build-essential pkg-config libasound2-dev libudev-dev libxkbcommon-dev libwayland-dev libx11-dev libxi-dev libxcursor-dev
+Reading package lists...
+Building dependency tree...
+Reading state information...
+pkg-config is already the newest version (1.8.1-2build1).
+The following additional packages will be installed:
+  libasound2-data libasound2t64 libpthread-stubs0-dev libwayland-bin
+  libwayland-server0 libxau-dev libxcb1-dev libxdmcp-dev libxext-dev
+  libxfixes-dev libxrender-dev x11proto-dev xorg-sgml-doctools xtrans-dev
+Suggested packages:
+  alsa-utils libasound2-doc libasound2-plugins libwayland-doc libx11-doc
+  libxcb-doc libxext-doc
+Recommended packages:
+  alsa-ucm-conf alsa-topology-conf
+The following NEW packages will be installed:
+  build-essential libasound2-dev libpthread-stubs0-dev libudev-dev
+  libwayland-bin libwayland-dev libwayland-server0 libx11-dev libxau-dev
+  libxcb1-dev libxcursor-dev libxdmcp-dev libxext-dev libxfixes-dev libxi-dev
+  libxkbcommon-dev libxrender-dev x11proto-dev xorg-sgml-doctools xtrans-dev
+The following packages will be upgraded:
+  libasound2-data libasound2t64
+2 upgraded, 20 newly installed, 0 to remove and 88 not upgraded.
+Need to get 2633 kB of archives.
+After this operation, 8894 kB of additional disk space will be used.
+Get:1 file:/etc/apt/apt-mirrors.txt Mirrorlist [152 B]
+Get:2 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble/main amd64 build-essential amd64 12.10ubuntu1 [4928 B]
+Get:3 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-updates/main amd64 libasound2t64 amd64 1.2.11-1ubuntu0.6 [397 kB]
+Get:4 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-updates/main amd64 libasound2-data all 1.2.11-1ubuntu0.6 [21.8 kB]
+Get:5 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-updates/main amd64 libasound2-dev amd64 1.2.11-1ubuntu0.6 [115 kB]
+Get:6 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble/main amd64 libpthread-stubs0-dev amd64 0.4-1build3 [4746 B]
+Get:7 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-updates/main amd64 libudev-dev amd64 255.4-1ubuntu8.19 [22.0 kB]
+Get:8 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble/main amd64 libwayland-server0 amd64 1.22.0-2.1build1 [33.9 kB]
+Get:9 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble/main amd64 xorg-sgml-doctools all 1:1.11-1.1 [10.9 kB]
+Get:10 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble/main amd64 x11proto-dev all 2023.2-1 [602 kB]
+Get:11 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble/main amd64 libxau-dev amd64 1:1.0.9-1build6 [9570 B]
+Get:12 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble/main amd64 libxdmcp-dev amd64 1:1.1.3-0ubuntu6 [26.5 kB]
+Get:13 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble/main amd64 xtrans-dev all 1.4.0-1 [68.9 kB]
+Get:14 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble/main amd64 libxcb1-dev amd64 1.15-1ubuntu2 [85.8 kB]
+Get:15 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-updates/main amd64 libx11-dev amd64 2:1.8.7-1ubuntu0.1 [732 kB]
+Get:16 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-updates/main amd64 libxrender-dev amd64 1:0.9.10-1.1ubuntu0.1 [26.3 kB]
+Get:17 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble/main amd64 libxfixes-dev amd64 1:6.0.0-2build1 [12.1 kB]
+Get:18 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble/main amd64 libxcursor-dev amd64 1:1.2.1-1build1 [31.8 kB]
+Get:19 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble/main amd64 libxext-dev amd64 2:1.3.4-1build2 [83.5 kB]
+Get:20 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-updates/main amd64 libxi-dev amd64 2:1.8.1-1ubuntu0.1 [194 kB]
+Get:21 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble/main amd64 libxkbcommon-dev amd64 1.6.0-1build1 [56.3 kB]
+Get:22 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble/main amd64 libwayland-bin amd64 1.22.0-2.1build1 [20.6 kB]
+Get:23 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble/main amd64 libwayland-dev amd64 1.22.0-2.1build1 [71.3 kB]
+Fetched 2633 kB in 0s (25.8 MB/s)
+Selecting previously unselected package build-essential.
+(Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 216822 files and directories currently installed.)
+Preparing to unpack .../00-build-essential_12.10ubuntu1_amd64.deb ...
+Unpacking build-essential (12.10ubuntu1) ...
+Preparing to unpack .../01-libasound2t64_1.2.11-1ubuntu0.6_amd64.deb ...
+Unpacking libasound2t64:amd64 (1.2.11-1ubuntu0.6) over (1.2.11-1ubuntu0.5) ...
+Preparing to unpack .../02-libasound2-data_1.2.11-1ubuntu0.6_all.deb ...
+Unpacking libasound2-data (1.2.11-1ubuntu0.6) over (1.2.11-1ubuntu0.5) ...
+Selecting previously unselected package libasound2-dev:amd64.
+Preparing to unpack .../03-libasound2-dev_1.2.11-1ubuntu0.6_amd64.deb ...
+Unpacking libasound2-dev:amd64 (1.2.11-1ubuntu0.6) ...
+Selecting previously unselected package libpthread-stubs0-dev:amd64.
+Preparing to unpack .../04-libpthread-stubs0-dev_0.4-1build3_amd64.deb ...
+Unpacking libpthread-stubs0-dev:amd64 (0.4-1build3) ...
+Selecting previously unselected package libudev-dev:amd64.
+Preparing to unpack .../05-libudev-dev_255.4-1ubuntu8.19_amd64.deb ...
+Unpacking libudev-dev:amd64 (255.4-1ubuntu8.19) ...
+Selecting previously unselected package libwayland-server0:amd64.
+Preparing to unpack .../06-libwayland-server0_1.22.0-2.1build1_amd64.deb ...
+Unpacking libwayland-server0:amd64 (1.22.0-2.1build1) ...
+Selecting previously unselected package xorg-sgml-doctools.
+Preparing to unpack .../07-xorg-sgml-doctools_1%3a1.11-1.1_all.deb ...
+Unpacking xorg-sgml-doctools (1:1.11-1.1) ...
+Selecting previously unselected package x11proto-dev.
+Preparing to unpack .../08-x11proto-dev_2023.2-1_all.deb ...
+Unpacking x11proto-dev (2023.2-1) ...
+Selecting previously unselected package libxau-dev:amd64.
+Preparing to unpack .../09-libxau-dev_1%3a1.0.9-1build6_amd64.deb ...
+Unpacking libxau-dev:amd64 (1:1.0.9-1build6) ...
+Selecting previously unselected package libxdmcp-dev:amd64.
+Preparing to unpack .../10-libxdmcp-dev_1%3a1.1.3-0ubuntu6_amd64.deb ...
+Unpacking libxdmcp-dev:amd64 (1:1.1.3-0ubuntu6) ...
+Selecting previously unselected package xtrans-dev.
+Preparing to unpack .../11-xtrans-dev_1.4.0-1_all.deb ...
+Unpacking xtrans-dev (1.4.0-1) ...
+Selecting previously unselected package libxcb1-dev:amd64.
+Preparing to unpack .../12-libxcb1-dev_1.15-1ubuntu2_amd64.deb ...
+Unpacking libxcb1-dev:amd64 (1.15-1ubuntu2) ...
+Selecting previously unselected package libx11-dev:amd64.
+Preparing to unpack .../13-libx11-dev_2%3a1.8.7-1ubuntu0.1_amd64.deb ...
+Unpacking libx11-dev:amd64 (2:1.8.7-1ubuntu0.1) ...
+Selecting previously unselected package libxrender-dev:amd64.
+Preparing to unpack .../14-libxrender-dev_1%3a0.9.10-1.1ubuntu0.1_amd64.deb ...
+Unpacking libxrender-dev:amd64 (1:0.9.10-1.1ubuntu0.1) ...
+Selecting previously unselected package libxfixes-dev:amd64.
+Preparing to unpack .../15-libxfixes-dev_1%3a6.0.0-2build1_amd64.deb ...
+Unpacking libxfixes-dev:amd64 (1:6.0.0-2build1) ...
+Selecting previously unselected package libxcursor-dev:amd64.
+Preparing to unpack .../16-libxcursor-dev_1%3a1.2.1-1build1_amd64.deb ...
+Unpacking libxcursor-dev:amd64 (1:1.2.1-1build1) ...
+Selecting previously unselected package libxext-dev:amd64.
+Preparing to unpack .../17-libxext-dev_2%3a1.3.4-1build2_amd64.deb ...
+Unpacking libxext-dev:amd64 (2:1.3.4-1build2) ...
+Selecting previously unselected package libxi-dev:amd64.
+Preparing to unpack .../18-libxi-dev_2%3a1.8.1-1ubuntu0.1_amd64.deb ...
+Unpacking libxi-dev:amd64 (2:1.8.1-1ubuntu0.1) ...
+Selecting previously unselected package libxkbcommon-dev:amd64.
+Preparing to unpack .../19-libxkbcommon-dev_1.6.0-1build1_amd64.deb ...
+Unpacking libxkbcommon-dev:amd64 (1.6.0-1build1) ...
+Selecting previously unselected package libwayland-bin.
+Preparing to unpack .../20-libwayland-bin_1.22.0-2.1build1_amd64.deb ...
+Unpacking libwayland-bin (1.22.0-2.1build1) ...
+Selecting previously unselected package libwayland-dev:amd64.
+Preparing to unpack .../21-libwayland-dev_1.22.0-2.1build1_amd64.deb ...
+Unpacking libwayland-dev:amd64 (1.22.0-2.1build1) ...
+Setting up libwayland-server0:amd64 (1.22.0-2.1build1) ...
+Setting up libxkbcommon-dev:amd64 (1.6.0-1build1) ...
+Setting up libpthread-stubs0-dev:amd64 (0.4-1build3) ...
+Setting up libasound2-data (1.2.11-1ubuntu0.6) ...
+Setting up xtrans-dev (1.4.0-1) ...
+Setting up libwayland-bin (1.22.0-2.1build1) ...
+Setting up libasound2t64:amd64 (1.2.11-1ubuntu0.6) ...
+Setting up libudev-dev:amd64 (255.4-1ubuntu8.19) ...
+Setting up build-essential (12.10ubuntu1) ...
+Setting up xorg-sgml-doctools (1:1.11-1.1) ...
+Setting up libasound2-dev:amd64 (1.2.11-1ubuntu0.6) ...
+Setting up libwayland-dev:amd64 (1.22.0-2.1build1) ...
+Processing triggers for sgml-base (1.31) ...
+Setting up x11proto-dev (2023.2-1) ...
+Setting up libxau-dev:amd64 (1:1.0.9-1build6) ...
+Processing triggers for libc-bin (2.39-0ubuntu8.12) ...
+Processing triggers for man-db (2.12.0-4build2) ...
+Not building database; man-db/auto-update is not 'true'.
+Setting up libxdmcp-dev:amd64 (1:1.1.3-0ubuntu6) ...
+Setting up libxcb1-dev:amd64 (1.15-1ubuntu2) ...
+Setting up libx11-dev:amd64 (2:1.8.7-1ubuntu0.1) ...
+Setting up libxfixes-dev:amd64 (1:6.0.0-2build1) ...
+Setting up libxext-dev:amd64 (2:1.3.4-1build2) ...
+Setting up libxi-dev:amd64 (2:1.8.1-1ubuntu0.1) ...
+Setting up libxrender-dev:amd64 (1:0.9.10-1.1ubuntu0.1) ...
+Setting up libxcursor-dev:amd64 (1:1.2.1-1build1) ...
+
+Running kernel seems to be up-to-date.
+
+No services need to be restarted.
+
+No containers need to be restarted.
+
+No user sessions are running outdated binaries.
+
+No VM guests are running outdated hypervisor (qemu) binaries on this host.
++ rustup toolchain install 1.99.1 --profile minimal
+info: syncing channel updates for 1.99.1-x86_64-unknown-linux-gnu
+info: latest update on 2026-10-15 for version 1.99.1 (58cf8f9c3 2026-10-13)
+info: downloading 3 components
+
+  1.99.1-x86_64-unknown-linux-gnu installed - rustc 1.99.1 (58cf8f9c3 2026-10-13)
+
++ rustup default 1.99.1
+info: using existing install for 1.99.1-x86_64-unknown-linux-gnu
+info: default toolchain set to 1.99.1-x86_64-unknown-linux-gnu
+
+  1.99.1-x86_64-unknown-linux-gnu unchanged - rustc 1.99.1 (58cf8f9c3 2026-10-13)
+
++ rustc --version
+rustc 1.99.1 (58cf8f9c3 2026-10-13)
++ cargo --version
+cargo 1.99.1 (5f94df478 2026-08-27)
+++ grep -E '^horizon_revision' horizon-mods/ely_tech_mechanics/horizon-mixin.toml
+++ sed -E 's/.*"([0-9a-f]{40})".*/\1/'
++ rev=faf034f0b769d1967316fb52a381799413618c6a
++ echo revision=faf034f0b769d1967316fb52a381799413618c6a
++ echo HORIZON=/home/runner/work/_temp/horizon
++ mkdir -p /home/runner/work/_temp/horizon
++ curl -fsSL --retry 3 https://codeload.github.com/kkerneldev/Elyhorizon/tar.gz/faf034f0b769d1967316fb52a381799413618c6a
++ tar -xz -C /home/runner/work/_temp/horizon --strip-components=1
++ test -f /home/runner/work/_temp/horizon/Cargo.toml
++ cd /home/runner/work/_temp/horizon
++ cargo fetch --locked
+    Updating crates.io index
+ Downloading crates ...
+  Downloaded windows-targets v0.52.6
+  Downloaded chacha20 v0.9.1
+  Downloaded libm v0.2.16
+  Downloaded syn v2.0.119
+  Downloaded calloop-wayland-source v0.3.0
+  Downloaded toml_parser v1.1.3+spec-1.1.0
+  Downloaded sha1 v0.10.7
+  Downloaded num-traits v0.2.19
+  Downloaded jni-sys v0.3.1
+  Downloaded strict-num v0.1.1
+  Downloaded redox_syscall v0.4.1
+  Downloaded bit-vec v0.9.1
+  Downloaded hermit-abi v0.5.3
+  Downloaded crossbeam-utils v0.8.23
+  Downloaded pin-project-internal v1.1.13
+  Downloaded libredox v0.1.25
+  Downloaded toml_writer v1.1.3+spec-1.1.0
+  Downloaded shlex v2.0.1
+  Downloaded polling v3.11.0
+  Downloaded core-foundation v0.9.4
+  Downloaded thiserror-impl v2.0.21
+  Downloaded getrandom v0.3.4
+  Downloaded sctk-adwaita v0.10.1
+  Downloaded tiny-skia-path v0.11.4
+  Downloaded arrayref v0.3.9
+  Downloaded pin-project v1.1.13
+  Downloaded crunchy v0.2.4
+  Downloaded termcolor v1.4.1
+  Downloaded postcard v1.1.3
+  Downloaded thiserror-impl v1.0.69
+  Downloaded raw-window-handle v0.6.2
+  Downloaded calloop v0.13.0
+  Downloaded concurrent-queue v2.5.0
+  Downloaded serde_spanned v1.1.2
+  Downloaded memmap2 v0.9.11
+  Downloaded bitflags v1.3.2
+  Downloaded r-efi v5.3.0
+  Downloaded core-graphics v0.23.2
+  Downloaded autocfg v1.5.1
+  Downloaded semver v1.0.28
+  Downloaded spake2 v0.4.0
+  Downloaded tiny-skia v0.11.4
+  Downloaded toml v1.1.6+spec-1.1.0
+  Downloaded spirv v0.4.0+sdk-1.4.341.0
+  Downloaded winapi-util v0.1.11
+  Downloaded digest v0.10.7
+  Downloaded curve25519-dalek v4.1.3
+  Downloaded thiserror v2.0.21
+  Downloaded bytemuck_derive v1.12.1
+  Downloaded ipconfig v0.3.4
+  Downloaded android_system_properties v0.1.6
+  Downloaded objc2-user-notifications v0.2.2
+  Downloaded jni-sys-macros v0.4.1
+  Downloaded core-graphics-types v0.1.3
+  Downloaded cipher v0.4.4
+  Downloaded widestring v1.2.1
+  Downloaded rustix v0.38.44
+  Downloaded block2 v0.5.1
+  Downloaded objc2-contacts v0.2.2
+  Downloaded num_enum v0.7.6
+  Downloaded find-msvc-tools v0.1.14
+  Downloaded combine v4.6.8
+  Downloaded fdeflate v0.3.7
+  Downloaded zerocopy-derive v0.8.60
+  Downloaded unicode-xid v0.2.6
+  Downloaded rustc_version v0.4.1
+  Downloaded plain v0.2.3
+  Downloaded objc2-link-presentation v0.2.2
+  Downloaded objc2-foundation v0.3.2
+  Downloaded rustc-hash v1.1.0
+  Downloaded if-addrs v0.13.4
+  Downloaded same-file v1.0.6
+  Downloaded wgpu-naga-bridge v30.0.1
+  Downloaded redox_syscall v0.9.4
+  Downloaded naga-types v30.0.1
+  Downloaded getrandom v0.2.17
+  Downloaded socket2 v0.5.10
+  Downloaded inout v0.1.4
+  Downloaded windows-result v0.4.1
+  Downloaded windows-threading v0.2.1
+  Downloaded opaque-debug v0.3.1
+  Downloaded itoa v1.0.18
+  Downloaded jobserver v0.1.35
+  Downloaded minisign-verify v0.3.0
+  Downloaded block-buffer v0.10.4
+  Downloaded cpufeatures v0.2.17
+  Downloaded objc2-cloud-kit v0.2.2
+  Downloaded foreign-types v0.5.0
+  Downloaded walkdir v2.5.0
+  Downloaded wasi v0.11.1+wasi-snapshot-preview1
+  Downloaded toml_datetime v1.1.1+spec-1.1.0
+  Downloaded wit-bindgen v0.57.1
+  Downloaded log v0.4.34
+  Downloaded objc2-core-image v0.2.2
+  Downloaded atomic-waker v1.1.2
+  Downloaded png v0.18.1
+  Downloaded chacha20poly1305 v0.10.1
+  Downloaded universal-hash v0.5.1
+  Downloaded poly1305 v0.8.0
+  Downloaded version_check v0.9.5
+  Downloaded objc-sys v0.3.5
+  Downloaded ndk-context v0.1.1
+  Downloaded windows-numerics v0.3.1
+  Downloaded renderdoc-sys v1.1.0
+  Downloaded typenum v1.20.1
+  Downloaded unicode-width v0.2.2
+  Downloaded windows-strings v0.5.1
+  Downloaded xxhash-rust v0.8.19
+  Downloaded objc2-uniform-type-identifiers v0.2.2
+  Downloaded static_assertions v1.1.0
+  Downloaded curve25519-dalek-derive v0.1.1
+  Downloaded num-conv v0.2.2
+  Downloaded bit-set v0.10.0
+  Downloaded dispatch v0.2.0
+  Downloaded objc2-symbols v0.2.2
+  Downloaded proc-macro-crate v3.5.0
+  Downloaded dpi v0.1.2
+  Downloaded foreign-types-macros v0.2.4
+  Downloaded android-properties v0.2.2
+  Downloaded raw-window-metal v1.1.0
+  Downloaded windows-interface v0.59.3
+  Downloaded objc2-core-location v0.2.2
+  Downloaded objc2-io-surface v0.3.2
+  Downloaded profiling v1.0.18
+  Downloaded pp-rs v0.2.1
+  Downloaded bytemuck v1.25.2
+  Downloaded num_enum_derive v0.7.6
+  Downloaded generic-array v0.14.7
+  Downloaded block-padding v0.3.3
+  Downloaded windows-registry v0.6.1
+  Downloaded crypto-common v0.1.7
+  Downloaded potential_utf v0.1.6
+  Downloaded jni-sys v0.4.1
+  Downloaded foreign-types-shared v0.3.1
+  Downloaded windows-collections v0.3.2
+  Downloaded range-alloc v0.1.5
+  Downloaded zerofrom-derive v0.1.8
+  Downloaded parking_lot v0.12.5
+  Downloaded simdutf8 v0.1.5
+  Downloaded redox_syscall v0.5.18
+  Downloaded half v2.7.1
+  Downloaded hex v0.4.3
+  Downloaded gl_generator v0.14.0
+  Downloaded jni-macros v0.22.4
+  Downloaded ahash v0.8.12
+  Downloaded block2 v0.6.2
+  Downloaded objc2-encode v4.1.0
+  Downloaded objc2-core-data v0.2.2
+  Downloaded windows-future v0.3.2
+  Downloaded objc2-quartz-core v0.2.2
+  Downloaded objc2-quartz-core v0.3.2
+  Downloaded lock_api v0.4.14
+  Downloaded percent-encoding v2.3.2
+  Downloaded aead v0.5.2
+  Downloaded untrusted v0.9.0
+  Downloaded futures-task v0.3.34
+  Downloaded parking_lot_core v0.9.12
+  Downloaded dasp_sample v0.11.0
+  Downloaded rand_core v0.6.4
+  Downloaded hmac v0.12.1
+  Downloaded powerfmt v0.2.1
+  Downloaded rusticata-macros v4.1.0
+  Downloaded pbkdf2 v0.12.2
+  Downloaded ab_glyph_rasterizer v0.1.10
+  Downloaded scoped-tls v1.0.1
+  Downloaded objc2-metal v0.2.2
+  Downloaded portable-atomic-util v0.2.8
+  Downloaded yoke-derive v0.8.4
+  Downloaded rustls-webpki v0.103.16
+  Downloaded sha2 v0.10.9
+  Downloaded miniz_oxide v0.8.9
+  Downloaded socket2 v0.6.5
+  Downloaded deranged v0.5.9
+  Downloaded bytes v1.12.1
+  Downloaded objc2-core-graphics v0.3.2
+  Downloaded wgpu-core-deps-apple v30.0.1
+  Downloaded dlib v0.5.3
+  Downloaded khronos-egl v6.0.0
+  Downloaded glutin_wgl_sys v0.6.1
+  Downloaded wasm-bindgen-shared v0.2.129
+  Downloaded miniz_oxide v0.9.1
+  Downloaded ndk v0.9.0
+  Downloaded codespan-reporting v0.13.1
+  Downloaded arrayvec v0.7.8
+  Downloaded pem-rfc7468 v0.7.0
+  Downloaded bumpalo v3.20.3
+  Downloaded asn1-rs-impl v0.2.0
+  Downloaded fs4 v1.1.0
+  Downloaded num-derive v0.4.2
+  Downloaded base64 v0.22.1
+  Downloaded wayland-protocols-wlr v0.3.12
+  Downloaded serde_derive v1.0.229
+  Downloaded tinystr v0.8.4
+  Downloaded cc v1.6.0
+  Downloaded pollster v0.4.0
+  Downloaded winresource v0.1.34
+  Downloaded time-core v0.1.9
+  Downloaded dispatch2 v0.3.1
+  Downloaded slotmap v1.1.1
+  Downloaded windows-targets v0.53.5
+  Downloaded windows-link v0.2.1
+  Downloaded wasm-bindgen v0.2.129
+  Downloaded yoke v0.8.3
+  Downloaded rustversion v1.0.23
+  Downloaded windows-implement v0.60.2
+  Downloaded windows-targets v0.42.2
+  Downloaded fixedbitset v0.5.7
+  Downloaded form_urlencoded v1.2.2
+  Downloaded symphonia-metadata v0.5.5
+  Downloaded rand_core v0.10.1
+  Downloaded displaydoc v0.2.7
+  Downloaded indexmap v2.14.2
+  Downloaded owned_ttf_parser v0.25.1
+  Downloaded ab_glyph v0.2.32
+  Downloaded xml-rs v0.8.29
+  Downloaded is-docker v0.2.0
+  Downloaded dunce v1.0.5
+  Downloaded js-sys v0.3.106
+  Downloaded objc2-foundation v0.2.2
+  Downloaded wgpu-types v30.0.1
+  Downloaded tree_magic_mini v3.2.2
+  Downloaded cfg-if v1.0.5
+  Downloaded rcgen v0.14.10
+  Downloaded mimalloc v0.1.52
+  Downloaded icu_provider v2.3.1
+  Downloaded errno v0.3.14
+  Downloaded foldhash v0.2.0
+  Downloaded utf8_iter v1.0.4
+  Downloaded stable_deref_trait v1.2.1
+  Downloaded mach2 v0.4.3
+  Downloaded cesu8 v1.1.0
+  Downloaded x509-parser v0.18.1
+  Downloaded iana-time-zone-haiku v0.1.2
+  Downloaded wgpu-core-deps-emscripten v30.0.1
+  Downloaded winnow v1.0.4
+  Downloaded scopeguard v1.2.0
+  Downloaded ordered-float v5.5.0
+  Downloaded multiversion_no_op v1.0.0
+  Downloaded symphonia-format-ogg v0.5.5
+  Downloaded is-wsl v0.4.0
+  Downloaded oid-registry v0.8.1
+  Downloaded time-macros v0.2.32
+  Downloaded webpki-roots v0.26.11
+  Downloaded once_cell v1.21.4
+  Downloaded smol_str v0.2.2
+  Downloaded core_detect v1.0.0
+  Downloaded writeable v0.6.4
+  Downloaded regex v1.13.1
+  Downloaded spki v0.7.3
+  Downloaded num-integer v0.1.47
+  Downloaded vec_map v0.8.2
+  Downloaded fnv v1.0.7
+  Downloaded quote v1.0.47
+  Downloaded url v2.5.8
+  Downloaded libloading v0.8.9
+  Downloaded lz4_flex v0.14.0
+  Downloaded pkcs12 v0.1.0
+  Downloaded coreaudio-rs v0.13.0
+  Downloaded des v0.8.1
+  Downloaded unicode-ident v1.0.26
+  Downloaded base64ct v1.8.3
+  Downloaded zeroize v1.9.1
+  Downloaded idna v1.1.0
+  Downloaded litemap v0.8.3
+  Downloaded presser v0.3.1
+  Downloaded clipboard-win v5.4.1
+  Downloaded error-code v3.4.0
+  Downloaded wayland-protocols-plasma v0.3.12
+  Downloaded getrandom v0.4.3
+  Downloaded tracing-core v0.1.36
+  Downloaded alsa-sys v0.3.1
+  Downloaded zopfli v0.8.4
+  Downloaded alsa v0.9.1
+  Downloaded const-oid v0.9.6
+  Downloaded wayland-client v0.31.15
+  Downloaded wayland-backend v0.3.17
+  Downloaded objc2 v0.5.3
+  Downloaded objc2-core-foundation v0.3.2
+  Downloaded glow v0.17.0
+  Downloaded arboard v3.6.1
+  Downloaded icu_locale_core v2.3.0
+  Downloaded nom v7.1.3
+  Downloaded gpu-allocator v0.28.0
+  Downloaded jni v0.21.1
+  Downloaded portable-atomic v1.15.0
+  Downloaded uuid v1.28.0
+  Downloaded adler2 v2.0.1
+  Downloaded der v0.7.10
+  Downloaded cms v0.2.3
+  Downloaded futures-core v0.3.34
+  Downloaded jni v0.22.4
+  Downloaded open v5.4.5
+  Downloaded cobs v0.3.0
+  Downloaded asn1-rs v0.7.2
+  Downloaded rand v0.10.3
+  Downloaded salsa20 v0.10.2
+  Downloaded x509-cert v0.2.5
+  Downloaded downcast-rs v1.2.1
+  Downloaded wasip2 v1.0.4+wasi-0.2.12
+  Downloaded cfg_aliases v0.2.2
+  Downloaded ruzstd v0.9.1
+  Downloaded gilrs v0.11.2
+  Downloaded inotify v0.11.5
+  Downloaded ureq v2.12.1
+  Downloaded zerotrie v0.2.5
+  Downloaded cty v0.2.2
+  Downloaded rustls-pki-types v1.15.1
+  Downloaded ndk-sys v0.6.0+11769913
+  Downloaded rc2 v0.8.1
+  Downloaded windows-result v0.1.2
+  Downloaded unicode-segmentation v1.13.3
+  Downloaded hashbrown v0.16.1
+  Downloaded pkg-config v0.3.34
+  Downloaded wayland-cursor v0.31.14
+  Downloaded wgpu v30.0.1
+  Downloaded objc2-metal v0.3.2
+  Downloaded litrs v1.0.0
+  Downloaded objc2-core-audio-types v0.3.2
+  Downloaded inotify-sys v0.1.8
+  Downloaded zip v9.1.3
+  Downloaded zerofrom v0.1.8
+  Downloaded aho-corasick v1.1.5
+  Downloaded synstructure v0.13.2
+  Downloaded wayland-protocols v0.32.13
+  Downloaded thiserror v1.0.69
+  Downloaded android-activity v0.6.1
+  Downloaded simd_cesu8 v1.2.0
+  Downloaded objc2 v0.6.5
+  Downloaded objc2-core-audio v0.3.2
+  Downloaded x11rb v0.13.2
+  Downloaded objc2-app-kit v0.2.2
+  Downloaded objc2-audio-toolbox v0.3.2
+  Downloaded objc2-ui-kit v0.2.2
+  Downloaded slab v0.4.12
+  Downloaded pin-project-lite v0.2.17
+  Downloaded quick-xml v0.41.0
+  Downloaded regex-syntax v0.8.11
+  Downloaded embedded-io v0.4.0
+  Downloaded icu_normalizer_data v2.3.0
+  Downloaded hkdf v0.12.4
+  Downloaded xkeysym v0.2.1
+  Downloaded windows-core v0.54.0
+  Downloaded windows_aarch64_gnullvm v0.42.2
+  Downloaded minimal-lexical v0.2.1
+  Downloaded scrypt v0.11.0
+  Downloaded serde_core v1.0.229
+  Downloaded wasm-bindgen-macro-support v0.2.129
+  Downloaded icu_properties v2.3.0
+  Downloaded toml_edit v0.25.15+spec-1.1.0
+  Downloaded wayland-scanner v0.31.11
+  Downloaded tracing v0.1.44
+  Downloaded smithay-client-toolkit v0.19.2
+  Downloaded symphonia-utils-xiph v0.5.5
+  Downloaded memchr v2.8.3
+  Downloaded r-efi v6.0.0
+  Downloaded webpki-roots v1.0.10
+  Downloaded icu_normalizer v2.3.0
+  Downloaded asn1-rs-derive v0.6.0
+  Downloaded wayland-sys v0.31.11
+  Downloaded khronos_api v3.1.0
+  Downloaded symphonia-core v0.5.5
+  Downloaded foldhash v0.1.5
+  Downloaded os_pipe v1.2.3
+  Downloaded equivalent v1.0.2
+  Downloaded wasm-bindgen-macro v0.2.129
+  Downloaded idna_adapter v1.2.2
+  Downloaded p12-keystore v0.2.1
+  Downloaded chacha20 v0.10.2
+  Downloaded winit v0.30.13
+  Downloaded document-features v0.2.12
+  Downloaded hidapi v2.6.7
+  Downloaded windows_aarch64_msvc v0.42.2
+  Downloaded flate2 v1.1.10
+  Downloaded yasna v0.6.0
+  Downloaded lazy_static v1.5.1
+  Downloaded der_derive v0.7.3
+  Downloaded twox-hash v2.1.5
+  Downloaded wasm-bindgen-futures v0.4.79
+  Downloaded xcursor v0.3.11
+  Downloaded wayland-csd-frame v0.3.0
+  Downloaded allocator-api2 v0.2.21
+  Downloaded wgpu-core-deps-windows-linux-android v30.0.1
+  Downloaded libudev-sys v0.1.4
+  Downloaded proc-macro2 v1.0.107
+  Downloaded simd-adler32 v0.3.10
+  Downloaded cbc v0.1.2
+  Downloaded core-foundation-sys v0.8.7
+  Downloaded xkbcommon-dl v0.4.2
+  Downloaded flagset v0.4.7
+  Downloaded cursor-icon v1.2.0
+  Downloaded futures-util v0.3.34
+  Downloaded zerovec-derive v0.11.6
+  Downloaded wasmparser v0.254.2
+  Downloaded cpufeatures v0.3.1
+  Downloaded as-raw-xcb-connection v1.0.1
+  Downloaded web-time v1.1.0
+  Downloaded symphonia-codec-vorbis v0.5.5
+  Downloaded icu_properties_data v2.3.0
+  Downloaded gethostname v1.1.0
+  Downloaded bitflags v2.13.2
+  Downloaded subtle v2.6.1
+  Downloaded smallvec v1.16.2
+  Downloaded embedded-io v0.6.1
+  Downloaded windows-core v0.62.2
+  Downloaded orbclient v0.3.55
+  Downloaded zmij v1.0.23
+  Downloaded serde v1.0.229
+  Downloaded synstructure v0.14.0
+  Downloaded icu_collections v2.3.0
+  Downloaded data-encoding v2.11.1
+  Downloaded pkcs5 v0.7.1
+  Downloaded iana-time-zone v0.1.65
+  Downloaded windows_i686_gnu v0.42.2
+  Downloaded gilrs-core v0.6.8
+  Downloaded crc32fast v1.5.2
+  Downloaded libc v0.2.190
+  Downloaded zerocopy v0.8.60
+  Downloaded time v0.3.55
+  Downloaded ttf-parser v0.25.1
+  Downloaded x11-dl v2.21.0
+  Downloaded cpal v0.16.0
+  Downloaded wl-clipboard-rs v0.9.4
+  Downloaded glam v0.30.10
+  Downloaded zerovec v0.11.8
+  Downloaded windows_aarch64_gnullvm v0.52.6
+  Downloaded hashbrown v0.17.1
+  Downloaded hashbrown v0.15.5
+  Downloaded serde_json v1.0.151
+  Downloaded rustls v0.23.46
+  Downloaded windows_x86_64_msvc v0.53.1
+  Downloaded zlib-rs v0.6.8
+  Downloaded chrono v0.4.45
+  Downloaded nom v8.0.0
+  Downloaded aes v0.8.4
+  Downloaded syn v3.0.6
+  Downloaded objc2-io-kit v0.3.2
+  Downloaded typed-path v0.13.0
+  Downloaded fiat-crypto v0.2.9
+  Downloaded symphonia v0.5.5
+  Downloaded windows_x86_64_gnullvm v0.42.2
+  Downloaded der-parser v10.0.0
+  Downloaded unicode-bidi v0.3.18
+  Downloaded num-bigint v0.4.8
+  Downloaded windows_i686_gnullvm v0.52.6
+  Downloaded nix v0.31.3
+  Downloaded wgpu-core v30.0.1
+  Downloaded encoding_rs v0.8.42
+  Downloaded windows_x86_64_gnullvm v0.52.6
+  Downloaded rustix v1.1.5
+  Downloaded ash v0.38.0+1.3.281
+  Downloaded windows_i686_msvc v0.42.2
+  Downloaded regex-automata v0.4.18
+  Downloaded linux-raw-sys v0.4.15
+  Downloaded windows_x86_64_gnu v0.42.2
+  Downloaded x11rb-protocol v0.13.2
+  Downloaded objc2-app-kit v0.3.2
+  Downloaded web-sys v0.3.106
+  Downloaded windows-sys v0.45.0
+  Downloaded windows_x86_64_msvc v0.42.2
+  Downloaded linux-raw-sys v0.12.1
+  Downloaded windows_aarch64_msvc v0.52.6
+  Downloaded windows_x86_64_msvc v0.52.6
+  Downloaded windows-sys v0.60.2
+  Downloaded windows_x86_64_gnu v0.52.6
+  Downloaded windows_i686_gnu v0.52.6
+  Downloaded windows_aarch64_gnullvm v0.53.1
+  Downloaded windows_i686_msvc v0.52.6
+  Downloaded windows_aarch64_msvc v0.53.1
+  Downloaded petgraph v0.8.3
+  Downloaded windows_x86_64_gnu v0.53.1
+  Downloaded windows_x86_64_gnullvm v0.53.1
+  Downloaded windows_i686_gnullvm v0.53.1
+  Downloaded windows_i686_msvc v0.53.1
+  Downloaded windows_i686_gnu v0.53.1
+  Downloaded tokio v1.53.2
+  Downloaded ring v0.17.14
+  Downloaded windows v0.62.2
+  Downloaded windows-sys v0.59.0
+  Downloaded windows-sys v0.61.2
+  Downloaded windows-sys v0.52.0
+  Downloaded windows v0.54.0
++ bundle=/home/runner/work/For-ai-storage/For-ai-storage/horizon-mods/ely_tech_mechanics
++ dest=/home/runner/work/_temp/horizon/crates/native-api/ely_tech_mechanics
++ mkdir -p /home/runner/work/_temp/horizon/crates/native-api/ely_tech_mechanics
++ cp -r /home/runner/work/For-ai-storage/For-ai-storage/horizon-mods/ely_tech_mechanics/engine/. /home/runner/work/_temp/horizon/crates/native-api/ely_tech_mechanics/
++ rm -rf /home/runner/work/_temp/horizon/crates/native-api/ely_tech_mechanics/target
++ python3 - /home/runner/work/_temp/horizon/crates/native-api/ely_tech_mechanics/Cargo.toml
+# Ely Tech Mechanics — the mod's `[api]` package.
+#
+# The launcher rewrites the `horizon-client` dependency to a path into the staged
+# game source (`../../crates/horizon-client`) and links this crate into the game's
+# generated executable, so nothing here names a version of Horizon.
+[package]
+name = "ely-tech-mechanics"
+version = "1.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+# The launcher looks the package up by this name and generates
+# `horizon_client::entry::main_with` with `ely_tech_mechanics::hooks()` in the list.
+name = "ely_tech_mechanics"
+path = "src/lib.rs"
+
+[dependencies]
+# Rewritten by the launcher; never a version, never a path of our own.
+horizon-client = { path = "../../horizon-client", default-features = false }
+
++ game=/home/runner/work/_temp/horizon/crates/native-game
++ mkdir -p /home/runner/work/_temp/horizon/crates/native-game/src
++ cat
++ cat
++ python3 - /home/runner/work/_temp/horizon/Cargo.toml
++ cd /home/runner/work/_temp/horizon
++ cargo metadata --format-version 1
++ git diff --stat -- Cargo.lock
+warning: Not a git repository. Use --no-index to compare two paths outside a working tree
+usage: git diff --no-index [<options>] <path> <path> [<pathspec>...]
+
+Diff output format options
+    -p, --patch           generate patch
+    -s, --no-patch        suppress diff output
+    -u                    generate patch
+    -U, --unified[=<n>]   generate diffs with <n> lines context
+    -W, --[no-]function-context
+                          generate diffs with <n> lines context
+    --raw                 generate the diff in raw format
+    --patch-with-raw      synonym for '-p --raw'
+    --patch-with-stat     synonym for '-p --stat'
+    --numstat             machine friendly --stat
+    --shortstat           output only the last line of --stat
+    -X, --dirstat[=<param1>,<param2>...]
+                          output the distribution of relative amount of changes for each sub-directory
+    --cumulative          synonym for --dirstat=cumulative
+    --dirstat-by-file[=<param1>,<param2>...]
+                          synonym for --dirstat=files,<param1>,<param2>...
+    --check               warn if changes introduce conflict markers or whitespace errors
+    --summary             condensed summary such as creations, renames and mode changes
+    --name-only           show only names of changed files
+    --name-status         show only names and status of changed files
+    --stat[=<width>[,<name-width>[,<count>]]]
+                          generate diffstat
+    --stat-width <width>  generate diffstat with a given width
+    --stat-name-width <width>
+                          generate diffstat with a given name width
+    --stat-graph-width <width>
+                          generate diffstat with a given graph width
+    --stat-count <count>  generate diffstat with limited lines
+    --[no-]compact-summary
+                          generate compact summary in diffstat
+    --binary              output a binary diff that can be applied
+    --[no-]full-index     show full pre- and post-image object names on the "index" lines
+    --[no-]color[=<when>] show colored diff
+    --ws-error-highlight <kind>
+                          highlight whitespace errors in the 'context', 'old' or 'new' lines in the diff
+    -z                    do not munge pathnames and use NULs as output field terminators in --raw or --numstat
+    --[no-]abbrev[=<n>]   use <n> digits to display object names
+    --src-prefix <prefix> show the given source prefix instead of "a/"
+    --dst-prefix <prefix> show the given destination prefix instead of "b/"
+    --line-prefix <prefix>
+                          prepend an additional prefix to every line of output
+    --no-prefix           do not show any source or destination prefix
+    --default-prefix      use default prefixes a/ and b/
+    --inter-hunk-context <n>
+                          show context between diff hunks up to the specified number of lines
+    --output-indicator-new <char>
+                          specify the character to indicate a new line instead of '+'
+    --output-indicator-old <char>
+                          specify the character to indicate an old line instead of '-'
+    --output-indicator-context <char>
+                          specify the character to indicate a context instead of ' '
+
+Diff rename options
+    -B, --break-rewrites[=<n>[/<m>]]
+                          break complete rewrite changes into pairs of delete and create
+    -M, --find-renames[=<n>]
+                          detect renames
+    -D, --irreversible-delete
+                          omit the preimage for deletes
+    -C, --find-copies[=<n>]
+                          detect copies
+    --[no-]find-copies-harder
+                          use unmodified files as source to find copies
+    --no-renames          disable rename detection
+    --[no-]rename-empty   use empty blobs as rename source
+    --[no-]follow         continue listing the history of a file beyond renames
+    -l <n>                limit to cheap rename/copy detection if the number of rename/copy targets exceeds this value
+
+Diff algorithm options
+    --minimal             produce the smallest possible diff
+    -w, --ignore-all-space
+                          ignore whitespace when comparing lines
+    -b, --ignore-space-change
+                          ignore changes in amount of whitespace
+    --ignore-space-at-eol ignore changes in whitespace at EOL
+    --ignore-cr-at-eol    ignore carrier-return at the end of line
+    --ignore-blank-lines  ignore changes whose lines are all blank
+    -I, --[no-]ignore-matching-lines <regex>
+                          ignore changes whose all lines match <regex>
+    --[no-]indent-heuristic
+                          heuristic to shift diff hunk boundaries for easy reading
+    --patience            generate diff using the "patience diff" algorithm
+    --histogram           generate diff using the "histogram diff" algorithm
+    --diff-algorithm <algorithm>
+                          choose a diff algorithm
+    --anchored <text>     generate diff using the "anchored diff" algorithm
+    --word-diff[=<mode>]  show word diff, using <mode> to delimit changed words
+    --word-diff-regex <regex>
+                          use <regex> to decide what a word is
+    --color-words[=<regex>]
+                          equivalent to --word-diff=color --word-diff-regex=<regex>
+    --[no-]color-moved[=<mode>]
+                          moved lines of code are colored differently
+    --[no-]color-moved-ws <mode>
+                          how white spaces are ignored in --color-moved
+
+Other diff options
+    --[no-]relative[=<prefix>]
+                          when run from subdir, exclude changes outside and show relative paths
+    -a, --[no-]text       treat all files as text
+    -R                    swap two inputs, reverse the diff
+    --[no-]exit-code      exit with 1 if there were differences, 0 otherwise
+    --[no-]quiet          disable all output of the program
+    --[no-]ext-diff       allow an external diff helper to be executed
+    --[no-]textconv       run external text conversion filters when comparing binary files
+    --ignore-submodules[=<when>]
+                          ignore changes to submodules in the diff generation
+    --submodule[=<format>]
+                          specify how differences in submodules are shown
+    --ita-invisible-in-index
+                          hide 'git add -N' entries from the index
+    --ita-visible-in-index
+                          treat 'git add -N' entries as real in the index
+    -S <string>           look for differences that change the number of occurrences of the specified string
+    -G <regex>            look for differences that change the number of occurrences of the specified regex
+    --pickaxe-all         show all changes in the changeset with -S or -G
+    --pickaxe-regex       treat <string> in -S as extended POSIX regular expression
+    -O <file>             control the order in which files appear in the output
+    --rotate-to <path>    show the change in the specified path first
+    --skip-to <path>      skip the output to the specified path
+    --find-object <object-id>
+                          look for differences that change the number of occurrences of the specified object
+    --diff-filter [(A|C|D|M|R|T|U|X|B)...[*]]
+                          select files by diff type
+    --max-depth <depth>   maximum tree depth to recurse
+    --output <file>       output to a specific file
+
++ true
++ cd /home/runner/work/_temp/horizon
++ cargo build --locked --release -p horizon-native-game
+   Compiling proc-macro2 v1.0.107
+   Compiling cfg-if v1.0.5
+   Compiling unicode-ident v1.0.26
+   Compiling quote v1.0.47
+   Compiling libc v0.2.190
+   Compiling log v0.4.34
+   Compiling bitflags v2.13.2
+   Compiling serde_core v1.0.229
+   Compiling pkg-config v0.3.34
+   Compiling find-msvc-tools v0.1.14
+   Compiling syn v3.0.6
+   Compiling shlex v2.0.1
+   Compiling cc v1.6.0
+   Compiling once_cell v1.21.4
+   Compiling version_check v0.9.5
+   Compiling getrandom v0.2.17
+   Compiling smallvec v1.16.2
+   Compiling generic-array v0.14.7
+   Compiling libloading v0.8.9
+   Compiling typenum v1.20.1
+   Compiling cfg_aliases v0.2.2
+   Compiling syn v2.0.119
+   Compiling libm v0.2.16
+   Compiling thiserror v2.0.21
+   Compiling rand_core v0.6.4
+   Compiling subtle v2.6.1
+   Compiling thiserror-impl v2.0.21
+   Compiling crypto-common v0.1.7
+   Compiling foldhash v0.2.0
+   Compiling equivalent v1.0.2
+   Compiling rustix v1.1.5
+   Compiling memchr v2.8.3
+   Compiling bytemuck_derive v1.12.1
+   Compiling dlib v0.5.3
+   Compiling wayland-sys v0.31.11
+   Compiling linux-raw-sys v0.12.1
+   Compiling hashbrown v0.17.1
+   Compiling bytemuck v1.25.2
+   Compiling synstructure v0.14.0
+   Compiling arrayvec v0.7.8
+   Compiling indexmap v2.14.2
+   Compiling serde v1.0.229
+   Compiling zerofrom-derive v0.1.8
+   Compiling serde_derive v1.0.229
+   Compiling zmij v1.0.23
+   Compiling cpufeatures v0.2.17
+   Compiling zerofrom v0.1.8
+   Compiling yoke-derive v0.8.4
+   Compiling stable_deref_trait v1.2.1
+   Compiling serde_json v1.0.151
+   Compiling simd-adler32 v0.3.10
+   Compiling yoke v0.8.3
+   Compiling block-buffer v0.10.4
+   Compiling wayland-backend v0.3.17
+   Compiling itoa v1.0.18
+   Compiling autocfg v1.5.1
+   Compiling crc32fast v1.5.2
+   Compiling zeroize v1.9.1
+   Compiling zerocopy v0.8.60
+   Compiling num-traits v0.2.19
+   Compiling digest v0.10.7
+   Compiling zerocopy-derive v0.8.60
+   Compiling zerovec-derive v0.11.6
+   Compiling downcast-rs v1.2.1
+   Compiling scoped-tls v1.0.1
+   Compiling adler2 v2.0.1
+   Compiling scopeguard v1.2.0
+   Compiling zerovec v0.11.8
+   Compiling quick-xml v0.41.0
+   Compiling displaydoc v0.2.7
+   Compiling wayland-client v0.31.15
+   Compiling wayland-scanner v0.31.11
+   Compiling miniz_oxide v0.9.1
+   Compiling zlib-rs v0.6.8
+   Compiling rustc-hash v1.1.0
+   Compiling naga-types v30.0.1
+   Compiling tinystr v0.8.4
+   Compiling sha2 v0.10.9
+   Compiling naga v30.0.1 (/home/runner/work/_temp/horizon/third_party/naga)
+   Compiling getrandom v0.3.4
+   Compiling writeable v0.6.4
+   Compiling litemap v0.8.3
+   Compiling unicode-width v0.2.2
+   Compiling unicode-xid v0.2.6
+   Compiling bit-vec v0.9.1
+   Compiling termcolor v1.4.1
+   Compiling bit-set v0.10.0
+   Compiling codespan-reporting v0.13.1
+   Compiling pp-rs v0.2.1
+   Compiling flate2 v1.1.10
+   Compiling icu_locale_core v2.3.0
+   Compiling half v2.7.1
+   Compiling zerotrie v0.2.5
+   Compiling potential_utf v0.1.6
+   Compiling horizon-core v0.1.0 (/home/runner/work/_temp/horizon/crates/horizon-core)
+   Compiling spirv v0.4.0+sdk-1.4.341.0
+   Compiling parking_lot_core v0.9.12
+   Compiling utf8_iter v1.0.4
+   Compiling icu_properties_data v2.3.0
+   Compiling icu_normalizer_data v2.3.0
+   Compiling rustversion v1.0.23
+   Compiling icu_provider v2.3.1
+   Compiling icu_collections v2.3.0
+   Compiling wayland-protocols v0.32.13
+   Compiling ring v0.17.14
+   Compiling raw-window-handle v0.6.2
+   Compiling percent-encoding v2.3.2
+   Compiling lock_api v0.4.14
+   Compiling rustls-pki-types v1.15.1
+   Compiling cobs v0.3.0
+   Compiling inout v0.1.4
+   Compiling thiserror v1.0.69
+   Compiling ash v0.38.0+1.3.281
+   Compiling rustix v0.38.44
+   Compiling cipher v0.4.4
+   Compiling postcard v1.1.3
+   Compiling parking_lot v0.12.5
+   Compiling encoding_rs v0.8.42
+   Compiling icu_normalizer v2.3.0
+   Compiling icu_properties v2.3.0
+   Compiling thiserror-impl v1.0.69
+   Compiling allocator-api2 v0.2.21
+   Compiling xxhash-rust v0.8.19
+   Compiling khronos-egl v6.0.0
+   Compiling static_assertions v1.1.0
+   Compiling lz4_flex v0.14.0
+   Compiling untrusted v0.9.0
+   Compiling linux-raw-sys v0.4.15
+   Compiling horizon-world v0.1.0 (/home/runner/work/_temp/horizon/crates/horizon-world)
+   Compiling wgpu-types v30.0.1
+   Compiling hashbrown v0.16.1
+   Compiling idna_adapter v1.2.2
+   Compiling wayland-protocols-wlr v0.3.12
+   Compiling polling v3.11.0
+   Compiling wgpu-hal v30.0.1 (/home/runner/work/_temp/horizon/third_party/wgpu-hal)
+   Compiling alsa-sys v0.3.1
+   Compiling rustls v0.23.46
+   Compiling lazy_static v1.5.1
+   Compiling getrandom v0.4.3
+   Compiling core_detect v1.0.0
+   Compiling winnow v1.0.4
+   Compiling slab v0.4.12
+   Compiling bitflags v1.3.2
+   Compiling presser v0.3.1
+   Compiling multiversion_no_op v1.0.0
+   Compiling foldhash v0.1.5
+   Compiling simdutf8 v0.1.5
+   Compiling hashbrown v0.15.5
+   Compiling symphonia-core v0.5.5
+   Compiling calloop v0.13.0
+   Compiling toml_parser v1.1.3+spec-1.1.0
+   Compiling gpu-allocator v0.28.0
+   Compiling idna v1.1.0
+   Compiling rustls-webpki v0.103.16
+   Compiling wgpu-naga-bridge v30.0.1
+   Compiling webpki-roots v1.0.10
+   Compiling form_urlencoded v1.2.2
+   Compiling ordered-float v5.5.0
+   Compiling miniz_oxide v0.8.9
+   Compiling fdeflate v0.3.7
+   Compiling serde_spanned v1.1.2
+   Compiling toml_datetime v1.1.1+spec-1.1.0
+   Compiling smithay-client-toolkit v0.19.2
+   Compiling renderdoc-sys v1.1.0
+   Compiling ttf-parser v0.25.1
+   Compiling bumpalo v3.20.3
+   Compiling fixedbitset v0.5.7
+   Compiling xcursor v0.3.11
+   Compiling toml_writer v1.1.3+spec-1.1.0
+   Compiling profiling v1.0.18
+   Compiling glow v0.17.0
+   Compiling xkeysym v0.2.1
+   Compiling arrayref v0.3.9
+   Compiling strict-num v0.1.1
+   Compiling semver v1.0.28
+   Compiling cursor-icon v1.2.0
+   Compiling wayland-csd-frame v0.3.0
+   Compiling owned_ttf_parser v0.25.1
+   Compiling rustc_version v0.4.1
+   Compiling tiny-skia-path v0.11.4
+   Compiling toml v1.1.6+spec-1.1.0
+   Compiling petgraph v0.8.3
+   Compiling wayland-cursor v0.31.14
+   Compiling zopfli v0.8.4
+   Compiling png v0.18.1
+   Compiling url v2.5.8
+   Compiling webpki-roots v0.26.11
+   Compiling calloop-wayland-source v0.3.0
+   Compiling symphonia-metadata v0.5.5
+   Compiling gethostname v1.1.0
+   Compiling nom v8.0.0
+   Compiling wgpu-core v30.0.1
+   Compiling libmimalloc-sys v0.1.49 (/home/runner/work/_temp/horizon/third_party/libmimalloc-sys)
+   Compiling hidapi v2.6.7
+   Compiling ahash v0.8.12
+   Compiling memmap2 v0.9.11
+   Compiling x11-dl v2.21.0
+   Compiling as-raw-xcb-connection v1.0.1
+   Compiling cpal v0.16.0
+   Compiling typed-path v0.13.0
+   Compiling x11rb-protocol v0.13.2
+   Compiling base64 v0.22.1
+   Compiling ab_glyph_rasterizer v0.1.10
+   Compiling inotify-sys v0.1.8
+   Compiling litrs v1.0.0
+   Compiling document-features v0.2.12
+   Compiling ab_glyph v0.2.32
+   Compiling ureq v2.12.1
+   Compiling zip v9.1.3
+   Compiling tree_magic_mini v3.2.2
+   Compiling symphonia-utils-xiph v0.5.5
+   Compiling alsa v0.9.1
+   Compiling x11rb v0.13.2
+   Compiling wgpu-core-deps-windows-linux-android v30.0.1
+   Compiling horizon-client-core v0.1.0 (/home/runner/work/_temp/horizon/crates/horizon-client-core)
+   Compiling tiny-skia v0.11.4
+   Compiling curve25519-dalek v4.1.3
+   Compiling aes v0.8.4
+   Compiling sha1 v0.10.7
+   Compiling wgpu v30.0.1
+   Compiling winit v0.30.13
+   Compiling nix v0.31.3
+   Compiling os_pipe v1.2.3
+   Compiling libudev-sys v0.1.4
+   Compiling regex-syntax v0.8.11
+   Compiling tracing-core v0.1.36
+   Compiling twox-hash v2.1.5
+   Compiling cty v0.2.2
+   Compiling pin-project-lite v0.2.17
+   Compiling dasp_sample v0.11.0
+   Compiling tracing v0.1.44
+   Compiling ruzstd v0.9.1
+   Compiling regex-automata v0.4.18
+   Compiling wl-clipboard-rs v0.9.4
+   Compiling horizon-protocol v0.1.0 (/home/runner/work/_temp/horizon/crates/horizon-protocol)
+   Compiling sctk-adwaita v0.10.1
+   Compiling xkbcommon-dl v0.4.2
+   Compiling wayland-protocols-plasma v0.3.12
+   Compiling hmac v0.12.1
+   Compiling curve25519-dalek-derive v0.1.1
+   Compiling universal-hash v0.5.1
+   Compiling opaque-debug v0.3.1
+   Compiling smol_str v0.2.2
+   Compiling dpi v0.1.2
+   Compiling poly1305 v0.8.0
+   Compiling hkdf v0.12.4
+   Compiling inotify v0.11.5
+   Compiling horizon-dualsense v0.1.0 (/home/runner/work/_temp/horizon/crates/horizon-dualsense)
+   Compiling regex v1.13.1
+   Compiling arboard v3.6.1
+   Compiling horizon-telemetry v0.1.0 (/home/runner/work/_temp/horizon/crates/horizon-telemetry)
+   Compiling mimalloc v0.1.52
+   Compiling symphonia-codec-vorbis v0.5.5
+   Compiling symphonia-format-ogg v0.5.5
+   Compiling horizon-shader-api v0.1.0 (/home/runner/work/_temp/horizon/crates/horizon-shader-api)
+   Compiling chacha20 v0.9.1
+   Compiling aead v0.5.2
+   Compiling vec_map v0.8.2
+   Compiling iana-time-zone v0.1.65
+   Compiling uuid v1.28.0
+   Compiling horizon-theme v0.1.0 (/home/runner/work/_temp/horizon/crates/horizon-theme)
+   Compiling gilrs v0.11.2
+   Compiling horizon-client-input v0.1.0 (/home/runner/work/_temp/horizon/crates/horizon-client-input)
+   Compiling gilrs-core v0.6.8
+   Compiling chrono v0.4.45
+   Compiling wasmparser v0.254.2
+   Compiling chacha20poly1305 v0.10.1
+   Compiling symphonia v0.5.5
+   Compiling horizon-bench v0.1.0 (/home/runner/work/_temp/horizon/crates/horizon-bench)
+   Compiling horizon-threads v0.1.0 (/home/runner/work/_temp/horizon/crates/horizon-threads)
+   Compiling horizon-optifine v0.1.0 (/home/runner/work/_temp/horizon/crates/horizon-optifine)
+   Compiling horizon-hdr v0.1.0 (/home/runner/work/_temp/horizon/crates/horizon-hdr)
+   Compiling spake2 v0.4.0
+   Compiling horizon-command v0.1.0 (/home/runner/work/_temp/horizon/crates/horizon-command)
+   Compiling horizon-items v0.1.0 (/home/runner/work/_temp/horizon/crates/horizon-items)
+   Compiling horizon-shaders v0.1.0 (/home/runner/work/_temp/horizon/crates/horizon-shaders)
+   Compiling horizon-assets v0.1.0 (/home/runner/work/_temp/horizon/crates/horizon-assets)
+   Compiling horizon-narrator v0.1.0 (/home/runner/work/_temp/horizon/crates/horizon-narrator)
+   Compiling socket2 v0.5.10
+   Compiling if-addrs v0.13.4
+   Compiling unicode-bidi v0.3.18
+   Compiling fnv v1.0.7
+   Compiling pollster v0.4.0
+   Compiling minisign-verify v0.3.0
+   Compiling glam v0.30.10
+   Compiling horizon-mods v0.1.0 (/home/runner/work/_temp/horizon/crates/horizon-mods)
+   Compiling horizon-friends v0.1.0 (/home/runner/work/_temp/horizon/crates/horizon-friends)
+   Compiling horizon-client-render v0.1.0 (/home/runner/work/_temp/horizon/crates/horizon-client-render)
+   Compiling horizon-server-files v0.1.0 (/home/runner/work/_temp/horizon/crates/horizon-server-files)
+   Compiling horizon-chat-filter v0.1.0 (/home/runner/work/_temp/horizon/crates/horizon-chat-filter)
+   Compiling horizon-anticheat v0.1.0 (/home/runner/work/_temp/horizon/crates/horizon-anticheat)
+   Compiling fs4 v1.1.0
+   Compiling horizon-mcp v0.1.0 (/home/runner/work/_temp/horizon/crates/horizon-mcp)
+   Compiling horizon-client v0.1.0 (/home/runner/work/_temp/horizon/crates/horizon-client)
+   Compiling horizon-native-game v0.1.0 (/home/runner/work/_temp/horizon/crates/native-game)
+   Compiling horizon-client-lib v0.1.0 (/home/runner/work/_temp/horizon/crates/horizon-client-lib)
+   Compiling ely-tech-mechanics v1.0.0 (/home/runner/work/_temp/horizon/crates/native-api/ely_tech_mechanics)
+warning: constant `HARD` is never used
+   --> crates/native-api/ely_tech_mechanics/src/headless.rs:270:11
+    |
+270 | pub const HARD: &[&str] = &[
+    |           ^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `is_any` is never used
+   --> crates/native-api/ely_tech_mechanics/src/support.rs:373:8
+    |
+373 | pub fn is_any(host: &dyn Host, pos: [i32; 3], names: &[&str]) -> bool {
+    |        ^^^^^^
+
+warning: function `direction_name` is never used
+   --> crates/native-api/ely_tech_mechanics/src/support.rs:450:8
+    |
+450 | pub fn direction_name(step: [i32; 3]) -> Option<&'static str> {
+    |        ^^^^^^^^^^^^^^
+
+warning: function `opposite` is never used
+   --> crates/native-api/ely_tech_mechanics/src/support.rs:466:8
+    |
+466 | pub fn opposite(step: [i32; 3]) -> [i32; 3] {
+    |        ^^^^^^^^
+
+warning: function `touching` is never used
+   --> crates/native-api/ely_tech_mechanics/src/support.rs:480:8
+    |
+480 | pub fn touching(a: [i32; 3], b: [i32; 3]) -> bool {
+    |        ^^^^^^^^
+
+warning: `ely-tech-mechanics` (lib) generated 5 warnings
+    Finished `release` profile [optimized] target(s) in 8m 23s
++ bin=/home/runner/work/_temp/horizon/target/release/horizon-client
++ test -x /home/runner/work/_temp/horizon/target/release/horizon-client
++ ls -la /home/runner/work/_temp/horizon/target/release/horizon-client
+-rwxr-xr-x 2 runner runner 77920096 Dec  9 02:00 /home/runner/work/_temp/horizon/target/release/horizon-client
++ file /home/runner/work/_temp/horizon/target/release/horizon-client
+/home/runner/work/_temp/horizon/target/release/horizon-client: ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2, for GNU/Linux 3.2.0, BuildID[sha1]=12eca51fcadc919722195a923bec1c92b17c00e6, not stripped
