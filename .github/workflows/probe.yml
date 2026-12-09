@@ -1,0 +1,10 @@
+name: probe
+on:
+  workflow_dispatch:
+  push:
+    branches: [arena/bc9de001-for-ai-storage]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "actions enabled"
