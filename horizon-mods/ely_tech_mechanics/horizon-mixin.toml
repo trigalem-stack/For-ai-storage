@@ -1,0 +1,26 @@
+# Ely Tech Mechanics — vanilla Java Edition technical mechanics for Horizon 26.3.
+#
+# The whole mod is the trait package in `engine/` (`[api] path`): a Rust crate that
+# depends on `horizon-client` and exports `hooks()`. There are no mixin injections,
+# so horizon-mixins skips this bundle and the launcher links the package straight
+# into the generated game executable (docs/native-mods.md, "Trait mods").
+[mod]
+id = "ely_tech_mechanics"
+version = "1.0.0"
+
+# The native-hook-point version the mod is written against: its catalogue's newest
+# entry is API 127, and the catalogue only ever grows, so `hooks` stays a promise
+# the bundle builds on this Horizon or any later one. The hooks used here are all
+# old ones: server_tick (4), level_tick_post (23), piston_move, block_changed,
+# explosion_detonate, neighbor_changed, update_shape, random_tick (33),
+# entity_join_level, register_commands and perform_command (8), hud (19).
+hooks = 127
+
+[compatibility]
+# The exact Horizon commit this bundle was written and tested against
+# (kkerneldev/Elyhorizon, main). The launcher builds there unless another mod pins newer.
+horizon_revision = "faf034f0b769d1967316fb52a381799413618c6a"
+
+# The trait package: its library exports `hooks() -> Box<dyn mod_api::Hooks>`.
+[api]
+path = "engine"

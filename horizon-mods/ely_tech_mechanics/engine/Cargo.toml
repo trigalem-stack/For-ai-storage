@@ -1,0 +1,20 @@
+# Ely Tech Mechanics — the mod's `[api]` package.
+#
+# The launcher rewrites the `horizon-client` dependency to a path into the staged
+# game source (`../../crates/horizon-client`) and links this crate into the game's
+# generated executable, so nothing here names a version of Horizon.
+[package]
+name = "ely-tech-mechanics"
+version = "1.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+# The launcher looks the package up by this name and generates
+# `horizon_client::entry::main_with` with `ely_tech_mechanics::hooks()` in the list.
+name = "ely_tech_mechanics"
+path = "src/lib.rs"
+
+[dependencies]
+# Rewritten by the launcher; never a version, never a path of our own.
+horizon-client = { path = "../../../crates/horizon-client" }
