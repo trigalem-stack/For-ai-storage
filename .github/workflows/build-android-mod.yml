@@ -186,6 +186,22 @@ jobs:
               cargo.write_text(text + '\n[features]\ndefault = ["android-state-ids"]\n'
                                       'android-state-ids = []\n')
               print("android-state-ids on for", crate.name)
+              # Its entry.json names the mod's `hooks()`, which returns `Box<dyn Hooks>` for a
+              # desktop build; the Android wiring boxes that again (`Box::new(entry())`), so the
+              # entry it is pointed at here makes the object itself.
+              src = crate / "src/lib.rs"
+              text = src.read_text()
+              entry = crate / "entry.json"
+              if "pub fn hooks() -> Box<dyn Hooks>" in text and entry.is_file():
+                  with src.open("a") as out:
+                      out.write("\n/// For a build whose wiring boxes the entry itself "
+                                "(the Android library's).\n"
+                                "pub fn hooks_object() -> Mod {\n    Mod::default()\n}\n")
+                  import json
+                  about = json.loads(entry.read_text())
+                  about["entry"] = "hooks_object"
+                  entry.write_text(json.dumps(about))
+                  print("entry makes the object itself for", crate.name)
           PYMEM
           NATIVE_LIBRARY_ONLY=1 python3 packaging/android/build_apk.py --profile fast --library-only || {
             echo '::error::build_apk.py failed'; exit 1; }
