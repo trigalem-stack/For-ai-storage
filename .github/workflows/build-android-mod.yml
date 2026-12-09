@@ -161,7 +161,38 @@ jobs:
           # The game itself: the fork's build script, library only, no APK.
           build="$RUNNER_TEMP/work/stage"
           cd "$build"
+          # The trait package is in the stage already; --wire-api copies it to native-api/ and
+          # points horizon-android at it. What it generates is written from the crate, so the
+          # crate is settled first.
+          python3 - "$RUNNER_TEMP/work" <<'PYMOD'
+          import json, pathlib, sys
+          work = pathlib.Path(sys.argv[1])
+          for crate in sorted((work / "api_mods").iterdir()):
+              cargo = crate / "Cargo.toml"
+              text = cargo.read_text()
+              # The manifest is generated, so the mod's own feature list is not in it.
+              cargo.write_text(text + '\n[features]\ndefault = ["android-state-ids"]\n'
+                                      'android-state-ids = []\n')
+              # The Android API names block states by id and has no name-to-id call; the mod
+              # writes through the console's `setblock` there (its Cargo.toml says why).
+              print("android-state-ids on for", crate.name)
+              src = crate / "src/lib.rs"
+              text = src.read_text()
+              entry = crate / "entry.json"
+              # The entry returns `Box<dyn Hooks>`, and the wiring boxes what the entry returns
+              # again (`Box::new(entry())`): point it at one that makes the object itself.
+              if "pub fn hooks() -> Box<dyn Hooks>" in text and entry.is_file():
+                  with src.open("a") as out:
+                      out.write("\n/// For a build whose wiring boxes the entry itself "
+                                "(the Android library's).\npub fn hooks_object() -> Mod "
+                                "{\n    Mod::default()\n}\n")
+                  about = json.loads(entry.read_text())
+                  about["entry"] = "hooks_object"
+                  entry.write_text(json.dumps(about))
+                  print("entry makes the object itself for", crate.name)
+          PYMOD
           python3 packaging/android/native_stage_bundles.py --wire-api "$RUNNER_TEMP/work" "$build"
+          grep -o 'Box::new([a-z_0-9:]*::[a-z_]*())' crates/horizon-client/src/android_main.rs || true
           # wire-api puts the trait package in native-api/ and in horizon-android's dependencies;
           # the fork lists its workspace members by hand, so add them.
           python3 - "$build" <<'PYMEM'
@@ -175,33 +206,6 @@ jobs:
               text = text.replace("members = [\n", "members = [\n" + lines, 1)
               root.write_text(text)
           print("workspace members added:", members)
-          # The Android API takes block states by id and has no name-to-id call; the mod
-          # writes through the console's `setblock` there (see its Cargo.toml).
-          for crate in sorted((build / "native-api").iterdir()):
-              cargo = crate / "Cargo.toml"
-              text = cargo.read_text()
-              if "android-state-ids" in text or "[features]" in text:
-                  continue
-              # The staged manifest is generated, so the mod's own feature list is not in it.
-              cargo.write_text(text + '\n[features]\ndefault = ["android-state-ids"]\n'
-                                      'android-state-ids = []\n')
-              print("android-state-ids on for", crate.name)
-              # Its entry.json names the mod's `hooks()`, which returns `Box<dyn Hooks>` for a
-              # desktop build; the Android wiring boxes that again (`Box::new(entry())`), so the
-              # entry it is pointed at here makes the object itself.
-              src = crate / "src/lib.rs"
-              text = src.read_text()
-              entry = crate / "entry.json"
-              if "pub fn hooks() -> Box<dyn Hooks>" in text and entry.is_file():
-                  with src.open("a") as out:
-                      out.write("\n/// For a build whose wiring boxes the entry itself "
-                                "(the Android library's).\n"
-                                "pub fn hooks_object() -> Mod {\n    Mod::default()\n}\n")
-                  import json
-                  about = json.loads(entry.read_text())
-                  about["entry"] = "hooks_object"
-                  entry.write_text(json.dumps(about))
-                  print("entry makes the object itself for", crate.name)
           PYMEM
           NATIVE_LIBRARY_ONLY=1 python3 packaging/android/build_apk.py --profile fast --library-only || {
             echo '::error::build_apk.py failed'; exit 1; }
