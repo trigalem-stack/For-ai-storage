@@ -1,17 +1,23 @@
-name: build native mod (Android)
+name: build native mod (Horizon Android)
 
-# Builds horizon-mods/ely_tech_mechanics into an Android native library for
-# GoyDevv/Horizon-Android (the "Horizon Android 1.0.1" APK), using that fork's
-# own packaging script:
+# Builds horizon-mods/ely_tech_mechanics into the Android native library that
+# GoyDevv/Horizon-Android (the "Horizon Android 1.0.1" APK) loads in place of
+# its own libhorizon_android.so.
 #
-#   packaging/android/native_build.sh SOURCE OUT BUNDLE...
+# Why this is not an .hmod: on Android a native mod is not a file the game
+# reads; it is a rebuild of the game library with the mod compiled in. That is
+# what the app's own Compile button asks its build server for, and this is the
+# same work done here (packaging/android/native_build.sh of the fork).
 #
-# which is exactly what the game's own "Compile" button runs on its build
-# server: horizon-mixins applies the bundles, native_stage_bundles.py wires the
-# mod's [api] trait package into horizon-android, and build_apk.py compiles
-# libhorizon_android.so (NATIVE_LIBRARY_ONLY=1, no APK).
+# The fork's script installs horizon-mixins from horizon-rust/horizon-mixins at
+# a pinned revision; that repository no longer exists, so the step is skipped
+# for this mod, which needs no mixins at all: it has no [[injection]] entries and
+# is a pure [api] trait package. The script is handed a no-op `horizon-mixins`
+# that only refuses to run, and the staging it would do (there is nothing to
+# apply) is replaced by a copy of the source, exactly as native_build.sh's own
+# "no mods to apply" branch does.
 #
-# The result is published to the branch ci-bin/ely_tech_mechanics-android as
+# Output: ci-bin/ely_tech_mechanics-android
 #   ely_tech_mechanics/libhorizon_android.so
 #   ely_tech_mechanics/build.json
 #   ely_tech_mechanics/SHA256SUMS-android.txt
@@ -35,7 +41,7 @@ env:
 
 jobs:
   build:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 350
 
     steps:
@@ -46,12 +52,15 @@ jobs:
         run: |
           set -euxo pipefail
           mkdir -p "$(dirname "$LOG")"
+          # Clean this step's log only: a rerun's log should not hold the last one's.
+          [ -n "${ANDROID_LOG_STARTED:-}" ] || : > "$LOG"
+          export ANDROID_LOG_STARTED=1
           exec > >(tee -a "$LOG") 2>&1
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            build-essential pkg-config unzip curl git
-          # The fork pins Rust 1.95.0 (rust-toolchain.toml) and needs the Android target.
-          rustup toolchain install 1.95.0 --profile minimal --target aarch64-linux-android
+          sudo apt-get install -y --no-install-recommends build-essential pkg-config unzip curl git
+          # The fork pins Rust 1.95.0 (rust-toolchain.toml), with clippy and rustfmt named there.
+          rustup toolchain install 1.95.0 --profile minimal \
+            --component clippy --component rustfmt --target aarch64-linux-android
           rustup default 1.95.0
           rustc --version
           cargo --version
@@ -60,30 +69,30 @@ jobs:
         with:
           shared-key: build-android-mod
 
-      - id: sdk
-        name: Android SDK, NDK and the JDK
+      - name: Android SDK, NDK and cargo-ndk
         run: |
           set -euxo pipefail
           exec > >(tee -a "$LOG") 2>&1
-          # The runner image ships the SDK; the NDK it has may not be the pinned one.
-          echo "ANDROID_HOME=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}" >> "$GITHUB_ENV"
           sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
           test -n "$sdk" || { echo '::error::no Android SDK on the runner'; exit 1; }
-          yes | "$sdk/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-          "$sdk/cmdline-tools/latest/bin/sdkmanager" \
-            "ndk;28.2.13676358" "platforms;android-36" "build-tools;35.0.0" > /dev/null
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          manager="$sdk/cmdline-tools/latest/bin/sdkmanager"
+          [ -x "$manager" ] || manager=$(find "$sdk/cmdline-tools" -type f -path '*/bin/sdkmanager' | sort -V | tail -n 1)
+          test -x "$manager"
+          yes | "$manager" --sdk_root="$sdk" --licenses > /dev/null || true
+          "$manager" --sdk_root="$sdk" "ndk;28.2.13676358" "platforms;android-36" "build-tools;35.0.0"
           echo "ANDROID_NDK_HOME=$sdk/ndk/28.2.13676358" >> "$GITHUB_ENV"
           echo "JAVA_HOME=${JAVA_HOME_17_X64:-$JAVA_HOME}" >> "$GITHUB_ENV"
-          ls "$sdk/ndk/28.2.13676358" | head
           cargo install --locked cargo-ndk --version 3.5.4 || cargo install --locked cargo-ndk
 
-      - name: Fetch Horizon Android at its v1.0.1 revision
+      - name: Fetch Horizon Android at the v1.0.1 tag
         run: |
           set -euxo pipefail
           exec > >(tee -a "$LOG") 2>&1
-          repo="$GITHUB_WORKSPACE/../horizon-android"
-          git clone --depth 1 --branch android \
-            https://github.com/GoyDevv/Horizon-Android "$repo"
+          # The APK the player has is v1.0.1; a build is only loaded by the version it was made for,
+          # so the library must come from that tag.
+          repo="$RUNNER_TEMP/horizon-android"
+          git clone --depth 1 --branch v1.0.1 https://github.com/GoyDevv/Horizon-Android "$repo"
           cd "$repo"
           git log --oneline -1
           echo "SOURCE=$repo" >> "$GITHUB_ENV"
@@ -95,9 +104,90 @@ jobs:
           bundle="$GITHUB_WORKSPACE/horizon-mods/ely_tech_mechanics"
           out="$RUNNER_TEMP/out"
           mkdir -p "$out"
-          # NATIVE_LIBRARY_ONLY: the library, not an APK; the APK stays the release.
-          NATIVE_LIBRARY_ONLY=1 PROFILE=fast \
-            bash "$SOURCE/packaging/android/native_build.sh" "$SOURCE" "$out" "$bundle"
+          # The mod has no [[injection]]: nothing for horizon-mixins to apply, which matters because
+          # the tool's upstream (horizon-rust/horizon-mixins) no longer exists to install from.
+          if grep -q '^\[\[injection\]\]' "$bundle/horizon-mixin.toml"; then
+            echo '::error::this mod now has injections, so it needs a real horizon-mixins'; exit 1
+          fi
+          cd "$SOURCE"
+          python3 - "$SOURCE" "$bundle" "$RUNNER_TEMP" <<'PY'
+          # What native_build.sh does around the mixins step, without horizon-mixins:
+          # stage the bundle (native_stage_bundles.py), and copy the source as the stage,
+          # which is its own branch for a workspace with no injections.
+          import pathlib, shutil, subprocess, sys
+          source, bundle, temp = (pathlib.Path(p) for p in sys.argv[1:4])
+          work = temp / "work"
+          shutil.rmtree(work, ignore_errors=True)
+          for sub in ("source", "raw_bundles", "mods", "api_mods", "native_data", "native_content"):
+              (work / sub).mkdir(parents=True, exist_ok=True)
+          # git archive HEAD: the tracked files only, without links.
+          subprocess.run(["git", "-C", str(source), "archive", "--format=tar", "HEAD"],
+                         check=True, stdout=open(temp / "src.tar", "wb"))
+          subprocess.run(["tar", "-x", "-C", str(work / "source"), "-f", str(temp / "src.tar")], check=True)
+          subprocess.run(["find", str(work / "source"), "-type", "l", "-delete"], check=True)
+          commit = subprocess.run(["git", "-C", str(source), "rev-parse", "HEAD"],
+                                  check=True, capture_output=True, text=True).stdout.strip()
+          (work / "source" / ".horizon-revision").write_text(commit)
+          # One identity for the game module (native_build.sh): the library's build script
+          # cannot look through it while horizon-mixins plans.
+          manifest = work / "source/crates/horizon-android/Cargo.toml"
+          line = 'path = "../horizon-client/src/android_lib.rs"'
+          text = manifest.read_text()
+          assert line in text, "the fork's horizon-android manifest changed"
+          manifest.write_text(text.replace(line, 'path = "plan-stub.rs"'))
+          (work / "source/crates/horizon-android/plan-stub.rs").write_text("")
+          lib = work / "source/crates/horizon-client/src/lib.rs"
+          text = lib.read_text()
+          for attr in ('#![cfg_attr(not(target_os = "android"), forbid(unsafe_code))]', "#![forbid(unsafe_code)]"):
+              text = text.replace(attr + "\n", "", 1)
+          lib.write_text(text)
+          # The bundle: its [api] trait package into api_mods/, its manifest rewritten.
+          subprocess.run([sys.executable, str(source / "packaging/android/native_stage_bundles.py"),
+                          str(work), commit, str(bundle)], check=True)
+          subprocess.run([sys.executable, str(source / "packaging/android/native_mod_adapt.py"),
+                          str(work / "source"), str(work / "mods")], check=True)
+          # No injections: the stage is the source itself.
+          shutil.copytree(work / "source", work / "stage")
+          # The library's own manifest comes back from git, as native_build.sh does: the empty
+          # stand-in was only there so the plan had one name for the game module.
+          restored = subprocess.run(["git", "-C", str(source), "show", "HEAD:crates/horizon-android/Cargo.toml"],
+                                    check=True, capture_output=True, text=True).stdout
+          (work / "stage/crates/horizon-android/Cargo.toml").write_text(restored)
+          (work / "stage/crates/horizon-android/plan-stub.rs").unlink()
+          shutil.copy(work / "stage_mods.json", work / "stage/.horizon-mixins-stage.json")
+          # The trait package is a workspace member now (wire-api adds it to horizon-android's
+          # dependencies); the fork's workspace lists its members by hand.
+          root = work / "stage/Cargo.toml"
+          text = root.read_text()
+          members = [p.name for p in sorted((work / "stage/native-api").iterdir())]
+          if members and '"native-api/' not in text:
+              text = text.replace("members = [\n", "members = [\n" + "".join(f'    "native-api/{m}",\n' for m in members), 1)
+              root.write_text(text)
+          print("native_build: workspace members", members)
+          print("native_build: staged", sorted(p.name for p in (work / "api_mods").iterdir()))
+          print("native_build: commit", commit)
+          PY
+          # The game itself: the fork's build script, library only, no APK.
+          build="$RUNNER_TEMP/work/stage"
+          cd "$build"
+          python3 packaging/android/native_stage_bundles.py --wire-api "$RUNNER_TEMP/work" "$build"
+          NATIVE_LIBRARY_ONLY=1 python3 packaging/android/build_apk.py --profile fast --library-only || {
+            echo '::error::build_apk.py failed'; exit 1; }
+          lib="$build/target/android/libhorizon_android.so"
+          test -f "$lib"
+          cp "$lib" "$out/libhorizon_android.so"
+          # build.json: the mod list and the library's checksum, as the game's own service returns it.
+          python3 "$RUNNER_TEMP/work/source/packaging/android/native_stage_bundles.py" --write-build-json \
+            "$build" "$RUNNER_TEMP/work/mods" "$out" "android-local" "$(git -C "$SOURCE" rev-parse HEAD)" fast "none"
+          # The field the app compares its own versionName with, and Horizon's revision for the record.
+          python3 - "$out/build.json" <<'PYJSON'
+          import json, sys
+          path = sys.argv[1]
+          about = json.load(open(path))
+          about["version"] = "1.0.1"
+          about["source"] = "GoyDevv/Horizon-Android v1.0.1"
+          json.dump(about, open(path, "w"), indent=2)
+          PYJSON
           ls -la "$out"
           cat "$out/build.json"
 
@@ -107,9 +197,10 @@ jobs:
           exec > >(tee -a "$LOG") 2>&1
           lib="$RUNNER_TEMP/out/libhorizon_android.so"
           test -f "$lib"
-          echo "aarch64:"; (readelf -h "$lib" | grep -i machine) || true
-          echo "elytech strings:"; strings -a "$lib" | grep -c 'elytech' || true
+          readelf -h "$lib" | grep -E 'Machine|Class'
+          readelf -d "$lib" | grep NEEDED || true
           strings -a "$lib" | grep -q 'elytech headless' || { echo '::error::the mod is not in the library'; exit 1; }
+          readelf -sW "$lib" | grep -q 'android_main' || { echo '::error::no android_main export'; exit 1; }
           sha256sum "$lib"
 
       - name: Publish the library
@@ -130,7 +221,6 @@ jobs:
           ( cd ely_tech_mechanics && sha256sum libhorizon_android.so > SHA256SUMS-android.txt )
           printf 'run %s, %s\n' "$GITHUB_RUN_ID" "$(date -u)" > ely_tech_mechanics/BUILD-android.txt
           ls -la ely_tech_mechanics
-          cat ely_tech_mechanics/build.json
           git add -A
           git commit -q -m "libhorizon_android.so for ely_tech_mechanics, run $GITHUB_RUN_ID"
           git push -f -q \
