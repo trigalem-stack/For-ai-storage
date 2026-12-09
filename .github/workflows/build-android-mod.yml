@@ -155,15 +155,6 @@ jobs:
           (work / "stage/crates/horizon-android/Cargo.toml").write_text(restored)
           (work / "stage/crates/horizon-android/plan-stub.rs").unlink()
           shutil.copy(work / "stage_mods.json", work / "stage/.horizon-mixins-stage.json")
-          # The trait package is a workspace member now (wire-api adds it to horizon-android's
-          # dependencies); the fork's workspace lists its members by hand.
-          root = work / "stage/Cargo.toml"
-          text = root.read_text()
-          members = [p.name for p in sorted((work / "stage/native-api").iterdir())]
-          if members and '"native-api/' not in text:
-              text = text.replace("members = [\n", "members = [\n" + "".join(f'    "native-api/{m}",\n' for m in members), 1)
-              root.write_text(text)
-          print("native_build: workspace members", members)
           print("native_build: staged", sorted(p.name for p in (work / "api_mods").iterdir()))
           print("native_build: commit", commit)
           PY
@@ -171,6 +162,20 @@ jobs:
           build="$RUNNER_TEMP/work/stage"
           cd "$build"
           python3 packaging/android/native_stage_bundles.py --wire-api "$RUNNER_TEMP/work" "$build"
+          # wire-api puts the trait package in native-api/ and in horizon-android's dependencies;
+          # the fork lists its workspace members by hand, so add them.
+          python3 - "$build" <<'PYMEM'
+          import pathlib, sys
+          build = pathlib.Path(sys.argv[1])
+          root = build / "Cargo.toml"
+          text = root.read_text()
+          members = sorted(p.name for p in (build / "native-api").iterdir())
+          if members and '"native-api/' not in text:
+              lines = "".join(f'    "native-api/{m}",\n' for m in members)
+              text = text.replace("members = [\n", "members = [\n" + lines, 1)
+              root.write_text(text)
+          print("workspace members added:", members)
+          PY
           NATIVE_LIBRARY_ONLY=1 python3 packaging/android/build_apk.py --profile fast --library-only || {
             echo '::error::build_apk.py failed'; exit 1; }
           lib="$build/target/android/libhorizon_android.so"
