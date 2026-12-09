@@ -61,8 +61,11 @@ jobs:
           set -euo pipefail
           rev='${{ steps.pin.outputs.revision }}'
           mkdir -p "$RUNNER_TEMP/stage"
+          # The revision pinned in horizon-mixin.toml lives in the public mirror
+          # this bundle was written against (kkerneldev/Elyhorizon). The launcher's
+          # own download host, horizon-rust/horizon, does not publish this revision.
           curl -fsSL --retry 3 \
-            "https://codeload.github.com/horizon-rust/horizon/tar.gz/$rev" \
+            "https://codeload.github.com/kkerneldev/Elyhorizon/tar.gz/$rev" \
             | tar -xz -C "$RUNNER_TEMP/stage" --strip-components=1
           test -f "$RUNNER_TEMP/stage/Cargo.toml"
           echo "HORIZON=$RUNNER_TEMP/stage" >> "$GITHUB_ENV"
