@@ -1,0 +1,154 @@
+name: build Horizon Android 1.0.1 APK with the mod
+
+# The phone-side answer: Horizon Android 1.0.1 plays a native mod only when the
+# mod is compiled INTO the game library — importing an .hnmod just puts the
+# source in horizon-native-mods/ and its row then asks Horizon's build server to
+# do that compile. This workflow does the compile once, here, and hands back
+# something that runs as-is: the release APK of v1.0.1 (GoyDevv/Horizon-Android,
+# arm64-v8a) with `lib/arm64-v8a/libhorizon_android.so` replaced by the library
+# built by build-android-mod.yml (which has ely_tech_mechanics linked in), then
+# zipaligned and signed with this repository's throwaway debug key.
+#
+# Nothing else in the APK changes: same package (com.goydevv.horizon), same
+# versionName 1.0.1, same assets (engine-data.zip and friends), same Java
+# classes. The signature differs from the release key, so Android installs it
+# over the official app only after that one is uninstalled.
+#
+# Output: branch ci-bin/horizon-apk
+#   Horizon-Android-1.0.1-ely_tech_mechanics.apk
+#   SHA256SUMS-apk.txt
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/build-android-apk.yml'
+
+concurrency:
+  group: build-android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+env:
+  LOG: ${{ github.workspace }}/.ci/android-apk.log
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+
+    steps:
+      - name: Check out this repository
+        uses: actions/checkout@v4
+
+      - name: Android build-tools (zipalign, apksigner)
+        run: |
+          set -euxo pipefail
+          mkdir -p "$(dirname "$LOG")"
+          exec > >(tee -a "$LOG") 2>&1
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$sdk" || { echo '::error::no Android SDK on the runner'; exit 1; }
+          manager="$sdk/cmdline-tools/latest/bin/sdkmanager"
+          [ -x "$manager" ] || manager=$(find "$sdk/cmdline-tools" -type f -path '*/bin/sdkmanager' | sort -V | tail -n 1)
+          test -x "$manager"
+          yes | "$manager" --sdk_root="$sdk" --licenses > /dev/null || true
+          "$manager" --sdk_root="$sdk" "build-tools;35.0.0"
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          java -version
+
+      - name: The modded library from the native-mod build
+        run: |
+          set -euxo pipefail
+          exec > >(tee -a "$LOG") 2>&1
+          # build-android-mod.yml publishes the library this repository compiled
+          # with ely_tech_mechanics linked in; reuse it instead of compiling again.
+          git fetch --no-tags origin ci-bin/ely_tech_mechanics-android
+          git show FETCH_HEAD:ely_tech_mechanics/libhorizon_android.so > "$RUNNER_TEMP/libhorizon_android.so"
+          git show FETCH_HEAD:ely_tech_mechanics/build.json | tee "$RUNNER_TEMP/build.json"
+          ls -l "$RUNNER_TEMP/libhorizon_android.so"
+          readelf -h "$RUNNER_TEMP/libhorizon_android.so" | grep -E 'Class|Machine'
+          readelf -sW "$RUNNER_TEMP/libhorizon_android.so" | grep -q android_main
+          strings -a "$RUNNER_TEMP/libhorizon_android.so" | grep -q 'elytech headless'
+          sha256sum "$RUNNER_TEMP/libhorizon_android.so"
+
+      - name: The official v1.0.1 APK
+        run: |
+          set -euxo pipefail
+          exec > >(tee -a "$LOG") 2>&1
+          url="https://github.com/GoyDevv/Horizon-Android/releases/download/v1.0.1/Horizon-Android-v1.0.1-arm64-v8a.apk"
+          curl -fL --retry 5 --retry-delay 5 --retry-all-errors -o "$RUNNER_TEMP/official.apk" "$url"
+          ls -l "$RUNNER_TEMP/official.apk"
+          sha256sum "$RUNNER_TEMP/official.apk" | tee "$RUNNER_TEMP/official.sha256"
+
+      - name: Swap the library in, then align and sign
+        run: |
+          set -euxo pipefail
+          exec > >(tee -a "$LOG") 2>&1
+          cd "$RUNNER_TEMP"
+          python3 - official.apk libhorizon_android.so swapped.apk <<'PYSWAP'
+          import sys, zipfile
+          source, library, out = sys.argv[1:4]
+          target = "lib/arm64-v8a/libhorizon_android.so"
+          with zipfile.ZipFile(source) as zin:
+              if target not in zin.namelist():
+                  raise SystemExit(f"{target} is not in the release APK: {zin.namelist()[:20]}")
+              kept = 0
+              with zipfile.ZipFile(out, "w") as zout:
+                  for entry in zin.infolist():
+                      if entry.filename == target:
+                          continue
+                      zout.writestr(entry, zin.read(entry.filename))
+                      kept += 1
+                  zout.write(library, target, compress_type=zipfile.ZIP_DEFLATED)
+          print(f"native_build: kept {kept} entries, replaced {target}")
+          PYSWAP
+          tools="${ANDROID_HOME}/build-tools/35.0.0"
+          "$tools/zipalign" -P 16 -f 4 swapped.apk aligned.apk
+          # A key of this repository's own: the release key is GoyDevv's and is not here.
+          keytool -genkeypair -keystore debug.keystore -storepass android -keypass android \
+            -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Horizon Android (ely_tech_mechanics)" > /dev/null
+          apk=Horizon-Android-1.0.1-ely_tech_mechanics.apk
+          "$tools/apksigner" sign --ks debug.keystore --ks-pass pass:android \
+            --key-pass pass:android --ks-key-alias androiddebugkey \
+            --v1-signing-enabled true --v2-signing-enabled true \
+            --out "$apk" aligned.apk
+          "$tools/apksigner" verify --print-certs "$apk"
+          "$RUNNER_TEMP/../" 2>/dev/null || true
+          unzip -l "$apk" | grep -E 'lib/arm64-v8a|assets/engine-data.zip|classes.dex' | head -20
+          unzip -p "$apk" lib/arm64-v8a/libhorizon_android.so | sha256sum
+          sha256sum "$RUNNER_TEMP/libhorizon_android.so"
+          ls -l "$apk"
+          sha256sum "$apk" > SHA256SUMS-apk.txt
+          cat SHA256SUMS-apk.txt
+
+      - name: Publish the APK
+        if: always()
+        continue-on-error: true
+        run: |
+          set -euxo pipefail
+          exec > >(tee -a "$LOG") 2>&1
+          out="$RUNNER_TEMP/publish"
+          mkdir -p "$out"
+          cd "$RUNNER_TEMP"
+          cp Horizon-Android-1.0.1-ely_tech_mechanics.apk SHA256SUMS-apk.txt build.json official.sha256 "$out"/ 2>/dev/null || true
+          cd "$out"
+          git init -q -b ci-bin/horizon-apk .
+          git -c user.name="Horizon CI" -c user.email="ci@horizon.invalid" add -A
+          git -c user.name="Horizon CI" -c user.email="ci@horizon.invalid" commit -q -m "Horizon Android 1.0.1 with ely_tech_mechanics"
+          git push -f -q "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" HEAD:ci-bin/horizon-apk
+
+      - name: Keep the log
+        if: always()
+        continue-on-error: true
+        run: |
+          log="$RUNNER_TEMP/log"
+          mkdir -p "$log"
+          cp "$LOG" "$log/android-apk.log" || true
+          cd "$log"
+          git init -q -b ci-logs/build-android-apk .
+          git -c user.name="Horizon CI" -c user.email="ci@horizon.invalid" add -A
+          git -c user.name="Horizon CI" -c user.email="ci@horizon.invalid" commit -q -m "log" || true
+          git push -f -q "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" HEAD:ci-logs/build-android-apk
