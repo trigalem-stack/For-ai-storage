@@ -392,6 +392,7 @@ pub fn has_prop(host: &dyn Host, pos: [i32; 3], key: &str, value: &str) -> bool 
 /// updates (the engine has already sent its own for this tick), any dimension,
 /// and nothing at all for a chunk that is not loaded. `false` when nothing
 /// changed.
+#[cfg(not(feature = "android-state-ids"))]
 pub fn put(host: &mut dyn Host, dimension: &str, pos: [i32; 3], state: &str) -> bool {
     let edit = NativeBlockEdit {
         palette: vec![state.to_owned()],
@@ -407,6 +408,31 @@ pub fn put(host: &mut dyn Host, dimension: &str, pos: [i32; 3], state: &str) -> 
         }],
     };
     matches!(host.edit_blocks(dimension, &edit), Ok(changed) if changed > 0)
+}
+
+/// The same write where `Host::edit_blocks` takes block states by id
+/// (`BlockStateId`) and the API has no call that turns a name into one.
+///
+/// The console's `setblock` reaches the same `Level.setBlock` the runs do, so the
+/// block and its block entity end up as `/setblock` leaves them, and it drops
+/// nothing. What it adds: shape and neighbour updates, which vanilla's own
+/// mechanics get anyway, and which here can make a piston hear its own edit a
+/// tick later. The mechanics are written to settle on the block they find, not
+/// on how many times they were told about it.
+#[cfg(feature = "android-state-ids")]
+pub fn put(host: &mut dyn Host, dimension: &str, pos: [i32; 3], state: &str) -> bool {
+    // `setblock` names a position then the block; the dimension is whatever level
+    // the console acts in, which is the one being ticked (where these hooks run).
+    let _ = dimension;
+    if state.eq_ignore_ascii_case("minecraft:air") {
+        // Air needs no block entity and no updates: `replace` with air is the
+        // quietest the command gets.
+        return host.run_command(&format!("setblock {} {} {} air replace", pos[0], pos[1], pos[2]));
+    }
+    host.run_command(&format!(
+        "setblock {} {} {} {state} replace",
+        pos[0], pos[1], pos[2]
+    ))
 }
 
 /// Takes the block at `pos` away, as `Level.removeBlock` does: air, no drops.

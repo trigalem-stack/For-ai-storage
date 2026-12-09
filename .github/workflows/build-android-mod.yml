@@ -175,6 +175,16 @@ jobs:
               text = text.replace("members = [\n", "members = [\n" + lines, 1)
               root.write_text(text)
           print("workspace members added:", members)
+          # The Android API takes block states by id and has no name-to-id call; the mod
+          # writes through the console's `setblock` there (see its Cargo.toml).
+          for crate in (build / "native-api").iterdir():
+              cargo = crate / "Cargo.toml"
+              text = cargo.read_text()
+              settings = text.partition("[features]")[2].partition("[")[0]
+              if "android-state-ids" in text and "default" not in settings:
+                  head, _, tail = text.partition("[features]")
+                  cargo.write_text(head + '[features]\ndefault = ["android-state-ids"]' + tail)
+                  print("android-state-ids on for", crate.name)
           PYMEM
           NATIVE_LIBRARY_ONLY=1 python3 packaging/android/build_apk.py --profile fast --library-only || {
             echo '::error::build_apk.py failed'; exit 1; }

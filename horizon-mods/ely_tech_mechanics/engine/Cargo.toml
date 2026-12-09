@@ -15,6 +15,14 @@ publish = false
 name = "ely_tech_mechanics"
 path = "src/lib.rs"
 
+[features]
+# Builds where `Host::edit_blocks` takes block states by id (`BlockStateId`) rather than
+# the names `/setblock` writes, and the mod API has no name-to-id call: Android builds of
+# Horizon are like that (GoyDevv/Horizon-Android v1.0.1). Off for the desktop game, whose
+# `NativeBlockEdit` takes the names. The Android CI turns it on for the generated crate
+# that compiles this source; see docs/BUILD.md section B.7.
+android-state-ids = []
+
 [dependencies]
 # Rewritten by the launcher; never a version, never a path of our own.
 horizon-client = { path = "../../../crates/horizon-client" }
