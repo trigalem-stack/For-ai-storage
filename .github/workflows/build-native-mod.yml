@@ -218,6 +218,9 @@ jobs:
           fi
 
       - name: Upload the game executable
+        # A convenience for the launcher's route; the branch below is the copy
+        # that matters, so a failure here must not stop it.
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: horizon-native-game-ely_tech_mechanics-${{ matrix.name }}
@@ -228,6 +231,7 @@ jobs:
       # was written in (the results blob host is blocked), so the stripped
       # binary also goes to a branch, which `git fetch` can reach.
       - name: Publish the binary
+        if: always()
         continue-on-error: true
         run: |
           set -euxo pipefail
