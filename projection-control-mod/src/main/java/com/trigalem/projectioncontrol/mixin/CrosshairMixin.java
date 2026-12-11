@@ -12,43 +12,47 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Отдельная настройка прицела (перекрестия).
+ * Отдельная настройка прицела.
  *
- * <p>В 26.3 прицел рисуется в {@code Hud.extractCrosshair(...)} как спрайт
- * {@code 15x15} с центром экрана. Своя настройка прицела независима от
- * настройки всего интерфейса: растягиваем позу <b>вокруг центра экрана</b>,
- * поэтому при любом коэффициенте прицел остаётся точно в центре и просто
- * вытягивается по X/Y. Индикатор силы атаки рядом с прицелом масштабируется
- * вместе с ним (он рисуется в том же вызове).</p>
+ * <p>В 26.3 перекрестие рисуется в {@code Hud.extractCrosshair(...)}: спрайт
+ * {@code 15x15} в центре экрана и, при включённом индикаторе атаки, полоска под
+ * ним. Растягиваем позу <b>вокруг центра экрана</b>, поэтому при любом
+ * коэффициенте прицел остаётся точно в центре и только вытягивается по осям.
+ * Настройка независима от растяжения всего интерфейса: это отдельная пара
+ * коэффициентов {@code crosshairX/crosshairY}.</p>
+ *
+ * <p>Поза возвращается в исходное состояние сразу после выхода из метода, в том
+ * числе на ранних {@code return} (не первое лицо, наблюдатель) — поэтому
+ * растяжение не «протекает» в остальной HUD.</p>
  */
 @Mixin(Hud.class)
 public abstract class CrosshairMixin {
 	@Unique
-	private boolean projectioncontrol$pushed;
+	private boolean projectioncontrol$crosshairPushed;
 
 	@Inject(method = "extractCrosshair", at = @At("HEAD"))
 	private void projectioncontrol$pushCrosshairStretch(GuiGraphicsExtractor graphics,
 			DeltaTracker deltaTracker, CallbackInfo ci) {
-		this.projectioncontrol$pushed = false;
+		this.projectioncontrol$crosshairPushed = false;
 		if (!StretchState.isCrosshairActive()) {
 			return;
 		}
-		Matrix3x2fStack pose = graphics.pose();
 		float centerX = graphics.guiWidth() / 2.0f;
 		float centerY = graphics.guiHeight() / 2.0f;
+		Matrix3x2fStack pose = graphics.pose();
 		pose.pushMatrix();
 		pose.translate(centerX, centerY);
 		pose.scale(StretchState.crosshairX(), StretchState.crosshairY());
 		pose.translate(-centerX, -centerY);
-		this.projectioncontrol$pushed = true;
+		this.projectioncontrol$crosshairPushed = true;
 	}
 
 	@Inject(method = "extractCrosshair", at = @At("RETURN"))
 	private void projectioncontrol$popCrosshairStretch(GuiGraphicsExtractor graphics,
 			DeltaTracker deltaTracker, CallbackInfo ci) {
-		if (this.projectioncontrol$pushed) {
+		if (this.projectioncontrol$crosshairPushed) {
 			graphics.pose().popMatrix();
-			this.projectioncontrol$pushed = false;
+			this.projectioncontrol$crosshairPushed = false;
 		}
 	}
 }
