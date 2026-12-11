@@ -75,6 +75,35 @@ jobs:
             !projection-control-mod/build/libs/*-sources.jar
           if-no-files-found: error
 
+      # Публикуем содержимое собранного jar в репозиторий: это документация и
+      # доказательство того, что в артефакте лежит именно мод (классы, миксины,
+      # fabric.mod.json), а не пустой архив.
+      - name: Publish jar contents listing
+        if: success() && github.event_name != 'pull_request'
+        working-directory: .
+        run: |
+          set -euo pipefail
+          JAR=$(ls projection-control-mod/build/libs/projection-control-*.jar | grep -v sources | head -1)
+          mkdir -p projection-control-mod/ci
+          {
+            echo "# Содержимое $JAR (сборка ${{ github.run_id }})"
+            echo
+            echo "## Манифест"
+            echo '```'
+            unzip -p "$JAR" META-INF/MANIFEST.MF || true
+            echo '```'
+            echo
+            echo "## Файлы"
+            echo '```'
+            unzip -l "$JAR"
+            echo '```'
+          } > projection-control-mod/ci/jar-contents.md
+          git config user.name "ci-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add projection-control-mod/ci/jar-contents.md
+          git commit -m "CI: jar contents for run ${{ github.run_id }} [skip ci]" || true
+          git push origin "HEAD:${{ github.ref_name }}" || true
+
       - name: Read mod version
         id: mod_version
         run: |
