@@ -1,4 +1,4 @@
-# Содержимое projection-control-mod/build/libs/projection-control-1.0.0.jar (сборка 48900176489)
+# Содержимое projection-control-mod/build/libs/projection-control-1.0.0.jar (сборка 48900499287)
 
 ## Манифест
 ```
@@ -34,21 +34,20 @@ Archive:  projection-control-mod/build/libs/projection-control-1.0.0.jar
         0  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/
      2113  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/CameraMixin.class
      2100  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/CrosshairMixin.class
-     1644  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/GameRendererResolutionMixin.class
+     1435  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/GameRendererResolutionMixin.class
      1786  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/GuiGraphicsExtractorMixin.class
      4750  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/HandRenderMixin.class
      2133  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/MouseHandlerMixin.class
-     2222  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/WindowResolutionMixin.class
         0  1980-02-01 00:00   com/trigalem/projectioncontrol/render/
      1988  1980-02-01 00:00   com/trigalem/projectioncontrol/render/GuiStretch.class
-     1708  1980-02-01 00:00   com/trigalem/projectioncontrol/render/RenderResolution.class
+     1417  1980-02-01 00:00   com/trigalem/projectioncontrol/render/RenderResolution.class
         0  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/
      2411  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/StretchConfigScreen$Row.class
     18224  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/StretchConfigScreen.class
         0  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/widget/
      3508  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/widget/ValueSlider.class
      1151  1980-02-01 00:00   fabric.mod.json
-      388  1980-02-01 00:00   projection-control.mixins.json
+      361  1980-02-01 00:00   projection-control.mixins.json
         0  1980-02-01 00:00   assets/
         0  1980-02-01 00:00   assets/projection-control/
      1109  1980-02-01 00:00   assets/projection-control/icon.png
@@ -57,5 +56,5 @@ Archive:  projection-control-mod/build/libs/projection-control-1.0.0.jar
      2590  1980-02-01 00:00   assets/projection-control/lang/ru_ru.json
      1071  1980-02-01 00:00   LICENSE_projection-control
 ---------                     -------
-    72199                     36 files
+    69450                     35 files
 ```
