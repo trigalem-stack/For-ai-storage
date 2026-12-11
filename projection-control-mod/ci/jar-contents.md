@@ -1,4 +1,4 @@
-# Содержимое projection-control-mod/build/libs/projection-control-1.0.0.jar (сборка 48893962725)
+# Содержимое projection-control-mod/build/libs/projection-control-1.0.0.jar (сборка 48893767503)
 
 ## Манифест
 ```

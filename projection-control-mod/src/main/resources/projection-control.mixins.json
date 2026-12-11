@@ -4,9 +4,12 @@
 	"compatibilityLevel": "JAVA_25",
 	"client": [
 		"CameraMixin",
+		"CrosshairMixin",
+		"GameRendererResolutionMixin",
 		"GuiGraphicsExtractorMixin",
 		"HandRenderMixin",
-		"MouseHandlerMixin"
+		"MouseHandlerMixin",
+		"WindowResolutionMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

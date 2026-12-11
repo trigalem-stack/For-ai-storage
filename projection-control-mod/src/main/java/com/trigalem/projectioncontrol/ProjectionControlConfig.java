@@ -15,17 +15,31 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Состояние мода: включён/выключен + шесть коэффициентов растяжения
- * (Мир X/Y, Интерфейс X/Y, Рука X/Y).
+ * Состояние мода и все коэффициенты растяжения.
  *
- * <p>Всё автоматически сохраняется в {@code config/projection-control.json}.</p>
+ * <p>Слои и настройки:</p>
+ * <ul>
+ *   <li><b>Мир</b> — X/Y проекции камеры;</li>
+ *   <li><b>Интерфейс</b> — X/Y всего HUD и меню;</li>
+ *   <li><b>Прицел (перекрестие)</b> — X/Y, отдельная настройка;</li>
+ *   <li><b>Предмет / главная рука</b> — X/Y;</li>
+ *   <li><b>Вторая рука (offhand)</b> — X/Y, отдельная настройка;</li>
+ *   <li><b>Голая рука</b> — X/Y: рука без предмета в главной руке;</li>
+ *   <li><b>Разрешение рендера</b> — 0.50..1.00 для поднятия FPS.</li>
+ * </ul>
+ *
+ * <p>Всё автоматически пишется в {@code config/projection-control.json}.</p>
  */
 public final class ProjectionControlConfig {
-	/** Допустимый диапазон одного коэффициента. */
+	/** Диапазон коэффициентов растяжения. */
 	public static final float MIN = 0.50f;
 	public static final float MAX = 2.00f;
-	/** Шаг ползунка / точного значения. */
+	/** Шаг ползунка. */
 	public static final float STEP = 0.01f;
+
+	/** Диапазон разрешения рендера. */
+	public static final float RENDER_MIN = 0.50f;
+	public static final float RENDER_MAX = 1.00f;
 
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	private static ProjectionControlConfig instance;
@@ -34,23 +48,37 @@ public final class ProjectionControlConfig {
 	// Состояние
 	// ------------------------------------------------------------------
 
-	/** Главный выключатель (синхронизирован с горячей клавишей и кнопкой в меню). */
 	private boolean enabled = true;
 
-	// Слой 1: игровой мир (матрица проекции камеры)
+	/** Слой 1: игровой мир (проекция камеры). */
 	private float worldX = 1.00f;
 	private float worldY = 1.00f;
 
-	// Слой 2: весь интерфейс (HUD, инвентарь, меню, текст) + попадание мыши
+	/** Слой 2: весь интерфейс. */
 	private float guiX = 1.00f;
 	private float guiY = 1.00f;
 
-	// Слой 3: руки и предметы от первого лица
+	/** Слой 2b: прицел (перекрестие) отдельно от остального интерфейса. */
+	private float crosshairX = 1.00f;
+	private float crosshairY = 1.00f;
+
+	/** Слой 3a: предмет в главной руке и сама главная рука с предметом. */
 	private float handX = 1.00f;
 	private float handY = 1.00f;
 
+	/** Слой 3b: предмет в второй руке (offhand). */
+	private float offhandX = 1.00f;
+	private float offhandY = 1.00f;
+
+	/** Слой 3c: голая рука (пустая главная рука). */
+	private float bareHandX = 1.00f;
+	private float bareHandY = 1.00f;
+
+	/** Разрешение рендера: 1.00 — нативное, меньше — больше FPS. */
+	private float renderScale = 1.00f;
+
 	// ------------------------------------------------------------------
-	// Синглтон + загрузка/сохранение
+	// Загрузка/сохранение
 	// ------------------------------------------------------------------
 
 	public static ProjectionControlConfig get() {
@@ -64,7 +92,6 @@ public final class ProjectionControlConfig {
 		return FabricLoader.getInstance().getConfigDir().resolve(ProjectionControl.CONFIG_FILE_NAME);
 	}
 
-	/** Читает JSON из config/, при любой ошибке отдаёт значения по умолчанию. */
 	public static ProjectionControlConfig load() {
 		Path path = configPath();
 		ProjectionControlConfig config = new ProjectionControlConfig();
@@ -87,7 +114,6 @@ public final class ProjectionControlConfig {
 		return config;
 	}
 
-	/** Пишет состояние в config/projection-control.json. */
 	public void save() {
 		Path path = configPath();
 		try {
@@ -106,8 +132,15 @@ public final class ProjectionControlConfig {
 		this.worldY = readFloat(root, "worldY", this.worldY);
 		this.guiX = readFloat(root, "guiX", this.guiX);
 		this.guiY = readFloat(root, "guiY", this.guiY);
+		this.crosshairX = readFloat(root, "crosshairX", this.crosshairX);
+		this.crosshairY = readFloat(root, "crosshairY", this.crosshairY);
 		this.handX = readFloat(root, "handX", this.handX);
 		this.handY = readFloat(root, "handY", this.handY);
+		this.offhandX = readFloat(root, "offhandX", this.offhandX);
+		this.offhandY = readFloat(root, "offhandY", this.offhandY);
+		this.bareHandX = readFloat(root, "bareHandX", this.bareHandX);
+		this.bareHandY = readFloat(root, "bareHandY", this.bareHandY);
+		this.renderScale = readFloat(root, "renderScale", this.renderScale);
 	}
 
 	private JsonObject toJson() {
@@ -117,8 +150,15 @@ public final class ProjectionControlConfig {
 		root.addProperty("worldY", this.worldY);
 		root.addProperty("guiX", this.guiX);
 		root.addProperty("guiY", this.guiY);
+		root.addProperty("crosshairX", this.crosshairX);
+		root.addProperty("crosshairY", this.crosshairY);
 		root.addProperty("handX", this.handX);
 		root.addProperty("handY", this.handY);
+		root.addProperty("offhandX", this.offhandX);
+		root.addProperty("offhandY", this.offhandY);
+		root.addProperty("bareHandX", this.bareHandX);
+		root.addProperty("bareHandY", this.bareHandY);
+		root.addProperty("renderScale", this.renderScale);
 		return root;
 	}
 
@@ -139,7 +179,7 @@ public final class ProjectionControlConfig {
 	}
 
 	// ------------------------------------------------------------------
-	// Аксессоры
+	// Вкл/выкл
 	// ------------------------------------------------------------------
 
 	public boolean isEnabled() {
@@ -150,12 +190,15 @@ public final class ProjectionControlConfig {
 		this.enabled = enabled;
 	}
 
-	/** Переключает состояние и сразу сохраняет его. */
 	public boolean toggleEnabled() {
 		this.enabled = !this.enabled;
 		this.save();
 		return this.enabled;
 	}
+
+	// ------------------------------------------------------------------
+	// Мир
+	// ------------------------------------------------------------------
 
 	public float getWorldX() {
 		return this.worldX;
@@ -173,6 +216,10 @@ public final class ProjectionControlConfig {
 		this.worldY = clamp(value);
 	}
 
+	// ------------------------------------------------------------------
+	// Интерфейс
+	// ------------------------------------------------------------------
+
 	public float getGuiX() {
 		return this.guiX;
 	}
@@ -188,6 +235,30 @@ public final class ProjectionControlConfig {
 	public void setGuiY(float value) {
 		this.guiY = clamp(value);
 	}
+
+	// ------------------------------------------------------------------
+	// Прицел
+	// ------------------------------------------------------------------
+
+	public float getCrosshairX() {
+		return this.crosshairX;
+	}
+
+	public void setCrosshairX(float value) {
+		this.crosshairX = clamp(value);
+	}
+
+	public float getCrosshairY() {
+		return this.crosshairY;
+	}
+
+	public void setCrosshairY(float value) {
+		this.crosshairY = clamp(value);
+	}
+
+	// ------------------------------------------------------------------
+	// Главная рука / предмет
+	// ------------------------------------------------------------------
 
 	public float getHandX() {
 		return this.handX;
@@ -205,17 +276,111 @@ public final class ProjectionControlConfig {
 		this.handY = clamp(value);
 	}
 
-	/** Сбрасывает все шесть коэффициентов в 1.00 (состояние вкл/выкл не трогает). */
+	// ------------------------------------------------------------------
+	// Вторая рука
+	// ------------------------------------------------------------------
+
+	public float getOffhandX() {
+		return this.offhandX;
+	}
+
+	public void setOffhandX(float value) {
+		this.offhandX = clamp(value);
+	}
+
+	public float getOffhandY() {
+		return this.offhandY;
+	}
+
+	public void setOffhandY(float value) {
+		this.offhandY = clamp(value);
+	}
+
+	// ------------------------------------------------------------------
+	// Голая рука
+	// ------------------------------------------------------------------
+
+	public float getBareHandX() {
+		return this.bareHandX;
+	}
+
+	public void setBareHandX(float value) {
+		this.bareHandX = clamp(value);
+	}
+
+	public float getBareHandY() {
+		return this.bareHandY;
+	}
+
+	public void setBareHandY(float value) {
+		this.bareHandY = clamp(value);
+	}
+
+	// ------------------------------------------------------------------
+	// Разрешение рендера
+	// ------------------------------------------------------------------
+
+	public float getRenderScale() {
+		return this.renderScale;
+	}
+
+	public void setRenderScale(float value) {
+		this.renderScale = clampRender(value);
+	}
+
+	/** Стабильная версия без округления до шага 0.01 — для сравнения и расчёта. */
+	public static float clampRender(float value) {
+		float stepped = Math.round(value / 0.05f) * 0.05f;
+		if (stepped < RENDER_MIN) {
+			return RENDER_MIN;
+		}
+		if (stepped > RENDER_MAX) {
+			return RENDER_MAX;
+		}
+		return stepped;
+	}
+
+	// ------------------------------------------------------------------
+	// Пресеты
+	// ------------------------------------------------------------------
+
+	/**
+	 * Применяет одно значение ко всем слоям.
+	 *
+	 * @param reset {@code true} — «Сброс» (всё в 1.00)
+	 */
+	public void applyPreset(float x, float y, boolean reset) {
+		this.setWorldX(x);
+		this.setWorldY(y);
+		this.setGuiX(x);
+		this.setGuiY(y);
+		this.setHandX(x);
+		this.setHandY(y);
+		this.setOffhandX(x);
+		this.setBareHandX(x);
+		this.setBareHandY(y);
+		this.setOffhandY(y);
+		this.setCrosshairX(reset ? 1.0f : x);
+		this.setCrosshairY(reset ? 1.0f : y);
+	}
+
+	/** Сбрасывает все коэффициенты растяжения (состояние вкл/выкл не трогает). */
 	public void resetAll() {
 		this.worldX = 1.0f;
 		this.worldY = 1.0f;
 		this.guiX = 1.0f;
 		this.guiY = 1.0f;
+		this.crosshairX = 1.0f;
+		this.crosshairY = 1.0f;
 		this.handX = 1.0f;
 		this.handY = 1.0f;
+		this.offhandX = 1.0f;
+		this.offhandY = 1.0f;
+		this.bareHandX = 1.0f;
+		this.bareHandY = 1.0f;
 	}
 
-	/** Округляет до шага 0.01 и зажимает в диапазон 0.50..2.00. */
+	/** Округление до 0.01 и зажим в 0.50..2.00. */
 	public static float clamp(float value) {
 		float stepped = Math.round(value / STEP) * STEP;
 		if (stepped < MIN) {
@@ -232,7 +397,14 @@ public final class ProjectionControlConfig {
 		this.worldY = clamp(this.worldY);
 		this.guiX = clamp(this.guiX);
 		this.guiY = clamp(this.guiY);
+		this.crosshairX = clamp(this.crosshairX);
+		this.crosshairY = clamp(this.crosshairY);
 		this.handX = clamp(this.handX);
 		this.handY = clamp(this.handY);
+		this.offhandX = clamp(this.offhandX);
+		this.offhandY = clamp(this.offhandY);
+		this.bareHandX = clamp(this.bareHandX);
+		this.bareHandY = clamp(this.bareHandY);
+		this.renderScale = clampRender(this.renderScale);
 	}
 }
