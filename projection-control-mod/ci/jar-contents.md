@@ -1,4 +1,4 @@
-# Содержимое projection-control-mod/build/libs/projection-control-1.0.0.jar (сборка 48900499287)
+# Содержимое projection-control-mod/build/libs/projection-control-1.0.0.jar (сборка 48900739519)
 
 ## Манифест
 ```
@@ -27,7 +27,7 @@ Archive:  projection-control-mod/build/libs/projection-control-1.0.0.jar
         0  1980-02-01 00:00   com/trigalem/projectioncontrol/
       690  1980-02-01 00:00   com/trigalem/projectioncontrol/ProjectionControl.class
      4606  1980-02-01 00:00   com/trigalem/projectioncontrol/ProjectionControlClient.class
-     9861  1980-02-01 00:00   com/trigalem/projectioncontrol/ProjectionControlConfig.class
+    10518  1980-02-01 00:00   com/trigalem/projectioncontrol/ProjectionControlConfig.class
      2442  1980-02-01 00:00   com/trigalem/projectioncontrol/StretchState.class
         0  1980-02-01 00:00   com/trigalem/projectioncontrol/integration/
      1319  1980-02-01 00:00   com/trigalem/projectioncontrol/integration/ProjectionControlModMenu.class
@@ -42,8 +42,8 @@ Archive:  projection-control-mod/build/libs/projection-control-1.0.0.jar
      1988  1980-02-01 00:00   com/trigalem/projectioncontrol/render/GuiStretch.class
      1417  1980-02-01 00:00   com/trigalem/projectioncontrol/render/RenderResolution.class
         0  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/
-     2411  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/StretchConfigScreen$Row.class
-    18224  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/StretchConfigScreen.class
+     1704  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/StretchConfigScreen$Row.class
+    18859  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/StretchConfigScreen.class
         0  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/widget/
      3508  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/widget/ValueSlider.class
      1151  1980-02-01 00:00   fabric.mod.json
@@ -56,5 +56,5 @@ Archive:  projection-control-mod/build/libs/projection-control-1.0.0.jar
      2590  1980-02-01 00:00   assets/projection-control/lang/ru_ru.json
      1071  1980-02-01 00:00   LICENSE_projection-control
 ---------                     -------
-    69450                     35 files
+    70035                     35 files
 ```
