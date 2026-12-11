@@ -8,7 +8,7 @@
 | Minecraft | **26.3** (необфусцированная версия — официальные имена Mojang, Yarn не нужен) |
 | Загрузчик | Fabric Loader **0.20.1+** |
 | Fabric API | **0.169.0+26.3** |
-| Gradle-плагин | `net.fabricmc.fabric-loom` **1.19** (не `fabric-loom-remap`) |
+| Gradle-плагин | `net.fabricmc.fabric-loom` **1.19.7** (не `fabric-loom-remap`) |
 | Gradle | 9.8.2 (wrapper в комплекте) |
 | Java | **25** (`options.release = 25`) — её требуют MC 26.3, Fabric API и Loom 1.19.x |
 | Сторона | только клиент (`"environment": "client"`) |
@@ -59,15 +59,42 @@
 Готовый файл: `build/libs/projection-control-1.0.0.jar` — кладём в `.minecraft/mods`
 вместе с Fabric API для 26.3.
 
-## Автосборка на GitHub и получение `.jar`
+## Готовый `.jar` — где забрать
 
-Файл `.github/workflows/build.yml`:
+Мод уже собран на GitHub Actions в этом репозитории:
+
+* **Release (проще всего)**: вкладка **Releases** → `Projection Control 1.0.0` →
+  файл `projection-control-1.0.0.jar` (тег `pc-v1.0.0`).
+* **Artifacts**: вкладка **Actions** → workflow **build projection-control** →
+  любой успешный запуск → блок **Artifacts** → `projection-control-jar`.
+* Проверка содержимого собранного jar (манифест + список файлов) лежит в
+  [`ci/jar-contents.md`](ci/jar-contents.md).
+
+Установка: положите `projection-control-1.0.0.jar` в `.minecraft/mods` рядом с
+**Fabric API 0.169.0+26.3** (Fabric Loader 0.20.1+, Minecraft 26.3, Java 25).
+
+## Как работает автосборка
+
+В этом репозитории GitHub запускает workflow только из `.github/workflows` в
+**корне**, поэтому сборкой мода (лежит в подпапке `projection-control-mod`)
+занимается корневой файл `.github/workflows/projection-control-build.yml`.
+Если вы вынесете мод в отдельный репозиторий — используйте
+`projection-control-mod/.github/workflows/build.yml`, он самодостаточен.
+
+Корневой workflow (`projection-control-build.yml`):
 
 1. запускается на каждый push и Pull Request — на серверах GitHub выполняет
    `./gradlew build`;
 2. кладёт готовый `.jar` в **Actions → выбранный запуск → Artifacts →
    `projection-control-jar`**;
-3. при пуше тега `v*` создаёт **Release** и прикрепляет `.jar` туда.
+3. при пуше тега `pc-v*` создаёт **Release** и прикрепляет `.jar` туда.
+
+Локальная проверка того же самого:
+
+```bash
+cd projection-control-mod
+./gradlew build      # нужен JDK 25: его требуют Loom 1.19.x и MC 26.3
+```
 
 ### Как залить проект в свой репозиторий
 
@@ -86,8 +113,8 @@ git push -u origin main
 Или создайте релиз с прикреплённым jar:
 
 ```bash
-git tag v1.0.0
-git push origin v1.0.0
+git tag pc-v1.0.1
+git push origin pc-v1.0.1
 ```
 
 После этого `.jar` появится на вкладке **Releases**.
