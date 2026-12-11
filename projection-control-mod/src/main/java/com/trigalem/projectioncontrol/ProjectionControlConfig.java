@@ -380,6 +380,40 @@ public final class ProjectionControlConfig {
 		this.bareHandY = 1.0f;
 	}
 
+	/** Сброс одного слоя в 1.00 (для кнопки «Сброс» в строке настройки). */
+	public void resetLayer(String key) {
+		switch (key) {
+			case "world" -> {
+				this.worldX = 1.0f;
+				this.worldY = 1.0f;
+			}
+			case "gui" -> {
+				this.guiX = 1.0f;
+				this.guiY = 1.0f;
+			}
+			case "crosshair" -> {
+				this.crosshairX = 1.0f;
+				this.crosshairY = 1.0f;
+			}
+			case "hand" -> {
+				this.handX = 1.0f;
+				this.handY = 1.0f;
+			}
+			case "offhand" -> {
+				this.offhandX = 1.0f;
+				this.offhandY = 1.0f;
+			}
+			case "bare_hand" -> {
+				this.bareHandX = 1.0f;
+				this.bareHandY = 1.0f;
+			}
+			default -> {
+				// неизвестный слой — ничего не сбрасываем
+			}
+		}
+		this.save();
+	}
+
 	/** Округление до 0.01 и зажим в 0.50..2.00. */
 	public static float clamp(float value) {
 		float stepped = Math.round(value / STEP) * STEP;
