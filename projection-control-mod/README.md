@@ -10,7 +10,7 @@
 | Fabric API | **0.169.0+26.3** |
 | Gradle-плагин | `net.fabricmc.fabric-loom` **1.19** (не `fabric-loom-remap`) |
 | Gradle | 9.8.2 (wrapper в комплекте) |
-| Java | **21** (`options.release = 21`), собирается на JDK 21 в CI |
+| Java | **25** (`options.release = 25`) — её требуют MC 26.3, Fabric API и Loom 1.19.x |
 | Сторона | только клиент (`"environment": "client"`) |
 | Mod Menu | опционально (кнопка «Настроить»), `compileOnly` |
 
