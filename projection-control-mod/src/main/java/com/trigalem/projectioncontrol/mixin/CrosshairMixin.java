@@ -1,7 +1,7 @@
 package com.trigalem.projectioncontrol.mixin;
 
 import com.trigalem.projectioncontrol.StretchState;
-import net.minecraft.DeltaTracker;
+import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
 import org.joml.Matrix3x2fStack;

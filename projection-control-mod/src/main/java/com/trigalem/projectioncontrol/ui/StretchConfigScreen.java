@@ -2,6 +2,7 @@ package com.trigalem.projectioncontrol.ui;
 
 import com.trigalem.projectioncontrol.ProjectionControlConfig;
 import com.trigalem.projectioncontrol.ui.widget.ValueSlider;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -313,10 +314,18 @@ public class StretchConfigScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(KeyEvent event) {
-		if (event.isUp() || event.isDown() || event.isPageUp() || event.isPageDown()) {
-			int delta = event.isPageUp() ? -ROW_STEP * 5
-					: event.isPageDown() ? ROW_STEP * 5
-					: event.isUp() ? -ROW_STEP : ROW_STEP;
+		int key = event.input();
+		int delta = 0;
+		if (event.isUp()) {
+			delta = -ROW_STEP;
+		} else if (event.isDown()) {
+			delta = ROW_STEP;
+		} else if (key == InputConstants.KEY_PAGEUP) {
+			delta = -ROW_STEP * 5;
+		} else if (key == InputConstants.KEY_PAGEDOWN) {
+			delta = ROW_STEP * 5;
+		}
+		if (delta != 0) {
 			this.scrollOffset += delta;
 			this.applyScroll();
 			return true;
