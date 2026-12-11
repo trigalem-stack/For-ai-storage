@@ -1,4 +1,4 @@
-# Содержимое projection-control-mod/build/libs/projection-control-1.0.0.jar (сборка 48900739519)
+# Содержимое projection-control-mod/build/libs/projection-control-1.0.0.jar (сборка 48901291844)
 
 ## Манифест
 ```
@@ -33,7 +33,7 @@ Archive:  projection-control-mod/build/libs/projection-control-1.0.0.jar
      1319  1980-02-01 00:00   com/trigalem/projectioncontrol/integration/ProjectionControlModMenu.class
         0  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/
      2113  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/CameraMixin.class
-     2100  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/CrosshairMixin.class
+     2109  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/CrosshairMixin.class
      1435  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/GameRendererResolutionMixin.class
      1786  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/GuiGraphicsExtractorMixin.class
      4750  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/HandRenderMixin.class
@@ -43,18 +43,18 @@ Archive:  projection-control-mod/build/libs/projection-control-1.0.0.jar
      1417  1980-02-01 00:00   com/trigalem/projectioncontrol/render/RenderResolution.class
         0  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/
      1704  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/StretchConfigScreen$Row.class
-    18859  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/StretchConfigScreen.class
+    18516  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/StretchConfigScreen.class
         0  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/widget/
-     3508  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/widget/ValueSlider.class
+     3267  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/widget/ValueSlider.class
      1151  1980-02-01 00:00   fabric.mod.json
       361  1980-02-01 00:00   projection-control.mixins.json
         0  1980-02-01 00:00   assets/
         0  1980-02-01 00:00   assets/projection-control/
      1109  1980-02-01 00:00   assets/projection-control/icon.png
         0  1980-02-01 00:00   assets/projection-control/lang/
-     2040  1980-02-01 00:00   assets/projection-control/lang/en_us.json
-     2590  1980-02-01 00:00   assets/projection-control/lang/ru_ru.json
+     1954  1980-02-01 00:00   assets/projection-control/lang/en_us.json
+     2504  1980-02-01 00:00   assets/projection-control/lang/ru_ru.json
      1071  1980-02-01 00:00   LICENSE_projection-control
 ---------                     -------
-    70035                     35 files
+    69288                     35 files
 ```
