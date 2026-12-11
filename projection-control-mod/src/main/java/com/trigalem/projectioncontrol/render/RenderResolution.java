@@ -7,75 +7,64 @@ import net.minecraft.client.renderer.state.WindowRenderState;
 /**
  * Снижение разрешения рендера для буста FPS.
  *
- * <h2>Как это работает в 26.3</h2>
- * <p>Игра рисует кадр в {@code GameRenderer.mainRenderTarget}, а затем
- * {@code Minecraft} на шаге {@code swapchainBlit} растягивает его на окно и
- * делает {@code present}. Значит, чтобы уменьшить разрешение рендера, достаточно
- * уменьшить размер offscreen-таргета: картинка всё равно заполнит окно.</p>
+ * <h2>Почему так, а не «через Window»</h2>
+ * <p>В 26.3 единица GUI-пространства считается как
+ * {@code windowRenderState.width / windowRenderState.guiScale}
+ * (см. {@code GuiRenderer}: {@code guiProjection.setupOrtho(...)}), а координаты
+ * мыши — как {@code x * window.getGuiScaledWidth() / window.getScreenWidth()}.
+ * Если уменьшать только размер таргета, эти две величины разойдутся и
+ * интерфейс «поедет» относительно курсора.</p>
  *
- * <h2>Что делает мод</h2>
- * <ol>
- *   <li>подменяет {@code GameRenderState.windowRenderState.width/height} на
- *       {@code window * renderScale} <b>до</b> проверки размеров в
- *       {@code GameRenderer.render()} — таргеты создаются меньшего размера;</li>
- *   <li>тем же коэффициентом подменяет {@code Window.getGuiScaledWidth/Height}
- *       и {@code guiScale}, чтобы интерфейс остался прежним по размеру:
- *       GUI-координаты считаются от логического размера кадра, и без этой
- *       поправки HUD «разъехался» бы при пониженном разрешении;</li>
- *   <li>в конце кадра возвращает настоящие значения окна, поэтому ввод,
- *       скриншоты и меню настроек продолжают считать от реального размера.</li>
- * </ol>
+ * <p>Поэтому уменьшаем <b>пару</b> согласованно:</p>
+ * <ul>
+ *   <li>{@code guiScale' = max(1, floor(guiScale * scale))}</li>
+ *   <li>{@code width' = logicalWidth * guiScale'}, где
+ *       {@code logicalWidth = width / guiScale} — неизменный логический размер
+ *       интерфейса</li>
+ * </ul>
+ * <p>Тогда {@code width' / guiScale' == width / guiScale} с точностью до пикселя:
+ * HUD, меню и курсор остаются в одном пространстве, а рендерится всё в меньшем
+ * кадре, который затем растягивается на окно при {@code swapchainBlit}.</p>
  *
- * <p>При {@code renderScale = 1.00} не подменяется ничего — поведение ванильное.</p>
+ * <p>При {@code guiScale == 1} уменьшать нечего (логическая единица совпадает с
+ * пикселем кадра) — коэффициент в этом случае не применяется, о чём написано в
+ * подсказке настройки.</p>
  */
 public final class RenderResolution {
 	private RenderResolution() {
 	}
 
-	/** Активно ли снижение разрешения (мод включён и значение меньше 1.00). */
+	/** Активно ли снижение разрешения. */
 	public static boolean active() {
 		return StretchState.isEnabled()
 				&& ProjectionControlConfig.get().getRenderScale() < 0.999f;
 	}
 
-	/** Коэффициент разрешения рендера. */
+	/** Коэффициент разрешения рендера (0.50..1.00). */
 	public static float scale() {
 		return ProjectionControlConfig.get().getRenderScale();
 	}
 
 	/**
-	 * Уменьшенный размер offscreen-таргета (в пикселях кадра).
-	 * Вызывается из {@code GameRenderer.render()} перед проверкой размеров.
+	 * Применяет уменьшенные размеры к состоянию кадра сразу после того, как
+	 * {@code GameRenderer.extractWindow()} заполнил его настоящими значениями.
 	 */
-	public static void applyTargetSize(WindowRenderState window) {
-		if (!active()) {
+	public static void applyToWindowState(WindowRenderState state) {
+		if (!active() || state.guiScale <= 1 || state.width <= 0 || state.height <= 0) {
 			return;
 		}
-		float scale = scale();
-		window.width = Math.max(1, Math.round(window.width * scale));
-		window.height = Math.max(1, Math.round(window.height * scale));
-	}
 
-	/** Логический размер интерфейса: пропорционально уменьшенному таргету. */
-	public static double scaledDimension(double realValue) {
-		return active() ? realValue * scale() : realValue;
-	}
+		int logicalWidth = Math.max(1, state.width / state.guiScale);
+		int logicalHeight = Math.max(1, state.height / state.guiScale);
 
-	/** GUI-масштаб, соответствующий уменьшенному таргету. */
-	public static int scaledGuiScale(int realGuiScale) {
-		if (!active()) {
-			return realGuiScale;
+		int scaledGuiScale = Math.max(1, (int) Math.floor(state.guiScale * scale()));
+		if (scaledGuiScale >= state.guiScale) {
+			// Уже минимальный масштаб: снижать разрешение нельзя без разъезда GUI.
+			return;
 		}
-		return Math.max(1, Math.round(realGuiScale * scale()));
-	}
 
-	/**
-	 * Возвращает {@code windowRenderState} настоящие размеры окна.
-	 * Нужно, чтобы после выключения настройки таргет вернулся к полному размеру,
-	 * и чтобы интерфейс кадра строился в том же пространстве.
-	 */
-	public static void restoreTargetSize(WindowRenderState window, int realWidth, int realHeight) {
-		window.width = realWidth;
-		window.height = realHeight;
+		state.guiScale = scaledGuiScale;
+		state.width = logicalWidth * scaledGuiScale;
+		state.height = logicalHeight * scaledGuiScale;
 	}
 }

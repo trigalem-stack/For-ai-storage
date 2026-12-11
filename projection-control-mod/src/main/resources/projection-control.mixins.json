@@ -8,8 +8,7 @@
 		"GameRendererResolutionMixin",
 		"GuiGraphicsExtractorMixin",
 		"HandRenderMixin",
-		"MouseHandlerMixin",
-		"WindowResolutionMixin"
+		"MouseHandlerMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
