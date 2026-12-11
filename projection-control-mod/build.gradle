@@ -77,7 +77,6 @@ jar {
 	}
 }
 
-// Stable artifact name for the release workflow: projection-control-<version>.jar
-tasks.named('remapJar') {
-	archiveBaseName = project.archives_base_name
-}
+// ВАЖНО: в необфусцированном тулчейне 26.x задачи remapJar НЕТ — игра и так
+// использует официальные имена Mojang, поэтому готовый файл выдаёт обычная
+// задача jar: build/libs/projection-control-<version>.jar
