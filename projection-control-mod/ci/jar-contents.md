@@ -1,4 +1,4 @@
-# Содержимое projection-control-mod/build/libs/projection-control-1.0.0.jar (сборка 48901291844)
+# Содержимое projection-control-mod/build/libs/projection-control-1.1.0.jar (сборка 48901484787)
 
 ## Манифест
 ```
@@ -17,7 +17,7 @@ Fabric-Mixin-Group: net.fabricmc
 
 ## Файлы
 ```
-Archive:  projection-control-mod/build/libs/projection-control-1.0.0.jar
+Archive:  projection-control-mod/build/libs/projection-control-1.1.0.jar
   Length      Date    Time    Name
 ---------  ---------- -----   ----
         0  1980-02-01 00:00   META-INF/
