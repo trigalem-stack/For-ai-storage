@@ -60,8 +60,12 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x ./gradlew
 
+      # Собираем через tee: если сборка падает, ошибки попадут в аннотации
+      # Actions (::error::), которые видны во вкладке Summary без скачивания логов.
       - name: Build with Gradle
-        run: ./gradlew build --stacktrace
+        run: |
+          set -o pipefail
+          ./gradlew build --stacktrace --console=plain 2>&1 | tee "$RUNNER_TEMP/build.log"
 
       - name: Upload mod jar as artifact
         uses: actions/upload-artifact@v4
