@@ -2,34 +2,25 @@
 	"key.categories.projection-control": "Projection Control",
 	"key.projection-control.toggle": "Toggle stretch",
 	"key.projection-control.open_menu": "Open stretch settings",
-
 	"projection-control.toast.on": "Stretch: ON",
 	"projection-control.toast.off": "Stretch: OFF",
-
-	"projection-control.value": "%s: %s",
-	"projection-control.toggle": "%s: %s",
 	"projection-control.toggle.on": "ON",
 	"projection-control.toggle.off": "OFF",
-
 	"projection-control.screen.title": "Stretch Settings",
 	"projection-control.screen.done": "Done",
 	"projection-control.screen.reset": "Reset",
 	"projection-control.screen.scroll_hint": "Scroll: mouse wheel or arrow keys",
-
 	"projection-control.section.presets": "Aspect ratio presets",
 	"projection-control.section.world": "World (3D scene)",
 	"projection-control.section.gui": "GUI (HUD and menus)",
 	"projection-control.section.crosshair": "Crosshair",
 	"projection-control.section.hands": "Hands and items",
 	"projection-control.section.performance": "Performance",
-
 	"projection-control.preset.reset": "Reset (16:9, all 1.00)",
 	"projection-control.preset.4_3": "4:3 stretched",
 	"projection-control.preset.5_4": "5:4 PvP",
 	"projection-control.preset.1_1": "1:1 extreme",
-
 	"projection-control.row.enabled": "Mod enabled",
-
 	"projection-control.row.world_x": "World: width (X)",
 	"projection-control.row.world_y": "World: height (Y)",
 	"projection-control.row.gui_x": "GUI: width (X)",

@@ -148,7 +148,6 @@ public class StretchConfigScreen extends Screen {
 
 	private int addToggle(int y, String labelKey,
 			Supplier<Boolean> getter, Consumer<Boolean> setter) {
-		int x = this.contentLeft + this.labelWidth / 2 - 60;
 		Button button = this.addRenderableWidget(Button.builder(
 						toggleText(getter.get()),
 						b -> {
@@ -156,10 +155,11 @@ public class StretchConfigScreen extends Screen {
 							b.setMessage(toggleText(getter.get()));
 							ProjectionControlConfig.get().save();
 						})
-				.bounds(x, TOP + y, 120, ROW_HEIGHT)
+				// кнопка целиком в колонке управления: подпись слева не перекрывается
+				.bounds(this.controlLeft, TOP + y, this.controlWidth, ROW_HEIGHT)
 				.build());
 		this.rows.add(new Row(y, List.of(button), labelKey));
-		return y + ROW_STEP + HEADER_EXTRA;
+		return y + ROW_STEP;
 	}
 
 	private int addHeader(int y, String labelKey) {
@@ -216,7 +216,7 @@ public class StretchConfigScreen extends Screen {
 
 		ValueSlider slider = this.addRenderableWidget(new ValueSlider(
 				blockLeft + SMALL_BUTTON + GAP, rowY, SLIDER_WIDTH, ROW_HEIGHT,
-				Component.empty(), min, max, getter,
+				min, max, getter,
 				value -> {
 					setter.accept(value);
 					ProjectionControlConfig.get().save();
@@ -272,10 +272,9 @@ public class StretchConfigScreen extends Screen {
 	}
 
 	private static Component toggleText(boolean state) {
-		return Component.translatable("projection-control.toggle",
-				Component.translatable(state
-						? "projection-control.toggle.on"
-						: "projection-control.toggle.off"));
+		return Component.translatable(state
+				? "projection-control.toggle.on"
+				: "projection-control.toggle.off");
 	}
 
 	// ------------------------------------------------------------------
@@ -290,8 +289,16 @@ public class StretchConfigScreen extends Screen {
 		return this.height - 32;
 	}
 
+	/**
+	 * Максимальная прокрутка в пикселях.
+	 *
+	 * <p>Содержимое начинается в {@link #TOP}, поэтому его нижняя граница —
+	 * {@code TOP + contentHeight}; прокручивать можно ровно на разницу между этой
+	 * границей и низом видимой области (в пределах видимой высоты).</p>
+	 */
 	private int maxScroll() {
-		return Math.max(0, this.contentHeight - (this.visibleBottom() - this.visibleTop()));
+		int contentBottom = TOP + this.contentHeight;
+		return Math.max(0, contentBottom - this.visibleBottom() + 6);
 	}
 
 	private void applyScroll() {

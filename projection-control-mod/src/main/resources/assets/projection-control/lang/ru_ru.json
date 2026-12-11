@@ -2,34 +2,25 @@
 	"key.categories.projection-control": "Projection Control (растяжение)",
 	"key.projection-control.toggle": "Включить/выключить растяжение",
 	"key.projection-control.open_menu": "Открыть настройки растяжения",
-
 	"projection-control.toast.on": "Растяжение: ВКЛ",
 	"projection-control.toast.off": "Растяжение: ВЫКЛ",
-
-	"projection-control.value": "%s: %s",
-	"projection-control.toggle": "%s: %s",
 	"projection-control.toggle.on": "ВКЛ",
 	"projection-control.toggle.off": "ВЫКЛ",
-
 	"projection-control.screen.title": "Настройки растяжения",
 	"projection-control.screen.done": "Готово",
 	"projection-control.screen.reset": "Сброс",
 	"projection-control.screen.scroll_hint": "Прокрутка: колесо мыши или ↑ ↓",
-
 	"projection-control.section.presets": "Пресеты соотношения сторон",
 	"projection-control.section.world": "Мир (3D-сцена)",
 	"projection-control.section.gui": "Интерфейс (HUD и меню)",
 	"projection-control.section.crosshair": "Прицел",
 	"projection-control.section.hands": "Руки и предметы",
 	"projection-control.section.performance": "Производительность",
-
 	"projection-control.preset.reset": "Сброс (16:9, всё 1.00)",
 	"projection-control.preset.4_3": "4:3 растянутый",
 	"projection-control.preset.5_4": "5:4 PvP",
 	"projection-control.preset.1_1": "1:1 экстрим",
-
 	"projection-control.row.enabled": "Мод включён",
-
 	"projection-control.row.world_x": "Мир: ширина (X)",
 	"projection-control.row.world_y": "Мир: высота (Y)",
 	"projection-control.row.gui_x": "Интерфейс: ширина (X)",

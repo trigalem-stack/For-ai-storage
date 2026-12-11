@@ -20,16 +20,14 @@ import java.util.function.Supplier;
  * части интерфейса (хотбар, кнопки) не сдвигаются.</p>
  */
 public class ValueSlider extends AbstractSliderButton {
-	private final Component label;
 	private final float min;
 	private final float max;
 	private final Supplier<Float> getter;
 	private final Consumer<Float> onChange;
 
-	public ValueSlider(int x, int y, int width, int height, Component label,
+	public ValueSlider(int x, int y, int width, int height,
 			float min, float max, Supplier<Float> getter, Consumer<Float> onChange) {
 		super(x, y, width, height, Component.empty(), toSliderValue(getter.get(), min, max));
-		this.label = label;
 		this.min = min;
 		this.max = max;
 		this.getter = getter;
@@ -50,8 +48,9 @@ public class ValueSlider extends AbstractSliderButton {
 
 	@Override
 	protected void updateMessage() {
-		this.setMessage(Component.translatable("projection-control.value",
-				this.label, this.format(this.value())));
+		// Подпись строки рисует сам экран; в кнопке — только число, иначе
+		// длинный русский текст не поместится в узкий ползунок.
+		this.setMessage(Component.literal(this.format(this.value())));
 	}
 
 	private String format(float value) {
