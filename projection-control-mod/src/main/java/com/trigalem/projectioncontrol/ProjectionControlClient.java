@@ -3,7 +3,7 @@ package com.trigalem.projectioncontrol;
 import com.trigalem.projectioncontrol.ui.StretchConfigScreen;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -23,15 +23,17 @@ public class ProjectionControlClient implements ClientModInitializer {
 
 	/**
 	 * V — мгновенное вкл/выкл прямо в игре, без меню.
-	 * Значение 25 = KEY_V из InputConstants (26.3 больше не отдаёт LWJGL GLFW в мод).
+	 * В 26.3 API переехало в {@code fabric-key-mapping-api-v1}
+	 * ({@code net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper}).
+	 * Значение 25 = {@code InputConstants.KEY_V} (LWJGL GLFW больше не доступен).
 	 */
-	public static final KeyMapping TOGGLE_KEY = KeyBindingHelper.registerKeyBinding(
+	public static final KeyMapping TOGGLE_KEY = KeyMappingHelper.registerKeyMapping(
 			new KeyMapping("key.projection-control.toggle", 25, CATEGORY));
 
 	/**
-	 * R — открыть экран настроек с живым предпросмотром. Значение 21 = KEY_R.
+	 * R — открыть экран настроек с живым предпросмотром. Значение 21 = {@code InputConstants.KEY_R}.
 	 */
-	public static final KeyMapping OPEN_MENU_KEY = KeyBindingHelper.registerKeyBinding(
+	public static final KeyMapping OPEN_MENU_KEY = KeyMappingHelper.registerKeyMapping(
 			new KeyMapping("key.projection-control.open_menu", 21, CATEGORY));
 
 	@Override
