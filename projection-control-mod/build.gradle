@@ -62,7 +62,8 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 java {
-	// Minecraft 26.3 requires Java 21+; we target 21 so the jar runs on 21/25/26.
+	// Байткод мода — Java 21, поэтому jar запускается на Java 21/25/26.
+	// Сам Gradle-демон при этом работает на JDK 25 (требование Loom 1.19.x).
 	sourceCompatibility = JavaVersion.VERSION_21
 	targetCompatibility = JavaVersion.VERSION_21
 }
