@@ -1,0 +1,63 @@
+# =====================================================================
+#  Зеркалирование мода Projection Control в отдельный репозиторий
+# =====================================================================
+#  Мод лежит в подпапке projection-control-mod этого репозитория.
+#  Этот workflow выкладывает её содержимое в ОТДЕЛЬНЫЙ репозиторий
+#  (секрет PC_TARGET_REPO), чтобы там работала автосборка .jar.
+#
+#  Настройка (один раз):
+#   1. Создайте на GitHub ПУСТОЙ репозиторий, например my-projection-control.
+#   2. Здесь: Settings -> Secrets and variables -> Actions -> New repository
+#      secret -> имя PC_TARGET_REPO, значение ВАШ_ЛОГИН/my-projection-control
+#   3. Запустите workflow вручную: вкладка Actions -> "publish projection-control"
+#      -> Run workflow.
+#   4. В целевом репозитории откроется вкладка Actions: сборка "build" сделает
+#      .jar (Artifacts), а тег v* создаст Release с файлом .jar.
+# =====================================================================
+name: publish projection-control
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mirror:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check target secret
+        run: |
+          if [ -z "${{ secrets.PC_TARGET_REPO }}" ]; then
+            echo "::error::Не задан секрет PC_TARGET_REPO (например: ВАШ_ЛОГИН/my-projection-control)"
+            exit 1
+          fi
+
+      - name: Push mod folder to target repository
+        env:
+          TARGET_REPO: ${{ secrets.PC_TARGET_REPO }}
+          TOKEN: ${{ secrets.PC_TARGET_TOKEN }}
+        run: |
+          set -euo pipefail
+          SRC="$GITHUB_WORKSPACE/projection-control-mod"
+          DEST="$RUNNER_TEMP/mirror"
+          mkdir -p "$DEST"
+          cp -R "$SRC"/. "$DEST"/
+          cd "$DEST"
+          git init -b main
+          git config user.name "projection-control-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git commit -m "Projection Control: sync from For-ai-storage@${GITHUB_SHA::7}"
+          # PC_TARGET_TOKEN нужен, если целевой репозиторий чужой/другого владельца.
+          # Если он не задан, используется встроенный GITHUB_TOKEN (тот же владелец).
+          if [ -n "${TOKEN:-}" ]; then
+            git remote add origin "https://x-access-token:${TOKEN}@github.com/${TARGET_REPO}.git"
+          else
+            git remote add origin "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${TARGET_REPO}.git"
+          fi
+          # Пустой репозиторий: первый push создаёт main. Если main уже есть — обычный push.
+          git push --force origin HEAD:main

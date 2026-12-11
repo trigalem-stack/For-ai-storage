@@ -1,0 +1,82 @@
+plugins {
+	// IMPORTANT: for Minecraft 26.1+ (unobfuscated) the plugin id is
+	// 'net.fabricmc.fabric-loom'. 'fabric-loom-remap' is only for the
+	// obfuscated 1.21.11-and-older line.
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+	id 'maven-publish'
+}
+
+version = project.mod_version
+group = project.maven_group
+
+base {
+	archivesName = project.archives_base_name
+}
+
+repositories {
+	// Mod Menu (optional integration, compileOnly)
+	maven {
+		name = 'TerraformersMC'
+		url = 'https://maven.terraformersmc.com/releases/'
+	}
+}
+
+loom {
+	// Client-only mod: every class lives in src/main/java, no split source sets.
+	mods {
+		"projection-control" {
+			sourceSet sourceSets.main
+		}
+	}
+}
+
+dependencies {
+	// To change the versions see the gradle.properties file
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+
+	// Fabric API (HUD/keybinding/screen events used by this mod)
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+	// Optional: Mod Menu config screen entrypoint. Compile-only, so a missing
+	// Mod Menu at runtime simply means the entrypoint is never called.
+	compileOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
+}
+
+processResources {
+	def props = [
+		version         : project.version,
+		minecraft_version: project.minecraft_version,
+		loader_version  : project.loader_version
+	]
+	inputs.properties props
+
+	filesMatching('fabric.mod.json') {
+		expand props
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 21
+	it.options.encoding = 'UTF-8'
+}
+
+java {
+	// Minecraft 26.3 requires Java 21+; we target 21 so the jar runs on 21/25/26.
+	sourceCompatibility = JavaVersion.VERSION_21
+	targetCompatibility = JavaVersion.VERSION_21
+}
+
+jar {
+	def projectName = project.name
+	inputs.property 'projectName', projectName
+
+	from('LICENSE') {
+		rename { "${it}_${projectName}" }
+	}
+}
+
+// Stable artifact name for the release workflow: projection-control-<version>.jar
+tasks.named('remapJar') {
+	archiveBaseName = project.archives_base_name
+}

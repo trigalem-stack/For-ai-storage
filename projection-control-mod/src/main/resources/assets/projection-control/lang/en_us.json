@@ -1,0 +1,29 @@
+{
+	"key.categories.projection-control": "Projection Control",
+	"key.projection-control.toggle": "Toggle stretch",
+	"key.projection-control.open_menu": "Open stretch settings",
+
+	"projection-control.toast.on": "Stretch: ON",
+	"projection-control.toast.off": "Stretch: OFF",
+
+	"projection-control.screen.title": "Stretch Settings",
+	"projection-control.screen.state.on": "Mod: ON",
+	"projection-control.screen.state.off": "Mod: OFF",
+	"projection-control.screen.world": "World",
+	"projection-control.screen.gui": "GUI",
+	"projection-control.screen.hand": "Hand",
+	"projection-control.screen.slider": "%s %s: %s",
+	"projection-control.screen.world_x": "World width (X)",
+	"projection-control.screen.world_y": "World height (Y)",
+	"projection-control.screen.gui_x": "GUI width (X)",
+	"projection-control.screen.gui_y": "GUI height (Y)",
+	"projection-control.screen.hand_x": "Hand width (X)",
+	"projection-control.screen.hand_y": "Hand height (Y)",
+	"projection-control.screen.reset": "Reset",
+	"projection-control.screen.preset.16_9": "16:9 Reset",
+	"projection-control.screen.preset.4_3": "4:3 Stretched",
+	"projection-control.screen.preset.5_4": "5:4 PvP",
+	"projection-control.screen.preset.1_1": "1:1 Extreme",
+	"projection-control.screen.done": "Done",
+	"projection-control.screen.hint": "Values are horizontal (X) and vertical (Y) stretch factors. V toggles, R opens this screen."
+}

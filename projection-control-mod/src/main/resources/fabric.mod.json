@@ -1,0 +1,41 @@
+{
+	"schemaVersion": 1,
+	"id": "projection-control",
+	"version": "${version}",
+	"name": "Projection Control",
+	"description": "Client-side aspect-ratio (stretch) control with three independent layers - world/camera projection, the whole GUI/HUD (including mouse hit-testing) and first-person hands/items - plus live in-game toggles and a settings screen with presets.",
+	"authors": [
+		"trigalem-stack"
+	],
+	"contact": {
+		"homepage": "https://github.com/trigalem-stack/For-ai-storage",
+		"sources": "https://github.com/trigalem-stack/For-ai-storage",
+		"issues": "https://github.com/trigalem-stack/For-ai-storage/issues"
+	},
+	"license": "MIT",
+	"icon": "assets/projection-control/icon.png",
+	"environment": "client",
+	"entrypoints": {
+		"client": [
+			"com.trigalem.projectioncontrol.ProjectionControlClient"
+		],
+		"modmenu": [
+			"com.trigalem.projectioncontrol.integration.ProjectionControlModMenu"
+		]
+	},
+	"mixins": [
+		{
+			"config": "projection-control.mixins.json",
+			"environment": "client"
+		}
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.3",
+		"java": ">=21",
+		"fabric-api": "*"
+	},
+	"suggests": {
+		"modmenu": "*"
+	}
+}
