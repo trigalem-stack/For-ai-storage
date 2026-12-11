@@ -65,6 +65,40 @@ jobs:
           set -o pipefail
           ./gradlew build --stacktrace --console=plain 2>&1 | tee "$RUNNER_TEMP/build.log"
 
+      # Ошибки компиляции вытаскиваем в аннотации и в файл ci/build-log.txt:
+      # логи запусков в этом окружении скачать нельзя, а файл в репозитории видно.
+      - name: Report build errors
+        if: always() && !cancelled()
+        continue-on-error: true
+        working-directory: .
+        run: |
+          LOG="$RUNNER_TEMP/build.log"
+          [ -f "$LOG" ] || exit 0
+          grep -E "error:|FAILURE:|What went wrong|Could not (resolve|find|create)|Caused by" "$LOG" \
+            | head -40 \
+            | while IFS= read -r line; do echo "::error::${line}"; done
+
+      - name: Publish build log tail
+        if: always() && !cancelled() && github.event_name != 'pull_request'
+        continue-on-error: true
+        working-directory: .
+        run: |
+          LOG="$RUNNER_TEMP/build.log"
+          [ -f "$LOG" ] || exit 0
+          mkdir -p projection-control-mod/ci
+          {
+            echo "# Хвост журнала сборки (run ${{ github.run_id }}, ${GITHUB_SHA:0:7})"
+            echo
+            echo '```'
+            tail -n 400 "$LOG"
+            echo '```'
+          } > projection-control-mod/ci/build-log.txt
+          git config user.name "ci-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add projection-control-mod/ci/build-log.txt
+          git commit -m "CI: build log for run ${{ github.run_id }} [skip ci]"
+          git push origin "HEAD:${{ github.ref_name }}"
+
       - name: Upload mod jar as artifact
         if: success()
         uses: actions/upload-artifact@v7
