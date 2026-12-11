@@ -65,21 +65,6 @@ jobs:
           set -o pipefail
           ./gradlew build --stacktrace --console=plain 2>&1 | tee "$RUNNER_TEMP/build.log"
 
-      # Если сборка упала — публикуем хвост лога отдельным коммитом, чтобы
-      # ошибку компиляции было видно без скачивания артефактов Actions.
-      - name: Publish build log on failure
-        if: failure()
-        working-directory: .
-        run: |
-          set -euo pipefail
-          mkdir -p ci-logs
-          tail -n 400 "$RUNNER_TEMP/build.log" > ci-logs/last-build.log || true
-          git config user.name "ci-bot"
-          git config user.email "actions@users.noreply.github.com"
-          git add -f ci-logs/last-build.log
-          git commit -m "CI: build log (run ${{ github.run_id }}) [skip ci]" || true
-          git push origin "HEAD:${{ github.ref_name }}" || true
-
       - name: Upload mod jar as artifact
         if: success()
         uses: actions/upload-artifact@v7
