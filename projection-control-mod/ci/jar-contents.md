@@ -1,4 +1,4 @@
-# Содержимое projection-control-mod/build/libs/custom-size-1.3.0.jar (сборка 48912170098)
+# Содержимое projection-control-mod/build/libs/custom-size-1.3.0.jar (сборка 48912372840)
 
 ## Манифест
 ```
@@ -27,7 +27,7 @@ Archive:  projection-control-mod/build/libs/custom-size-1.3.0.jar
         0  1980-02-01 00:00   com/trigalem/projectioncontrol/
       655  1980-02-01 00:00   com/trigalem/projectioncontrol/CustomSize.class
      4522  1980-02-01 00:00   com/trigalem/projectioncontrol/CustomSizeClient.class
-    10805  1980-02-01 00:00   com/trigalem/projectioncontrol/CustomSizeConfig.class
+    11266  1980-02-01 00:00   com/trigalem/projectioncontrol/CustomSizeConfig.class
      2428  1980-02-01 00:00   com/trigalem/projectioncontrol/StretchState.class
         0  1980-02-01 00:00   com/trigalem/projectioncontrol/integration/
      1298  1980-02-01 00:00   com/trigalem/projectioncontrol/integration/CustomSizeModMenu.class
@@ -45,7 +45,7 @@ Archive:  projection-control-mod/build/libs/custom-size-1.3.0.jar
      1403  1980-02-01 00:00   com/trigalem/projectioncontrol/render/RenderResolution.class
         0  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/
      1663  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/StretchConfigScreen$Row.class
-    19943  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/StretchConfigScreen.class
+    20209  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/StretchConfigScreen.class
         0  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/widget/
      3495  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/widget/ValueSlider.class
       381  1980-02-01 00:00   custom-size.mixins.json
@@ -54,9 +54,9 @@ Archive:  projection-control-mod/build/libs/custom-size-1.3.0.jar
         0  1980-02-01 00:00   assets/custom-size/
      1109  1980-02-01 00:00   assets/custom-size/icon.png
         0  1980-02-01 00:00   assets/custom-size/lang/
-     1828  1980-02-01 00:00   assets/custom-size/lang/en_us.json
-     2312  1980-02-01 00:00   assets/custom-size/lang/ru_ru.json
+     2040  1980-02-01 00:00   assets/custom-size/lang/en_us.json
+     2619  1980-02-01 00:00   assets/custom-size/lang/ru_ru.json
      1071  1980-02-01 00:00   LICENSE_custom-size
 ---------                     -------
-    69782                     37 files
+    71028                     37 files
 ```
