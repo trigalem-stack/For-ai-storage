@@ -1,4 +1,4 @@
-# Содержимое projection-control-mod/build/libs/custom-size-1.4.0.jar (сборка 48917023971)
+# Содержимое projection-control-mod/build/libs/custom-size-1.4.1.jar (сборка 48963869160)
 
 ## Манифест
 ```
@@ -17,7 +17,7 @@ Fabric-Mixin-Group: net.fabricmc
 
 ## Файлы
 ```
-Archive:  projection-control-mod/build/libs/custom-size-1.4.0.jar
+Archive:  projection-control-mod/build/libs/custom-size-1.4.1.jar
   Length      Date    Time    Name
 ---------  ---------- -----   ----
         0  1980-02-01 00:00   META-INF/
@@ -33,7 +33,6 @@ Archive:  projection-control-mod/build/libs/custom-size-1.4.0.jar
         0  1980-02-01 00:00   com/trigalem/projectioncontrol/integration/
      1298  1980-02-01 00:00   com/trigalem/projectioncontrol/integration/CustomSizeModMenu.class
         0  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/
-     1603  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/AnyClickButtonMixin.class
       431  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/CameraAccessor.class
      2087  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/CameraMixin.class
      2109  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/CrosshairMixin.class
@@ -48,10 +47,11 @@ Archive:  projection-control-mod/build/libs/custom-size-1.4.0.jar
      1863  1980-02-01 00:00   com/trigalem/projectioncontrol/render/RenderResolution.class
         0  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/
      2111  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/StretchConfigScreen$Row.class
-    22500  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/StretchConfigScreen.class
+    22289  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/StretchConfigScreen.class
         0  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/widget/
+     2503  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/widget/AnyClickButton.class
      5673  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/widget/ValueSlider.class
-      428  1980-02-01 00:00   custom-size.mixins.json
+      403  1980-02-01 00:00   custom-size.mixins.json
      1161  1980-02-01 00:00   fabric.mod.json
         0  1980-02-01 00:00   assets/
         0  1980-02-01 00:00   assets/custom-size/
@@ -61,5 +61,5 @@ Archive:  projection-control-mod/build/libs/custom-size-1.4.0.jar
      2383  1980-02-01 00:00   assets/custom-size/lang/ru_ru.json
      1071  1980-02-01 00:00   LICENSE_custom-size
 ---------                     -------
-    80809                     40 files
+    81473                     40 files
 ```
