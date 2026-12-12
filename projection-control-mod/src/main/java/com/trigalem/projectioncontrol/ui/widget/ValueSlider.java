@@ -9,25 +9,37 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
- * Ползунок коэффициента с точным выводом и шагом.
+ * Ползунок с подписью настройки и точным значением.
  *
- * <p>Ванильный {@code AbstractSliderButton} хранит значение как {@code 0..1},
- * мы отображаем его в {@code [min..max]} и округляем до {@code step} через
- * {@link CustomSizeConfig#clamp(float)} — поэтому подпись всегда совпадает
- * с реально применяемым числом.</p>
+ * <h2>Почему подпись внутри ползунка</h2>
+ * <p>В 26.3 {@code GuiGraphicsExtractor.text(...)} первым делом проверяет альфу
+ * цвета и <b>молча выходит</b>, если она нулевая:</p>
+ * <pre>
+ *   if (ARGB.alpha(color) == 0) return;
+ * </pre>
+ * <p>Поэтому отдельные подписи, нарисованные «сырым» {@code 0xFFFFFF} (24 бита,
+ * альфа = 0), не появлялись на экране: были видны только кнопки, у которых цвет
+ * задан с альфой. Здесь подпись — это {@code message} самого ползунка, то есть
+ * её рисует ванильный {@code AbstractSliderButton} своим корректным цветом и с
+ * обрезкой по ширине.</p>
  *
- * <p>Ширина подписи не раздувает кнопку: {@code getWidth()} ванильный, а важные
- * части интерфейса (хотбар, кнопки) не сдвигаются.</p>
+ * <h2>Значение и шаг</h2>
+ * <p>Ползунок хранит {@code 0..1}, а наружу отдаёт реальные единицы:
+ * {@code 0.50..2.00} шагом {@code 0.01} для растяжения и {@code 0.50..1.00}
+ * шагом {@code 0.05} для разрешения рендера. Подпись показывает округлённое
+ * значение, совпадающее с тем, что попадает в конфиг.</p>
  */
 public class ValueSlider extends AbstractSliderButton {
+	private final Component label;
 	private final float min;
 	private final float max;
 	private final Supplier<Float> getter;
 	private final Consumer<Float> onChange;
 
-	public ValueSlider(int x, int y, int width, int height,
+	public ValueSlider(int x, int y, int width, int height, Component label,
 			float min, float max, Supplier<Float> getter, Consumer<Float> onChange) {
 		super(x, y, width, height, Component.empty(), toSliderValue(getter.get(), min, max));
+		this.label = label;
 		this.min = min;
 		this.max = max;
 		this.getter = getter;
@@ -40,7 +52,7 @@ public class ValueSlider extends AbstractSliderButton {
 		return (clamped - min) / (max - min);
 	}
 
-	/** Текущее значение в реальных единицах (0.50..2.00 или 0.50..1.00). */
+	/** Текущее значение в реальных единицах. */
 	public float value() {
 		float raw = this.min + (float) this.value * (this.max - this.min);
 		return this.step(raw);
@@ -48,9 +60,8 @@ public class ValueSlider extends AbstractSliderButton {
 
 	@Override
 	protected void updateMessage() {
-		// Подпись строки рисует сам экран; в кнопке — только число, иначе
-		// длинный русский текст не поместится в узкий ползунок.
-		this.setMessage(Component.literal(this.format(this.value())));
+		this.setMessage(Component.translatable("custom-size.slider",
+				this.label, this.format(this.value())));
 	}
 
 	private String format(float value) {
@@ -86,7 +97,7 @@ public class ValueSlider extends AbstractSliderButton {
 		this.updateMessage();
 	}
 
-	/** Удобно для переключателей: скрыть/показать ползунок. */
+	/** Скрыть/показать ползунок вместе с прокруткой. */
 	public void setShown(boolean shown) {
 		this.visible = shown;
 		this.active = shown;

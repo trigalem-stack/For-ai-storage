@@ -35,5 +35,7 @@
 	"custom-size.row.offhand_y": "Вторая рука: высота (Y)",
 	"custom-size.row.bare_hand_x": "Голая рука: ширина (X)",
 	"custom-size.row.bare_hand_y": "Голая рука: высота (Y)",
-	"custom-size.row.render_scale": "Разрешение рендера (для FPS)"
+	"custom-size.row.render_scale": "Разрешение рендера (для FPS)",
+	"custom-size.slider": "%s  %s",
+	"custom-size.toggle": "%s: %s"
 }

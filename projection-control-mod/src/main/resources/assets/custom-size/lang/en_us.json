@@ -35,5 +35,7 @@
 	"custom-size.row.offhand_y": "Off hand: height (Y)",
 	"custom-size.row.bare_hand_x": "Bare arm: width (X)",
 	"custom-size.row.bare_hand_y": "Bare arm: height (Y)",
-	"custom-size.row.render_scale": "Render resolution (for FPS)"
+	"custom-size.row.render_scale": "Render resolution (for FPS)",
+	"custom-size.slider": "%s  %s",
+	"custom-size.toggle": "%s: %s"
 }
