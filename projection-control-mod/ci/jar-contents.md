@@ -1,4 +1,4 @@
-# Содержимое projection-control-mod/build/libs/custom-size-1.4.2.jar (сборка 48971086209)
+# Содержимое projection-control-mod/build/libs/custom-size-1.4.3.jar (сборка 48974382187)
 
 ## Манифест
 ```
@@ -17,7 +17,7 @@ Fabric-Mixin-Group: net.fabricmc
 
 ## Файлы
 ```
-Archive:  projection-control-mod/build/libs/custom-size-1.4.2.jar
+Archive:  projection-control-mod/build/libs/custom-size-1.4.3.jar
   Length      Date    Time    Name
 ---------  ---------- -----   ----
         0  1980-02-01 00:00   META-INF/
@@ -41,19 +41,18 @@ Archive:  projection-control-mod/build/libs/custom-size-1.4.2.jar
      1812  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/GuiGraphicsExtractorMixin.class
      2651  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/HandRenderMixin.class
      2117  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/MouseHandlerMixin.class
-     1945  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/OverlayNoStretchMixin.class
         0  1980-02-01 00:00   com/trigalem/projectioncontrol/render/
-     2398  1980-02-01 00:00   com/trigalem/projectioncontrol/render/GuiStretch.class
+     2574  1980-02-01 00:00   com/trigalem/projectioncontrol/render/GuiStretch.class
       898  1980-02-01 00:00   com/trigalem/projectioncontrol/render/GuiStretchPose.class
-      894  1980-02-01 00:00   com/trigalem/projectioncontrol/render/OverlayFlag.class
      1689  1980-02-01 00:00   com/trigalem/projectioncontrol/render/RenderResolution.class
+     1162  1980-02-01 00:00   com/trigalem/projectioncontrol/render/ScreenStretchPolicy.class
         0  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/
      2111  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/StretchConfigScreen$Row.class
     22289  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/StretchConfigScreen.class
         0  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/widget/
      2503  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/widget/AnyClickButton.class
      5673  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/widget/ValueSlider.class
-      430  1980-02-01 00:00   custom-size.mixins.json
+      403  1980-02-01 00:00   custom-size.mixins.json
      1161  1980-02-01 00:00   fabric.mod.json
         0  1980-02-01 00:00   assets/
         0  1980-02-01 00:00   assets/custom-size/
@@ -63,5 +62,5 @@ Archive:  projection-control-mod/build/libs/custom-size-1.4.2.jar
      2383  1980-02-01 00:00   assets/custom-size/lang/ru_ru.json
      1071  1980-02-01 00:00   LICENSE_custom-size
 ---------                     -------
-    84002                     42 files
+    82474                     41 files
 ```
