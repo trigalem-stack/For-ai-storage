@@ -13,7 +13,7 @@
 | Java | **25** (`options.release = 25`) — её требуют MC 26.3, Fabric API и Loom 1.19.x |
 | Сторона | только клиент (`"environment": "client"`) |
 | Mod Menu | опционально (кнопка «Настроить»), `compileOnly` |
-| Версия мода | 1.1.0 |
+| Версия мода | 1.1.1 |
 
 ## Что умеет
 
@@ -92,21 +92,21 @@ GUI-проекция считается как `width / guiScale`, поэтом�
 ./gradlew build
 ```
 
-Готовый файл: `build/libs/projection-control-1.1.0.jar` — кладём в `.minecraft/mods`
+Готовый файл: `build/libs/projection-control-1.1.1.jar` — кладём в `.minecraft/mods`
 вместе с Fabric API для 26.3.
 
 ## Готовый `.jar` — где забрать
 
 Мод уже собран на GitHub Actions в этом репозитории:
 
-* **Release (проще всего)**: вкладка **Releases** → `Projection Control 1.1.0` →
-  файл `projection-control-1.1.0.jar` (тег `pc-v1.1.0`).
+* **Release (проще всего)**: вкладка **Releases** → `Projection Control 1.1.1` →
+  файл `projection-control-1.1.1.jar` (тег `pc-v1.1.1`).
 * **Artifacts**: вкладка **Actions** → workflow **build projection-control** →
   любой успешный запуск → блок **Artifacts** → `projection-control-jar`.
 * Проверка содержимого собранного jar (манифест + список файлов) лежит в
   [`ci/jar-contents.md`](ci/jar-contents.md).
 
-Установка: положите `projection-control-1.1.0.jar` в `.minecraft/mods` рядом с
+Установка: положите `projection-control-1.1.1.jar` в `.minecraft/mods` рядом с
 **Fabric API 0.169.0+26.3** (Fabric Loader 0.20.1+, Minecraft 26.3, Java 25).
 
 ## Как работает автосборка
@@ -149,7 +149,7 @@ git push -u origin main
 Или создайте релиз с прикреплённым jar:
 
 ```bash
-git tag pc-v1.1.0
+git tag pc-v1.1.1
 git push origin pc-v1.0.1
 ```
 
@@ -171,6 +171,7 @@ src/main/java/com/trigalem/projectioncontrol/
   ProjectionControlConfig.java              JSON-конфиг (config/projection-control.json)
   StretchState.java                         «эффективные» коэффициенты (1.00 при выключении)
   render/GuiStretch.java                    математика слоя интерфейса и мыши
+  render/GuiStretchPose.java                копия 2D-позы кадра с растяжением
   ui/StretchConfigScreen.java               экран настроек: прокрутка, строки, пресеты
   ui/widget/ValueSlider.java                ползунок с шагом и точным выводом
   render/RenderResolution.java              согласованное снижение разрешения кадра
@@ -182,6 +183,44 @@ src/main/java/com/trigalem/projectioncontrol/
   mixin/HandRenderMixin.java                слой 4: предмет / вторая рука / голая рука
   mixin/GameRendererResolutionMixin.java    разрешение рендера (буст FPS)
 ```
+
+## Мобильный запуск (MJLauncher / PojavLauncher, LTW-рендер)
+
+Мод проверялся на Xiaomi (Adreno 610), MJLauncher, OpenLTW (`opengles3_ltw`),
+Java 25, Fabric Loader 0.20.1, Minecraft 26.3.
+
+* Ошибка **«выход с кодом 1» до появления меню** — это почти всегда провал
+  применения миксина, а не проблема рендера. Ищите в `latestlog.txt` строку
+  `Mixin apply for mod projection-control failed` и сразу за ней
+  `InvalidInjectionException`. Причина — несовпадение сигнатуры обработчика.
+* Остальные миксины в такой ситуации даже не проверяются: игра падает на первом
+  же, поэтому остальные дефекты видны только после исправления первого.
+* Снижение разрешения рендера работает и на LTW: кадр рисуется в уменьшенный
+  offscreen-таргет, а `present` растягивает его на экран.
+
+## Известные подводные камни (и почему именно так)
+
+Эти места уже один раз ломались на реальном запуске — здесь описано, почему
+реализация выглядит именно так, чтобы не «починить» их обратно в баг.
+
+* **`@ModifyArg` передаёт аргументы целевого вызова, а не внешнего метода.**
+  Если у вызова пять аргументов, а обработчик объявлен с аргументами
+  охватывающего метода, Mixin падает на старте с
+  `InvalidInjectionException: targets a method with an invalid signature`, и игра
+  закрывается с ошибкой `1` ещё до заголовочного экрана.
+* **Масштаб нельзя применять к уже посчитанному `Projection`.**
+  `Projection.setSize` пишет в те же поля, из которых читает, а `Camera.update`
+  за кадр трогает проекцию дважды (до фрустума и в конце) — получалось `sx²`.
+  Сейчас подменяются аргументы `setupPerspective(...)`, накопление невозможно.
+* **Координаты мыши: абсолютные и дельты — разные вещи.**
+  Абсолютная позиция идёт через экземплярные `getScaledXPos(window)`, дельты
+  перетаскивания — через статические `getScaledXPos(window, delta)`. Пересчёт
+  дельт тем же преобразованием ломает слайдеры, поэтому перехвачены только
+  экземплярные методы.
+* **Позу интерфейса нельзя «пушить и не попать».**
+  `GuiGraphicsExtractor` создаётся несколько раз за кадр на одном стеке; push без
+  парного pop давал рост масштаба с каждым кадром и «уползающий» HUD. Сейчас стек
+  на кадр подменяется копией (`GuiStretchPose`), восстанавливать нечего.
 
 ## Лицензия
 
