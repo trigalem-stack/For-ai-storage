@@ -13,7 +13,7 @@
 | Java | **25** (`options.release = 25`) — её требуют MC 26.3, Fabric API и Loom 1.19.x |
 | Сторона | только клиент (`"environment": "client"`) |
 | Mod Menu | опционально (кнопка «Настроить»), `compileOnly` |
-| Версия мода | 1.4.1 |
+| Версия мода | 1.4.2 |
 
 ## Что умеет
 
@@ -118,21 +118,21 @@ GUI-проекция считается как `width / guiScale`, поэтом�
 ./gradlew build
 ```
 
-Готовый файл: `build/libs/custom-size-1.4.1.jar` — кладём в `.minecraft/mods`
+Готовый файл: `build/libs/custom-size-1.4.2.jar` — кладём в `.minecraft/mods`
 вместе с Fabric API для 26.3.
 
 ## Готовый `.jar` — где забрать
 
 Мод уже собран на GitHub Actions в этом репозитории:
 
-* **Release (проще всего)**: вкладка **Releases** → `Custom Size 1.4.1` →
-  файл `custom-size-1.4.1.jar` (тег `pc-v1.4.1`).
+* **Release (проще всего)**: вкладка **Releases** → `Custom Size 1.4.2` →
+  файл `custom-size-1.4.2.jar` (тег `pc-v1.4.2`).
 * **Artifacts**: вкладка **Actions** → workflow **build projection-control** →
   любой успешный запуск → блок **Artifacts** → `projection-control-jar`.
 * Проверка содержимого собранного jar (манифест + список файлов) лежит в
   [`ci/jar-contents.md`](ci/jar-contents.md).
 
-Установка: положите `custom-size-1.4.1.jar` в `.minecraft/mods` рядом с
+Установка: положите `custom-size-1.4.2.jar` в `.minecraft/mods` рядом с
 **Fabric API 0.169.0+26.3** (Fabric Loader 0.20.1+, Minecraft 26.3, Java 25).
 
 ## Как работает автосборка
@@ -175,7 +175,7 @@ git push -u origin main
 Или создайте релиз с прикреплённым jar:
 
 ```bash
-git tag pc-v1.4.1
+git tag pc-v1.4.2
 git push origin pc-v1.0.1
 ```
 
