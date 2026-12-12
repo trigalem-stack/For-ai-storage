@@ -1,4 +1,4 @@
-# Содержимое projection-control-mod/build/libs/projection-control-1.1.1.jar (сборка 48906752903)
+# Содержимое projection-control-mod/build/libs/custom-size-1.2.0.jar (сборка 48909682002)
 
 ## Манифест
 ```
@@ -17,7 +17,7 @@ Fabric-Mixin-Group: net.fabricmc
 
 ## Файлы
 ```
-Archive:  projection-control-mod/build/libs/projection-control-1.1.1.jar
+Archive:  projection-control-mod/build/libs/custom-size-1.2.0.jar
   Length      Date    Time    Name
 ---------  ---------- -----   ----
         0  1980-02-01 00:00   META-INF/
@@ -25,37 +25,38 @@ Archive:  projection-control-mod/build/libs/projection-control-1.1.1.jar
         0  1980-02-01 00:00   com/
         0  1980-02-01 00:00   com/trigalem/
         0  1980-02-01 00:00   com/trigalem/projectioncontrol/
-      690  1980-02-01 00:00   com/trigalem/projectioncontrol/ProjectionControl.class
-     4606  1980-02-01 00:00   com/trigalem/projectioncontrol/ProjectionControlClient.class
-    10518  1980-02-01 00:00   com/trigalem/projectioncontrol/ProjectionControlConfig.class
-     2442  1980-02-01 00:00   com/trigalem/projectioncontrol/StretchState.class
+      655  1980-02-01 00:00   com/trigalem/projectioncontrol/CustomSize.class
+     4522  1980-02-01 00:00   com/trigalem/projectioncontrol/CustomSizeClient.class
+    10805  1980-02-01 00:00   com/trigalem/projectioncontrol/CustomSizeConfig.class
+     2428  1980-02-01 00:00   com/trigalem/projectioncontrol/StretchState.class
         0  1980-02-01 00:00   com/trigalem/projectioncontrol/integration/
-     1319  1980-02-01 00:00   com/trigalem/projectioncontrol/integration/ProjectionControlModMenu.class
+     1298  1980-02-01 00:00   com/trigalem/projectioncontrol/integration/CustomSizeModMenu.class
         0  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/
-     2207  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/CameraMixin.class
+      431  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/CameraAccessor.class
+     2087  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/CameraMixin.class
      2109  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/CrosshairMixin.class
      1435  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/GameRendererResolutionMixin.class
-     1719  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/GuiGraphicsExtractorMixin.class
-     5207  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/HandRenderMixin.class
+     1812  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/GuiGraphicsExtractorMixin.class
+     2651  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/HandRenderMixin.class
      2117  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/MouseHandlerMixin.class
         0  1980-02-01 00:00   com/trigalem/projectioncontrol/render/
      1823  1980-02-01 00:00   com/trigalem/projectioncontrol/render/GuiStretch.class
       898  1980-02-01 00:00   com/trigalem/projectioncontrol/render/GuiStretchPose.class
-     1417  1980-02-01 00:00   com/trigalem/projectioncontrol/render/RenderResolution.class
+     1403  1980-02-01 00:00   com/trigalem/projectioncontrol/render/RenderResolution.class
         0  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/
      1704  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/StretchConfigScreen$Row.class
-    18516  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/StretchConfigScreen.class
+    18590  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/StretchConfigScreen.class
         0  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/widget/
-     3267  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/widget/ValueSlider.class
-     1151  1980-02-01 00:00   fabric.mod.json
-      361  1980-02-01 00:00   projection-control.mixins.json
+     3260  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/widget/ValueSlider.class
+      381  1980-02-01 00:00   custom-size.mixins.json
+     1161  1980-02-01 00:00   fabric.mod.json
         0  1980-02-01 00:00   assets/
-        0  1980-02-01 00:00   assets/projection-control/
-     1109  1980-02-01 00:00   assets/projection-control/icon.png
-        0  1980-02-01 00:00   assets/projection-control/lang/
-     1954  1980-02-01 00:00   assets/projection-control/lang/en_us.json
-     2504  1980-02-01 00:00   assets/projection-control/lang/ru_ru.json
-     1071  1980-02-01 00:00   LICENSE_projection-control
+        0  1980-02-01 00:00   assets/custom-size/
+     1109  1980-02-01 00:00   assets/custom-size/icon.png
+        0  1980-02-01 00:00   assets/custom-size/lang/
+     1762  1980-02-01 00:00   assets/custom-size/lang/en_us.json
+     2246  1980-02-01 00:00   assets/custom-size/lang/ru_ru.json
+     1071  1980-02-01 00:00   LICENSE_custom-size
 ---------                     -------
-    70489                     36 files
+    68103                     37 files
 ```
