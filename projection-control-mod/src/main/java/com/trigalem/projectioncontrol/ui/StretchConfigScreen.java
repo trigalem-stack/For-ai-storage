@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.trigalem.projectioncontrol.CustomSizeConfig;
 import com.trigalem.projectioncontrol.WorldGate;
 import com.trigalem.projectioncontrol.render.GuiStretch;
+import com.trigalem.projectioncontrol.ui.widget.AnyClickButton;
 import com.trigalem.projectioncontrol.ui.widget.ValueSlider;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -167,11 +168,10 @@ public class StretchConfigScreen extends Screen {
 		this.contentHeight = y + 6;
 
 		// «Готово» — вне прокрутки, всегда внизу экрана.
-		this.addRenderableWidget(Button.builder(
-						Component.translatable("custom-size.screen.done"),
-						button -> this.onClose())
-				.bounds(this.width / 2 - 70, this.height - 24, 140, ROW_HEIGHT)
-				.build());
+		this.addRenderableWidget(AnyClickButton.of(
+				this.width / 2 - 70, this.height - 24, 140, ROW_HEIGHT,
+				Component.translatable("custom-size.screen.done"),
+				button -> this.onClose()));
 
 		this.applyScroll();
 	}
@@ -183,15 +183,14 @@ public class StretchConfigScreen extends Screen {
 	private int addToggle(int y, String labelKey,
 			Supplier<Boolean> getter, Consumer<Boolean> setter) {
 		boolean inWorld = WorldGate.inWorld();
-		Button button = this.addRenderableWidget(Button.builder(
-						Component.empty(),
-						b -> {
-							setter.accept(!getter.get());
-							b.setMessage(this.toggleMessage(labelKey, getter.get()));
-							CustomSizeConfig.get().save();
-						})
-				.bounds(this.contentLeft, TOP + y, this.contentWidth, ROW_HEIGHT)
-				.build());
+		AnyClickButton button = this.addRenderableWidget(AnyClickButton.of(
+				this.contentLeft, TOP + y, this.contentWidth, ROW_HEIGHT,
+				Component.empty(),
+				b -> {
+					setter.accept(!getter.get());
+					b.setMessage(this.toggleMessage(labelKey, getter.get()));
+					CustomSizeConfig.get().save();
+				}));
 		button.setMessage(this.toggleMessage(labelKey, getter.get()));
 
 		if (!inWorld) {
@@ -211,11 +210,10 @@ public class StretchConfigScreen extends Screen {
 	}
 
 	private int addHeader(int y, String labelKey) {
-		Button header = this.addRenderableWidget(Button.builder(
-						Component.translatable(labelKey), b -> {
-						})
-				.bounds(this.contentLeft, TOP + y, this.contentWidth, ROW_HEIGHT)
-				.build());
+		AnyClickButton header = this.addRenderableWidget(AnyClickButton.of(
+				this.contentLeft, TOP + y, this.contentWidth, ROW_HEIGHT,
+				Component.translatable(labelKey), b -> {
+				}));
 		header.active = false; // только подпись, не нажимается
 		this.rows.add(new Row(y, List.of(header)));
 		return y + HEADER_STEP;
@@ -231,11 +229,10 @@ public class StretchConfigScreen extends Screen {
 		this.rows.add(new Row(y, List.copyOf(widgets)));
 		y += ROW_STEP;
 
-		Button hint = this.addRenderableWidget(Button.builder(
-						Component.translatable("custom-size.preset.hint"), b -> {
-						})
-				.bounds(this.contentLeft, TOP + y, this.contentWidth, ROW_HEIGHT)
-				.build());
+		AnyClickButton hint = this.addRenderableWidget(AnyClickButton.of(
+				this.contentLeft, TOP + y, this.contentWidth, ROW_HEIGHT,
+				Component.translatable("custom-size.preset.hint"), b -> {
+				}));
 		hint.active = false;
 		this.rows.add(new Row(y, List.of(hint)));
 
@@ -244,10 +241,9 @@ public class StretchConfigScreen extends Screen {
 
 	private Button presetButton(int x, int y, int width, String labelKey,
 			float aspectX, float aspectY, boolean reset) {
-		return this.addRenderableWidget(Button.builder(Component.translatable(labelKey),
-						b -> this.applyPreset(aspectX, aspectY, reset))
-				.bounds(x, TOP + y, width, ROW_HEIGHT)
-				.build());
+		return this.addRenderableWidget(AnyClickButton.of(x, TOP + y, width, ROW_HEIGHT,
+				Component.translatable(labelKey),
+				b -> this.applyPreset(aspectX, aspectY, reset)));
 	}
 
 	/** Пара ползунков X и Y одного слоя; «Сброс» — у второго ползунка пары. */
@@ -291,26 +287,25 @@ public class StretchConfigScreen extends Screen {
 				}));
 		this.sliders.add(slider);
 
-		Button minus = this.addRenderableWidget(Button.builder(Component.literal("−"),
-						b -> slider.nudge(-1))
-				.bounds(blockLeft, rowY, SMALL_BUTTON, ROW_HEIGHT).build());
+		AnyClickButton minus = this.addRenderableWidget(AnyClickButton.of(
+				blockLeft, rowY, SMALL_BUTTON, ROW_HEIGHT,
+				Component.literal("−"), b -> slider.nudge(-1)));
 
 		int plusX = blockLeft + SMALL_BUTTON + GAP + sliderW + GAP;
-		Button plus = this.addRenderableWidget(Button.builder(Component.literal("+"),
-						b -> slider.nudge(1))
-				.bounds(plusX, rowY, SMALL_BUTTON, ROW_HEIGHT).build());
+		AnyClickButton plus = this.addRenderableWidget(AnyClickButton.of(
+				plusX, rowY, SMALL_BUTTON, ROW_HEIGHT,
+				Component.literal("+"), b -> slider.nudge(1)));
 
 		List<AbstractWidget> widgets = new ArrayList<>(List.of(minus, slider, plus));
 
 		if (withReset) {
-			widgets.add(this.addRenderableWidget(Button.builder(
-							Component.translatable("custom-size.screen.reset"),
-							b -> {
-								CustomSizeConfig.get().resetLayer(resetLayer);
-								this.syncSliders();
-							})
-					.bounds(plusX + SMALL_BUTTON + GAP, rowY,
-							RESET_WIDTH, ROW_HEIGHT).build()));
+			widgets.add(this.addRenderableWidget(AnyClickButton.of(
+					plusX + SMALL_BUTTON + GAP, rowY, RESET_WIDTH, ROW_HEIGHT,
+					Component.translatable("custom-size.screen.reset"),
+					b -> {
+						CustomSizeConfig.get().resetLayer(resetLayer);
+						this.syncSliders();
+					})));
 		}
 
 		this.rows.add(new Row(y, List.copyOf(widgets)));
