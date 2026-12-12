@@ -1,4 +1,4 @@
-# Содержимое projection-control-mod/build/libs/custom-size-1.4.1.jar (сборка 48963869160)
+# Содержимое projection-control-mod/build/libs/custom-size-1.4.1.jar (сборка 48963986006)
 
 ## Манифест
 ```
