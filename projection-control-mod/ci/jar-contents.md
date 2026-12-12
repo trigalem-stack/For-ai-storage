@@ -1,4 +1,4 @@
-# Содержимое projection-control-mod/build/libs/custom-size-1.3.1.jar (сборка 48914609857)
+# Содержимое projection-control-mod/build/libs/custom-size-1.4.0.jar (сборка 48917023971)
 
 ## Манифест
 ```
@@ -17,7 +17,7 @@ Fabric-Mixin-Group: net.fabricmc
 
 ## Файлы
 ```
-Archive:  projection-control-mod/build/libs/custom-size-1.3.1.jar
+Archive:  projection-control-mod/build/libs/custom-size-1.4.0.jar
   Length      Date    Time    Name
 ---------  ---------- -----   ----
         0  1980-02-01 00:00   META-INF/
@@ -26,12 +26,14 @@ Archive:  projection-control-mod/build/libs/custom-size-1.3.1.jar
         0  1980-02-01 00:00   com/trigalem/
         0  1980-02-01 00:00   com/trigalem/projectioncontrol/
       655  1980-02-01 00:00   com/trigalem/projectioncontrol/CustomSize.class
-     4522  1980-02-01 00:00   com/trigalem/projectioncontrol/CustomSizeClient.class
-    11266  1980-02-01 00:00   com/trigalem/projectioncontrol/CustomSizeConfig.class
-     2428  1980-02-01 00:00   com/trigalem/projectioncontrol/StretchState.class
+     4606  1980-02-01 00:00   com/trigalem/projectioncontrol/CustomSizeClient.class
+    11343  1980-02-01 00:00   com/trigalem/projectioncontrol/CustomSizeConfig.class
+     2485  1980-02-01 00:00   com/trigalem/projectioncontrol/StretchState.class
+      973  1980-02-01 00:00   com/trigalem/projectioncontrol/WorldGate.class
         0  1980-02-01 00:00   com/trigalem/projectioncontrol/integration/
      1298  1980-02-01 00:00   com/trigalem/projectioncontrol/integration/CustomSizeModMenu.class
         0  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/
+     1603  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/AnyClickButtonMixin.class
       431  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/CameraAccessor.class
      2087  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/CameraMixin.class
      2109  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/CrosshairMixin.class
@@ -43,21 +45,21 @@ Archive:  projection-control-mod/build/libs/custom-size-1.3.1.jar
         0  1980-02-01 00:00   com/trigalem/projectioncontrol/render/
      2398  1980-02-01 00:00   com/trigalem/projectioncontrol/render/GuiStretch.class
       898  1980-02-01 00:00   com/trigalem/projectioncontrol/render/GuiStretchPose.class
-     1403  1980-02-01 00:00   com/trigalem/projectioncontrol/render/RenderResolution.class
+     1863  1980-02-01 00:00   com/trigalem/projectioncontrol/render/RenderResolution.class
         0  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/
      2111  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/StretchConfigScreen$Row.class
-    22479  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/StretchConfigScreen.class
+    22500  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/StretchConfigScreen.class
         0  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/widget/
-     4642  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/widget/ValueSlider.class
-      403  1980-02-01 00:00   custom-size.mixins.json
+     5673  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/widget/ValueSlider.class
+      428  1980-02-01 00:00   custom-size.mixins.json
      1161  1980-02-01 00:00   fabric.mod.json
         0  1980-02-01 00:00   assets/
         0  1980-02-01 00:00   assets/custom-size/
      1109  1980-02-01 00:00   assets/custom-size/icon.png
         0  1980-02-01 00:00   assets/custom-size/lang/
-     1990  1980-02-01 00:00   assets/custom-size/lang/en_us.json
-     2561  1980-02-01 00:00   assets/custom-size/lang/ru_ru.json
+     1814  1980-02-01 00:00   assets/custom-size/lang/en_us.json
+     2383  1980-02-01 00:00   assets/custom-size/lang/ru_ru.json
      1071  1980-02-01 00:00   LICENSE_custom-size
 ---------                     -------
-    76832                     38 files
+    80809                     40 files
 ```
