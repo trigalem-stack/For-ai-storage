@@ -49,6 +49,12 @@ public class CustomSizeClient implements ClientModInitializer {
 	private void onEndClientTick(Minecraft minecraft) {
 		// consumeClick() срабатывает ровно один раз на нажатие, в том числе при удержании.
 		while (TOGGLE_KEY.consumeClick()) {
+			// В главном меню переключать нечего: сцены нет, растягивать не к чему.
+			// Клавиша «съедается» в любом случае, чтобы не срабатывала в игре,
+			// если нажали её на титульном экране.
+			if (!WorldGate.inWorld()) {
+				continue;
+			}
 			boolean enabled = CustomSizeConfig.get().toggleEnabled();
 			CustomSize.LOGGER.info("Projection Control: {}", enabled ? "ON" : "OFF");
 			notifyStatus(minecraft, enabled);
@@ -56,6 +62,8 @@ public class CustomSizeClient implements ClientModInitializer {
 
 		while (OPEN_MENU_KEY.consumeClick()) {
 			if (minecraft.gui.screen() == null) {
+				// Вне мира экран тоже открывается — но с заблокированным
+				// переключателем, чтобы мод нельзя было включить в меню.
 				minecraft.gui.setScreen(new StretchConfigScreen(null));
 			}
 		}

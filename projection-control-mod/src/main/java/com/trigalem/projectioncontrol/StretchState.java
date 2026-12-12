@@ -9,8 +9,15 @@ public final class StretchState {
 	private StretchState() {
 	}
 
+	/**
+	 * Включён ли мод <b>и</b> есть ли мир.
+	 *
+	 * <p>Вне мира (главное меню, экран создания мира) растяжение не применяется
+	 * никогда, даже если настройка включена: не к чему применять и легко
+	 * получить артефакты. См. {@link WorldGate}.</p>
+	 */
 	public static boolean isEnabled() {
-		return CustomSizeConfig.get().isEnabled();
+		return WorldGate.active();
 	}
 
 	public static float worldX() {

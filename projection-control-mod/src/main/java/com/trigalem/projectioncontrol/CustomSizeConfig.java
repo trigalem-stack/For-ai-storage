@@ -330,7 +330,10 @@ public final class CustomSizeConfig {
 
 	/** Стабильная версия без округления до шага 0.01 — для сравнения и расчёта. */
 	public static float clampRender(float value) {
+		// Округляем к шагу 0.05 и приводим к сетке с допуском (0.1e-4), иначе
+		// float-погрешность даёт 0.9500001 и сравнение с 1.00 ведёт себя странно.
 		float stepped = Math.round(value / 0.05f) * 0.05f;
+		stepped = Math.round(stepped * 100.0f) / 100.0f;
 		if (stepped < RENDER_MIN) {
 			return RENDER_MIN;
 		}
@@ -494,6 +497,7 @@ public final class CustomSizeConfig {
 				this.bareHandX = 1.0f;
 				this.bareHandY = 1.0f;
 			}
+			case "render" -> this.renderScale = RENDER_MAX;
 			default -> {
 				// неизвестный слой — ничего не сбрасываем
 			}
