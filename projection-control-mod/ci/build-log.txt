@@ -1,4 +1,4 @@
-# Хвост журнала сборки (run 48914470024, a55c202)
+# Хвост журнала сборки (run 48914609857, 3fb65a7)
 
 ```
 Fetching distribution.
@@ -23,16 +23,16 @@ Fabric Loom: 1.19.7
 > Task :processResources
 > Task :classes
 > Task :processIncludeJars
-> Task :compileTestJava NO-SOURCE
 > Task :jar
-> Task :processTestResources NO-SOURCE
+> Task :compileTestJava NO-SOURCE
 > Task :assemble
+> Task :processTestResources NO-SOURCE
 > Task :testClasses UP-TO-DATE
 > Task :test NO-SOURCE
 > Task :validateAccessWidener NO-SOURCE
 > Task :check UP-TO-DATE
 > Task :build
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1797039720757.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1797039795725.json
 
 BUILD SUCCESSFUL in 31s
 4 actionable tasks: 4 executed
