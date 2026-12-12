@@ -1,9 +1,9 @@
 {
 	"schemaVersion": 1,
-	"id": "projection-control",
+	"id": "custom-size",
 	"version": "${version}",
-	"name": "Projection Control",
-	"description": "Client-side aspect-ratio (stretch) control with three independent layers - world/camera projection, the whole GUI/HUD (including mouse hit-testing) and first-person hands/items - plus live in-game toggles and a settings screen with presets.",
+	"name": "Custom Size",
+	"description": "Client-side custom size / stretch control: world projection, GUI/HUD (including mouse hit-testing), crosshair, first-person hand, off-hand and bare arm - each with its own X/Y sliders, plus a render-resolution scale for FPS. Live in-game toggles and a scrollable settings screen with presets.",
 	"authors": [
 		"trigalem-stack"
 	],
@@ -13,19 +13,19 @@
 		"issues": "https://github.com/trigalem-stack/For-ai-storage/issues"
 	},
 	"license": "MIT",
-	"icon": "assets/projection-control/icon.png",
+	"icon": "assets/custom-size/icon.png",
 	"environment": "client",
 	"entrypoints": {
 		"client": [
-			"com.trigalem.projectioncontrol.ProjectionControlClient"
+			"com.trigalem.projectioncontrol.CustomSizeClient"
 		],
 		"modmenu": [
-			"com.trigalem.projectioncontrol.integration.ProjectionControlModMenu"
+			"com.trigalem.projectioncontrol.integration.CustomSizeModMenu"
 		]
 	},
 	"mixins": [
 		{
-			"config": "projection-control.mixins.json",
+			"config": "custom-size.mixins.json",
 			"environment": "client"
 		}
 	],

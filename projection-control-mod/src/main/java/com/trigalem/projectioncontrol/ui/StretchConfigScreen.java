@@ -1,7 +1,7 @@
 package com.trigalem.projectioncontrol.ui;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import com.trigalem.projectioncontrol.ProjectionControlConfig;
+import com.trigalem.projectioncontrol.CustomSizeConfig;
 import com.trigalem.projectioncontrol.ui.widget.ValueSlider;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -73,7 +73,7 @@ public class StretchConfigScreen extends Screen {
 	private int controlWidth;
 
 	public StretchConfigScreen(@Nullable Screen parent) {
-		super(Component.translatable("projection-control.screen.title"));
+		super(Component.translatable("custom-size.screen.title"));
 		this.parent = parent;
 	}
 
@@ -82,7 +82,7 @@ public class StretchConfigScreen extends Screen {
 		this.rows.clear();
 		this.scrollOffset = 0;
 
-		ProjectionControlConfig config = ProjectionControlConfig.get();
+		CustomSizeConfig config = CustomSizeConfig.get();
 
 		this.contentWidth = Math.min(MAX_CONTENT_WIDTH, this.width - 20);
 		this.contentLeft = (this.width - this.contentWidth) / 2;
@@ -93,30 +93,30 @@ public class StretchConfigScreen extends Screen {
 		int y = 0;
 
 		// 1. Переключатель мода
-		y = this.addToggle(y, "projection-control.row.enabled",
+		y = this.addToggle(y, "custom-size.row.enabled",
 				config::isEnabled, config::setEnabled);
 
 		// 2. Пресеты
-		y = this.addHeader(y, "projection-control.section.presets");
+		y = this.addHeader(y, "custom-size.section.presets");
 		y = this.addPresets(y);
 
 		// 3. Мир
-		y = this.addHeader(y, "projection-control.section.world");
+		y = this.addHeader(y, "custom-size.section.world");
 		y = this.addPair(y, "world", config::getWorldX, config::setWorldX,
 				config::getWorldY, config::setWorldY);
 
 		// 4. Интерфейс
-		y = this.addHeader(y, "projection-control.section.gui");
+		y = this.addHeader(y, "custom-size.section.gui");
 		y = this.addPair(y, "gui", config::getGuiX, config::setGuiX,
 				config::getGuiY, config::setGuiY);
 
 		// 5. Прицел
-		y = this.addHeader(y, "projection-control.section.crosshair");
+		y = this.addHeader(y, "custom-size.section.crosshair");
 		y = this.addPair(y, "crosshair", config::getCrosshairX, config::setCrosshairX,
 				config::getCrosshairY, config::setCrosshairY);
 
 		// 6. Руки: предмет в главной руке, вторая рука, голая рука
-		y = this.addHeader(y, "projection-control.section.hands");
+		y = this.addHeader(y, "custom-size.section.hands");
 		y = this.addPair(y, "hand", config::getHandX, config::setHandX,
 				config::getHandY, config::setHandY);
 		y = this.addPair(y, "offhand", config::getOffhandX, config::setOffhandX,
@@ -125,16 +125,16 @@ public class StretchConfigScreen extends Screen {
 				config::getBareHandY, config::setBareHandY);
 
 		// 7. Производительность
-		y = this.addHeader(y, "projection-control.section.performance");
-		y = this.addSliderRow(y, "projection-control.row.render_scale", null,
-				ProjectionControlConfig.RENDER_MIN, ProjectionControlConfig.RENDER_MAX,
+		y = this.addHeader(y, "custom-size.section.performance");
+		y = this.addSliderRow(y, "custom-size.row.render_scale", null,
+				CustomSizeConfig.RENDER_MIN, CustomSizeConfig.RENDER_MAX,
 				config::getRenderScale, config::setRenderScale);
 
 		this.contentHeight = y + 6;
 
 		// «Готово» — вне прокрутки, всегда внизу.
 		this.addRenderableWidget(Button.builder(
-						Component.translatable("projection-control.screen.done"),
+						Component.translatable("custom-size.screen.done"),
 						button -> this.onClose())
 				.bounds(this.width / 2 - 80, this.height - 26, 160, ROW_HEIGHT)
 				.build());
@@ -153,7 +153,7 @@ public class StretchConfigScreen extends Screen {
 						b -> {
 							setter.accept(!getter.get());
 							b.setMessage(toggleText(getter.get()));
-							ProjectionControlConfig.get().save();
+							CustomSizeConfig.get().save();
 						})
 				// кнопка целиком в колонке управления: подпись слева не перекрывается
 				.bounds(this.controlLeft, TOP + y, this.controlWidth, ROW_HEIGHT)
@@ -168,24 +168,36 @@ public class StretchConfigScreen extends Screen {
 	}
 
 	private int addPresets(int y) {
-		int presetWidth = (this.contentWidth - GAP * 3) / 4;
-		List<Button> first = new ArrayList<>();
-		first.add(this.presetButton(this.contentLeft, y, presetWidth,
-				"projection-control.preset.reset", 1.00f, 1.00f, true));
-		first.add(this.presetButton(this.contentLeft + presetWidth + GAP, y, presetWidth,
-				"projection-control.preset.4_3", 4.0f / 3.0f, 1.00f, false));
-		first.add(this.presetButton(this.contentLeft + (presetWidth + GAP) * 2, y, presetWidth,
-				"projection-control.preset.5_4", 5.0f / 4.0f, 1.00f, false));
-		first.add(this.presetButton(this.contentLeft + (presetWidth + GAP) * 3, y, presetWidth,
-				"projection-control.preset.1_1", 0.50f, 2.00f, false));
-		this.rows.add(new Row(y, List.copyOf(first), null));
-		return y + ROW_STEP + GAP;
+		// Два ряда по три кнопки: подписи «16:9 / 4:3 / 5:4» и «1:1 / 21:9 / 9:16»
+		// полностью помещаются даже на узком экране телефона.
+		int presetWidth = (this.contentWidth - GAP * 2) / 3;
+		int step = presetWidth + GAP;
+
+		List<Button> firstRow = new ArrayList<>();
+		firstRow.add(this.presetButton(this.contentLeft, y, presetWidth,
+				"custom-size.preset.reset", 16.0f, 9.0f, true));
+		firstRow.add(this.presetButton(this.contentLeft + step, y, presetWidth,
+				"custom-size.preset.4_3", 4.0f, 3.0f, false));
+		firstRow.add(this.presetButton(this.contentLeft + step * 2, y, presetWidth,
+				"custom-size.preset.5_4", 5.0f, 4.0f, false));
+
+		List<Button> secondRow = new ArrayList<>();
+		secondRow.add(this.presetButton(this.contentLeft, y + ROW_STEP, presetWidth,
+				"custom-size.preset.1_1", 1.0f, 1.0f, false));
+		secondRow.add(this.presetButton(this.contentLeft + step, y + ROW_STEP, presetWidth,
+				"custom-size.preset.21_9", 21.0f, 9.0f, false));
+		secondRow.add(this.presetButton(this.contentLeft + step * 2, y + ROW_STEP, presetWidth,
+				"custom-size.preset.9_16", 9.0f, 16.0f, false));
+
+		this.rows.add(new Row(y, List.copyOf(firstRow), null));
+		this.rows.add(new Row(y + ROW_STEP, List.copyOf(secondRow), null));
+		return y + ROW_STEP * 2 + GAP;
 	}
 
 	private Button presetButton(int x, int y, int width, String labelKey,
-			float xValue, float yValue, boolean reset) {
+			float aspectX, float aspectY, boolean reset) {
 		return this.addRenderableWidget(Button.builder(Component.translatable(labelKey),
-						b -> this.applyPreset(xValue, yValue, reset))
+						b -> this.applyPreset(aspectX, aspectY, reset))
 				.bounds(x, TOP + y, width, ROW_HEIGHT)
 				.build());
 	}
@@ -194,10 +206,10 @@ public class StretchConfigScreen extends Screen {
 	private int addPair(int y, String layer,
 			Supplier<Float> getX, Consumer<Float> setX,
 			Supplier<Float> getY, Consumer<Float> setY) {
-		y = this.addSliderRow(y, "projection-control.row." + layer + "_x",
-				null, ProjectionControlConfig.MIN, ProjectionControlConfig.MAX, getX, setX);
-		y = this.addSliderRow(y, "projection-control.row." + layer + "_y",
-				layer, ProjectionControlConfig.MIN, ProjectionControlConfig.MAX, getY, setY);
+		y = this.addSliderRow(y, "custom-size.row." + layer + "_x",
+				null, CustomSizeConfig.MIN, CustomSizeConfig.MAX, getX, setX);
+		y = this.addSliderRow(y, "custom-size.row." + layer + "_y",
+				layer, CustomSizeConfig.MIN, CustomSizeConfig.MAX, getY, setY);
 		return y;
 	}
 
@@ -219,7 +231,7 @@ public class StretchConfigScreen extends Screen {
 				min, max, getter,
 				value -> {
 					setter.accept(value);
-					ProjectionControlConfig.get().save();
+					CustomSizeConfig.get().save();
 				}));
 
 		Button minus = this.addRenderableWidget(Button.builder(Component.literal("−"),
@@ -235,9 +247,9 @@ public class StretchConfigScreen extends Screen {
 
 		if (withReset) {
 			widgets.add(this.addRenderableWidget(Button.builder(
-							Component.translatable("projection-control.screen.reset"),
+							Component.translatable("custom-size.screen.reset"),
 							b -> {
-								ProjectionControlConfig.get().resetLayer(resetLayer);
+								CustomSizeConfig.get().resetLayer(resetLayer);
 								this.syncSliders();
 							})
 					.bounds(blockLeft + blockWidth - RESET_WIDTH, rowY,
@@ -253,9 +265,9 @@ public class StretchConfigScreen extends Screen {
 		slider.setValuePublic((next - min) / (double) (max - min));
 	}
 
-	private void applyPreset(float x, float y, boolean reset) {
-		ProjectionControlConfig config = ProjectionControlConfig.get();
-		config.applyPreset(x, y, reset);
+	private void applyPreset(float aspectX, float aspectY, boolean reset) {
+		CustomSizeConfig config = CustomSizeConfig.get();
+		config.applyPreset(aspectX, aspectY, reset);
 		config.save();
 		this.syncSliders();
 	}
@@ -273,8 +285,8 @@ public class StretchConfigScreen extends Screen {
 
 	private static Component toggleText(boolean state) {
 		return Component.translatable(state
-				? "projection-control.toggle.on"
-				: "projection-control.toggle.off");
+				? "custom-size.toggle.on"
+				: "custom-size.toggle.off");
 	}
 
 	// ------------------------------------------------------------------
@@ -392,14 +404,14 @@ public class StretchConfigScreen extends Screen {
 
 		if (this.maxScroll() > 0) {
 			graphics.centeredText(this.font,
-					Component.translatable("projection-control.screen.scroll_hint"),
+					Component.translatable("custom-size.screen.scroll_hint"),
 					this.width / 2, this.height - 38, 0x9A9A9A);
 		}
 	}
 
 	@Override
 	public void onClose() {
-		ProjectionControlConfig.get().save();
+		CustomSizeConfig.get().save();
 		Minecraft minecraft = this.minecraft;
 		if (minecraft != null) {
 			minecraft.gui.setScreen(this.parent);

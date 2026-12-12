@@ -3,6 +3,7 @@
 	"package": "com.trigalem.projectioncontrol.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
+		"CameraAccessor",
 		"CameraMixin",
 		"CrosshairMixin",
 		"GameRendererResolutionMixin",

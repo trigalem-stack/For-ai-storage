@@ -28,9 +28,9 @@ import java.nio.file.Path;
  *   <li><b>Разрешение рендера</b> — 0.50..1.00 для поднятия FPS.</li>
  * </ul>
  *
- * <p>Всё автоматически пишется в {@code config/projection-control.json}.</p>
+ * <p>Всё автоматически пишется в {@code config/custom-size.json}.</p>
  */
-public final class ProjectionControlConfig {
+public final class CustomSizeConfig {
 	/** Диапазон коэффициентов растяжения. */
 	public static final float MIN = 0.50f;
 	public static final float MAX = 2.00f;
@@ -42,7 +42,7 @@ public final class ProjectionControlConfig {
 	public static final float RENDER_MAX = 1.00f;
 
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-	private static ProjectionControlConfig instance;
+	private static CustomSizeConfig instance;
 
 	// ------------------------------------------------------------------
 	// Состояние
@@ -81,7 +81,7 @@ public final class ProjectionControlConfig {
 	// Загрузка/сохранение
 	// ------------------------------------------------------------------
 
-	public static ProjectionControlConfig get() {
+	public static CustomSizeConfig get() {
 		if (instance == null) {
 			instance = load();
 		}
@@ -89,12 +89,12 @@ public final class ProjectionControlConfig {
 	}
 
 	private static Path configPath() {
-		return FabricLoader.getInstance().getConfigDir().resolve(ProjectionControl.CONFIG_FILE_NAME);
+		return FabricLoader.getInstance().getConfigDir().resolve(CustomSize.CONFIG_FILE_NAME);
 	}
 
-	public static ProjectionControlConfig load() {
+	public static CustomSizeConfig load() {
 		Path path = configPath();
-		ProjectionControlConfig config = new ProjectionControlConfig();
+		CustomSizeConfig config = new CustomSizeConfig();
 
 		if (!Files.exists(path)) {
 			config.save();
@@ -107,7 +107,7 @@ public final class ProjectionControlConfig {
 				config.readJson(rootElement.getAsJsonObject());
 			}
 		} catch (Exception e) {
-			ProjectionControl.LOGGER.warn("Не удалось прочитать {} — используются настройки по умолчанию", path, e);
+			CustomSize.LOGGER.warn("Не удалось прочитать {} — используются настройки по умолчанию", path, e);
 		}
 
 		config.normalize();
@@ -122,7 +122,7 @@ public final class ProjectionControlConfig {
 				GSON.toJson(this.toJson(), writer);
 			}
 		} catch (IOException e) {
-			ProjectionControl.LOGGER.error("Не удалось сохранить {}", path, e);
+			CustomSize.LOGGER.error("Не удалось сохранить {}", path, e);
 		}
 	}
 
@@ -345,23 +345,76 @@ public final class ProjectionControlConfig {
 	// ------------------------------------------------------------------
 
 	/**
-	 * Применяет одно значение ко всем слоям.
+	 * Пресет соотношения сторон.
 	 *
-	 * @param reset {@code true} — «Сброс» (всё в 1.00)
+	 * <h2>Как считается</h2>
+	 * <p>Пресет задаётся парой чисел {@code (aspectX, aspectY)} — это и есть
+	 * желаемое соотношение сторон кадра, например {@code 4:3} = {@code (4, 3)}.
+	 * Ванильное соотношение — {@code 16:9}. Растяжение по осям получается
+	 * отношением:</p>
+	 * <pre>
+	 *   sx = (aspectX / aspectY) / (16 / 9)
+	 *   sy = 1.0
+	 * </pre>
+	 * <p>То есть «4:3 растянутый» — это {@code sx = (4/3)/(16/9) = 0.75}:
+	 * картинка сжимается по ширине ровно настолько, чтобы кадр 16:9 выглядел как
+	 * 4:3. Прежняя версия вместо этого подставляла «сырые» числа и давала
+	 * неверные значения (например {@code 1.33} вместо {@code 0.75}).</p>
+	 *
+	 * <p>Для «1:1» ({@code (1, 1)}) получается {@code sx = (1/1)/(16/9) = 0.5625}
+	 * — именно это и делает кадр квадратным.</p>
+	 *
+	 * @param aspectX ширина желаемого соотношения (например 4)
+	 * @param aspectY высота желаемого соотношения (например 3)
+	 * @param reset   {@code true} — «Сброс» (всё в 1.00, то есть ванильные 16:9)
 	 */
-	public void applyPreset(float x, float y, boolean reset) {
-		this.setWorldX(x);
-		this.setWorldY(y);
-		this.setGuiX(x);
-		this.setGuiY(y);
-		this.setHandX(x);
-		this.setHandY(y);
-		this.setOffhandX(x);
-		this.setBareHandX(x);
-		this.setBareHandY(y);
-		this.setOffhandY(y);
-		this.setCrosshairX(reset ? 1.0f : x);
-		this.setCrosshairY(reset ? 1.0f : y);
+	public void applyPreset(float aspectX, float aspectY, boolean reset) {
+		if (reset) {
+			this.setWorldX(1.0f);
+			this.setWorldY(1.0f);
+			this.setGuiX(1.0f);
+			this.setGuiY(1.0f);
+			this.setCrosshairX(1.0f);
+			this.setCrosshairY(1.0f);
+			this.setHandX(1.0f);
+			this.setHandY(1.0f);
+			this.setOffhandX(1.0f);
+			this.setOffhandY(1.0f);
+			this.setBareHandX(1.0f);
+			this.setBareHandY(1.0f);
+			return;
+		}
+
+		float sx = aspectToScaleX(aspectX, aspectY);
+		float sy = 1.0f;
+
+		// Мир, интерфейс и руки растягиваются одинаково — картинка остаётся цельной.
+		this.setWorldX(sx);
+		this.setWorldY(sy);
+		this.setGuiX(sx);
+		this.setGuiY(sy);
+		this.setHandX(sx);
+		this.setHandY(sy);
+		this.setOffhandX(sx);
+		this.setOffhandY(sy);
+		this.setBareHandX(sx);
+		this.setBareHandY(sy);
+		// Прицел оставляем 1:1, чтобы перекрестие не искажалось.
+		this.setCrosshairX(1.0f);
+		this.setCrosshairY(1.0f);
+	}
+
+	/**
+	 * Коэффициент растяжения по X для желаемого соотношения сторон.
+	 * Ванильное соотношение — 16:9.
+	 */
+	public static float aspectToScaleX(float aspectX, float aspectY) {
+		if (aspectY <= 0.0f) {
+			return 1.0f;
+		}
+		float wanted = aspectX / aspectY;
+		float vanilla = 16.0f / 9.0f;
+		return clamp(wanted / vanilla);
 	}
 
 	/** Сбрасывает все коэффициенты растяжения (состояние вкл/выкл не трогает). */

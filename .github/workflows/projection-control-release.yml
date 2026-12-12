@@ -1,5 +1,5 @@
 # =====================================================================
-#  Релиз Projection Control по тегу pc-v*
+#  Релиз Custom Size по тегу pc-v*
 # =====================================================================
 #  Зачем отдельный файл: у основного workflow (сборка на push) стоит фильтр
 #  `paths`. Пуш тега, в котором нет новых коммитов (тег на уже отправленный
@@ -10,9 +10,9 @@
 #  Порядок выпуска версии:
 #    git tag pc-v1.1.0
 #    git push origin pc-v1.1.0
-#  Результат: вкладка Releases -> Projection Control <версия> с .jar.
+#  Результат: вкладка Releases -> Custom Size <версия> с .jar.
 # =====================================================================
-name: release projection-control
+name: release custom-size
 
 on:
   push:
@@ -89,7 +89,7 @@ jobs:
       - name: Upload mod jar as artifact
         uses: actions/upload-artifact@v7
         with:
-          name: projection-control-release-jar
+          name: custom-size-release-jar
           path: |
             projection-control-mod/build/libs/*.jar
             !projection-control-mod/build/libs/*-sources.jar
@@ -104,6 +104,6 @@ jobs:
       - name: Create GitHub Release with the jar
         uses: softprops/action-gh-release@v3
         with:
-          name: Projection Control ${{ steps.mod_version.outputs.version }}
-          files: projection-control-mod/build/libs/projection-control-${{ steps.mod_version.outputs.version }}.jar
+          name: Custom Size ${{ steps.mod_version.outputs.version }}
+          files: projection-control-mod/build/libs/custom-size-${{ steps.mod_version.outputs.version }}.jar
           generate_release_notes: true

@@ -15,11 +15,11 @@ import net.minecraft.resources.Identifier;
  * Клиентская точка входа: регистрирует две горячие клавиши и обрабатывает их
  * каждый тик. Никаких серверных зависимостей — мод чисто клиентский.
  */
-public class ProjectionControlClient implements ClientModInitializer {
-	/** Категория в настройках управления (ключ перевода key.categories.projection-control). */
+public class CustomSizeClient implements ClientModInitializer {
+	/** Категория в настройках управления (ключ перевода key.categories.custom-size). */
 	public static final KeyMapping.Category CATEGORY =
 			KeyMapping.Category.register(
-					Identifier.fromNamespaceAndPath(ProjectionControl.MOD_ID, "main"));
+					Identifier.fromNamespaceAndPath(CustomSize.MOD_ID, "main"));
 
 	/**
 	 * V — мгновенное вкл/выкл прямо в игре, без меню.
@@ -28,20 +28,20 @@ public class ProjectionControlClient implements ClientModInitializer {
 	 * Значение 25 = {@code InputConstants.KEY_V} (LWJGL GLFW больше не доступен).
 	 */
 	public static final KeyMapping TOGGLE_KEY = KeyMappingHelper.registerKeyMapping(
-			new KeyMapping("key.projection-control.toggle", 25, CATEGORY));
+			new KeyMapping("key.custom-size.toggle", 25, CATEGORY));
 
 	/**
 	 * R — открыть экран настроек с живым предпросмотром. Значение 21 = {@code InputConstants.KEY_R}.
 	 */
 	public static final KeyMapping OPEN_MENU_KEY = KeyMappingHelper.registerKeyMapping(
-			new KeyMapping("key.projection-control.open_menu", 21, CATEGORY));
+			new KeyMapping("key.custom-size.open_menu", 21, CATEGORY));
 
 	@Override
 	public void onInitializeClient() {
-		ProjectionControl.LOGGER.info("Projection Control (MC 26.3, Fabric) загружается");
+		CustomSize.LOGGER.info("Projection Control (MC 26.3, Fabric) загружается");
 
 		// Загрузка конфига сразу, чтобы эффект применился до первого кадра.
-		ProjectionControlConfig.get();
+		CustomSizeConfig.get();
 
 		ClientTickEvents.END_CLIENT_TICK.register(this::onEndClientTick);
 	}
@@ -49,8 +49,8 @@ public class ProjectionControlClient implements ClientModInitializer {
 	private void onEndClientTick(Minecraft minecraft) {
 		// consumeClick() срабатывает ровно один раз на нажатие, в том числе при удержании.
 		while (TOGGLE_KEY.consumeClick()) {
-			boolean enabled = ProjectionControlConfig.get().toggleEnabled();
-			ProjectionControl.LOGGER.info("Projection Control: {}", enabled ? "ON" : "OFF");
+			boolean enabled = CustomSizeConfig.get().toggleEnabled();
+			CustomSize.LOGGER.info("Projection Control: {}", enabled ? "ON" : "OFF");
 			notifyStatus(minecraft, enabled);
 		}
 
@@ -72,8 +72,8 @@ public class ProjectionControlClient implements ClientModInitializer {
 			return;
 		}
 		MutableComponent message = Component.translatable(enabled
-						? "projection-control.toast.on"
-						: "projection-control.toast.off")
+						? "custom-size.toast.on"
+						: "custom-size.toast.off")
 				.withStyle(enabled ? ChatFormatting.GREEN : ChatFormatting.RED);
 		// animate = false: при быстром переключении текст не переливается радугой
 		minecraft.gui.hud.setOverlayMessage(message, false);

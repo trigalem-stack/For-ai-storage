@@ -10,4 +10,4 @@ pluginManagement {
 }
 
 // Should match your mod id
-rootProject.name = 'projection-control'
+rootProject.name = 'custom-size'

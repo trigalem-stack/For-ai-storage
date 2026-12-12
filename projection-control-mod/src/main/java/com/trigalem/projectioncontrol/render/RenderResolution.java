@@ -1,6 +1,6 @@
 package com.trigalem.projectioncontrol.render;
 
-import com.trigalem.projectioncontrol.ProjectionControlConfig;
+import com.trigalem.projectioncontrol.CustomSizeConfig;
 import com.trigalem.projectioncontrol.StretchState;
 import net.minecraft.client.renderer.state.WindowRenderState;
 
@@ -37,12 +37,12 @@ public final class RenderResolution {
 	/** Активно ли снижение разрешения. */
 	public static boolean active() {
 		return StretchState.isEnabled()
-				&& ProjectionControlConfig.get().getRenderScale() < 0.999f;
+				&& CustomSizeConfig.get().getRenderScale() < 0.999f;
 	}
 
 	/** Коэффициент разрешения рендера (0.50..1.00). */
 	public static float scale() {
-		return ProjectionControlConfig.get().getRenderScale();
+		return CustomSizeConfig.get().getRenderScale();
 	}
 
 	/**

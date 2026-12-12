@@ -1,5 +1,5 @@
 # =====================================================================
-#  Сборка мода Projection Control из подпапки projection-control-mod
+#  Сборка мода Custom Size из подпапки projection-control-mod
 # =====================================================================
 #  GitHub запускает workflow только из .github/workflows в КОРНЕ репозитория,
 #  поэтому этот файл лежит в корне, а сам мод собирается в его подпапке.
@@ -9,10 +9,10 @@
 #  * ручной запуск         -> вкладка Actions -> Run workflow
 #
 #  Где забрать готовый файл:
-#    Actions -> "build projection-control" -> последний запуск ->
-#    раздел Artifacts -> projection-control-jar
+#    Actions -> "build custom-size" -> последний запуск ->
+#    раздел Artifacts -> custom-size-jar
 # =====================================================================
-name: build projection-control
+name: build custom-size
 
 on:
   push:
@@ -103,7 +103,7 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v7
         with:
-          name: projection-control-jar
+          name: custom-size-jar
           path: |
             projection-control-mod/build/libs/*.jar
             !projection-control-mod/build/libs/*-sources.jar
@@ -117,7 +117,7 @@ jobs:
         working-directory: .
         run: |
           set -euo pipefail
-          JAR=$(ls projection-control-mod/build/libs/projection-control-*.jar | grep -v sources | head -1)
+          JAR=$(ls projection-control-mod/build/libs/custom-size-*.jar | grep -v sources | head -1)
           mkdir -p projection-control-mod/ci
           {
             echo "# Содержимое $JAR (сборка ${{ github.run_id }})"
@@ -148,6 +148,6 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/pc-v')
         uses: softprops/action-gh-release@v3
         with:
-          name: Projection Control ${{ steps.mod_version.outputs.version }}
-          files: projection-control-mod/build/libs/projection-control-${{ steps.mod_version.outputs.version }}.jar
+          name: Custom Size ${{ steps.mod_version.outputs.version }}
+          files: projection-control-mod/build/libs/custom-size-${{ steps.mod_version.outputs.version }}.jar
           generate_release_notes: true

@@ -1,6 +1,6 @@
 package com.trigalem.projectioncontrol.ui.widget;
 
-import com.trigalem.projectioncontrol.ProjectionControlConfig;
+import com.trigalem.projectioncontrol.CustomSizeConfig;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.network.chat.Component;
 
@@ -13,7 +13,7 @@ import java.util.function.Supplier;
  *
  * <p>Ванильный {@code AbstractSliderButton} хранит значение как {@code 0..1},
  * мы отображаем его в {@code [min..max]} и округляем до {@code step} через
- * {@link ProjectionControlConfig#clamp(float)} — поэтому подпись всегда совпадает
+ * {@link CustomSizeConfig#clamp(float)} — поэтому подпись всегда совпадает
  * с реально применяемым числом.</p>
  *
  * <p>Ширина подписи не раздувает кнопку: {@code getWidth()} ванильный, а важные
@@ -60,9 +60,9 @@ public class ValueSlider extends AbstractSliderButton {
 	/** Шаг округления: 0.01 для растяжения, 0.05 для разрешения рендера. */
 	private float step(float raw) {
 		if (this.max - this.min <= 0.5001f) {
-			return ProjectionControlConfig.clampRender(raw);
+			return CustomSizeConfig.clampRender(raw);
 		}
-		return ProjectionControlConfig.clamp(raw);
+		return CustomSizeConfig.clamp(raw);
 	}
 
 	@Override

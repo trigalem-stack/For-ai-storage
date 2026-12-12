@@ -12,7 +12,7 @@ import com.trigalem.projectioncontrol.ui.StretchConfigScreen;
  * поэтому мод отлично работает и без него: Fabric Loader просто не вызовет этот
  * entrypoint, если Mod Menu не установлен.</p>
  */
-public class ProjectionControlModMenu implements ModMenuApi {
+public class CustomSizeModMenu implements ModMenuApi {
 	@Override
 	public ConfigScreenFactory<?> getModConfigScreenFactory() {
 		return StretchConfigScreen::new;

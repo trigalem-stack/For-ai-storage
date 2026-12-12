@@ -7,58 +7,56 @@ import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.state.level.FirstPersonHandsAndItemsRenderState;
 import net.minecraft.client.renderer.state.level.PlayerRenderState;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Слой 4 — руки и предметы от первого лица. Три независимые настройки:
+ * Слой 4 — руки и предметы от первого лица. Отдельные настройки:
  *
  * <ul>
  *   <li><b>Предмет в главной руке</b> — {@code handX/handY};</li>
- *   <li><b>Вторая рука</b> (offhand) — {@code offhandX/offhandY};</li>
+ *   <li><b>Вторая рука</b> (и её предмет) — {@code offhandX/offhandY};</li>
  *   <li><b>Голая рука</b> (главная рука без предмета) — {@code bareHandX/bareHandY}.</li>
  * </ul>
  *
- * <h2>Как масштабируется</h2>
- * <p>Экранная координата вершины — это {@code NDC.xy = (P·V·M·v).xy / w}, линейная
- * функция координат вершины. Домножение матрицы модели слева на
- * {@code scale(sx, sy, 1)} умножает итоговые экранные X/Y на {@code sx/sy} — то же
- * преобразование, что применяется к миру и к интерфейсу. Замах, еда, арбалет, лук,
- * трезубец и карта остаются ванильными.</p>
+ * <h2>Почему НЕ {@code @ModifyArg}</h2>
+ * <p>В Mixin 0.8.7 (он же в Fabric Loader 0.20.1) {@code @ModifyArg} работает в
+ * двух режимах, и <b>ни один не допускает лишних параметров</b>:</p>
+ * <pre>
+ *   singleArgMode = methodArgs.length == 1;              // ровно один параметр
+ *   if (!Arrays.equals(originalArgs, methodArgs)) throw; // или ТОЧНОЕ совпадение
+ * </pre>
+ * <p>Поэтому нельзя «взять пять аргументов цели и добавить ещё аргументы внешнего
+ * метода» — это падает на старте с {@code invalid signature}, и игра закрывается
+ * с кодом 1 ещё до меню. Именно так ломалось дважды.</p>
  *
- * <h2>Контракт {@code @ModifyArg} (главная причина прошлого падения)</h2>
- * <p>Обработчик {@code @ModifyArg} получает аргументы <b>целевого вызова</b> (того,
- * на который указывает {@code target}), а не внешнего метода. Первые параметры
- * обработчика должны совпадать с аргументами цели по типам, и только затем можно
- * добавлять захват аргументов внешнего метода. Если перепутать — Mixin падает с
- * {@code InvalidInjectionException: targets a method with an invalid signature}.</p>
+ * <h2>Что используется вместо него</h2>
+ * <p>Хук на <b>вход</b> в {@code submitArmWithItem}. В этот момент на стеке позы
+ * уже стоит ванильная трансформация для конкретной руки (её сделал вызывающий
+ * код), а предмет и рука рисуются <b>ниже по методу</b>. Значит достаточно
+ * один раз домножить вершину стека на {@code scale(sx, sy, 1)} — и растянется
+ * всё содержимое этого вызова: и 3D-модель предмета, и 2D-иконка (она
+ * отрисовывается с той же позой), и сама рука.</p>
  *
- * <p>Обратите внимание: {@code PoseStack.scale(float,float,float)} существует как
- * удобный метод, но здесь он не годится — он обновляет нормали вершины, а нам нужно
- * чистое домножение матрицы в конце стека.</p>
+ * <p>Так как метод сам начинается с {@code poseStack.pushPose()} и заканчивается
+ * {@code poseStack.popPose()}, наше изменение живёт ровно внутри вызова: следующий
+ * вызов (вторая рука) получает чистый стек и свои коэффициенты. Восстанавливать
+ * ничего не нужно, и состояния между кадрами не остаётся.</p>
  */
 @Mixin(FirstPersonHandsAndItemsRenderer.class)
 public abstract class HandRenderMixin {
 	/**
-	 * Предмет в руке.
+	 * Вход в {@code submitArmWithItem}: растягиваем позу под нужную настройку.
 	 *
-	 * <p>Цель — {@code ItemStackRenderState.submit(PoseStack, SubmitNodeCollector, int,
-	 * int, int)}; поэтому первые пять параметров обработчика — ровно эти, далее идут
-	 * аргументы внешнего {@code submitArmWithItem}.</p>
+	 * <p>Сигнатура хендлера для {@code @Inject} — это <b>аргументы целевого
+	 * метода</b> плюс {@link CallbackInfo}, что и записано в параметрах.</p>
 	 */
-	@ModifyArg(
-			method = "submitArmWithItem",
-			at = @At(
-					value = "INVOKE",
-					target = "Lnet/minecraft/client/renderer/item/ItemStackRenderState;submit(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;III)V"),
-			index = 0)
-	private PoseStack projectioncontrol$stretchHeldItem(PoseStack originalPose,
-			SubmitNodeCollector submitNodeCollector, int lightCoords, int overlayCoords, int outlineColor,
-			PlayerRenderState playerState,
+	@Inject(method = "submitArmWithItem", at = @At("HEAD"))
+	private void customsize$stretchHandContents(PlayerRenderState playerState,
 			FirstPersonHandsAndItemsRenderState state,
 			float partialTicks,
 			float xRot,
@@ -66,72 +64,47 @@ public abstract class HandRenderMixin {
 			float attack,
 			ItemStack itemStack,
 			float inverseArmHeight,
-			PoseStack methodPose,
-			SubmitNodeCollector methodCollector,
-			int methodLightCoords) {
-		boolean mainHand = hand == InteractionHand.MAIN_HAND;
-		return projectioncontrol$scaled(originalPose,
-				mainHand ? StretchState.handX() : StretchState.offhandX(),
-				mainHand ? StretchState.handY() : StretchState.offhandY());
+			PoseStack poseStack,
+			SubmitNodeCollector submitNodeCollector,
+			int lightCoords,
+			CallbackInfo ci) {
+		if (poseStack == null || poseStack.isEmpty()) {
+			return;
+		}
+
+		float scaleX = 1.0f;
+		float scaleY = 1.0f;
+
+		if (hand == InteractionHand.MAIN_HAND) {
+			if (itemStack != null && itemStack.isEmpty()) {
+				// главная рука без предмета — голая рука
+				scaleX = StretchState.bareHandX();
+				scaleY = StretchState.bareHandY();
+			} else {
+				scaleX = StretchState.handX();
+				scaleY = StretchState.handY();
+			}
+		} else {
+			// вторая рука: и предмет в ней, и сама рука
+			scaleX = StretchState.offhandX();
+			scaleY = StretchState.offhandY();
+		}
+
+		if (scaleX == 1.0f && scaleY == 1.0f) {
+			return;
+		}
+		customsize$scaleTop(poseStack, scaleX, scaleY);
 	}
 
 	/**
-	 * Рука (голая или держащая карту).
+	 * Домножает верхнюю матрицу стека на масштаб.
 	 *
-	 * <p>Цель — {@code renderPlayerHand(PoseStack, SubmitNodeCollector, int,
-	 * HumanoidArm, PlayerRenderState)}, вызываемый из {@code renderPlayerArm}
-	 * последней строкой метода: поза уже содержит весь свайп и наклон, а сам метод
-	 * рисует кожу руки. Ограничение {@code method = "renderPlayerArm"} отсекает
-	 * второй вызов {@code renderPlayerHand} (из {@code renderMapHand}), поэтому
-	 * карта в руке не растягивается дважды.</p>
-	 */
-	@ModifyArg(
-			method = "renderPlayerArm",
-			at = @At(
-					value = "INVOKE",
-					target = "Lnet/minecraft/client/renderer/FirstPersonHandsAndItemsRenderer;renderPlayerHand(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/world/entity/HumanoidArm;Lnet/minecraft/client/renderer/state/level/PlayerRenderState;)V"),
-			index = 0)
-	private PoseStack projectioncontrol$stretchArm(PoseStack originalPose,
-			SubmitNodeCollector submitNodeCollector, int lightCoords,
-			HumanoidArm arm, PlayerRenderState playerState,
-			PoseStack methodPose,
-			SubmitNodeCollector methodCollector,
-			int methodLightCoords,
-			float inverseArmHeight,
-			float attackValue,
-			HumanoidArm methodArm,
-			PlayerRenderState methodPlayerState) {
-		FirstPersonHandsAndItemsRenderState hands = methodPlayerState.firstPersonHandsAndItems;
-		boolean mainArm = methodPlayerState.avatarRenderState != null
-				&& methodArm == methodPlayerState.avatarRenderState.mainArm;
-		boolean mainHandEmpty = hands.mainHandItem.isEmpty();
-
-		if (mainArm && mainHandEmpty) {
-			// голая рука — своя настройка
-			return projectioncontrol$scaled(originalPose,
-					StretchState.bareHandX(), StretchState.bareHandY());
-		}
-		if (mainArm) {
-			return projectioncontrol$scaled(originalPose,
-					StretchState.handX(), StretchState.handY());
-		}
-		return projectioncontrol$scaled(originalPose,
-				StretchState.offhandX(), StretchState.offhandY());
-	}
-
-	/**
-	 * Копия позы с растяжением: все ванильные трансформации сохраняются, сверху
-	 * домножается {@code scale(sx, sy, 1)}. Если растяжение не нужно — возвращается
-	 * исходный объект без лишних выделений памяти.
+	 * <p>Работает через {@code PoseStack.scale}, который есть в 26.3 и обновляет
+	 * и матрицу, и нормали вершин — поэтому освещение растянутой модели остаётся
+	 * корректным.</p>
 	 */
 	@Unique
-	private static PoseStack projectioncontrol$scaled(PoseStack source, float scaleX, float scaleY) {
-		if (source == null || (scaleX == 1.0f && scaleY == 1.0f)) {
-			return source;
-		}
-		PoseStack copy = new PoseStack();
-		copy.mulPose(source.last().pose());
-		copy.last().pose().scale(scaleX, scaleY, 1.0f);
-		return copy;
+	private static void customsize$scaleTop(PoseStack poseStack, float scaleX, float scaleY) {
+		poseStack.scale(scaleX, scaleY, 1.0f);
 	}
 }

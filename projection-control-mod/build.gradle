@@ -24,7 +24,7 @@ repositories {
 loom {
 	// Client-only mod: every class lives in src/main/java, no split source sets.
 	mods {
-		"projection-control" {
+		"custom-size" {
 			sourceSet sourceSets.main
 		}
 	}
@@ -80,4 +80,4 @@ jar {
 
 // ВАЖНО: в необфусцированном тулчейне 26.x задачи remapJar НЕТ — игра и так
 // использует официальные имена Mojang, поэтому готовый файл выдаёт обычная
-// задача jar: build/libs/projection-control-<version>.jar
+// задача jar: build/libs/custom-size-<version>.jar

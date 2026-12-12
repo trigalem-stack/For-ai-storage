@@ -48,8 +48,11 @@ public abstract class GuiGraphicsExtractorMixin {
 	@Inject(
 			method = "<init>(Lnet/minecraft/client/Minecraft;Lorg/joml/Matrix3x2fStack;Lnet/minecraft/client/renderer/state/gui/GuiRenderState;II)V",
 			at = @At("RETURN"))
-	private void projectioncontrol$applyStretch(Minecraft minecraft, Matrix3x2fStack seedPose,
+	private void customsize$applyStretch(Minecraft minecraft, Matrix3x2fStack seedPose,
 			GuiRenderState guiRenderState, int mouseX, int mouseY, CallbackInfo ci) {
-		this.pose = GuiStretchPose.of(seedPose);
+		Matrix3x2fStack stretched = GuiStretchPose.of(seedPose);
+		if (stretched != seedPose) {
+			this.pose = stretched;
+		}
 	}
 }
