@@ -1,4 +1,4 @@
-# Содержимое projection-control-mod/build/libs/custom-size-1.2.0.jar (сборка 48909682002)
+# Содержимое projection-control-mod/build/libs/custom-size-1.3.0.jar (сборка 48912170098)
 
 ## Манифест
 ```
@@ -17,7 +17,7 @@ Fabric-Mixin-Group: net.fabricmc
 
 ## Файлы
 ```
-Archive:  projection-control-mod/build/libs/custom-size-1.2.0.jar
+Archive:  projection-control-mod/build/libs/custom-size-1.3.0.jar
   Length      Date    Time    Name
 ---------  ---------- -----   ----
         0  1980-02-01 00:00   META-INF/
@@ -44,19 +44,19 @@ Archive:  projection-control-mod/build/libs/custom-size-1.2.0.jar
       898  1980-02-01 00:00   com/trigalem/projectioncontrol/render/GuiStretchPose.class
      1403  1980-02-01 00:00   com/trigalem/projectioncontrol/render/RenderResolution.class
         0  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/
-     1704  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/StretchConfigScreen$Row.class
-    18590  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/StretchConfigScreen.class
+     1663  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/StretchConfigScreen$Row.class
+    19943  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/StretchConfigScreen.class
         0  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/widget/
-     3260  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/widget/ValueSlider.class
+     3495  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/widget/ValueSlider.class
       381  1980-02-01 00:00   custom-size.mixins.json
      1161  1980-02-01 00:00   fabric.mod.json
         0  1980-02-01 00:00   assets/
         0  1980-02-01 00:00   assets/custom-size/
      1109  1980-02-01 00:00   assets/custom-size/icon.png
         0  1980-02-01 00:00   assets/custom-size/lang/
-     1762  1980-02-01 00:00   assets/custom-size/lang/en_us.json
-     2246  1980-02-01 00:00   assets/custom-size/lang/ru_ru.json
+     1828  1980-02-01 00:00   assets/custom-size/lang/en_us.json
+     2312  1980-02-01 00:00   assets/custom-size/lang/ru_ru.json
      1071  1980-02-01 00:00   LICENSE_custom-size
 ---------                     -------
-    68103                     37 files
+    69782                     37 files
 ```
