@@ -9,33 +9,41 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Слой 2 (часть 2): курсор в координатах кнопок.
+ * Слой 2 (часть 2): курсор попадает по кнопкам при растянутом интерфейсе.
  *
- * <p>Единственное место в 26.3, где физические пиксели превращаются в
- * координаты интерфейса — эти два статических метода. Их используют клики
- * ({@code onButton}), скролл ({@code onScroll}), ховер-эффекты и перемещение,
- * поэтому пересчёт здесь покрывает разом все меню: инвентарь, сундуки,
- * настройки, списки серверов, кнопки мода.</p>
+ * <p>В 26.3 абсолютное положение курсора переводится в координаты интерфейса
+ * <b>экземплярными</b> методами, которые читают сохранённые {@code xpos/ypos}:</p>
+ * <pre>
+ *   public double getScaledXPos(Window window)      // абсолютная позиция
+ *   public double getScaledYPos(Window window)
+ * </pre>
+ * <p>Ими пользуются {@code Gui.extractRenderState} (координаты для экрана и HUD),
+ * клики и скролл.</p>
  *
- * <p>Преобразование — обратное к тому, что применяется к позе интерфейса
- * (см. {@link GuiStretch#toLogicalX(double)}), поэтому курсор сходится с кнопкой
- * при любом коэффициенте растяжения.</p>
+ * <p><b>Важно:</b> рядом живут <b>статические</b> методы с теми же именами, но с
+ * явным смещением: {@code getScaledXPos(window, accumulatedDX)}. Их используют
+ * только для <b>дельт</b> перетаскивания. Дельту нельзя переводить тем же
+ * преобразованием, что абсолютную координату (у неё нет «центра»), иначе
+ * слайдеры и перетаскивание «убегают» от курсора. Поэтому перехватываем только
+ * экземплярные методы — дельты остаются ванильными.</p>
  *
- * <p>ВАЖНО: чувствительность мыши в игре идёт через
- * {@code accumulatedDX/accumulatedDY} в {@code turnPlayer()}, который этих
- * методов не касается — прицеливание при растянутом мире не меняется.</p>
+ * <p>Преобразование — обратное к применяемой позе интерфейса:
+ * {@code logical = center + (mouse - center) / s}.</p>
+ *
+ * <p>Чувствительность мыши в игре идёт через {@code turnPlayer()} и этих методов
+ * не касается — прицеливание при растянутом мире не меняется.</p>
  */
 @Mixin(MouseHandler.class)
 public abstract class MouseHandlerMixin {
-	@Inject(method = "getScaledXPos(Lcom/mojang/blaze3d/platform/Window;D)D", at = @At("RETURN"), cancellable = true)
-	private static void projectioncontrol$toLogicalX(Window window, double x, CallbackInfoReturnable<Double> cir) {
+	@Inject(method = "getScaledXPos(Lcom/mojang/blaze3d/platform/Window;)D", at = @At("RETURN"), cancellable = true)
+	private void projectioncontrol$toLogicalX(Window window, CallbackInfoReturnable<Double> cir) {
 		if (GuiStretch.active()) {
 			cir.setReturnValue(GuiStretch.toLogicalX(cir.getReturnValue()));
 		}
 	}
 
-	@Inject(method = "getScaledYPos(Lcom/mojang/blaze3d/platform/Window;D)D", at = @At("RETURN"), cancellable = true)
-	private static void projectioncontrol$toLogicalY(Window window, double y, CallbackInfoReturnable<Double> cir) {
+	@Inject(method = "getScaledYPos(Lcom/mojang/blaze3d/platform/Window;)D", at = @At("RETURN"), cancellable = true)
+	private void projectioncontrol$toLogicalY(Window window, CallbackInfoReturnable<Double> cir) {
 		if (GuiStretch.active()) {
 			cir.setReturnValue(GuiStretch.toLogicalY(cir.getReturnValue()));
 		}

@@ -9,36 +9,41 @@ import org.joml.Matrix3x2fStack;
  *
  * <h2>Модель</h2>
  * <p>Интерфейс Minecraft живёт в координатах {@code [0..W] x [0..H]}
- * ({@code W,H = window.getGuiScaledWidth/Height()}). Каждый элемент
- * (хотбар, прицел, кнопка, слот, текст) — это вершины в этих координатах,
- * которые проходят через 2D-позу кадра, а затем через ортопроекцию GUI.</p>
+ * ({@code W,H = window.getGuiScaledWidth/Height()}). Каждый элемент (хотбар,
+ * прицел, кнопка, слот, текст) — вершины в этих координатах, которые проходят
+ * через 2D-позу кадра, а затем через ортопроекцию GUI.</p>
  *
- * <p>Растяжение интерфейса = домножить позу на масштаб {@code (sx, sy)}
- * <b>вокруг центра экрана</b>:</p>
+ * <p>Растяжение = домножить позу на масштаб {@code (sx, sy)} <b>вокруг центра
+ * экрана</b>:</p>
  * <pre>
  *   pose ·= translate(W/2, H/2) · scale(sx, sy) · translate(-W/2, -H/2)
  * </pre>
+ * <p>Прицел и хотбар остаются точно по центру, меню растягиваются симметрично и
+ * не уезжают за край.</p>
  *
- * <p>Почему вокруг центра: прицел и хотбар остаются точно по центру, меню
- * растягиваются симметрично и не уезжают за край, а «растяжка» выглядит как
- * классическое растянутое изображение, а не как сдвиг вправо.</p>
+ * <h2>Где именно применяется (и почему не накапливается)</h2>
+ * <p>{@code GuiGraphicsExtractor} — объект, в который Hud и экраны «рисуют» кадр
+ * интерфейса. За кадр он создаётся несколько раз на одном и том же
+ * {@link Matrix3x2fStack}: фон/мир, HUD, экран, оверлеи. Если делать
+ * {@code pushMatrix()} в конструкторе и {@code popMatrix()} в чужом методе,
+ * баланс теряется и глубина стека растёт с каждым кадром.</p>
+ *
+ * <p>Поэтому стек заменяется на <b>свою копию</b> ({@link GuiStretchPose}) с уже
+ * применённым растяжением: копия живёт один кадр, восстанавливать нечего, и любое
+ * количество проходов рисует ровно один и тот же масштаб.</p>
  *
  * <h2>Почему мышь попадает точно</h2>
- * <p>Клик приходит в экранных координатах. Мы переводим его <b>обратным</b>
- * преобразованием в пространство, где реально лежат кнопки:</p>
  * <pre>
  *   logical = center + (mouse - center) / s
  * </pre>
- * <p>Это ровно обратная функция к той, которой элементы были пересобраны в позе,
- * поэтому {@code isMouseOver(mouseX, mouseY)} попадает по кнопке при любом
- * значении ползунков (см. {@code MouseHandlerMixin}).</p>
+ * <p>Это ровно обратная функция к применяемой позе, поэтому
+ * {@code isMouseOver(mouseX, mouseY)} попадает по кнопке при любом значении
+ * ползунков.</p>
  *
  * <h2>Почему обрезка (scissor) корректна</h2>
  * <p>В 26.3 {@code GuiGraphicsExtractor.enableScissor(...)} сразу применяет позу
- * к прямоугольнику обрезки ({@code transformAxisAligned(this.pose)}) и кладёт его
- * в render-state рядом с вершинами. Значит поза действует на геометрию и на
- * обрезку одинаково — отдельный пересчёт не нужен, обрезка «следует» за
- * растяжением автоматически.</p>
+ * к прямоугольнику обрезки и кладёт его в render-state рядом с вершинами, значит
+ * обрезка «следует» за растяжением автоматически.</p>
  */
 public final class GuiStretch {
 	private GuiStretch() {
@@ -71,24 +76,24 @@ public final class GuiStretch {
 		return minecraft.getWindow().getGuiScaledHeight();
 	}
 
-	/** Применяет растяжение вокруг центра к 2D-позе. Парный {@link #popPose}. */
-	public static void pushPose(Matrix3x2fStack pose, float width, float height) {
-		float cx = width / 2.0f;
-		float cy = height / 2.0f;
-		pose.pushMatrix();
-		pose.translate(cx, cy);
-		pose.scale(scaleX(), scaleY());
-		pose.translate(-cx, -cy);
-	}
-
-	/** Снимает позу, добавленную в {@link #pushPose}. */
-	public static void popPose(Matrix3x2fStack pose) {
-		pose.popMatrix();
+	/**
+	 * Применяет растяжение вокруг центра к начальной позе кадра.
+	 *
+	 * <p>Вызывается из {@link GuiStretchPose} один раз на копию стека: копия живёт
+	 * ровно один кадр, поэтому парный {@code popMatrix()} не нужен.</p>
+	 */
+	public static void applyToSeed(Matrix3x2fStack seed) {
+		float cx = guiWidth() / 2.0f;
+		float cy = guiHeight() / 2.0f;
+		seed.pushMatrix();
+		seed.translate(cx, cy);
+		seed.scale(scaleX(), scaleY());
+		seed.translate(-cx, -cy);
 	}
 
 	/**
 	 * Экранная X-координата (в единицах GUI) -> логическая координата кнопок.
-	 * Обратное преобразование к {@link #pushPose}.
+	 * Обратное преобразование к применённой позе.
 	 */
 	public static double toLogicalX(double guiX) {
 		if (!active()) {
@@ -98,9 +103,7 @@ public final class GuiStretch {
 		return center + (guiX - center) / scaleX();
 	}
 
-	/**
-	 * Экранная Y-координата (в единицах GUI) -> логическая координата кнопок.
-	 */
+	/** Экранная Y-координата -> логическая координата кнопок. */
 	public static double toLogicalY(double guiY) {
 		if (!active()) {
 			return guiY;
