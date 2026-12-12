@@ -1,4 +1,4 @@
-# Содержимое projection-control-mod/build/libs/custom-size-1.3.0.jar (сборка 48912556392)
+# Содержимое projection-control-mod/build/libs/custom-size-1.3.1.jar (сборка 48914470024)
 
 ## Манифест
 ```
@@ -17,7 +17,7 @@ Fabric-Mixin-Group: net.fabricmc
 
 ## Файлы
 ```
-Archive:  projection-control-mod/build/libs/custom-size-1.3.0.jar
+Archive:  projection-control-mod/build/libs/custom-size-1.3.1.jar
   Length      Date    Time    Name
 ---------  ---------- -----   ----
         0  1980-02-01 00:00   META-INF/
@@ -35,28 +35,29 @@ Archive:  projection-control-mod/build/libs/custom-size-1.3.0.jar
       431  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/CameraAccessor.class
      2087  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/CameraMixin.class
      2109  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/CrosshairMixin.class
+     1450  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/DebugScreenMixin.class
      1435  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/GameRendererResolutionMixin.class
      1812  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/GuiGraphicsExtractorMixin.class
      2651  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/HandRenderMixin.class
      2117  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/MouseHandlerMixin.class
         0  1980-02-01 00:00   com/trigalem/projectioncontrol/render/
-     1823  1980-02-01 00:00   com/trigalem/projectioncontrol/render/GuiStretch.class
+     2398  1980-02-01 00:00   com/trigalem/projectioncontrol/render/GuiStretch.class
       898  1980-02-01 00:00   com/trigalem/projectioncontrol/render/GuiStretchPose.class
      1403  1980-02-01 00:00   com/trigalem/projectioncontrol/render/RenderResolution.class
         0  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/
-     1663  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/StretchConfigScreen$Row.class
-    20209  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/StretchConfigScreen.class
+     2111  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/StretchConfigScreen$Row.class
+    22479  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/StretchConfigScreen.class
         0  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/widget/
-     3495  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/widget/ValueSlider.class
-      381  1980-02-01 00:00   custom-size.mixins.json
+     4642  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/widget/ValueSlider.class
+      403  1980-02-01 00:00   custom-size.mixins.json
      1161  1980-02-01 00:00   fabric.mod.json
         0  1980-02-01 00:00   assets/
         0  1980-02-01 00:00   assets/custom-size/
      1109  1980-02-01 00:00   assets/custom-size/icon.png
         0  1980-02-01 00:00   assets/custom-size/lang/
-     2040  1980-02-01 00:00   assets/custom-size/lang/en_us.json
-     2619  1980-02-01 00:00   assets/custom-size/lang/ru_ru.json
+     1990  1980-02-01 00:00   assets/custom-size/lang/en_us.json
+     2561  1980-02-01 00:00   assets/custom-size/lang/ru_ru.json
      1071  1980-02-01 00:00   LICENSE_custom-size
 ---------                     -------
-    71028                     37 files
+    76832                     38 files
 ```
