@@ -36,6 +36,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  */
 @Mixin(GuiGraphicsExtractor.class)
 public abstract class GuiGraphicsExtractorMixin {
+	/**
+	 * Поле {@code pose} финальное, поэтому без {@code @Mutable} Mixin не даст его
+	 * переприсвоить (он снимает FINAL в момент применения миксина).
+	 */
 	@Shadow
 	@Final
 	@Mutable
