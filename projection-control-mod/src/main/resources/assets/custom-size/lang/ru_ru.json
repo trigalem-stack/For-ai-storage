@@ -16,12 +16,12 @@
 	"custom-size.section.crosshair": "Прицел",
 	"custom-size.section.hands": "Руки и предметы",
 	"custom-size.section.performance": "Производительность",
-	"custom-size.preset.reset": "16:9 (сброс)",
-	"custom-size.preset.4_3": "4:3",
+	"custom-size.preset.reset": "Обычный 16:9",
+	"custom-size.preset.4_3": "4:3 уже",
 	"custom-size.preset.5_4": "5:4",
-	"custom-size.preset.1_1": "1:1",
-	"custom-size.preset.21_9": "21:9",
-	"custom-size.preset.9_16": "9:16",
+	"custom-size.preset.1_1": "1:1 уже",
+	"custom-size.preset.21_9": "21:9 шире",
+	"custom-size.preset.9_16": "9:16 вертикаль",
 	"custom-size.row.enabled": "Мод включён",
 	"custom-size.row.world_x": "Мир: ширина (X)",
 	"custom-size.row.world_y": "Мир: высота (Y)",
@@ -37,5 +37,7 @@
 	"custom-size.row.bare_hand_y": "Голая рука: высота (Y)",
 	"custom-size.row.render_scale": "Разрешение рендера (для FPS)",
 	"custom-size.slider": "%s  %s",
-	"custom-size.toggle": "%s: %s"
+	"custom-size.toggle": "%s: %s",
+	"custom-size.preset.32_9": "32:9 шире",
+	"custom-size.preset.hint": "Шире — кадр растягивается по X. Уже — кадр сжимается по X, это тоже растяжение, только в другую сторону."
 }

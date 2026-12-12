@@ -385,10 +385,44 @@ public final class CustomSizeConfig {
 			return;
 		}
 
-		float sx = aspectToScaleX(aspectX, aspectY);
+		float[] scale = aspectToScales(aspectX, aspectY);
+		this.applyScale(scale[0], scale[1]);
+	}
+
+	/**
+	 * Коэффициенты {@code (sx, sy)} для желаемого соотношения сторон.
+	 *
+	 * <p>Ванильное соотношение — 16:9, поэтому «идеальные» коэффициенты это
+	 * {@code sx = (ax/ay)/(16/9)}, {@code sy = 1}. Но ползунки ограничены
+	 * {@code 0.50..2.00}, а для узких соотношений (например 9:16) нужный
+	 * {@code sx} выходит за границу. Тогда остаток переносится в {@code sy}:
+	 * {@code sy = 0.50 / sx_raw} — итоговое соотношение остаётся тем же
+	 * (произведение масштабов не меняется), а значения остаются в допустимом
+	 * диапазоне.</p>
+	 */
+	public static float[] aspectToScales(float aspectX, float aspectY) {
+		float vanilla = 16.0f / 9.0f;
+		float wanted = aspectY > 0.0f ? aspectX / aspectY : vanilla;
+
+		// Идеальные коэффициенты: масштабируем только X.
+		float sx = wanted / vanilla;
 		float sy = 1.0f;
 
-		// Мир, интерфейс и руки растягиваются одинаково — картинка остаётся цельной.
+		// Если вышли за диапазон ползунков — переносим остаток в другую ось так,
+		// чтобы произведение (а значит и соотношение сторон) не изменилось.
+		if (sx < MIN) {
+			float needed = sx / MIN;   // < 1: не хватило по X
+			sx = MIN;
+			sy = Math.min(MAX, 1.0f / needed);
+		} else if (sx > MAX) {
+			sy = Math.max(MIN, MAX / sx);
+			sx = MAX;
+		}
+
+		return new float[] {clamp(sx), clamp(sy)};
+	}
+
+	private void applyScale(float sx, float sy) {
 		this.setWorldX(sx);
 		this.setWorldY(sy);
 		this.setGuiX(sx);
@@ -399,7 +433,7 @@ public final class CustomSizeConfig {
 		this.setOffhandY(sy);
 		this.setBareHandX(sx);
 		this.setBareHandY(sy);
-		// Прицел оставляем 1:1, чтобы перекрестие не искажалось.
+		// Прицел не искажаем: перекрестие должно оставаться ровным.
 		this.setCrosshairX(1.0f);
 		this.setCrosshairY(1.0f);
 	}

@@ -187,21 +187,29 @@ public class StretchConfigScreen extends Screen {
 		firstRow.add(this.presetButton(this.contentLeft, y, presetWidth,
 				"custom-size.preset.reset", 16.0f, 9.0f, true));
 		firstRow.add(this.presetButton(this.contentLeft + step, y, presetWidth,
-				"custom-size.preset.4_3", 4.0f, 3.0f, false));
+				"custom-size.preset.21_9", 21.0f, 9.0f, false));
 		firstRow.add(this.presetButton(this.contentLeft + step * 2, y, presetWidth,
-				"custom-size.preset.5_4", 5.0f, 4.0f, false));
+				"custom-size.preset.32_9", 32.0f, 9.0f, false));
 
 		List<AbstractWidget> secondRow = new ArrayList<>();
 		secondRow.add(this.presetButton(this.contentLeft, y + ROW_STEP, presetWidth,
-				"custom-size.preset.1_1", 1.0f, 1.0f, false));
+				"custom-size.preset.4_3", 4.0f, 3.0f, false));
 		secondRow.add(this.presetButton(this.contentLeft + step, y + ROW_STEP, presetWidth,
-				"custom-size.preset.21_9", 21.0f, 9.0f, false));
+				"custom-size.preset.1_1", 1.0f, 1.0f, false));
 		secondRow.add(this.presetButton(this.contentLeft + step * 2, y + ROW_STEP, presetWidth,
 				"custom-size.preset.9_16", 9.0f, 16.0f, false));
 
 		this.rows.add(new Row(y, List.copyOf(firstRow), null));
 		this.rows.add(new Row(y + ROW_STEP, List.copyOf(secondRow), null));
-		return y + ROW_STEP * 2 + GAP;
+
+		Button hint = this.addRenderableWidget(Button.builder(
+						Component.translatable("custom-size.preset.hint"), b -> { })
+				.bounds(this.contentLeft, TOP + y + ROW_STEP * 2, this.contentWidth, ROW_HEIGHT)
+				.build());
+		hint.active = false;
+		this.rows.add(new Row(y + ROW_STEP * 2, List.of(hint), null));
+
+		return y + ROW_STEP * 3 + GAP;
 	}
 
 	private Button presetButton(int x, int y, int width, String labelKey,

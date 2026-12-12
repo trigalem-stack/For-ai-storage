@@ -16,12 +16,12 @@
 	"custom-size.section.crosshair": "Crosshair",
 	"custom-size.section.hands": "Hands and items",
 	"custom-size.section.performance": "Performance",
-	"custom-size.preset.reset": "16:9 (reset)",
-	"custom-size.preset.4_3": "4:3",
+	"custom-size.preset.reset": "Normal 16:9",
+	"custom-size.preset.4_3": "4:3 narrower",
 	"custom-size.preset.5_4": "5:4",
-	"custom-size.preset.1_1": "1:1",
-	"custom-size.preset.21_9": "21:9",
-	"custom-size.preset.9_16": "9:16",
+	"custom-size.preset.1_1": "1:1 narrower",
+	"custom-size.preset.21_9": "21:9 wider",
+	"custom-size.preset.9_16": "9:16 portrait",
 	"custom-size.row.enabled": "Mod enabled",
 	"custom-size.row.world_x": "World: width (X)",
 	"custom-size.row.world_y": "World: height (Y)",
@@ -37,5 +37,7 @@
 	"custom-size.row.bare_hand_y": "Bare arm: height (Y)",
 	"custom-size.row.render_scale": "Render resolution (for FPS)",
 	"custom-size.slider": "%s  %s",
-	"custom-size.toggle": "%s: %s"
+	"custom-size.toggle": "%s: %s",
+	"custom-size.preset.32_9": "32:9 wider",
+	"custom-size.preset.hint": "Wider stretches the frame on X. Narrower squeezes it on X — that is still a stretch, just the other way."
 }
