@@ -2,6 +2,7 @@ package com.trigalem.projectioncontrol.ui;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.trigalem.projectioncontrol.CustomSizeConfig;
+import com.trigalem.projectioncontrol.render.GuiStretch;
 import com.trigalem.projectioncontrol.ui.widget.ValueSlider;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -9,6 +10,7 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.Nullable;
 
@@ -20,32 +22,45 @@ import java.util.function.Supplier;
 /**
  * Экран настроек Custom Size.
  *
- * <h2>Почему подписи живут внутри виджетов</h2>
+ * <h2>1. Почему экран рисуется без растяжения</h2>
+ * <p>Слой «Интерфейс» подменяет 2D-позу всего кадра, то есть под него попадают и
+ * меню. При {@code guiX/guiY > 1} кнопки уезжали за край экрана, а при
+ * {@code < 1} сжимались в центр. Поэтому вокруг отрисовки всего экрана кладётся
+ * <b>обратная</b> трансформация ({@link GuiStretch#pushInverse}): поза кадра
+ * {@code T(c)·S·T(-c)} умножается на {@code T(c)·S⁻¹·T(-c)} и в сумме даёт
+ * единицу. Экран настроек всегда 1:1 с окном — при любых значениях ползунков.</p>
+ *
+ * <p>Мышь приходит в экран уже переведённой в <b>логические</b> координаты
+ * (см. {@code MouseHandlerMixin}), а рисуем мы в настоящих, поэтому входящие
+ * координаты переводятся обратно ({@link GuiStretch#fromLogicalX}). Обратное
+ * преобразование применяется только к позиции мыши, но не к дельтам
+ * перетаскивания — дельты ванильные.</p>
+ *
+ * <h2>2. Почему подписи живут внутри виджетов</h2>
  * <p>В 26.3 {@code GuiGraphicsExtractor.text(...)} первым делом проверяет
  * <b>альфу</b> цвета и молча выходит, если она нулевая:</p>
  * <pre>
  *   if (ARGB.alpha(color) == 0) return;
  * </pre>
- * <p>Классические {@code 0xFFFFFF} — это 24-битное значение <b>без альфы</em>, то
- * есть {@code alpha == 0}, и такой текст просто не рисуется. Именно поэтому на
- * экране были видны только кнопки (у них свои цвета с альфой), а все подписи
- * настроек отсутствовали.</p>
+ * <p>Классические {@code 0xFFFFFF} — это 24 бита <b>без альфы</b>, то есть
+ * {@code alpha == 0}, и такой текст просто не рисуется. Именно поэтому раньше
+ * были видны только кнопки, а подписи настроек отсутствовали. Решение: подпись —
+ * это {@code message} самой кнопки/ползунка, её рисует ванильный код корректным
+ * цветом с обрезкой по ширине. Собственные {@code text()} вызываются только с
+ * явной альфой ({@code 0xFFFFFFFF}).</p>
  *
- * <p>Решение: подпись настройки — это <b>сама кнопка-ползунок</b>
- * ({@code "Интерфейс: ширина (X)   1.00"}), нарисованная ванильным кодом с
- * корректным цветом. Никаких отдельных вызовов {@code text()} в теле экрана,
- * поэтому «невидимых» элементов больше не бывает.</p>
+ * <h2>3. Почему перелистывание заработало</h2>
+ * <p>Ванильный {@code ContainerEventHandler.mouseScrolled} отдаёт событие
+ * <b>только виджету под курсором</b>, а виджеты занимают почти всю ширину — колесо
+ * до экрана не доходило. Теперь колесо обрабатывает сам экран и не вызывает
+ * {@code super}.</p>
  *
- * <h2>Прокрутка</h2>
- * <p>В 26.3 {@code ContainerEventHandler.mouseScrolled} передаёт событие
- * <b>только виджету под курсором</b> и возвращает его результат. Виджеты у нас
- * занимают почти всю ширину, поэтому переопределяем {@code mouseScrolled} в самом
- * экране и не вызываем {@code super} — колесо работает в любом месте, независимо
- * от того, что под курсором.</p>
- *
- * <p>Кроме колеса: ↑/↓ (шаг строки), PageUp/PageDown (страница), а также
- * перетаскивание левой кнопкой мыши по свободному месту — на телефоне колеса нет,
- * поэтому перетаскивание особенно важно.</p>
+ * <p>С перетаскиванием было хуже: <b>палец почти всегда попадает на ползунок или
+ * кнопку</b>, поэтому «тянуть мимо виджетов» не получалось. Теперь перетаскивание
+ * списка разрешено начать <b>в любом месте</b>. Чтобы ползунок при этом не
+ * сбивался, на время жеста у всех ползунков выключается захват
+ * ({@link ValueSlider#setAllowDrag}); если палец сдвинулся меньше чем на
+ * {@link #DRAG_DEADZONE}, жест считается обычным кликом и передаётся виджету.</p>
  */
 public class StretchConfigScreen extends Screen {
 	// --- геометрия ---
@@ -53,14 +68,15 @@ public class StretchConfigScreen extends Screen {
 	private static final int ROW_STEP = 24;
 	private static final int GAP = 4;
 	private static final int SMALL_BUTTON = 18;
-	private static final int RESET_WIDTH = 50;
-	private static final int SLIDER_WIDTH = 96;
+	private static final int RESET_WIDTH = 44;
+	private static final int MIN_SLIDER_WIDTH = 52;
 	private static final int MAX_CONTENT_WIDTH = 430;
-	private static final int TOP = 42;
+	private static final int MARGIN = 8;
 	private static final int HEADER_STEP = 26;
+	private static final int TOP = 30;
 
-	/** Отступ, после которого можно тянуть содержимое пальцем/мышью. */
-	private static final int DRAG_DEADZONE = 6;
+	/** Отступ, после которого жест считается прокруткой, а не кликом. */
+	private static final int DRAG_DEADZONE = 5;
 
 	private final @Nullable Screen parent;
 	private final List<Row> rows = new ArrayList<>();
@@ -68,14 +84,18 @@ public class StretchConfigScreen extends Screen {
 	private int scrollOffset;
 	private int contentHeight;
 
-	// сетка
+	// сетка (адаптивная)
 	private int contentLeft;
 	private int contentWidth;
+	private int sliderWidth;
+	private int presetColumns;
 
 	// перетаскивание содержимого
 	private boolean dragging;
+	private boolean dragMoved;
 	private double dragStartY;
 	private int dragStartScroll;
+	private @Nullable AbstractWidget pressedWidget;
 
 	public StretchConfigScreen(@Nullable Screen parent) {
 		super(Component.translatable("custom-size.screen.title"));
@@ -87,11 +107,24 @@ public class StretchConfigScreen extends Screen {
 		this.rows.clear();
 		this.scrollOffset = 0;
 		this.dragging = false;
+		this.dragMoved = false;
+		this.pressedWidget = null;
 
 		CustomSizeConfig config = CustomSizeConfig.get();
 
-		this.contentWidth = Math.min(MAX_CONTENT_WIDTH, this.width - 16);
+		this.contentWidth = Math.min(MAX_CONTENT_WIDTH, this.width - MARGIN * 2);
 		this.contentLeft = (this.width - this.contentWidth) / 2;
+
+		// Адаптивность: сколько места остаётся ползунку после [−] [+] и,
+		// возможно, [Сброс]. На узком экране кнопка «Сброс» уезжает в отдельный
+		// столбец, чтобы подпись ползунка не превращалась в многоточие.
+		int fixed = SMALL_BUTTON * 2 + GAP * 2;
+		this.sliderWidth = Math.max(MIN_SLIDER_WIDTH,
+				Math.min(this.contentWidth / 2, this.contentWidth - fixed - RESET_WIDTH - GAP));
+		int presetMinWidth = 64;
+
+		this.presetColumns = Math.max(2, Math.min(3,
+				(this.contentWidth + GAP) / (presetMinWidth + GAP)));
 
 		int y = 0;
 
@@ -118,7 +151,7 @@ public class StretchConfigScreen extends Screen {
 		y = this.addPair(y, "crosshair", config::getCrosshairX, config::setCrosshairX,
 				config::getCrosshairY, config::setCrosshairY);
 
-		// 6. Руки: предмет в главной руке, вторая рука, голая рука
+		// 6. Руки
 		y = this.addHeader(y, "custom-size.section.hands");
 		y = this.addPair(y, "hand", config::getHandX, config::setHandX,
 				config::getHandY, config::setHandY);
@@ -133,13 +166,13 @@ public class StretchConfigScreen extends Screen {
 				CustomSizeConfig.RENDER_MIN, CustomSizeConfig.RENDER_MAX,
 				config::getRenderScale, config::setRenderScale);
 
-		this.contentHeight = y + 8;
+		this.contentHeight = y + 6;
 
 		// «Готово» — вне прокрутки, всегда внизу экрана.
 		this.addRenderableWidget(Button.builder(
 						Component.translatable("custom-size.screen.done"),
 						button -> this.onClose())
-				.bounds(this.width / 2 - 80, this.height - 26, 160, ROW_HEIGHT)
+				.bounds(this.width / 2 - 70, this.height - 24, 140, ROW_HEIGHT)
 				.build());
 
 		this.applyScroll();
@@ -155,61 +188,75 @@ public class StretchConfigScreen extends Screen {
 						toggleText(getter.get()),
 						b -> {
 							setter.accept(!getter.get());
-							b.setMessage(toggleText(getter.get()));
+							b.setMessage(Component.translatable("custom-size.toggle",
+									Component.translatable(labelKey), toggleText(getter.get())));
 							CustomSizeConfig.get().save();
 						})
 				.bounds(this.contentLeft, TOP + y, this.contentWidth, ROW_HEIGHT)
 				.build());
-		// Подпись переключателя — часть его собственного текста.
 		button.setMessage(Component.translatable("custom-size.toggle",
 				Component.translatable(labelKey), toggleText(getter.get())));
-		this.rows.add(new Row(y, List.of(button), null));
+		this.rows.add(new Row(y, List.of(button)));
 		return y + ROW_STEP;
 	}
 
 	private int addHeader(int y, String labelKey) {
-		// Заголовок секции — тоже кнопка-«плашка»: текст рисуется ванилью с альфой.
 		Button header = this.addRenderableWidget(Button.builder(
 						Component.translatable(labelKey), b -> {
 						})
 				.bounds(this.contentLeft, TOP + y, this.contentWidth, ROW_HEIGHT)
 				.build());
 		header.active = false; // только подпись, не нажимается
-		this.rows.add(new Row(y, List.of(header), null));
+		this.rows.add(new Row(y, List.of(header)));
 		return y + HEADER_STEP;
 	}
 
 	private int addPresets(int y) {
-		int presetWidth = (this.contentWidth - GAP * 2) / 3;
-		int step = presetWidth + GAP;
+		// Пресет = желаемое соотношение сторон. Первая группа шире ванильного
+		// кадра, вторая — уже; «11:9» здесь больше нет.
+		// 32:9 из списка убран: коэффициент 2.00 — это предел ползунка, и на
+		// мобильной сборке (Adreno 610, LTW) такой кадр вместе с уменьшением
+		// разрешения ронял игру. Максимум теперь 21:9 (1.31).
+		float[][] aspects = {
+				{16.0f, 9.0f}, {21.0f, 9.0f},
+				{4.0f, 3.0f}, {1.0f, 1.0f}, {9.0f, 16.0f},
+		};
+		String[] keys = {
+				"custom-size.preset.reset", "custom-size.preset.21_9",
+				"custom-size.preset.4_3", "custom-size.preset.1_1",
+				"custom-size.preset.9_16",
+		};
 
-		List<AbstractWidget> firstRow = new ArrayList<>();
-		firstRow.add(this.presetButton(this.contentLeft, y, presetWidth,
-				"custom-size.preset.reset", 16.0f, 9.0f, true));
-		firstRow.add(this.presetButton(this.contentLeft + step, y, presetWidth,
-				"custom-size.preset.21_9", 21.0f, 9.0f, false));
-		firstRow.add(this.presetButton(this.contentLeft + step * 2, y, presetWidth,
-				"custom-size.preset.32_9", 32.0f, 9.0f, false));
+		int columns = this.presetColumns;
+		int cell = (this.contentWidth - GAP * (columns - 1)) / columns;
 
-		List<AbstractWidget> secondRow = new ArrayList<>();
-		secondRow.add(this.presetButton(this.contentLeft, y + ROW_STEP, presetWidth,
-				"custom-size.preset.4_3", 4.0f, 3.0f, false));
-		secondRow.add(this.presetButton(this.contentLeft + step, y + ROW_STEP, presetWidth,
-				"custom-size.preset.1_1", 1.0f, 1.0f, false));
-		secondRow.add(this.presetButton(this.contentLeft + step * 2, y + ROW_STEP, presetWidth,
-				"custom-size.preset.9_16", 9.0f, 16.0f, false));
-
-		this.rows.add(new Row(y, List.copyOf(firstRow), null));
-		this.rows.add(new Row(y + ROW_STEP, List.copyOf(secondRow), null));
+		List<AbstractWidget> rowWidgets = new ArrayList<>();
+		int rowY = y;
+		for (int i = 0; i < aspects.length; i++) {
+			int column = i % columns;
+			if (column == 0 && i > 0) {
+				this.rows.add(new Row(rowY, List.copyOf(rowWidgets)));
+				rowWidgets.clear();
+				rowY += ROW_STEP;
+			}
+			boolean reset = i == 0;
+			rowWidgets.add(this.presetButton(this.contentLeft + column * (cell + GAP),
+					rowY, cell, keys[i], aspects[i][0], aspects[i][1], reset));
+		}
+		if (!rowWidgets.isEmpty()) {
+			this.rows.add(new Row(rowY, List.copyOf(rowWidgets)));
+		}
+		rowY += ROW_STEP;
 
 		Button hint = this.addRenderableWidget(Button.builder(
-						Component.translatable("custom-size.preset.hint"), b -> { })
-				.bounds(this.contentLeft, TOP + y + ROW_STEP * 2, this.contentWidth, ROW_HEIGHT)
+						Component.translatable("custom-size.preset.hint"), b -> {
+						})
+				.bounds(this.contentLeft, TOP + rowY, this.contentWidth, ROW_HEIGHT)
 				.build());
 		hint.active = false;
-		this.rows.add(new Row(y + ROW_STEP * 2, List.of(hint), null));
+		this.rows.add(new Row(rowY, List.of(hint)));
 
-		return y + ROW_STEP * 3 + GAP;
+		return rowY + ROW_STEP + GAP;
 	}
 
 	private Button presetButton(int x, int y, int width, String labelKey,
@@ -234,22 +281,23 @@ public class StretchConfigScreen extends Screen {
 	/**
 	 * Ползунок: {@code [−] [ Подпись   1.00 ] [+] [Сброс]}.
 	 *
-	 * <p>Подпись передаётся в сам {@link ValueSlider}, поэтому рисуется ванильным
-	 * кодом кнопки — с корректной альфой и обрезкой по ширине.</p>
+	 * <p>Ширина блока считается адаптивно в {@link #init()}, поэтому на узком
+	 * экране ничего не выходит за край: сначала ужимается ползунок, и только
+	 * после этого кнопки.</p>
 	 */
 	private int addSliderRow(int y, String labelKey, @Nullable String resetLayer,
 			float min, float max, Supplier<Float> getter, Consumer<Float> setter) {
 		int rowY = TOP + y;
 		boolean withReset = resetLayer != null;
 
-		int blockWidth = SMALL_BUTTON + GAP + SLIDER_WIDTH + GAP + SMALL_BUTTON
-				+ (withReset ? GAP + RESET_WIDTH : 0);
-		int blockLeft = this.contentLeft + this.contentWidth - blockWidth;
+		int fixed = SMALL_BUTTON * 2 + GAP * 2;
+		int total = fixed + this.sliderWidth + (withReset ? GAP + RESET_WIDTH : 0);
+		int blockLeft = this.contentLeft + Math.max(0, this.contentWidth - total);
 
 		Component label = Component.translatable(labelKey);
 
 		ValueSlider slider = this.addRenderableWidget(new ValueSlider(
-				blockLeft + SMALL_BUTTON + GAP, rowY, SLIDER_WIDTH, ROW_HEIGHT,
+				blockLeft + SMALL_BUTTON + GAP, rowY, this.sliderWidth, ROW_HEIGHT,
 				label, min, max, getter,
 				value -> {
 					setter.accept(value);
@@ -262,7 +310,7 @@ public class StretchConfigScreen extends Screen {
 
 		Button plus = this.addRenderableWidget(Button.builder(Component.literal("+"),
 						b -> this.step(slider, 0.01f, min, max))
-				.bounds(blockLeft + SMALL_BUTTON + GAP + SLIDER_WIDTH + GAP, rowY,
+				.bounds(blockLeft + SMALL_BUTTON + GAP + this.sliderWidth + GAP, rowY,
 						SMALL_BUTTON, ROW_HEIGHT).build());
 
 		List<AbstractWidget> widgets = new ArrayList<>(List.of(minus, slider, plus));
@@ -274,11 +322,11 @@ public class StretchConfigScreen extends Screen {
 								CustomSizeConfig.get().resetLayer(resetLayer);
 								this.syncSliders();
 							})
-					.bounds(blockLeft + blockWidth - RESET_WIDTH, rowY,
+					.bounds(blockLeft + total - RESET_WIDTH, rowY,
 							RESET_WIDTH, ROW_HEIGHT).build()));
 		}
 
-		this.rows.add(new Row(y, List.copyOf(widgets), null));
+		this.rows.add(new Row(y, List.copyOf(widgets)));
 		return y + ROW_STEP;
 	}
 
@@ -316,16 +364,16 @@ public class StretchConfigScreen extends Screen {
 	// ------------------------------------------------------------------
 
 	private int visibleTop() {
-		return 26;
+		return 24;
 	}
 
 	private int visibleBottom() {
-		return this.height - 32;
+		return this.height - 30;
 	}
 
 	private int maxScroll() {
 		int contentBottom = TOP + this.contentHeight;
-		return Math.max(0, contentBottom - this.visibleBottom() + 8);
+		return Math.max(0, contentBottom - this.visibleBottom() + 6);
 	}
 
 	private void applyScroll() {
@@ -341,15 +389,23 @@ public class StretchConfigScreen extends Screen {
 				widget.setY(y);
 				boolean visible = y + widget.getHeight() >= top && y <= bottom;
 				widget.visible = visible;
-				widget.active = visible;
+				// Декоративные «плашки» (заголовки секций, подсказка) должны
+				// оставаться неактивными — это их штатное состояние, а не
+				// следствие прокрутки.
+				if (!row.isDecorative(widget)) {
+					widget.active = visible;
+				}
 			}
 		}
-		// «Готово» и полосу прокрутки не трогаем — они живут вне содержимого.
 	}
 
 	private void scrollBy(int delta) {
+		int before = this.scrollOffset;
 		this.scrollOffset += delta;
 		this.applyScroll();
+		if (this.scrollOffset != before) {
+			this.dragMoved = true;
+		}
 	}
 
 	/**
@@ -361,57 +417,91 @@ public class StretchConfigScreen extends Screen {
 	 */
 	@Override
 	public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
-		if (this.maxScroll() > 0) {
-			this.scrollBy((int) Math.round(-scrollY * ROW_STEP * 2));
+		double delta = Math.abs(scrollY) >= Math.abs(scrollX) ? scrollY : scrollX;
+		if (this.maxScroll() > 0 && delta != 0.0) {
+			this.scrollBy((int) Math.round(-delta * ROW_STEP * 2));
 			return true;
 		}
 		return super.mouseScrolled(x, y, scrollX, scrollY);
 	}
 
+	/**
+	 * Перетаскивание списка можно начать <b>где угодно</b>, в том числе на
+	 * ползунке или кнопке.
+	 */
 	@Override
-	public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-		// Левая кнопка мимо виджетов — начало «перетаскивания» содержимого
-		// (на телефоне колеса нет, это основной способ листать).
-		if (event.button() == 0 && !this.overWidget(event.x(), event.y())) {
-			this.dragging = true;
-			this.dragStartY = event.y();
-			this.dragStartScroll = this.scrollOffset;
-			return true;
-		}
-		return super.mouseClicked(event, doubleClick);
+	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+		double x = GuiStretch.fromLogicalX(event.x());
+		double y = GuiStretch.fromLogicalY(event.y());
+		MouseButtonEvent local = new MouseButtonEvent(x, y, event.buttonInfo());
+
+		this.dragging = true;
+		this.dragMoved = false;
+		this.dragStartY = y;
+		this.dragStartScroll = this.scrollOffset;
+		this.pressedWidget = this.widgetAt(x, y);
+		this.setSliderDragEnabled(false);
+		return super.mouseClicked(local, doubleClick);
 	}
 
 	@Override
-	public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dx, double dy) {
-		if (this.dragging) {
-			int delta = (int) (this.dragStartY - event.y());
-			if (Math.abs(delta) > DRAG_DEADZONE) {
-				this.scrollOffset = this.dragStartScroll + delta;
-				this.applyScroll();
-			}
+	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+		if (!this.dragging) {
+			return super.mouseDragged(event, dx, dy);
+		}
+		double y = GuiStretch.fromLogicalY(event.y());
+		int delta = (int) (this.dragStartY - y);
+		if (!this.dragMoved && Math.abs(delta) <= DRAG_DEADZONE) {
+			// Ещё не понятно: клик это или жест — ничего не двигаем.
 			return true;
 		}
-		return super.mouseDragged(event, dx, dy);
+		this.dragMoved = true;
+		this.scrollOffset = this.dragStartScroll + delta;
+		this.applyScroll();
+		return true;
 	}
 
 	@Override
-	public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
-		if (this.dragging) {
-			this.dragging = false;
+	public boolean mouseReleased(MouseButtonEvent event) {
+		if (!this.dragging) {
+			return super.mouseReleased(event);
+		}
+		this.dragging = false;
+		this.setSliderDragEnabled(true);
+
+		AbstractWidget pressed = this.pressedWidget;
+		this.pressedWidget = null;
+
+		if (!this.dragMoved && pressed != null && pressed.visible) {
+			// Короткое касание без смещения — это обычный клик по виджету.
+			double x = GuiStretch.fromLogicalX(event.x());
+			double y = GuiStretch.fromLogicalY(event.y());
+			MouseButtonEvent local = new MouseButtonEvent(x, y, event.buttonInfo());
+			pressed.mouseReleased(local);
 			return true;
 		}
-		return super.mouseReleased(event);
+		return true;
 	}
 
-	private boolean overWidget(double x, double y) {
+	private void setSliderDragEnabled(boolean enabled) {
 		for (Row row : this.rows) {
 			for (AbstractWidget widget : row.widgets) {
-				if (widget.visible && widget.isMouseOver(x, y)) {
-					return true;
+				if (widget instanceof ValueSlider slider) {
+					slider.setAllowDrag(enabled);
 				}
 			}
 		}
-		return false;
+	}
+
+	private @Nullable AbstractWidget widgetAt(double x, double y) {
+		for (Row row : this.rows) {
+			for (AbstractWidget widget : row.widgets) {
+				if (widget.visible && widget.isActive() && widget.isMouseOver(x, y)) {
+					return widget;
+				}
+			}
+		}
+		return null;
 	}
 
 	@Override
@@ -423,9 +513,9 @@ public class StretchConfigScreen extends Screen {
 		} else if (event.isDown()) {
 			delta = ROW_STEP;
 		} else if (key == InputConstants.KEY_PAGEUP) {
-			delta = -(this.visibleBottom() - this.visibleTop());
+			delta = -(this.visibleBottom() - this.visibleTop()) / 2;
 		} else if (key == InputConstants.KEY_PAGEDOWN) {
-			delta = this.visibleBottom() - this.visibleTop();
+			delta = (this.visibleBottom() - this.visibleTop()) / 2;
 		}
 		if (delta != 0 && this.maxScroll() > 0) {
 			this.scrollBy(delta);
@@ -440,18 +530,37 @@ public class StretchConfigScreen extends Screen {
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-		// Подложка (цвет с альфой — иначе fill() тоже ничего не нарисует).
-		graphics.fill(this.contentLeft - 6, this.visibleTop(),
-				this.contentLeft + this.contentWidth + 6, this.visibleBottom(), 0xC8101018);
+		// Снимаем растяжение интерфейса: экран настроек всегда 1:1 с окном.
+		GuiStretch.pushInverse(graphics.pose());
+		try {
+			int top = this.visibleTop();
+			int bottom = this.visibleBottom();
 
-		// Заголовок рисуем ванильной кнопкой нельзя (вне списка), поэтому текст
-		// даём с ЯВНОЙ альфой — это обязательное условие text() в 26.3.
-		graphics.centeredText(this.font, this.title, this.width / 2, 8, 0xFFFFFFFF);
+			// Подложка (цвет с альфой — иначе fill() тоже ничего не нарисует).
+			graphics.fill(this.contentLeft - 4, top,
+					this.contentLeft + this.contentWidth + 4, bottom, 0xC8101018);
 
-		super.extractRenderState(graphics, mouseX, mouseY, a);
+			// Заголовок: текст только с ЯВНОЙ альфой (0xFFFFFFFF).
+			graphics.centeredText(this.font, this.title, this.width / 2, 6, 0xFFFFFFFF);
 
-		// Полоса прокрутки справа: показывает, что список длиннее экрана.
-		this.renderScrollBar(graphics);
+			// Обрезка по видимой области: строки не выезжают на заголовок и
+			// «Готово». Парность держим через finally — иначе исключение внутри
+			// отрисовки оставило бы стек обрезки разбалансированным.
+			graphics.enableScissor(this.contentLeft - 4, top,
+					this.contentLeft + this.contentWidth + 4, bottom);
+			try {
+				double localX = GuiStretch.fromLogicalX(mouseX);
+				double localY = GuiStretch.fromLogicalY(mouseY);
+				super.extractRenderState(graphics,
+						(int) Math.round(localX), (int) Math.round(localY), a);
+			} finally {
+				graphics.disableScissor();
+			}
+
+			this.renderScrollBar(graphics);
+		} finally {
+			GuiStretch.popInverse(graphics.pose());
+		}
 	}
 
 	private void renderScrollBar(GuiGraphicsExtractor graphics) {
@@ -463,15 +572,12 @@ public class StretchConfigScreen extends Screen {
 			return;
 		}
 
-		int barX = this.contentLeft + this.contentWidth + 1;
+		int barX = Math.min(this.width - 3, this.contentLeft + this.contentWidth + 1);
 		int barWidth = 3;
 
-		// фон дорожки
 		graphics.fill(barX, top, barX + barWidth, bottom, 0x40FFFFFF);
 
-		// ползунок
-		int visibleRatio = Math.max(1, trackHeight - max);
-		int thumbHeight = Math.max(12, trackHeight * visibleRatio / (visibleRatio + max));
+		int thumbHeight = Math.max(14, trackHeight * trackHeight / (trackHeight + max));
 		int travel = trackHeight - thumbHeight;
 		int thumbY = top + (max == 0 ? 0 : travel * this.scrollOffset / max);
 		graphics.fill(barX, thumbY, barX + barWidth, thumbY + thumbHeight, 0xFFFFFFFF);
@@ -496,13 +602,20 @@ public class StretchConfigScreen extends Screen {
 		final int y;
 		final List<AbstractWidget> widgets;
 		final List<Integer> homeY = new ArrayList<>();
+		final List<Boolean> decorative = new ArrayList<>();
 
-		Row(int y, List<AbstractWidget> widgets, @Nullable String labelKey) {
+		Row(int y, List<AbstractWidget> widgets) {
 			this.y = y;
-			this.widgets = widgets;
+			this.widgets = List.copyOf(widgets);
 			for (AbstractWidget widget : widgets) {
 				this.homeY.add(widget.getY());
+				this.decorative.add(!widget.isActive());
 			}
+		}
+
+		boolean isDecorative(AbstractWidget widget) {
+			int index = this.widgets.indexOf(widget);
+			return index >= 0 && this.decorative.get(index);
 		}
 	}
 }

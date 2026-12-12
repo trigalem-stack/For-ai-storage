@@ -103,6 +103,59 @@ public final class GuiStretch {
 		return center + (guiX - center) / scaleX();
 	}
 
+	/**
+	 * Компенсация позы: снимает растяжение внутри блока.
+	 *
+	 * <p>Поза кадра уже содержит {@code T(c)·S·T(-c)}. Если поверх неё положить
+	 * {@code T(c)·S⁻¹·T(-c)}, произведение даёт единичную матрицу — блок
+	 * рисуется 1:1 в настоящих координатах экрана. Это нужно там, где кадр
+	 * обязан совпадать с окном: экран настроек (иначе кнопки уезжают за край)
+	 * и отладочный экран F3 (текст справа и снизу обрезался).</p>
+	 *
+	 * <p>Вызовы парные, и {@code popInverse} безопасен при выключенном слое.</p>
+	 */
+	public static void pushInverse(Matrix3x2fStack pose) {
+		pose.pushMatrix();
+		if (!active()) {
+			return;
+		}
+		float cx = guiWidth() / 2.0f;
+		float cy = guiHeight() / 2.0f;
+		pose.translate(cx, cy);
+		pose.scale(1.0f / scaleX(), 1.0f / scaleY());
+		pose.translate(-cx, -cy);
+	}
+
+	/** Снимает {@link #pushInverse(Matrix3x2fStack)}. */
+	public static void popInverse(Matrix3x2fStack pose) {
+		pose.popMatrix();
+	}
+
+	/**
+	 * Логическая координата -> координата экрана (прямое преобразование).
+	 *
+	 * <p>Мышь приходит в экран уже переведённой в логические координаты
+	 * ({@code MouseHandlerMixin}). Экран, который рисуется с
+	 * {@link #pushInverse(Matrix3x2fStack)}, раскладывает виджеты в настоящих
+	 * координатах, поэтому входящую позицию курсора нужно перевести обратно.</p>
+	 */
+	public static double fromLogicalX(double logicalX) {
+		if (!active()) {
+			return logicalX;
+		}
+		float center = guiWidth() / 2.0f;
+		return center + (logicalX - center) * scaleX();
+	}
+
+	/** Логическая координата -> координата экрана по Y. */
+	public static double fromLogicalY(double logicalY) {
+		if (!active()) {
+			return logicalY;
+		}
+		float center = guiHeight() / 2.0f;
+		return center + (logicalY - center) * scaleY();
+	}
+
 	/** Экранная Y-координата -> логическая координата кнопок. */
 	public static double toLogicalY(double guiY) {
 		if (!active()) {

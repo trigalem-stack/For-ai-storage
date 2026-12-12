@@ -9,7 +9,7 @@
 	"custom-size.screen.title": "Custom Size — настройки",
 	"custom-size.screen.done": "Готово",
 	"custom-size.screen.reset": "Сброс",
-	"custom-size.screen.scroll_hint": "Прокрутка: колесо мыши или ↑ ↓",
+	"custom-size.screen.scroll_hint": "Листайте колесом, ↑/↓ или потяните список пальцем",
 	"custom-size.section.presets": "Пресеты соотношения сторон",
 	"custom-size.section.world": "Мир (3D-сцена)",
 	"custom-size.section.gui": "Интерфейс (HUD и меню)",
@@ -38,6 +38,5 @@
 	"custom-size.row.render_scale": "Разрешение рендера (для FPS)",
 	"custom-size.slider": "%s  %s",
 	"custom-size.toggle": "%s: %s",
-	"custom-size.preset.32_9": "32:9 шире",
-	"custom-size.preset.hint": "Шире — кадр растягивается по X. Уже — кадр сжимается по X, это тоже растяжение, только в другую сторону."
+	"custom-size.preset.hint": "«Шире» тянет кадр по X, «уже» сжимает по X — это растяжение в другую сторону."
 }
