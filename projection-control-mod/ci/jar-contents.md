@@ -1,4 +1,4 @@
-# Содержимое projection-control-mod/build/libs/projection-control-1.1.0.jar (сборка 48901484787)
+# Содержимое projection-control-mod/build/libs/projection-control-1.1.1.jar (сборка 48906485515)
 
 ## Манифест
 ```
@@ -17,7 +17,7 @@ Fabric-Mixin-Group: net.fabricmc
 
 ## Файлы
 ```
-Archive:  projection-control-mod/build/libs/projection-control-1.1.0.jar
+Archive:  projection-control-mod/build/libs/projection-control-1.1.1.jar
   Length      Date    Time    Name
 ---------  ---------- -----   ----
         0  1980-02-01 00:00   META-INF/
@@ -32,14 +32,15 @@ Archive:  projection-control-mod/build/libs/projection-control-1.1.0.jar
         0  1980-02-01 00:00   com/trigalem/projectioncontrol/integration/
      1319  1980-02-01 00:00   com/trigalem/projectioncontrol/integration/ProjectionControlModMenu.class
         0  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/
-     2113  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/CameraMixin.class
+     2207  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/CameraMixin.class
      2109  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/CrosshairMixin.class
      1435  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/GameRendererResolutionMixin.class
-     1786  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/GuiGraphicsExtractorMixin.class
-     4750  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/HandRenderMixin.class
-     2133  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/MouseHandlerMixin.class
+     1719  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/GuiGraphicsExtractorMixin.class
+     5207  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/HandRenderMixin.class
+     2117  1980-02-01 00:00   com/trigalem/projectioncontrol/mixin/MouseHandlerMixin.class
         0  1980-02-01 00:00   com/trigalem/projectioncontrol/render/
-     1988  1980-02-01 00:00   com/trigalem/projectioncontrol/render/GuiStretch.class
+     1823  1980-02-01 00:00   com/trigalem/projectioncontrol/render/GuiStretch.class
+      898  1980-02-01 00:00   com/trigalem/projectioncontrol/render/GuiStretchPose.class
      1417  1980-02-01 00:00   com/trigalem/projectioncontrol/render/RenderResolution.class
         0  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/
      1704  1980-02-01 00:00   com/trigalem/projectioncontrol/ui/StretchConfigScreen$Row.class
@@ -56,5 +57,5 @@ Archive:  projection-control-mod/build/libs/projection-control-1.1.0.jar
      2504  1980-02-01 00:00   assets/projection-control/lang/ru_ru.json
      1071  1980-02-01 00:00   LICENSE_projection-control
 ---------                     -------
-    69288                     35 files
+    70489                     36 files
 ```
