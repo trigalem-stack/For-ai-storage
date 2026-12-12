@@ -8,20 +8,28 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Разрешение рендера (буст FPS) — точка входа.
+ * Снижение нагрузки на GPU — точка входа.
  *
- * <p>В 26.3 {@code GameRenderer.extractWindow()} переписывает
- * {@code gameRenderState.windowRenderState} настоящими размерами окна и
- * масштабом GUI, а {@code GameRenderer.render()} создаёт таргеты ровно этого
- * размера. Правим состояние сразу после извлечения: дальше весь кадр
- * (main target, hud3D, постобработка и GUI-проекция) строится уже уменьшенным,
- * а {@code Minecraft.swapchainBlit} растягивает результат на всё окно.</p>
+ * <h2>Почему цель сменилась с {@code extractWindow} на {@code extractOptions}</h2>
+ * <p>Раньше здесь уменьшался {@code windowRenderState.width/height}. Это давало
+ * «второй экран в экране»: {@code GlCommandEncoder.presentTexture} копирует кадр
+ * на поверхность <b>без масштабирования</b> и прижимает к нижнему краю
+ * ({@code destY = swapchainHeight - textureHeight}), поэтому всё, что меньше
+ * окна, висит полосой внизу, а остальное остаётся пустым. Подробности — в
+ * javadoc {@link RenderResolution}.</p>
+ *
+ * <p>Теперь размеры кадра не трогаются вообще. После {@code extractOptions}
+ * (там заполняется {@code optionsRenderState.renderDistance}) мы уменьшаем
+ * дальность прорисовки в копии состояния для кадра — это и есть реальный рычаг
+ * FPS на слабом GPU. Настройка в {@code options.txt} не меняется, эффект
+ * действует сразу, без перезагрузки мира.</p>
  */
 @Mixin(GameRenderer.class)
 public abstract class GameRendererResolutionMixin {
-	@Inject(method = "extractWindow", at = @At("RETURN"))
-	private void projectioncontrol$applyRenderResolution(CallbackInfo ci) {
+
+	@Inject(method = "extractOptions", at = @At("RETURN"))
+	private void customsize$applyRenderLoad(CallbackInfo ci) {
 		GameRenderer self = (GameRenderer) (Object) this;
-		RenderResolution.applyToWindowState(self.gameRenderState().windowRenderState);
+		RenderResolution.applyToFrameState(self.gameRenderState());
 	}
 }

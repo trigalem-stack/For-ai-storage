@@ -10,7 +10,8 @@
 		"DebugScreenMixin",
 		"GuiGraphicsExtractorMixin",
 		"HandRenderMixin",
-		"MouseHandlerMixin"
+		"MouseHandlerMixin",
+		"OverlayNoStretchMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

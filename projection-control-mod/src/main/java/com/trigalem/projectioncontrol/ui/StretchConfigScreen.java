@@ -548,6 +548,8 @@ public class StretchConfigScreen extends Screen {
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
 		// Снимаем растяжение интерфейса: экран настроек всегда 1:1 с окном.
+		// Если экран уже открыт как оверлей, это снятие ничего не меняет
+		// (S⁻¹·S⁻¹ при S == 1 = единица) — вреда от двойного вызова нет.
 		GuiStretch.pushInverse(graphics.pose());
 		try {
 			int top = this.visibleTop();
