@@ -1,0 +1,53 @@
+import unittest
+
+import chess
+
+from PIL import Image, ImageDraw
+
+from termux_chess_bot import board_is_visible, infer_move
+
+
+class MoveInferenceTests(unittest.TestCase):
+    def test_board_presence_uses_checkerboard_pattern(self):
+        board_image = Image.new("RGB", (800, 800), "white")
+        draw = ImageDraw.Draw(board_image)
+        colors = ("#eeeeee", "#668855")
+        for row in range(8):
+            for col in range(8):
+                draw.rectangle((col * 100, row * 100, (col + 1) * 100, (row + 1) * 100), fill=colors[(row + col) % 2])
+        self.assertTrue(board_is_visible(board_image, (0, 0, 800)))
+        self.assertFalse(board_is_visible(Image.new("RGB", (800, 800), "#777777"), (0, 0, 800)))
+
+    @staticmethod
+    def board_samples():
+        return [[30 + ((square * 7 + index * 11) % 100) for index in range(48)] for square in range(64)]
+
+    @staticmethod
+    def alter(samples, squares):
+        result = [row[:] for row in samples]
+        for square in squares:
+            result[square] = [value + 45 for value in result[square]]
+        return result
+
+    def test_infers_a_simple_legal_move(self):
+        board = chess.Board()
+        before = self.board_samples()
+        after = self.alter(before, (chess.E2, chess.E4))
+        move, _, _ = infer_move(board, before, after)
+        self.assertEqual(move, chess.Move.from_uci("e2e4"))
+
+    def test_ignores_unchanged_board(self):
+        before = self.board_samples()
+        move, _, _ = infer_move(chess.Board(), before, [row[:] for row in before])
+        self.assertIsNone(move)
+
+    def test_infers_castling_with_four_changed_squares(self):
+        board = chess.Board("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1")
+        before = self.board_samples()
+        after = self.alter(before, (chess.E1, chess.G1, chess.H1, chess.F1))
+        move, _, _ = infer_move(board, before, after)
+        self.assertEqual(move, chess.Move.from_uci("e1g1"))
+
+
+if __name__ == "__main__":
+    unittest.main()
