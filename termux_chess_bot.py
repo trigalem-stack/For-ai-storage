@@ -45,23 +45,36 @@ def get_color(value: Optional[str] = None) -> chess.Color:
         print("Введи «белый» или «черный».")
 
 
-def send_notification(text: str, interactive: bool = True) -> None:
-    exe = shutil.which("termux-notification")
+def show_move_popup(san: str, uci: str) -> None:
+    exe = shutil.which("termux-dialog")
     if not exe:
-        print("Уведомления недоступны: установи Termux:API (pkg install termux-api).")
+        print(f"ХОД: {san} ({uci}). Установи Termux:API для всплывающего окна.")
         return
-    command = [exe, "--id", "73502", "--title", "Шахматный помощник", "--content", text]
-    if interactive:
-        action_script = shlex.quote(str(Path(__file__).resolve().parent / "chess_notifications.sh"))
-        command.extend([
-            "--button1", "Ввести ход", "--button1-action", f"bash {action_script} input",
-            "--button2", "Победа", "--button2-action", f"bash {action_script} win",
-            "--button3", "Поражение", "--button3-action", f"bash {action_script} loss",
-        ])
+    title = f"Твой ход: {san} ({uci})"
     try:
-        subprocess.run(command, check=False, timeout=10, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    except (OSError, subprocess.TimeoutExpired):
-        print("Не удалось отправить уведомление через Termux:API.")
+        result = subprocess.run(
+            [exe, "sheet", "-t", title, "-v", "Дать ход,Закрыть"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        data = json.loads(result.stdout or "{}")
+        choice = data.get("text") or data.get("value") or ""
+        if choice == "Дать ход":
+            print(f"Выполни на шахматной доске: {san} ({uci}).")
+    except (OSError, json.JSONDecodeError) as exc:
+        print(f"Не удалось открыть окно хода: {exc}. Рекомендация: {san} ({uci}).")
+
+
+def show_result_popup(message: str) -> None:
+    exe = shutil.which("termux-dialog")
+    if not exe:
+        print(message)
+        return
+    try:
+        subprocess.run([exe, "confirm", "-t", "Партия завершена", "-i", message], check=False)
+    except OSError:
+        print(message)
 
 
 def capture(path: Path, source: str = "termux") -> None:
@@ -265,7 +278,7 @@ def main() -> int:
     parser.add_argument("--board", help="Board bounds in screenshot pixels: X,Y,SIZE (default: centered square)")
     parser.add_argument("--new", action="store_true", help="Start a new game from the standard initial position")
     parser.add_argument("--color", choices=("white", "black"), help="Set side without the terminal prompt")
-    parser.add_argument("--notify", action="store_true", help="Send move suggestions and input actions to Android notifications")
+    parser.add_argument("--popup", action="store_true", help="Show each move in a Termux:API popup instead of printing only")
     parser.add_argument("--capture", choices=("termux", "adb"), default="termux", help="Screenshot backend (default: Termux:API)")
     args = parser.parse_args()
     if args.threads < 1 or args.seconds <= 0 or args.interval <= 0:
@@ -279,7 +292,6 @@ def main() -> int:
     latest = shots / "latest.png"
     state_file = ROOT / "state.json"
     log_file = ROOT / "moves.txt"
-    manual_file = ROOT / "manual_move.txt"
     outcome_file = ROOT / "manual_result.txt"
     finished_file = ROOT / "finished.flag"
     if finished_file.exists() and not args.new:
@@ -297,12 +309,8 @@ def main() -> int:
         capture(latest, args.capture)
         image = Image.open(latest).convert("RGB")
         box = board_box(image, args.board)
-        waiting_notice_sent = False
         while not board_is_visible(image, box):
             print("Шахматная доска не найдена в области снимка; этот кадр пропущен.")
-            if args.notify and not waiting_notice_sent:
-                send_notification("Пока не вижу шахматную доску; жду и игнорирую остальные снимки.")
-                waiting_notice_sent = True
             time.sleep(args.interval)
             capture(latest, args.capture)
             image = Image.open(latest).convert("RGB")
@@ -349,7 +357,7 @@ def main() -> int:
                 path.unlink(missing_ok=True)
             except OSError:
                 pass
-        for path in (state_file, manual_file, outcome_file):
+        for path in (state_file, outcome_file):
             try:
                 path.unlink(missing_ok=True)
             except OSError:
@@ -358,8 +366,8 @@ def main() -> int:
     def finish_game(message: str) -> None:
         append_log(log_file, "Завершение партии: " + message)
         print(message)
-        if args.notify:
-            send_notification(message, interactive=False)
+        if args.popup:
+            show_result_popup(message)
         clear_game_images()
         finished_file.write_text(message + "\n", encoding="utf-8")
 
@@ -375,28 +383,15 @@ def main() -> int:
 
     def recommend() -> None:
         if board.turn != color:
-            message = "Ход соперника. Введи его ход кнопкой «Ввести ход» или дождись распознавания доски."
-            print(message)
-            if args.notify:
-                send_notification(message)
+            print("Ход соперника; жду изменения позиции.")
             return
         move = engine.play(board, limit).move
         san = board.san(move)
-        message = f"Твой ход: {san} ({move.uci()}). Выполни его вручную."
-        print(f"\n>>> {message}\n")
-        if args.notify:
-            send_notification(message)
-        append_log(log_file, f"Рекомендация: {san} ({move.uci()}); FEN {board.fen()}")
-
-    def parse_user_move(text: str) -> chess.Move:
-        text = text.strip()
-        try:
-            move = board.parse_uci(text)
-        except ValueError:
-            move = board.parse_san(text)
-        if move not in board.legal_moves:
-            raise ValueError("Этот ход сейчас нелегален.")
-        return move
+        uci = move.uci()
+        print(f"\n>>> ТВОЙ ХОД: {san} ({uci})\n")
+        if args.popup:
+            show_move_popup(san, uci)
+        append_log(log_file, f"Рекомендация: {san} ({uci}); FEN {board.fen()}")
 
     try:
         if automatic_result():
@@ -408,9 +403,10 @@ def main() -> int:
 
             if outcome_file.exists():
                 result = outcome_file.read_text(encoding="utf-8").strip().lower()
-                if result in {"win", "loss"}:
+                if result in {"win", "loss", "draw"}:
                     outcome_file.unlink(missing_ok=True)
-                    finish_game("Результат отмечен: " + ("победа." if result == "win" else "поражение."))
+                    label = {"win": "победа", "loss": "поражение", "draw": "ничья"}[result]
+                    finish_game(f"Результат отмечен: {label}.")
                     return 0
 
             try:
@@ -427,53 +423,18 @@ def main() -> int:
             if not visible:
                 if not was_missing:
                     print("Доска пропала из кадра — не анализирую этот и следующие снимки до ее возвращения.")
-                    if args.notify:
-                        send_notification("Доска не видна. Снимки пропускаю до ее появления.")
                 was_missing = True
                 pending = None
                 pending_count = 0
-
-            # A notification action opens termux-dialog and writes the typed
-            # SAN/UCI move here; this works even while the board is off-screen.
-            if manual_file.exists():
-                manual_text = manual_file.read_text(encoding="utf-8").strip()
-                manual_file.unlink(missing_ok=True)
-                if manual_text:
-                    try:
-                        manual = parse_user_move(manual_text)
-                        san = board.san(manual)
-                        board.push(manual)
-                        moves.append(manual.uci())
-                        if visible and current is not None:
-                            baseline = current
-                        append_log(log_file, f"Ход введен вручную: {san} ({manual.uci()}); FEN {board.fen()}")
-                        write_state(state_file, board, color, box, baseline, moves)
-                        print(f"Введен ход: {san} ({manual.uci()})")
-                        result = automatic_result()
-                        if result:
-                            finish_game(result)
-                            return 0
-                        recommend()
-                    except (ValueError, chess.InvalidMoveError, chess.IllegalMoveError) as exc:
-                        message = f"Ход «{manual_text}» не принят: {exc}. Введи SAN (например Nf3) или UCI (e2e4)."
-                        print(message)
-                        if args.notify:
-                            send_notification(message)
 
             if not visible:
                 continue
 
             if was_missing:
-                # Do not infer a move spanning a period with no board in view.
-                # Let the user enter a missed move through the notification.
+                # Keep the last confirmed baseline. If exactly one legal move
+                # happened while the dialog covered the board, the ordinary
+                # legal-move matcher can still recognize it after the dialog closes.
                 was_missing = False
-                baseline = current  # type: ignore[assignment]
-                write_state(state_file, board, color, box, baseline, moves)
-                message = "Доска снова видна. Пропущенные во время скрытия ходы не угадываю; при необходимости введи их кнопкой уведомления."
-                print(message)
-                if args.notify:
-                    send_notification(message)
-                continue
 
             if board.is_game_over(claim_draw=True):
                 result = automatic_result()
@@ -513,10 +474,9 @@ def main() -> int:
         write_state(state_file, board, color, box, baseline, moves)
     finally:
         engine.quit()
-        if args.notify:
-            unlock = shutil.which("termux-wake-unlock")
-            if unlock:
-                subprocess.run([unlock], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+        unlock = shutil.which("termux-wake-unlock")
+        if unlock:
+            subprocess.run([unlock], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
     return 0
 
 
