@@ -6,6 +6,15 @@ DATA="$ROOT/chessbot_data"
 ENGINE="$DATA/engine_lite/stockfish-19-lite.js"
 
 case "${1:-menu}" in
+  open)
+    if ! /system/bin/pm list packages 2>/dev/null | grep -q '^package:com.termux.window$'; then
+      echo "Установи Termux:Float из того же источника, что и Termux, и разреши показ поверх других приложений." >&2
+      exit 1
+    fi
+    /system/bin/am start -n com.termux.window/.TermuxFloatActivity
+    echo "В плавающем терминале запусти: chessbot"
+    exit 0
+    ;;
   stop)
     pkill -INT -f "$ROOT/termux_chess_bot.py" || true
     termux-wake-unlock >/dev/null 2>&1 || true
@@ -38,7 +47,7 @@ case "$MODE" in
     read -r -p "Кто ты? Напиши white или black: " COLOR
     COLOR="${COLOR,,}"
     ;;
-  *) echo "Использование: $0 [white|black|new|result|stop]" >&2; exit 2 ;;
+  *) echo "Использование: $0 [open|white|black|new|result|stop]" >&2; exit 2 ;;
 esac
 if [ "$COLOR" != white ] && [ "$COLOR" != black ]; then
   echo "Нужно указать white или black." >&2
@@ -56,7 +65,7 @@ fi
 if [ "${#NEW_ARGS[@]}" -eq 0 ] && [ -f "$DATA/finished.flag" ]; then NEW_ARGS+=(--new); fi
 termux-wake-lock >/dev/null 2>&1 || true
 if [ -f "$ENGINE" ]; then
-  exec python "$ROOT/termux_chess_bot.py" --color "$COLOR" --capture adb --engine "$ENGINE" --threads 4 --float "${NEW_ARGS[@]}"
+  exec python "$ROOT/termux_chess_bot.py" --color "$COLOR" --capture adb --engine "$ENGINE" --threads 4 --float --confirm-moves "${NEW_ARGS[@]}"
 else
-  exec python "$ROOT/termux_chess_bot.py" --color "$COLOR" --capture adb --threads 4 --float "${NEW_ARGS[@]}"
+  exec python "$ROOT/termux_chess_bot.py" --color "$COLOR" --capture adb --threads 4 --float --confirm-moves "${NEW_ARGS[@]}"
 fi

@@ -45,6 +45,16 @@ def get_color(value: Optional[str] = None) -> chess.Color:
         print("Введи «белый» или «черный».")
 
 
+def ask_yes_no(prompt: str) -> bool:
+    while True:
+        answer = input(prompt + " [да/нет]: ").strip().lower().replace("ё", "е")
+        if answer in {"да", "д", "y", "yes", "1"}:
+            return True
+        if answer in {"нет", "н", "n", "no", "0"}:
+            return False
+        print("Ответь «да» или «нет».")
+
+
 def display_move(san: str, uci: str) -> None:
     print()
     print("═" * 34)
@@ -233,6 +243,18 @@ def square_diffs(old: list[list[int]], new: list[list[int]]) -> list[int]:
     return [sum(abs(a - b) for a, b in zip(old[i], new[i])) // len(old[i]) for i in range(64)]
 
 
+def describe_piece_move(board: chess.Board, move: chess.Move) -> str:
+    piece = board.piece_at(move.from_square)
+    if piece is None:
+        return f"{chess.square_name(move.from_square)}–{chess.square_name(move.to_square)}"
+    names = {
+        chess.PAWN: "пешка", chess.KNIGHT: "конь", chess.BISHOP: "слон",
+        chess.ROOK: "ладья", chess.QUEEN: "ферзь", chess.KING: "король",
+    }
+    side = "белых" if piece.color else "чёрных"
+    return f"{names[piece.piece_type]} {side}: {chess.square_name(move.from_square)}→{chess.square_name(move.to_square)}"
+
+
 def affected_squares(board: chess.Board, move: chess.Move) -> set[int]:
     affected = {move.from_square, move.to_square}
     if board.is_castling(move):
@@ -247,11 +269,11 @@ def affected_squares(board: chess.Board, move: chess.Move) -> set[int]:
     return affected
 
 
-def infer_move(board: chess.Board, old: list[list[int]], new: list[list[int]]) -> tuple[Optional[chess.Move], int, int]:
+def infer_move(board: chess.Board, old: list[list[int]], new: list[list[int]], force_guess: bool = False) -> tuple[Optional[chess.Move], int, int]:
     diffs = square_diffs(old, new)
     # The values are mean RGB changes per coarse image cell. Ignore slight
     # rendering noise, then favor legal moves explaining the changed squares.
-    if max(diffs, default=0) < 5:
+    if max(diffs, default=0) < (3 if force_guess else 5):
         return None, 0, 0
     candidates: list[tuple[int, chess.Move, int]] = []
     for move in board.legal_moves:
@@ -270,7 +292,8 @@ def infer_move(board: chess.Board, old: list[list[int]], new: list[list[int]]) -
     candidates.sort(key=lambda item: item[0], reverse=True)
     best_score, best_move, changed_inside = candidates[0]
     second_score = candidates[1][0] if len(candidates) > 1 else -10_000
-    if best_score < 180 or changed_inside < 2 or best_score - second_score < 35:
+    confident = best_score >= 180 and changed_inside >= 2 and best_score - second_score >= 35
+    if not confident and (not force_guess or changed_inside < 1):
         return None, best_score, best_score - second_score
     # Select queen if four promotion moves share the same visual transition.
     if best_move.promotion:
@@ -332,6 +355,7 @@ def main() -> int:
     parser.add_argument("--new", action="store_true", help="Start a new game from the standard initial position")
     parser.add_argument("--color", choices=("white", "black"), help="Set side without the terminal prompt")
     parser.add_argument("--float", action="store_true", help="Format move output for a movable Termux:Float terminal window")
+    parser.add_argument("--confirm-moves", action="store_true", help="Ask yes/no in terminal before accepting each detected move")
     parser.add_argument("--capture", choices=("termux", "adb"), default="termux", help="Screenshot backend (default: Termux:API)")
     args = parser.parse_args()
     if args.threads < 1 or args.seconds <= 0 or args.interval <= 0:
@@ -398,6 +422,9 @@ def main() -> int:
 
     print(f"Снимок {image.width}x{image.height}; доска x={box[0]}, y={box[1]}, размер={box[2]}.")
     print("Сессия восстановлена." if resumed else "Новая партия готова.")
+    print("Цвета и типы всех фигур веду из стандартной расстановки и подтвержденных ходов.")
+    if args.confirm_moves:
+        print("На каждое распознанное изменение спрошу подтверждение: да/нет.")
     print(f"Захват: {args.capture}; интервал {args.interval:g} сек.; данные: {ROOT}")
 
     try:
@@ -500,26 +527,66 @@ def main() -> int:
                 if result:
                     finish_game(result)
                     return 0
-            found, _score, _margin = infer_move(board, baseline, current)  # type: ignore[arg-type]
+            found, score, margin = infer_move(board, baseline, current)  # type: ignore[arg-type]
+            uncertain_confirmed = False
             if found is None:
                 alternate_baseline = rotate_samples(baseline)
                 alternate_current = rotate_samples(current)  # type: ignore[arg-type]
-                alt_found, _alt_score, _alt_margin = infer_move(board, alternate_baseline, alternate_current)
+                alt_found, alt_score, alt_margin = infer_move(board, alternate_baseline, alternate_current)
                 if alt_found is not None:
                     board_orientation = not board_orientation
                     baseline, current = alternate_baseline, alternate_current
-                    found = alt_found
+                    found, score, margin = alt_found, alt_score, alt_margin
                     print("Автоматически исправил ориентацию доски (поворот 180°).")
                 else:
                     diffs = square_diffs(baseline, current)  # type: ignore[arg-type]
-                    signature = tuple(chess.square_name(sq) for sq, value in enumerate(diffs) if value >= 6)
-                    if signature and signature != last_unmatched:
-                        print("Доска изменилась, но ход не распознан; изменившиеся клетки: " + ", ".join(signature))
-                        print("Проверь границы доски и оставь ее видимой в центре кадра.")
-                    last_unmatched = signature
-                    pending = None
-                    pending_count = 0
-                    continue
+                    signature = tuple(chess.square_name(sq) for sq, value in enumerate(diffs) if value >= 3)
+                    guess, guess_score, _guess_margin = infer_move(board, baseline, current, force_guess=True)  # type: ignore[arg-type]
+                    alt_guess, alt_guess_score, _ = infer_move(board, alternate_baseline, alternate_current, force_guess=True)
+                    guess_is_alternate = alt_guess is not None and (guess is None or alt_guess_score > guess_score)
+                    if guess_is_alternate:
+                        guess = alt_guess
+                    if signature and guess is not None and args.confirm_moves:
+                        san_guess = board.san(guess)
+                        print("Неуверенно распознал изменение клеток: " + ", ".join(signature))
+                        piece_guess = describe_piece_move(board, guess)
+                        if ask_yes_no(f"Распознан ход {piece_guess}, {san_guess}. Он действительно сделан?"):
+                            if guess_is_alternate:
+                                board_orientation = not board_orientation
+                                baseline, current = alternate_baseline, alternate_current
+                                print("Использую повёрнутую ориентацию доски.")
+                            found = guess
+                            pending = found
+                            pending_count = 1
+                            uncertain_confirmed = True
+                            print("Принял подтверждение.")
+                        else:
+                            baseline = current  # type: ignore[assignment]
+                            write_state(state_file, board, color, box, baseline, moves, board_orientation)
+                            pending = None
+                            pending_count = 0
+                            last_unmatched = ()
+                            print("Изменение отклонено; жду следующий ход.")
+                            continue
+                    elif signature and args.confirm_moves:
+                        if ask_yes_no("Ход на доске уже сделан, но я не смог предложить фигуру/клетки?"):
+                            print("Не удалось безопасно определить конкретный ход. Останавливаюсь, чтобы не считать позицию неверно.")
+                            return 1
+                        baseline = current  # type: ignore[assignment]
+                        write_state(state_file, board, color, box, baseline, moves, board_orientation)
+                        pending = None
+                        pending_count = 0
+                        last_unmatched = ()
+                        print("Это не был ход; продолжаю наблюдение.")
+                        continue
+                    else:
+                        if signature and signature != last_unmatched:
+                            print("Изменились клетки " + ", ".join(signature) + ", но уверенного легального хода нет.")
+                            print("Проверь, что окно не закрывает доску и доска целиком попадает в кадр.")
+                        last_unmatched = signature
+                        pending = None
+                        pending_count = 0
+                        continue
             if found == pending:
                 pending_count += 1
             else:
@@ -528,6 +595,15 @@ def main() -> int:
                 continue  # confirm a stable board across two screenshots
 
             san = board.san(found)
+            piece_description = describe_piece_move(board, found)
+            if args.confirm_moves and not uncertain_confirmed:
+                if not ask_yes_no(f"Распознал: {piece_description}; {san} ({found.uci()}). Этот ход сделан?"):
+                    baseline = current  # type: ignore[assignment]
+                    write_state(state_file, board, color, box, baseline, moves, board_orientation)
+                    pending = None
+                    pending_count = 0
+                    print("Ход отклонен; продолжаю наблюдение.")
+                    continue
             board.push(found)
             moves.append(found.uci())
             baseline = current  # type: ignore[assignment]

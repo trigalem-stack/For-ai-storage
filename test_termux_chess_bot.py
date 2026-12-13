@@ -1,13 +1,25 @@
 import unittest
+from unittest.mock import patch
 
 import chess
 
 from PIL import Image, ImageDraw
 
-from termux_chess_bot import board_is_visible, find_board_box, infer_move
+from termux_chess_bot import ask_yes_no, board_is_visible, describe_piece_move, find_board_box, infer_move
 
 
 class MoveInferenceTests(unittest.TestCase):
+    def test_yes_no_confirmation_accepts_russian_and_english(self):
+        with patch("builtins.input", side_effect=["да"]):
+            self.assertTrue(ask_yes_no("Ход уже сделан?"))
+        with patch("builtins.input", side_effect=["n"]):
+            self.assertFalse(ask_yes_no("Ход уже сделан?"))
+
+    def test_tracks_piece_identity_from_standard_position(self):
+        board = chess.Board()
+        move = chess.Move.from_uci("g1f3")
+        self.assertIn("конь белых", describe_piece_move(board, move))
+
     def test_auto_finds_offset_board_bounds(self):
         image = Image.new("RGB", (480, 800), "#222222")
         draw = ImageDraw.Draw(image)
