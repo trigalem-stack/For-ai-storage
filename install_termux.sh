@@ -15,12 +15,12 @@ mkdir -p "$ENGINE_DIR"
 # and its matching WASM file must stay together; don't download just one file.
 curl -fL "$RELEASE/stockfish-19-lite.js" -o "$ENGINE_DIR/stockfish-19-lite.js"
 curl -fL "$RELEASE/stockfish-19-lite.wasm" -o "$ENGINE_DIR/stockfish-19-lite.wasm"
-chmod +x "$ROOT/chess_popup.sh" "$ROOT/chess_notifications.sh" "$ROOT/adb_pair.sh"
+chmod +x "$ROOT/chess_float.sh" "$ROOT/chess_popup.sh" "$ROOT/chess_notifications.sh" "$ROOT/adb_pair.sh"
 
 echo
 echo "Установка завершена: Stockfish.js Lite v19.0.2, 4 потока."
 echo "Сначала подключи локальный ADB (Wireless debugging):"
 printf 'bash %s/adb_pair.sh\n' "$ROOT"
-echo "Затем открой всплывающее окно выбора стороны:"
-printf 'bash %s/chess_popup.sh\n' "$ROOT"
+echo "Установи Termux:Float из того же источника, открой его и в плавающем терминале выполни:"
+printf 'cd %s && bash ./chess_float.sh\n' "$ROOT"
 echo "Для выбора цвета в терминале запусти: python $ROOT/termux_chess_bot.py --capture adb --engine $ENGINE_DIR/stockfish-19-lite.js --threads 4"

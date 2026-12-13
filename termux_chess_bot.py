@@ -45,36 +45,13 @@ def get_color(value: Optional[str] = None) -> chess.Color:
         print("Введи «белый» или «черный».")
 
 
-def show_move_popup(san: str, uci: str) -> None:
-    exe = shutil.which("termux-dialog")
-    if not exe:
-        print(f"ХОД: {san} ({uci}). Установи Termux:API для всплывающего окна.")
-        return
-    title = f"Твой ход: {san} ({uci})"
-    try:
-        result = subprocess.run(
-            [exe, "sheet", "-t", title, "-v", "Дать ход,Закрыть"],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        data = json.loads(result.stdout or "{}")
-        choice = data.get("text") or data.get("value") or ""
-        if choice == "Дать ход":
-            print(f"Выполни на шахматной доске: {san} ({uci}).")
-    except (OSError, json.JSONDecodeError) as exc:
-        print(f"Не удалось открыть окно хода: {exc}. Рекомендация: {san} ({uci}).")
-
-
-def show_result_popup(message: str) -> None:
-    exe = shutil.which("termux-dialog")
-    if not exe:
-        print(message)
-        return
-    try:
-        subprocess.run([exe, "confirm", "-t", "Партия завершена", "-i", message], check=False)
-    except OSError:
-        print(message)
+def display_move(san: str, uci: str) -> None:
+    print()
+    print("═" * 34)
+    print("   ТВОЯ ОЧЕРЕДЬ — СДЕЛАЙ ХОД")
+    print(f"   {san}   ({uci})")
+    print("═" * 34)
+    print("Перенеси фигуру на доске вручную. Следующий ход бот увидит по скриншоту.", flush=True)
 
 
 def capture(path: Path, source: str = "termux") -> None:
@@ -126,6 +103,74 @@ def board_is_visible(image: Image.Image, box: tuple[int, int, int]) -> bool:
     return tile_contrast >= 22 and contrast_fraction >= 0.68
 
 
+def _checker_score(image: Image.Image, x: int, y: int, size: int) -> tuple[float, float]:
+    tile = size / 8
+    colors = []
+    for row in range(8):
+        for col in range(8):
+            corner_samples = []
+            for ox, oy in ((0.18, 0.18), (0.82, 0.82)):
+                px = min(image.width - 1, round(x + (col + ox) * tile))
+                py = min(image.height - 1, round(y + (row + oy) * tile))
+                corner_samples.append(image.getpixel((px, py)))
+            colors.append(tuple(round(sum(sample[c] for sample in corner_samples) / len(corner_samples)) for c in range(3)))
+    groups = [[], []]
+    neighbors = []
+    for row in range(8):
+        for col in range(8):
+            color = colors[row * 8 + col]
+            groups[(row + col) % 2].append(color)
+            if col < 7:
+                other = colors[row * 8 + col + 1]
+                neighbors.append(sum(abs(a - b) for a, b in zip(color, other)))
+            if row < 7:
+                other = colors[(row + 1) * 8 + col]
+                neighbors.append(sum(abs(a - b) for a, b in zip(color, other)))
+    means = [tuple(sum(color[c] for color in group) / 32 for c in range(3)) for group in groups]
+    contrast = sum(abs(a - b) for a, b in zip(means[0], means[1]))
+    fraction = sum(value > 18 for value in neighbors) / max(1, len(neighbors))
+    within = sum(sum(abs(color[c] - means[group_index][c]) for c in range(3)) for group_index, group in enumerate(groups) for color in group) / 64
+    score = contrast * fraction / (1 + within / 24)
+    return score, contrast
+
+
+def find_board_box(image: Image.Image) -> Optional[tuple[int, int, int]]:
+    """Find a large 8x8 checkerboard on screen; use a coarse search then refine."""
+    small = image.convert("RGB")
+    small.thumbnail((160, 360), Image.Resampling.BILINEAR)
+    width, height = small.size
+    max_size = min(width, height) - 1
+    min_size = max(72, round(max_size * 0.56))
+    best_score, best_contrast, best_x, best_y, best_size = 0.0, 0.0, 0, 0, 0
+
+    def consider(score: float, contrast: float, x: int, y: int, size: int) -> None:
+        nonlocal best_score, best_contrast, best_x, best_y, best_size
+        center_distance = abs((x + size / 2) - width / 2) + 0.5 * abs((y + size / 2) - height / 2)
+        old_distance = abs((best_x + best_size / 2) - width / 2) + 0.5 * abs((best_y + best_size / 2) - height / 2)
+        if score > best_score + 1 or (abs(score - best_score) <= 1 and (size > best_size or (size == best_size and center_distance < old_distance))):
+            best_score, best_contrast, best_x, best_y, best_size = score, contrast, x, y, size
+
+    for size in range(min_size, max_size + 1, 4):
+        for y in range(0, height - size + 1, 4):
+            for x in range(0, width - size + 1, 4):
+                score, contrast = _checker_score(small, x, y, size)
+                consider(score, contrast, x, y, size)
+    if best_contrast < 25 or best_score < 18:
+        return None
+    # Refine the coarse box at the downsampled resolution.
+    coarse = (best_x, best_y, best_size)
+    for size in range(max(70, coarse[2] - 3), min(max_size, coarse[2] + 3) + 1):
+        for y in range(max(0, coarse[1] - 3), min(height - size, coarse[1] + 3) + 1):
+            for x in range(max(0, coarse[0] - 3), min(width - size, coarse[0] + 3) + 1):
+                score, contrast = _checker_score(small, x, y, size)
+                consider(score, contrast, x, y, size)
+    scale = image.width / small.width
+    box = (round(best_x * scale), round(best_y * scale), round(best_size * scale))
+    if box[0] + box[2] > image.width or box[1] + box[2] > image.height:
+        return None
+    return box
+
+
 def board_box(image: Image.Image, spec: Optional[str]) -> tuple[int, int, int]:
     width, height = image.size
     if spec:
@@ -136,7 +181,9 @@ def board_box(image: Image.Image, spec: Optional[str]) -> tuple[int, int, int]:
         if size < 160 or x < 0 or y < 0 or x + size > width or y + size > height:
             raise ValueError(f"Неверная область доски {x},{y},{size}; размер скриншота {width}x{height}.")
         return x, y, size
-    # Default assumes the chessboard is the largest centered square on screen.
+    detected = find_board_box(image)
+    if detected:
+        return detected
     size = min(width, height)
     return (width - size) // 2, (height - size) // 2, size
 
@@ -175,6 +222,11 @@ def sample_squares(image: Image.Image, box: tuple[int, int, int], user_color: ch
                 square = chess.square(7 - sc, sr)
             flat[square] = result[sr][sc]
     return flat  # type: ignore[return-value]
+
+
+def rotate_samples(samples: list[list[int]]) -> list[list[int]]:
+    """Convert samples between the two 180-degree board orientations."""
+    return [samples[chess.square_mirror(square)] for square in chess.SQUARES]
 
 
 def square_diffs(old: list[list[int]], new: list[list[int]]) -> list[int]:
@@ -248,11 +300,12 @@ def load_engine(path: Optional[str], engine_args: str, threads: int, search_seco
     return engine, chess.engine.Limit(time=search_seconds)
 
 
-def write_state(path: Path, board: chess.Board, color: chess.Color, box: tuple[int, int, int], baseline: list[list[int]], moves: list[str]) -> None:
+def write_state(path: Path, board: chess.Board, color: chess.Color, box: tuple[int, int, int], baseline: list[list[int]], moves: list[str], board_orientation: chess.Color) -> None:
     data = {
         "version": 1,
         "user_color": "white" if color else "black",
         "board_box": list(box),
+        "board_orientation_white_bottom": bool(board_orientation),
         "fen": board.fen(),
         "baseline": baseline,
         "moves_uci": moves,
@@ -278,7 +331,7 @@ def main() -> int:
     parser.add_argument("--board", help="Board bounds in screenshot pixels: X,Y,SIZE (default: centered square)")
     parser.add_argument("--new", action="store_true", help="Start a new game from the standard initial position")
     parser.add_argument("--color", choices=("white", "black"), help="Set side without the terminal prompt")
-    parser.add_argument("--popup", action="store_true", help="Show each move in a Termux:API popup instead of printing only")
+    parser.add_argument("--float", action="store_true", help="Format move output for a movable Termux:Float terminal window")
     parser.add_argument("--capture", choices=("termux", "adb"), default="termux", help="Screenshot backend (default: Termux:API)")
     args = parser.parse_args()
     if args.threads < 1 or args.seconds <= 0 or args.interval <= 0:
@@ -309,19 +362,24 @@ def main() -> int:
         capture(latest, args.capture)
         image = Image.open(latest).convert("RGB")
         box = board_box(image, args.board)
-        while not board_is_visible(image, box):
-            print("Шахматная доска не найдена в области снимка; этот кадр пропущен.")
+        waiting_for_board = not board_is_visible(image, box)
+        if waiting_for_board:
+            print("Шахматная доска не найдена; пропускаю кадры и жду ее появления.")
+        while waiting_for_board:
             time.sleep(args.interval)
             capture(latest, args.capture)
             image = Image.open(latest).convert("RGB")
             box = board_box(image, args.board)
+            waiting_for_board = not board_is_visible(image, box)
+        print("Шахматная доска найдена.")
     except Exception as exc:
         print(f"Ошибка снимка/области доски: {exc}", file=sys.stderr)
         return 1
 
     board = chess.Board()
     moves: list[str] = []
-    baseline = sample_squares(image, box, color)
+    board_orientation = color
+    baseline = sample_squares(image, box, board_orientation)
     resumed = False
     if state_file.exists() and not args.new:
         try:
@@ -329,13 +387,14 @@ def main() -> int:
             if saved.get("user_color") == ("white" if color else "black") and saved.get("board_box") == list(box):
                 board = chess.Board(saved["fen"])
                 moves = list(saved.get("moves_uci", []))
+                board_orientation = bool(saved.get("board_orientation_white_bottom", color))
                 baseline = saved["baseline"]
                 resumed = True
         except (OSError, ValueError, KeyError, TypeError):
             pass
     if not resumed:
         append_log(log_file, "Новая партия; стандартная начальная позиция. Цвет пользователя: " + ("белые" if color else "черные"))
-        write_state(state_file, board, color, box, baseline, moves)
+        write_state(state_file, board, color, box, baseline, moves, board_orientation)
 
     print(f"Снимок {image.width}x{image.height}; доска x={box[0]}, y={box[1]}, размер={box[2]}.")
     print("Сессия восстановлена." if resumed else "Новая партия готова.")
@@ -350,6 +409,7 @@ def main() -> int:
     pending: Optional[chess.Move] = None
     pending_count = 0
     was_missing = False
+    last_unmatched: tuple[str, ...] = ()
 
     def clear_game_images() -> None:
         for path in [latest, *moves_dir.glob("*.png")]:
@@ -366,8 +426,6 @@ def main() -> int:
     def finish_game(message: str) -> None:
         append_log(log_file, "Завершение партии: " + message)
         print(message)
-        if args.popup:
-            show_result_popup(message)
         clear_game_images()
         finished_file.write_text(message + "\n", encoding="utf-8")
 
@@ -388,9 +446,10 @@ def main() -> int:
         move = engine.play(board, limit).move
         san = board.san(move)
         uci = move.uci()
-        print(f"\n>>> ТВОЙ ХОД: {san} ({uci})\n")
-        if args.popup:
-            show_move_popup(san, uci)
+        if args.float:
+            display_move(san, uci)
+        else:
+            print(f"\n>>> ТВОЙ ХОД: {san} ({uci})\n", flush=True)
         append_log(log_file, f"Рекомендация: {san} ({uci}); FEN {board.fen()}")
 
     try:
@@ -412,10 +471,10 @@ def main() -> int:
             try:
                 capture(latest, args.capture)
                 current_image = Image.open(latest).convert("RGB")
-                if board_box(current_image, args.board) != box:
-                    raise ValueError("Размер экрана изменился; перезапусти бота с правильным --board.")
+                if current_image.size != image.size:
+                    raise ValueError("Размер экрана изменился; перезапусти бота.")
                 visible = board_is_visible(current_image, box)
-                current = sample_squares(current_image, box, color) if visible else None
+                current = sample_squares(current_image, box, board_orientation) if visible else None
             except Exception as exc:
                 print(f"Снимок пропущен: {exc}")
                 continue
@@ -443,9 +502,24 @@ def main() -> int:
                     return 0
             found, _score, _margin = infer_move(board, baseline, current)  # type: ignore[arg-type]
             if found is None:
-                pending = None
-                pending_count = 0
-                continue
+                alternate_baseline = rotate_samples(baseline)
+                alternate_current = rotate_samples(current)  # type: ignore[arg-type]
+                alt_found, _alt_score, _alt_margin = infer_move(board, alternate_baseline, alternate_current)
+                if alt_found is not None:
+                    board_orientation = not board_orientation
+                    baseline, current = alternate_baseline, alternate_current
+                    found = alt_found
+                    print("Автоматически исправил ориентацию доски (поворот 180°).")
+                else:
+                    diffs = square_diffs(baseline, current)  # type: ignore[arg-type]
+                    signature = tuple(chess.square_name(sq) for sq, value in enumerate(diffs) if value >= 6)
+                    if signature and signature != last_unmatched:
+                        print("Доска изменилась, но ход не распознан; изменившиеся клетки: " + ", ".join(signature))
+                        print("Проверь границы доски и оставь ее видимой в центре кадра.")
+                    last_unmatched = signature
+                    pending = None
+                    pending_count = 0
+                    continue
             if found == pending:
                 pending_count += 1
             else:
@@ -460,7 +534,7 @@ def main() -> int:
             snapshot = moves_dir / f"{len(moves):03d}_{found.uci()}.png"
             current_image.save(snapshot)
             append_log(log_file, f"Засечен ход: {san} ({found.uci()}); FEN {board.fen()}")
-            write_state(state_file, board, color, box, baseline, moves)
+            write_state(state_file, board, color, box, baseline, moves, board_orientation)
             print(f"Ход на доске: {san} ({found.uci()})")
             pending = None
             pending_count = 0
@@ -471,7 +545,7 @@ def main() -> int:
             recommend()
     except KeyboardInterrupt:
         print("\nОстановлено. Состояние партии сохранено.")
-        write_state(state_file, board, color, box, baseline, moves)
+        write_state(state_file, board, color, box, baseline, moves, board_orientation)
     finally:
         engine.quit()
         unlock = shutil.which("termux-wake-unlock")

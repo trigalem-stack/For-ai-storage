@@ -1,5 +1,4 @@
 #!/data/data/com.termux/files/usr/bin/bash
-# Backward-compatible filename; the helper now uses Termux popup dialogs,
-# not notifications.
+# Compatibility launcher; the helper no longer uses notifications or dialogs.
 ROOT="$(cd "$(dirname "$0")" && pwd)"
-exec bash "$ROOT/chess_popup.sh" "$@"
+exec bash "$ROOT/chess_float.sh" "$@"

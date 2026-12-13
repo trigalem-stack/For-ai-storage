@@ -4,10 +4,29 @@ import chess
 
 from PIL import Image, ImageDraw
 
-from termux_chess_bot import board_is_visible, infer_move
+from termux_chess_bot import board_is_visible, find_board_box, infer_move
 
 
 class MoveInferenceTests(unittest.TestCase):
+    def test_auto_finds_offset_board_bounds(self):
+        image = Image.new("RGB", (480, 800), "#222222")
+        draw = ImageDraw.Draw(image)
+        x, y, size = 42, 190, 390
+        colors = ("#eeeeee", "#668855")
+        for row in range(8):
+            for col in range(8):
+                left = x + col * size // 8
+                top = y + row * size // 8
+                right = x + (col + 1) * size // 8 - 1
+                bottom = y + (row + 1) * size // 8 - 1
+                draw.rectangle((left, top, right, bottom), fill=colors[(row + col) % 2])
+        found = find_board_box(image)
+        self.assertIsNotNone(found)
+        assert found is not None
+        self.assertLess(abs(found[0] - x), 20)
+        self.assertLess(abs(found[1] - y), 20)
+        self.assertLess(abs(found[2] - size), 30)
+
     def test_board_presence_uses_checkerboard_pattern(self):
         board_image = Image.new("RGB", (800, 800), "white")
         draw = ImageDraw.Draw(board_image)
