@@ -9,37 +9,37 @@
       "matchQueue": []
     },
     "description": {
-      "default": "Перенос из MojoLauncher для Zalith Launcher 2 v2.9.3. Кнопки «мышка» и «убратт» удалены. Эталон экрана: 2400×1080, density 2.75, масштаб 100%.",
+      "default": "Перенос из MojoLauncher для Zalith Launcher 2 v2.9.3. Кнопки «мышка» и «убратт» удалены. Эталон скриншотов: 2400×1080, density 2.0; область Mojo 2306×1080 + 94 px слева, масштаб 100%.",
       "matchQueue": []
     },
-    "versionCode": 1,
-    "versionName": "1.0"
+    "versionCode": 2,
+    "versionName": "2.0"
   },
   "layers": [
     {
       "name": "MojoLauncher",
       "uuid": "cb9322745fe8",
       "hide": false,
-      "hideWhenMouse": true,
-      "hideWhenGamepad": true,
+      "hideWhenMouse": false,
+      "hideWhenGamepad": false,
       "visibilityType": "always",
       "normalButtons": [
         {
           "text": {
-            "default": "Удар",
+            "default": "УДАР",
             "matchQueue": []
           },
           "uuid": "a156e80f500b5c42b0",
           "position": {
-            "x": 75,
-            "y": 272
+            "x": 614,
+            "y": 221
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 352.39877,
-            "heightDp": 178.36362,
-            "widthPercentage": 8973,
-            "heightPercentage": 4544,
+            "widthDp": 352.24997,
+            "heightDp": 178.24998,
+            "widthPercentage": 6526,
+            "heightPercentage": 3304,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -61,20 +61,20 @@
         },
         {
           "text": {
-            "default": "f1",
+            "default": "F1",
             "matchQueue": []
           },
           "uuid": "dcee7b78ba505342af",
           "position": {
-            "x": 3746,
-            "y": 231
+            "x": 3961,
+            "y": 220
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 33.894077,
-            "heightDp": 16.448597,
-            "widthPercentage": 863,
-            "heightPercentage": 419,
+            "widthDp": 33.749996,
+            "heightDp": 16.249998,
+            "widthPercentage": 628,
+            "heightPercentage": 305,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -101,15 +101,15 @@
           },
           "uuid": "f3ef33173b7e5bd88d",
           "position": {
-            "x": 1187,
-            "y": 5261
+            "x": 1527,
+            "y": 5552
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 89.63636,
-            "heightDp": 78.25545,
-            "widthPercentage": 2285,
-            "heightPercentage": 1993,
+            "widthDp": 89.71962000000002,
+            "heightDp": 78.24999,
+            "widthPercentage": 1661,
+            "heightPercentage": 1449,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -136,15 +136,15 @@
           },
           "uuid": "498ace244886544db7",
           "position": {
-            "x": 425,
-            "y": 7023
+            "x": 816,
+            "y": 7205
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 78.727264,
-            "heightDp": 75.090904,
-            "widthPercentage": 2005,
-            "heightPercentage": 1916,
+            "widthDp": 78.74999,
+            "heightDp": 75.24999,
+            "widthPercentage": 1458,
+            "heightPercentage": 1394,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -166,20 +166,20 @@
         },
         {
           "text": {
-            "default": "Инвентарь",
+            "default": "ИНВЕНТАРЬ",
             "matchQueue": []
           },
           "uuid": "8ff3465e53a95eafbf",
           "position": {
-            "x": 6887,
-            "y": 9840
+            "x": 7084,
+            "y": 9850
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 77.25857,
-            "heightDp": 76.18181,
-            "widthPercentage": 1967,
-            "heightPercentage": 1942,
+            "widthDp": 77.24999,
+            "heightDp": 76.24999,
+            "widthPercentage": 1431,
+            "heightPercentage": 1412,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -201,20 +201,20 @@
         },
         {
           "text": {
-            "default": "прыжок",
+            "default": "ПРЫЖОК",
             "matchQueue": []
           },
           "uuid": "5de1f8e371f053939d",
           "position": {
-            "x": 8515,
-            "y": 6997
+            "x": 8645,
+            "y": 7352
           },
           "buttonSize": {
             "type": "dp",
             "widthDp": 141.55762,
-            "heightDp": 128.54544,
-            "widthPercentage": 3604,
-            "heightPercentage": 3274,
+            "heightDp": 128.59813,
+            "widthPercentage": 2621,
+            "heightPercentage": 2381,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -236,20 +236,20 @@
         },
         {
           "text": {
-            "default": "f3",
+            "default": "F3",
             "matchQueue": []
           },
           "uuid": "806750e18d265a168d",
           "position": {
-            "x": 4641,
-            "y": 231
+            "x": 4608,
+            "y": 220
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 33.894077,
-            "heightDp": 16.448597,
-            "widthPercentage": 863,
-            "heightPercentage": 419,
+            "widthDp": 33.749996,
+            "heightDp": 16.249998,
+            "widthPercentage": 628,
+            "heightPercentage": 305,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -271,20 +271,20 @@
         },
         {
           "text": {
-            "default": "f2",
+            "default": "F2",
             "matchQueue": []
           },
           "uuid": "06b9f730646855f583",
           "position": {
-            "x": 4194,
-            "y": 231
+            "x": 4283,
+            "y": 220
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 33.894077,
-            "heightDp": 16.448597,
-            "widthPercentage": 863,
-            "heightPercentage": 419,
+            "widthDp": 33.749996,
+            "heightDp": 16.249998,
+            "widthPercentage": 628,
+            "heightPercentage": 305,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -306,20 +306,20 @@
         },
         {
           "text": {
-            "default": "f4",
+            "default": "F4",
             "matchQueue": []
           },
           "uuid": "824117d2c2dd54f48c",
           "position": {
-            "x": 5088,
-            "y": 231
+            "x": 4930,
+            "y": 220
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 33.894077,
-            "heightDp": 16.448597,
-            "widthPercentage": 863,
-            "heightPercentage": 419,
+            "widthDp": 33.749996,
+            "heightDp": 16.249998,
+            "widthPercentage": 628,
+            "heightPercentage": 305,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -341,20 +341,20 @@
         },
         {
           "text": {
-            "default": "f5",
+            "default": "F5",
             "matchQueue": []
           },
           "uuid": "e3d4831449355eb2a8",
           "position": {
-            "x": 5536,
-            "y": 231
+            "x": 5256,
+            "y": 220
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 33.894077,
-            "heightDp": 16.448597,
-            "widthPercentage": 863,
-            "heightPercentage": 419,
+            "widthDp": 33.749996,
+            "heightDp": 16.249998,
+            "widthPercentage": 628,
+            "heightPercentage": 305,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -376,20 +376,20 @@
         },
         {
           "text": {
-            "default": "f6",
+            "default": "F6",
             "matchQueue": []
           },
           "uuid": "9a6bc9189c1d5a85a7",
           "position": {
-            "x": 5983,
-            "y": 231
+            "x": 5577,
+            "y": 220
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 33.894077,
-            "heightDp": 16.448597,
-            "widthPercentage": 863,
-            "heightPercentage": 419,
+            "widthDp": 33.749996,
+            "heightDp": 16.249998,
+            "widthPercentage": 628,
+            "heightPercentage": 305,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -411,20 +411,20 @@
         },
         {
           "text": {
-            "default": "f8",
+            "default": "F8",
             "matchQueue": []
           },
           "uuid": "a15e6b3a9cbe5122bf",
           "position": {
-            "x": 6878,
-            "y": 231
+            "x": 6224,
+            "y": 220
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 33.894077,
-            "heightDp": 16.448597,
-            "widthPercentage": 863,
-            "heightPercentage": 419,
+            "widthDp": 33.749996,
+            "heightDp": 16.249998,
+            "widthPercentage": 628,
+            "heightPercentage": 305,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -446,20 +446,20 @@
         },
         {
           "text": {
-            "default": "f7",
+            "default": "F7",
             "matchQueue": []
           },
           "uuid": "5849ed03112f562bb2",
           "position": {
-            "x": 6431,
-            "y": 231
+            "x": 5898,
+            "y": 220
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 33.894077,
-            "heightDp": 16.448597,
-            "widthPercentage": 863,
-            "heightPercentage": 419,
+            "widthDp": 33.749996,
+            "heightDp": 16.249998,
+            "widthPercentage": 628,
+            "heightPercentage": 305,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -481,20 +481,20 @@
         },
         {
           "text": {
-            "default": "f9",
+            "default": "F9",
             "matchQueue": []
           },
           "uuid": "ccbd55de27d85dc4a1",
           "position": {
-            "x": 7325,
-            "y": 231
+            "x": 6546,
+            "y": 220
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 33.894077,
-            "heightDp": 16.448597,
-            "widthPercentage": 863,
-            "heightPercentage": 419,
+            "widthDp": 33.749996,
+            "heightDp": 16.249998,
+            "widthPercentage": 628,
+            "heightPercentage": 305,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -516,20 +516,20 @@
         },
         {
           "text": {
-            "default": "f10",
+            "default": "F10",
             "matchQueue": []
           },
           "uuid": "d21802ec19cc5e75ae",
           "position": {
-            "x": 7773,
-            "y": 231
+            "x": 6871,
+            "y": 220
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 33.894077,
-            "heightDp": 16.448597,
-            "widthPercentage": 863,
-            "heightPercentage": 419,
+            "widthDp": 33.749996,
+            "heightDp": 16.249998,
+            "widthPercentage": 628,
+            "heightPercentage": 305,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -551,20 +551,20 @@
         },
         {
           "text": {
-            "default": "f11",
+            "default": "F11",
             "matchQueue": []
           },
           "uuid": "7ceb327e5ce25857a8",
           "position": {
-            "x": 8220,
-            "y": 231
+            "x": 7193,
+            "y": 220
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 33.894077,
-            "heightDp": 16.448597,
-            "widthPercentage": 863,
-            "heightPercentage": 419,
+            "widthDp": 33.749996,
+            "heightDp": 16.249998,
+            "widthPercentage": 628,
+            "heightPercentage": 305,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -586,20 +586,20 @@
         },
         {
           "text": {
-            "default": "f12",
+            "default": "F12",
             "matchQueue": []
           },
           "uuid": "4b2c67d89f6a5652b3",
           "position": {
-            "x": 8668,
-            "y": 231
+            "x": 7519,
+            "y": 220
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 33.894077,
-            "heightDp": 16.448597,
-            "widthPercentage": 863,
-            "heightPercentage": 419,
+            "widthDp": 33.749996,
+            "heightDp": 16.249998,
+            "widthPercentage": 628,
+            "heightPercentage": 305,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -626,15 +626,15 @@
           },
           "uuid": "b3f28ffb35d95c11af",
           "position": {
-            "x": 3237,
-            "y": 807
+            "x": 3486,
+            "y": 644
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 19.81818,
-            "heightDp": 19.81818,
-            "widthPercentage": 508,
-            "heightPercentage": 508,
+            "widthDp": 19.749998,
+            "heightDp": 19.749998,
+            "widthPercentage": 369,
+            "heightPercentage": 369,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -656,20 +656,20 @@
         },
         {
           "text": {
-            "default": "b",
+            "default": "B",
             "matchQueue": []
           },
           "uuid": "cc9f2c284861565891",
           "position": {
-            "x": 3509,
-            "y": 807
+            "x": 3685,
+            "y": 644
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 19.81818,
-            "heightDp": 19.81818,
-            "widthPercentage": 508,
-            "heightPercentage": 508,
+            "widthDp": 19.749998,
+            "heightDp": 19.749998,
+            "widthPercentage": 369,
+            "heightPercentage": 369,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -691,20 +691,20 @@
         },
         {
           "text": {
-            "default": "c",
+            "default": "C",
             "matchQueue": []
           },
           "uuid": "e4618f5057db5a0f8b",
           "position": {
-            "x": 3782,
-            "y": 807
+            "x": 3884,
+            "y": 644
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 19.81818,
-            "heightDp": 19.81818,
-            "widthPercentage": 508,
-            "heightPercentage": 508,
+            "widthDp": 19.749998,
+            "heightDp": 19.749998,
+            "widthPercentage": 369,
+            "heightPercentage": 369,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -726,20 +726,20 @@
         },
         {
           "text": {
-            "default": "d",
+            "default": "D",
             "matchQueue": []
           },
           "uuid": "55ca32e7a58f522099",
           "position": {
-            "x": 4054,
-            "y": 807
+            "x": 4084,
+            "y": 644
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 19.81818,
-            "heightDp": 19.81818,
-            "widthPercentage": 508,
-            "heightPercentage": 508,
+            "widthDp": 19.749998,
+            "heightDp": 19.749998,
+            "widthPercentage": 369,
+            "heightPercentage": 369,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -761,20 +761,20 @@
         },
         {
           "text": {
-            "default": "e",
+            "default": "E",
             "matchQueue": []
           },
           "uuid": "83f27b778ddc5739a6",
           "position": {
-            "x": 4327,
-            "y": 807
+            "x": 4278,
+            "y": 644
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 19.81818,
-            "heightDp": 19.81818,
-            "widthPercentage": 508,
-            "heightPercentage": 508,
+            "widthDp": 19.749998,
+            "heightDp": 19.749998,
+            "widthPercentage": 369,
+            "heightPercentage": 369,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -796,20 +796,20 @@
         },
         {
           "text": {
-            "default": "f",
+            "default": "F",
             "matchQueue": []
           },
           "uuid": "84de0be16db05bc2ba",
           "position": {
-            "x": 4599,
-            "y": 767
+            "x": 4477,
+            "y": 615
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 19.81818,
-            "heightDp": 19.81818,
-            "widthPercentage": 508,
-            "heightPercentage": 508,
+            "widthDp": 19.749998,
+            "heightDp": 19.749998,
+            "widthPercentage": 369,
+            "heightPercentage": 369,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -831,20 +831,20 @@
         },
         {
           "text": {
-            "default": "g",
+            "default": "G",
             "matchQueue": []
           },
           "uuid": "622eb4d4a9ac5c098c",
           "position": {
-            "x": 4872,
-            "y": 767
+            "x": 4676,
+            "y": 615
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 19.81818,
-            "heightDp": 19.81818,
-            "widthPercentage": 508,
-            "heightPercentage": 508,
+            "widthDp": 19.749998,
+            "heightDp": 19.749998,
+            "widthPercentage": 369,
+            "heightPercentage": 369,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -866,20 +866,20 @@
         },
         {
           "text": {
-            "default": "h",
+            "default": "H",
             "matchQueue": []
           },
           "uuid": "76ce0336fc6b5d4782",
           "position": {
-            "x": 5144,
-            "y": 767
+            "x": 4876,
+            "y": 615
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 19.81818,
-            "heightDp": 19.81818,
-            "widthPercentage": 508,
-            "heightPercentage": 508,
+            "widthDp": 19.749998,
+            "heightDp": 19.749998,
+            "widthPercentage": 369,
+            "heightPercentage": 369,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -901,20 +901,20 @@
         },
         {
           "text": {
-            "default": "i",
+            "default": "I",
             "matchQueue": []
           },
           "uuid": "a1534421ed4951e1a7",
           "position": {
-            "x": 5417,
-            "y": 767
+            "x": 5075,
+            "y": 615
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 19.81818,
-            "heightDp": 19.81818,
-            "widthPercentage": 508,
-            "heightPercentage": 508,
+            "widthDp": 19.749998,
+            "heightDp": 19.749998,
+            "widthPercentage": 369,
+            "heightPercentage": 369,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -936,20 +936,20 @@
         },
         {
           "text": {
-            "default": "j",
+            "default": "J",
             "matchQueue": []
           },
           "uuid": "7abf9777d33055d9a3",
           "position": {
-            "x": 5689,
-            "y": 767
+            "x": 5274,
+            "y": 615
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 19.81818,
-            "heightDp": 19.81818,
-            "widthPercentage": 508,
-            "heightPercentage": 508,
+            "widthDp": 19.749998,
+            "heightDp": 19.749998,
+            "widthPercentage": 369,
+            "heightPercentage": 369,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -971,20 +971,20 @@
         },
         {
           "text": {
-            "default": "k",
+            "default": "K",
             "matchQueue": []
           },
           "uuid": "2c4e32f1cc405b8a88",
           "position": {
-            "x": 5962,
-            "y": 767
+            "x": 5473,
+            "y": 615
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 19.81818,
-            "heightDp": 19.81818,
-            "widthPercentage": 508,
-            "heightPercentage": 508,
+            "widthDp": 19.749998,
+            "heightDp": 19.749998,
+            "widthPercentage": 369,
+            "heightPercentage": 369,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -1006,20 +1006,20 @@
         },
         {
           "text": {
-            "default": "l",
+            "default": "L",
             "matchQueue": []
           },
           "uuid": "e59948d3760c52a2a4",
           "position": {
-            "x": 6234,
-            "y": 767
+            "x": 5668,
+            "y": 615
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 19.81818,
-            "heightDp": 19.81818,
-            "widthPercentage": 508,
-            "heightPercentage": 508,
+            "widthDp": 19.749998,
+            "heightDp": 19.749998,
+            "widthPercentage": 369,
+            "heightPercentage": 369,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -1046,15 +1046,15 @@
           },
           "uuid": "df7eb19c2ee15d8dbe",
           "position": {
-            "x": 6507,
-            "y": 767
+            "x": 5867,
+            "y": 615
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 19.81818,
-            "heightDp": 19.81818,
-            "widthPercentage": 508,
-            "heightPercentage": 508,
+            "widthDp": 19.749998,
+            "heightDp": 19.749998,
+            "widthPercentage": 369,
+            "heightPercentage": 369,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -1081,15 +1081,15 @@
           },
           "uuid": "a74dbf9096d0596296",
           "position": {
-            "x": 3254,
-            "y": 1390
+            "x": 3499,
+            "y": 1067
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 19.81818,
-            "heightDp": 19.81818,
-            "widthPercentage": 508,
-            "heightPercentage": 508,
+            "widthDp": 19.749998,
+            "heightDp": 19.749998,
+            "widthPercentage": 369,
+            "heightPercentage": 369,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -1111,20 +1111,20 @@
         },
         {
           "text": {
-            "default": "o",
+            "default": "O",
             "matchQueue": []
           },
           "uuid": "6bdf4d83185857b4a9",
           "position": {
-            "x": 3509,
-            "y": 1390
+            "x": 3685,
+            "y": 1067
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 19.81818,
-            "heightDp": 19.81818,
-            "widthPercentage": 508,
-            "heightPercentage": 508,
+            "widthDp": 19.749998,
+            "heightDp": 19.749998,
+            "widthPercentage": 369,
+            "heightPercentage": 369,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -1146,20 +1146,20 @@
         },
         {
           "text": {
-            "default": "p",
+            "default": "P",
             "matchQueue": []
           },
           "uuid": "d65482011a0d53838b",
           "position": {
-            "x": 3782,
-            "y": 1390
+            "x": 3884,
+            "y": 1067
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 19.81818,
-            "heightDp": 19.81818,
-            "widthPercentage": 508,
-            "heightPercentage": 508,
+            "widthDp": 19.749998,
+            "heightDp": 19.749998,
+            "widthPercentage": 369,
+            "heightPercentage": 369,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -1181,20 +1181,20 @@
         },
         {
           "text": {
-            "default": "q",
+            "default": "Q",
             "matchQueue": []
           },
           "uuid": "d481a3d08f8a538492",
           "position": {
-            "x": 4054,
-            "y": 1390
+            "x": 4084,
+            "y": 1067
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 19.81818,
-            "heightDp": 19.81818,
-            "widthPercentage": 508,
-            "heightPercentage": 508,
+            "widthDp": 19.749998,
+            "heightDp": 19.749998,
+            "widthPercentage": 369,
+            "heightPercentage": 369,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -1216,20 +1216,20 @@
         },
         {
           "text": {
-            "default": "r",
+            "default": "R",
             "matchQueue": []
           },
           "uuid": "0867483dcdf05cb29b",
           "position": {
-            "x": 4327,
-            "y": 1390
+            "x": 4278,
+            "y": 1067
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 19.81818,
-            "heightDp": 19.81818,
-            "widthPercentage": 508,
-            "heightPercentage": 508,
+            "widthDp": 19.749998,
+            "heightDp": 19.749998,
+            "widthPercentage": 369,
+            "heightPercentage": 369,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -1251,20 +1251,20 @@
         },
         {
           "text": {
-            "default": "s",
+            "default": "S",
             "matchQueue": []
           },
           "uuid": "963a5b94cfaa521084",
           "position": {
-            "x": 4599,
-            "y": 1390
+            "x": 4477,
+            "y": 1067
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 19.81818,
-            "heightDp": 19.81818,
-            "widthPercentage": 508,
-            "heightPercentage": 508,
+            "widthDp": 19.749998,
+            "heightDp": 19.749998,
+            "widthPercentage": 369,
+            "heightPercentage": 369,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -1286,20 +1286,20 @@
         },
         {
           "text": {
-            "default": "t",
+            "default": "T",
             "matchQueue": []
           },
           "uuid": "6293466112705d1182",
           "position": {
-            "x": 4872,
-            "y": 1390
+            "x": 4676,
+            "y": 1067
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 19.81818,
-            "heightDp": 19.81818,
-            "widthPercentage": 508,
-            "heightPercentage": 508,
+            "widthDp": 19.749998,
+            "heightDp": 19.749998,
+            "widthPercentage": 369,
+            "heightPercentage": 369,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -1321,20 +1321,20 @@
         },
         {
           "text": {
-            "default": "u",
+            "default": "U",
             "matchQueue": []
           },
           "uuid": "03944185cb4a5b39a5",
           "position": {
-            "x": 5161,
-            "y": 1390
+            "x": 4888,
+            "y": 1067
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 19.81818,
-            "heightDp": 19.81818,
-            "widthPercentage": 508,
-            "heightPercentage": 508,
+            "widthDp": 19.749998,
+            "heightDp": 19.749998,
+            "widthPercentage": 369,
+            "heightPercentage": 369,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -1356,20 +1356,20 @@
         },
         {
           "text": {
-            "default": "v",
+            "default": "V",
             "matchQueue": []
           },
           "uuid": "d1bc0cfaabaa51fd83",
           "position": {
-            "x": 5417,
-            "y": 1390
+            "x": 5075,
+            "y": 1067
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 19.81818,
-            "heightDp": 19.81818,
-            "widthPercentage": 508,
-            "heightPercentage": 508,
+            "widthDp": 19.749998,
+            "heightDp": 19.749998,
+            "widthPercentage": 369,
+            "heightPercentage": 369,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -1391,20 +1391,20 @@
         },
         {
           "text": {
-            "default": "w",
+            "default": "W",
             "matchQueue": []
           },
           "uuid": "b518f3897e135a7a88",
           "position": {
-            "x": 5689,
-            "y": 1390
+            "x": 5274,
+            "y": 1067
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 19.81818,
-            "heightDp": 19.81818,
-            "widthPercentage": 508,
-            "heightPercentage": 508,
+            "widthDp": 19.749998,
+            "heightDp": 19.749998,
+            "widthPercentage": 369,
+            "heightPercentage": 369,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -1426,20 +1426,20 @@
         },
         {
           "text": {
-            "default": "x",
+            "default": "X",
             "matchQueue": []
           },
           "uuid": "71a9dff55c9e5d5787",
           "position": {
-            "x": 5962,
-            "y": 1390
+            "x": 5473,
+            "y": 1067
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 19.81818,
-            "heightDp": 19.81818,
-            "widthPercentage": 508,
-            "heightPercentage": 508,
+            "widthDp": 19.749998,
+            "heightDp": 19.749998,
+            "widthPercentage": 369,
+            "heightPercentage": 369,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -1461,20 +1461,20 @@
         },
         {
           "text": {
-            "default": "y",
+            "default": "Y",
             "matchQueue": []
           },
           "uuid": "9348134296fc5a8487",
           "position": {
-            "x": 6234,
-            "y": 1390
+            "x": 5668,
+            "y": 1067
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 19.81818,
-            "heightDp": 19.81818,
-            "widthPercentage": 508,
-            "heightPercentage": 508,
+            "widthDp": 19.749998,
+            "heightDp": 19.749998,
+            "widthPercentage": 369,
+            "heightPercentage": 369,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -1496,20 +1496,20 @@
         },
         {
           "text": {
-            "default": "z",
+            "default": "Z",
             "matchQueue": []
           },
           "uuid": "e4ea7f8cae115ca7a4",
           "position": {
-            "x": 6507,
-            "y": 1390
+            "x": 5867,
+            "y": 1067
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 19.81818,
-            "heightDp": 19.81818,
-            "widthPercentage": 508,
-            "heightPercentage": 508,
+            "widthDp": 19.749998,
+            "heightDp": 19.749998,
+            "widthPercentage": 369,
+            "heightPercentage": 369,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -1536,15 +1536,15 @@
           },
           "uuid": "8992accfddb85bc5b8",
           "position": {
-            "x": 2001,
-            "y": 7096
+            "x": 2287,
+            "y": 7281
           },
           "buttonSize": {
             "type": "dp",
             "widthDp": 80.74765,
-            "heightDp": 78.727264,
-            "widthPercentage": 2056,
-            "heightPercentage": 2005,
+            "heightDp": 78.74999,
+            "widthPercentage": 1495,
+            "heightPercentage": 1458,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -1566,20 +1566,20 @@
         },
         {
           "text": {
-            "default": "приседание удерживание",
+            "default": "ПРИСЕДАНИЕ УДЕРЖИВАНИЕ",
             "matchQueue": []
           },
           "uuid": "59ba1024f5a15ec69f",
           "position": {
-            "x": 3392,
-            "y": 7494
+            "x": 3555,
+            "y": 7628
           },
           "buttonSize": {
             "type": "dp",
             "widthDp": 124.112144,
-            "heightDp": 70.28037,
-            "widthPercentage": 3160,
-            "heightPercentage": 1790,
+            "heightDp": 70.24999,
+            "widthPercentage": 2298,
+            "heightPercentage": 1301,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -1601,20 +1601,20 @@
         },
         {
           "text": {
-            "default": "Кинуть",
+            "default": "КИНУТЬ",
             "matchQueue": []
           },
           "uuid": "b8fea2964f375709ba",
           "position": {
-            "x": 5493,
-            "y": 2077
+            "x": 5108,
+            "y": 1539
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 80.18181,
-            "heightDp": 39.81818,
-            "widthPercentage": 2043,
-            "heightPercentage": 1015,
+            "widthDp": 80.24922,
+            "heightDp": 39.749996,
+            "widthPercentage": 1486,
+            "heightPercentage": 738,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -1636,20 +1636,20 @@
         },
         {
           "text": {
-            "default": "чат",
+            "default": "ЧАТ",
             "matchQueue": []
           },
           "uuid": "627ef68ebcec502999",
           "position": {
-            "x": 4563,
-            "y": 2116
+            "x": 4446,
+            "y": 1564
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 64.18181,
-            "heightDp": 41.272724,
-            "widthPercentage": 1637,
-            "heightPercentage": 1053,
+            "widthDp": 64.24999,
+            "heightDp": 41.249996,
+            "widthPercentage": 1191,
+            "heightPercentage": 766,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -1675,20 +1675,20 @@
         },
         {
           "text": {
-            "default": "кнопка приседания",
+            "default": "КНОПКА ПРИСЕДАНИЯ",
             "matchQueue": []
           },
           "uuid": "885032b8539e5e2aa1",
           "position": {
-            "x": 8076,
+            "x": 7925,
             "y": 9855
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 96.54545,
-            "heightDp": 59.31464,
-            "widthPercentage": 2462,
-            "heightPercentage": 1510,
+            "widthDp": 96.697815,
+            "heightDp": 59.249996,
+            "widthPercentage": 1791,
+            "heightPercentage": 1098,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -1710,20 +1710,20 @@
         },
         {
           "text": {
-            "default": "кушать",
+            "default": "КУШАТЬ",
             "matchQueue": []
           },
           "uuid": "613bb6d8b4a952da87",
           "position": {
-            "x": 9958,
-            "y": 1247
+            "x": 9966,
+            "y": 825
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 480.4984400000001,
-            "heightDp": 176.4486,
-            "widthPercentage": 10000,
-            "heightPercentage": 4493,
+            "widthDp": 480.24997,
+            "heightDp": 176.24998,
+            "widthPercentage": 8898,
+            "heightPercentage": 3268,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -1745,20 +1745,20 @@
         },
         {
           "text": {
-            "default": "Игроки",
+            "default": "ИГРОКИ",
             "matchQueue": []
           },
           "uuid": "03f90089ba225de28c",
           "position": {
-            "x": 4060,
-            "y": 3345
+            "x": 4221,
+            "y": 2435
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 74.727264,
-            "heightDp": 41.272724,
-            "widthPercentage": 1904,
-            "heightPercentage": 1053,
+            "widthDp": 74.74999,
+            "heightDp": 41.249996,
+            "widthPercentage": 1385,
+            "heightPercentage": 766,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -1780,20 +1780,20 @@
         },
         {
           "text": {
-            "default": "Хитбокс",
+            "default": "ХИТБОКС",
             "matchQueue": []
           },
           "uuid": "44be52685d1a5cd68a",
           "position": {
-            "x": 3946,
-            "y": 2116
+            "x": 4001,
+            "y": 1564
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 36.88473,
-            "heightDp": 41.272724,
-            "widthPercentage": 939,
-            "heightPercentage": 1053,
+            "widthDp": 36.749996,
+            "heightDp": 41.249996,
+            "widthPercentage": 683,
+            "heightPercentage": 766,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -1819,20 +1819,20 @@
         },
         {
           "text": {
-            "default": "перезагрузка чанков",
+            "default": "ПЕРЕЗАГРУЗКА ЧАНКОВ",
             "matchQueue": []
           },
           "uuid": "ba6640b0d26654698b",
           "position": {
-            "x": 6283,
-            "y": 2067
+            "x": 5683,
+            "y": 1529
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 49.272724,
-            "heightDp": 39.81818,
-            "widthPercentage": 1256,
-            "heightPercentage": 1015,
+            "widthDp": 49.249996,
+            "heightDp": 39.749996,
+            "widthPercentage": 914,
+            "heightPercentage": 738,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -1863,15 +1863,15 @@
           },
           "uuid": "1855eb3ca33b5197ae",
           "position": {
-            "x": 1138,
-            "y": 8951
+            "x": 1480,
+            "y": 9017
           },
           "buttonSize": {
             "type": "dp",
             "widthDp": 91.71339,
-            "heightDp": 82.727264,
-            "widthPercentage": 2335,
-            "heightPercentage": 2107,
+            "heightDp": 82.74142499999999,
+            "widthPercentage": 1698,
+            "heightPercentage": 1532,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -1893,20 +1893,20 @@
         },
         {
           "text": {
-            "default": "Вторая рука",
+            "default": "ВТОРАЯ РУКА",
             "matchQueue": []
           },
           "uuid": "abbcacc6d06953cf88",
           "position": {
-            "x": 6283,
-            "y": 3348
+            "x": 5683,
+            "y": 2424
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 49.272724,
-            "heightDp": 49.272724,
-            "widthPercentage": 1256,
-            "heightPercentage": 1256,
+            "widthDp": 49.249996,
+            "heightDp": 49.249996,
+            "widthPercentage": 914,
+            "heightPercentage": 914,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -1928,20 +1928,20 @@
         },
         {
           "text": {
-            "default": "кинуть много",
+            "default": "КИНУТЬ МНОГО",
             "matchQueue": []
           },
           "uuid": "ee65b025d769539881",
           "position": {
-            "x": 5491,
-            "y": 3348
+            "x": 5244,
+            "y": 2424
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 49.272724,
-            "heightDp": 49.272724,
-            "widthPercentage": 1256,
-            "heightPercentage": 1256,
+            "widthDp": 49.249996,
+            "heightDp": 49.249996,
+            "widthPercentage": 914,
+            "heightPercentage": 914,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -1967,20 +1967,20 @@
         },
         {
           "text": {
-            "default": "Voice",
+            "default": "VOICE",
             "matchQueue": []
           },
           "uuid": "faf8cec46fcf503386",
           "position": {
-            "x": 5039,
-            "y": 3355
+            "x": 4790,
+            "y": 2427
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 49.844234,
-            "heightDp": 49.844234,
-            "widthPercentage": 1269,
-            "heightPercentage": 1269,
+            "widthDp": 49.749996,
+            "heightDp": 49.749996,
+            "widthPercentage": 923,
+            "heightPercentage": 923,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -2007,15 +2007,15 @@
           },
           "uuid": "c4455e487cc1547386",
           "position": {
-            "x": 3832,
-            "y": 9675
+            "x": 4042,
+            "y": 9684
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 34.72727,
-            "heightDp": 34.72727,
-            "widthPercentage": 888,
-            "heightPercentage": 888,
+            "widthDp": 34.749996,
+            "heightDp": 34.749996,
+            "widthPercentage": 646,
+            "heightPercentage": 646,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -2042,15 +2042,15 @@
           },
           "uuid": "49ec28a6cbc35c1794",
           "position": {
-            "x": 4150,
-            "y": 9691
+            "x": 4346,
+            "y": 9694
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 31.401866999999996,
-            "heightDp": 35.389404,
-            "widthPercentage": 800,
-            "heightPercentage": 901,
+            "widthDp": 31.249998,
+            "heightDp": 35.249996,
+            "widthPercentage": 582,
+            "heightPercentage": 655,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -2077,15 +2077,15 @@
           },
           "uuid": "79a55ce0569254de97",
           "position": {
-            "x": 4544,
-            "y": 9691
+            "x": 4633,
+            "y": 9694
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 31.401866999999996,
-            "heightDp": 35.389404,
-            "widthPercentage": 800,
-            "heightPercentage": 901,
+            "widthDp": 31.249998,
+            "heightDp": 35.249996,
+            "widthPercentage": 582,
+            "heightPercentage": 655,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -2112,15 +2112,15 @@
           },
           "uuid": "26da6d14c6ca5d2c8c",
           "position": {
-            "x": 4939,
-            "y": 9691
+            "x": 4919,
+            "y": 9694
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 31.401866999999996,
-            "heightDp": 35.389404,
-            "widthPercentage": 800,
-            "heightPercentage": 901,
+            "widthDp": 31.249998,
+            "heightDp": 35.249996,
+            "widthPercentage": 582,
+            "heightPercentage": 655,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -2147,15 +2147,15 @@
           },
           "uuid": "f2c494f7f63e550d94",
           "position": {
-            "x": 5334,
-            "y": 9691
+            "x": 5206,
+            "y": 9694
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 31.401866999999996,
-            "heightDp": 35.389404,
-            "widthPercentage": 800,
-            "heightPercentage": 901,
+            "widthDp": 31.249998,
+            "heightDp": 35.249996,
+            "widthPercentage": 582,
+            "heightPercentage": 655,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -2182,15 +2182,15 @@
           },
           "uuid": "8cb6bedf9e425ffe8c",
           "position": {
-            "x": 5729,
-            "y": 9691
+            "x": 5488,
+            "y": 9694
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 31.401866999999996,
-            "heightDp": 35.389404,
-            "widthPercentage": 800,
-            "heightPercentage": 901,
+            "widthDp": 31.249998,
+            "heightDp": 35.249996,
+            "widthPercentage": 582,
+            "heightPercentage": 655,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -2217,15 +2217,15 @@
           },
           "uuid": "209355228653506fb7",
           "position": {
-            "x": 6123,
-            "y": 9691
+            "x": 5775,
+            "y": 9694
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 31.401866999999996,
-            "heightDp": 35.389404,
-            "widthPercentage": 800,
-            "heightPercentage": 901,
+            "widthDp": 31.249998,
+            "heightDp": 35.249996,
+            "widthPercentage": 582,
+            "heightPercentage": 655,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -2252,15 +2252,15 @@
           },
           "uuid": "b8647ae339d055928a",
           "position": {
-            "x": 6518,
-            "y": 9691
+            "x": 6061,
+            "y": 9694
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 31.401866999999996,
-            "heightDp": 35.389404,
-            "widthPercentage": 800,
-            "heightPercentage": 901,
+            "widthDp": 31.249998,
+            "heightDp": 35.249996,
+            "widthPercentage": 582,
+            "heightPercentage": 655,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -2287,15 +2287,15 @@
           },
           "uuid": "f22ea99a583b519da0",
           "position": {
-            "x": 6913,
-            "y": 9691
+            "x": 6348,
+            "y": 9694
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 31.401866999999996,
-            "heightDp": 35.389404,
-            "widthPercentage": 800,
-            "heightPercentage": 901,
+            "widthDp": 31.249998,
+            "heightDp": 35.249996,
+            "widthPercentage": 582,
+            "heightPercentage": 655,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -2317,20 +2317,20 @@
         },
         {
           "text": {
-            "default": "ctrl",
+            "default": "CTRL",
             "matchQueue": []
           },
           "uuid": "26ea3d5bb0535e0898",
           "position": {
-            "x": 4868,
-            "y": 4847
+            "x": 4794,
+            "y": 3466
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 49.844234,
-            "heightDp": 49.844234,
-            "widthPercentage": 1269,
-            "heightPercentage": 1269,
+            "widthDp": 49.749996,
+            "heightDp": 49.749996,
+            "widthPercentage": 923,
+            "heightPercentage": 923,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -2352,20 +2352,20 @@
         },
         {
           "text": {
-            "default": "mouse3",
+            "default": "MOUSE3",
             "matchQueue": []
           },
           "uuid": "1f6c353a4ea559c09b",
           "position": {
-            "x": 4240,
-            "y": 4689
+            "x": 4342,
+            "y": 3354
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 49.844234,
-            "heightDp": 49.844234,
-            "widthPercentage": 1269,
-            "heightPercentage": 1269,
+            "widthDp": 49.749996,
+            "heightDp": 49.749996,
+            "widthPercentage": 923,
+            "heightPercentage": 923,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -2387,20 +2387,20 @@
         },
         {
           "text": {
-            "default": "f5",
+            "default": "F5",
             "matchQueue": []
           },
           "uuid": "9df826457daa5f6eb4",
           "position": {
-            "x": 5496,
-            "y": 4847
+            "x": 5246,
+            "y": 3466
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 49.844234,
-            "heightDp": 49.844234,
-            "widthPercentage": 1269,
-            "heightPercentage": 1269,
+            "widthDp": 49.749996,
+            "heightDp": 49.749996,
+            "widthPercentage": 923,
+            "heightPercentage": 923,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -2422,20 +2422,20 @@
         },
         {
           "text": {
-            "default": "Zoom",
+            "default": "ZOOM",
             "matchQueue": []
           },
           "uuid": "c06f4ad79e3552ee9e",
           "position": {
-            "x": 6124,
-            "y": 4847
+            "x": 5698,
+            "y": 3466
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 49.844234,
-            "heightDp": 49.844234,
-            "widthPercentage": 1269,
-            "heightPercentage": 1269,
+            "widthDp": 49.749996,
+            "heightDp": 49.749996,
+            "widthPercentage": 923,
+            "heightPercentage": 923,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -2457,20 +2457,20 @@
         },
         {
           "text": {
-            "default": "up",
+            "default": "UP",
             "matchQueue": []
           },
           "uuid": "e4b6f5d34c4f5adfae",
           "position": {
-            "x": 3611,
-            "y": 4689
+            "x": 3892,
+            "y": 3358
           },
           "buttonSize": {
             "type": "dp",
-            "widthDp": 49.999996,
-            "heightDp": 49.999996,
-            "widthPercentage": 1273,
-            "heightPercentage": 1273,
+            "widthDp": 50.0,
+            "heightDp": 50.0,
+            "widthPercentage": 926,
+            "heightPercentage": 926,
             "widthReference": "screen_height",
             "heightReference": "screen_height"
           },
@@ -2504,8 +2504,8 @@
       "lightStyle": {
         "alpha": 1.0,
         "pressedAlpha": 1.0,
-        "backgroundColor": 2004976001,
-        "pressedBackgroundColor": 1291845632,
+        "backgroundColor": 1291845632,
+        "pressedBackgroundColor": 2004976001,
         "contentColor": 4294967295,
         "pressedContentColor": 4294967295,
         "fontSize": 14,
@@ -2515,23 +2515,23 @@
         "borderColor": 4294967295,
         "pressedBorderColor": 4294967295,
         "borderRadius": {
-          "topStart": 12.26791,
-          "topEnd": 12.26791,
-          "bottomEnd": 12.26791,
-          "bottomStart": 12.26791
+          "topStart": 8.92212,
+          "topEnd": 8.92212,
+          "bottomEnd": 8.92212,
+          "bottomStart": 8.92212
         },
         "pressedBorderRadius": {
-          "topStart": 12.26791,
-          "topEnd": 12.26791,
-          "bottomEnd": 12.26791,
-          "bottomStart": 12.26791
+          "topStart": 8.92212,
+          "topEnd": 8.92212,
+          "bottomEnd": 8.92212,
+          "bottomStart": 8.92212
         }
       },
       "darkStyle": {
         "alpha": 1.0,
         "pressedAlpha": 1.0,
-        "backgroundColor": 2004976001,
-        "pressedBackgroundColor": 1291845632,
+        "backgroundColor": 1291845632,
+        "pressedBackgroundColor": 2004976001,
         "contentColor": 4294967295,
         "pressedContentColor": 4294967295,
         "fontSize": 14,
@@ -2541,16 +2541,16 @@
         "borderColor": 4294967295,
         "pressedBorderColor": 4294967295,
         "borderRadius": {
-          "topStart": 12.26791,
-          "topEnd": 12.26791,
-          "bottomEnd": 12.26791,
-          "bottomStart": 12.26791
+          "topStart": 8.92212,
+          "topEnd": 8.92212,
+          "bottomEnd": 8.92212,
+          "bottomStart": 8.92212
         },
         "pressedBorderRadius": {
-          "topStart": 12.26791,
-          "topEnd": 12.26791,
-          "bottomEnd": 12.26791,
-          "bottomStart": 12.26791
+          "topStart": 8.92212,
+          "topEnd": 8.92212,
+          "bottomEnd": 8.92212,
+          "bottomStart": 8.92212
         }
       }
     },
@@ -2562,8 +2562,8 @@
       "lightStyle": {
         "alpha": 1.0,
         "pressedAlpha": 1.0,
-        "backgroundColor": 2004976001,
-        "pressedBackgroundColor": 1291845632,
+        "backgroundColor": 1291845632,
+        "pressedBackgroundColor": 2004976001,
         "contentColor": 4294967295,
         "pressedContentColor": 4294967295,
         "fontSize": 14,
@@ -2573,23 +2573,23 @@
         "borderColor": 4294967295,
         "pressedBorderColor": 4294967295,
         "borderRadius": {
-          "topStart": 1.80935,
-          "topEnd": 1.80935,
-          "bottomEnd": 1.80935,
-          "bottomStart": 1.80935
+          "topStart": 1.31589,
+          "topEnd": 1.31589,
+          "bottomEnd": 1.31589,
+          "bottomStart": 1.31589
         },
         "pressedBorderRadius": {
-          "topStart": 1.80935,
-          "topEnd": 1.80935,
-          "bottomEnd": 1.80935,
-          "bottomStart": 1.80935
+          "topStart": 1.31589,
+          "topEnd": 1.31589,
+          "bottomEnd": 1.31589,
+          "bottomStart": 1.31589
         }
       },
       "darkStyle": {
         "alpha": 1.0,
         "pressedAlpha": 1.0,
-        "backgroundColor": 2004976001,
-        "pressedBackgroundColor": 1291845632,
+        "backgroundColor": 1291845632,
+        "pressedBackgroundColor": 2004976001,
         "contentColor": 4294967295,
         "pressedContentColor": 4294967295,
         "fontSize": 14,
@@ -2599,16 +2599,16 @@
         "borderColor": 4294967295,
         "pressedBorderColor": 4294967295,
         "borderRadius": {
-          "topStart": 1.80935,
-          "topEnd": 1.80935,
-          "bottomEnd": 1.80935,
-          "bottomStart": 1.80935
+          "topStart": 1.31589,
+          "topEnd": 1.31589,
+          "bottomEnd": 1.31589,
+          "bottomStart": 1.31589
         },
         "pressedBorderRadius": {
-          "topStart": 1.80935,
-          "topEnd": 1.80935,
-          "bottomEnd": 1.80935,
-          "bottomStart": 1.80935
+          "topStart": 1.31589,
+          "topEnd": 1.31589,
+          "bottomEnd": 1.31589,
+          "bottomStart": 1.31589
         }
       }
     },
@@ -2620,8 +2620,8 @@
       "lightStyle": {
         "alpha": 1.0,
         "pressedAlpha": 1.0,
-        "backgroundColor": 2004976001,
-        "pressedBackgroundColor": 1291845632,
+        "backgroundColor": 1291845632,
+        "pressedBackgroundColor": 2004976001,
         "contentColor": 4294967295,
         "pressedContentColor": 4294967295,
         "fontSize": 14,
@@ -2631,23 +2631,23 @@
         "borderColor": 4294967295,
         "pressedBorderColor": 4294967295,
         "borderRadius": {
-          "topStart": 9.68411,
-          "topEnd": 9.68411,
-          "bottomEnd": 9.68411,
-          "bottomStart": 9.68411
+          "topStart": 7.04299,
+          "topEnd": 7.04299,
+          "bottomEnd": 7.04299,
+          "bottomStart": 7.04299
         },
         "pressedBorderRadius": {
-          "topStart": 9.68411,
-          "topEnd": 9.68411,
-          "bottomEnd": 9.68411,
-          "bottomStart": 9.68411
+          "topStart": 7.04299,
+          "topEnd": 7.04299,
+          "bottomEnd": 7.04299,
+          "bottomStart": 7.04299
         }
       },
       "darkStyle": {
         "alpha": 1.0,
         "pressedAlpha": 1.0,
-        "backgroundColor": 2004976001,
-        "pressedBackgroundColor": 1291845632,
+        "backgroundColor": 1291845632,
+        "pressedBackgroundColor": 2004976001,
         "contentColor": 4294967295,
         "pressedContentColor": 4294967295,
         "fontSize": 14,
@@ -2657,16 +2657,16 @@
         "borderColor": 4294967295,
         "pressedBorderColor": 4294967295,
         "borderRadius": {
-          "topStart": 9.68411,
-          "topEnd": 9.68411,
-          "bottomEnd": 9.68411,
-          "bottomStart": 9.68411
+          "topStart": 7.04299,
+          "topEnd": 7.04299,
+          "bottomEnd": 7.04299,
+          "bottomStart": 7.04299
         },
         "pressedBorderRadius": {
-          "topStart": 9.68411,
-          "topEnd": 9.68411,
-          "bottomEnd": 9.68411,
-          "bottomStart": 9.68411
+          "topStart": 7.04299,
+          "topEnd": 7.04299,
+          "bottomEnd": 7.04299,
+          "bottomStart": 7.04299
         }
       }
     },
@@ -2678,8 +2678,8 @@
       "lightStyle": {
         "alpha": 1.0,
         "pressedAlpha": 1.0,
-        "backgroundColor": 2004976001,
-        "pressedBackgroundColor": 1291845632,
+        "backgroundColor": 1291845632,
+        "pressedBackgroundColor": 2004976001,
         "contentColor": 4294967295,
         "pressedContentColor": 4294967295,
         "fontSize": 14,
@@ -2689,23 +2689,23 @@
         "borderColor": 4294967295,
         "pressedBorderColor": 4294967295,
         "borderRadius": {
-          "topStart": 8.27913,
-          "topEnd": 8.27913,
-          "bottomEnd": 8.27913,
-          "bottomStart": 8.27913
+          "topStart": 6.02118,
+          "topEnd": 6.02118,
+          "bottomEnd": 6.02118,
+          "bottomStart": 6.02118
         },
         "pressedBorderRadius": {
-          "topStart": 8.27913,
-          "topEnd": 8.27913,
-          "bottomEnd": 8.27913,
-          "bottomStart": 8.27913
+          "topStart": 6.02118,
+          "topEnd": 6.02118,
+          "bottomEnd": 6.02118,
+          "bottomStart": 6.02118
         }
       },
       "darkStyle": {
         "alpha": 1.0,
         "pressedAlpha": 1.0,
-        "backgroundColor": 2004976001,
-        "pressedBackgroundColor": 1291845632,
+        "backgroundColor": 1291845632,
+        "pressedBackgroundColor": 2004976001,
         "contentColor": 4294967295,
         "pressedContentColor": 4294967295,
         "fontSize": 14,
@@ -2715,16 +2715,16 @@
         "borderColor": 4294967295,
         "pressedBorderColor": 4294967295,
         "borderRadius": {
-          "topStart": 8.27913,
-          "topEnd": 8.27913,
-          "bottomEnd": 8.27913,
-          "bottomStart": 8.27913
+          "topStart": 6.02118,
+          "topEnd": 6.02118,
+          "bottomEnd": 6.02118,
+          "bottomStart": 6.02118
         },
         "pressedBorderRadius": {
-          "topStart": 8.27913,
-          "topEnd": 8.27913,
-          "bottomEnd": 8.27913,
-          "bottomStart": 8.27913
+          "topStart": 6.02118,
+          "topEnd": 6.02118,
+          "bottomEnd": 6.02118,
+          "bottomStart": 6.02118
         }
       }
     },
@@ -2736,8 +2736,8 @@
       "lightStyle": {
         "alpha": 1.0,
         "pressedAlpha": 1.0,
-        "backgroundColor": 2004976001,
-        "pressedBackgroundColor": 1291845632,
+        "backgroundColor": 1291845632,
+        "pressedBackgroundColor": 2004976001,
         "contentColor": 4294967295,
         "pressedContentColor": 4294967295,
         "fontSize": 14,
@@ -2747,23 +2747,23 @@
         "borderColor": 4294967295,
         "pressedBorderColor": 4294967295,
         "borderRadius": {
-          "topStart": 17.82617,
-          "topEnd": 17.82617,
-          "bottomEnd": 17.82617,
-          "bottomStart": 17.82617
+          "topStart": 12.96449,
+          "topEnd": 12.96449,
+          "bottomEnd": 12.96449,
+          "bottomStart": 12.96449
         },
         "pressedBorderRadius": {
-          "topStart": 17.82617,
-          "topEnd": 17.82617,
-          "bottomEnd": 17.82617,
-          "bottomStart": 17.82617
+          "topStart": 12.96449,
+          "topEnd": 12.96449,
+          "bottomEnd": 12.96449,
+          "bottomStart": 12.96449
         }
       },
       "darkStyle": {
         "alpha": 1.0,
         "pressedAlpha": 1.0,
-        "backgroundColor": 2004976001,
-        "pressedBackgroundColor": 1291845632,
+        "backgroundColor": 1291845632,
+        "pressedBackgroundColor": 2004976001,
         "contentColor": 4294967295,
         "pressedContentColor": 4294967295,
         "fontSize": 14,
@@ -2773,16 +2773,16 @@
         "borderColor": 4294967295,
         "pressedBorderColor": 4294967295,
         "borderRadius": {
-          "topStart": 17.82617,
-          "topEnd": 17.82617,
-          "bottomEnd": 17.82617,
-          "bottomStart": 17.82617
+          "topStart": 12.96449,
+          "topEnd": 12.96449,
+          "bottomEnd": 12.96449,
+          "bottomStart": 12.96449
         },
         "pressedBorderRadius": {
-          "topStart": 17.82617,
-          "topEnd": 17.82617,
-          "bottomEnd": 17.82617,
-          "bottomStart": 17.82617
+          "topStart": 12.96449,
+          "topEnd": 12.96449,
+          "bottomEnd": 12.96449,
+          "bottomStart": 12.96449
         }
       }
     },
@@ -2794,8 +2794,8 @@
       "lightStyle": {
         "alpha": 1.0,
         "pressedAlpha": 1.0,
-        "backgroundColor": 2004976001,
-        "pressedBackgroundColor": 1291845632,
+        "backgroundColor": 1291845632,
+        "pressedBackgroundColor": 2004976001,
         "contentColor": 4294967295,
         "pressedContentColor": 4294967295,
         "fontSize": 14,
@@ -2805,23 +2805,23 @@
         "borderColor": 4294967295,
         "pressedBorderColor": 4294967295,
         "borderRadius": {
-          "topStart": 19.45047,
-          "topEnd": 19.45047,
-          "bottomEnd": 19.45047,
-          "bottomStart": 19.45047
+          "topStart": 14.14579,
+          "topEnd": 14.14579,
+          "bottomEnd": 14.14579,
+          "bottomStart": 14.14579
         },
         "pressedBorderRadius": {
-          "topStart": 19.45047,
-          "topEnd": 19.45047,
-          "bottomEnd": 19.45047,
-          "bottomStart": 19.45047
+          "topStart": 14.14579,
+          "topEnd": 14.14579,
+          "bottomEnd": 14.14579,
+          "bottomStart": 14.14579
         }
       },
       "darkStyle": {
         "alpha": 1.0,
         "pressedAlpha": 1.0,
-        "backgroundColor": 2004976001,
-        "pressedBackgroundColor": 1291845632,
+        "backgroundColor": 1291845632,
+        "pressedBackgroundColor": 2004976001,
         "contentColor": 4294967295,
         "pressedContentColor": 4294967295,
         "fontSize": 14,
@@ -2831,16 +2831,16 @@
         "borderColor": 4294967295,
         "pressedBorderColor": 4294967295,
         "borderRadius": {
-          "topStart": 19.45047,
-          "topEnd": 19.45047,
-          "bottomEnd": 19.45047,
-          "bottomStart": 19.45047
+          "topStart": 14.14579,
+          "topEnd": 14.14579,
+          "bottomEnd": 14.14579,
+          "bottomStart": 14.14579
         },
         "pressedBorderRadius": {
-          "topStart": 19.45047,
-          "topEnd": 19.45047,
-          "bottomEnd": 19.45047,
-          "bottomStart": 19.45047
+          "topStart": 14.14579,
+          "topEnd": 14.14579,
+          "bottomEnd": 14.14579,
+          "bottomStart": 14.14579
         }
       }
     },
@@ -2852,8 +2852,8 @@
       "lightStyle": {
         "alpha": 0.64,
         "pressedAlpha": 0.64,
-        "backgroundColor": 2004976001,
-        "pressedBackgroundColor": 1291845632,
+        "backgroundColor": 1291845632,
+        "pressedBackgroundColor": 2004976001,
         "contentColor": 4294967295,
         "pressedContentColor": 4294967295,
         "fontSize": 14,
@@ -2878,8 +2878,8 @@
       "darkStyle": {
         "alpha": 0.64,
         "pressedAlpha": 0.64,
-        "backgroundColor": 2004976001,
-        "pressedBackgroundColor": 1291845632,
+        "backgroundColor": 1291845632,
+        "pressedBackgroundColor": 2004976001,
         "contentColor": 4294967295,
         "pressedContentColor": 4294967295,
         "fontSize": 14,
@@ -2910,8 +2910,8 @@
       "lightStyle": {
         "alpha": 1.0,
         "pressedAlpha": 1.0,
-        "backgroundColor": 2004976001,
-        "pressedBackgroundColor": 1291845632,
+        "backgroundColor": 1291845632,
+        "pressedBackgroundColor": 2004976001,
         "contentColor": 4294967295,
         "pressedContentColor": 4294967295,
         "fontSize": 14,
@@ -2921,23 +2921,23 @@
         "borderColor": 4294967295,
         "pressedBorderColor": 4294967295,
         "borderRadius": {
-          "topStart": 8.66293,
-          "topEnd": 8.66293,
-          "bottomEnd": 8.66293,
-          "bottomStart": 8.66293
+          "topStart": 6.30031,
+          "topEnd": 6.30031,
+          "bottomEnd": 6.30031,
+          "bottomStart": 6.30031
         },
         "pressedBorderRadius": {
-          "topStart": 8.66293,
-          "topEnd": 8.66293,
-          "bottomEnd": 8.66293,
-          "bottomStart": 8.66293
+          "topStart": 6.30031,
+          "topEnd": 6.30031,
+          "bottomEnd": 6.30031,
+          "bottomStart": 6.30031
         }
       },
       "darkStyle": {
         "alpha": 1.0,
         "pressedAlpha": 1.0,
-        "backgroundColor": 2004976001,
-        "pressedBackgroundColor": 1291845632,
+        "backgroundColor": 1291845632,
+        "pressedBackgroundColor": 2004976001,
         "contentColor": 4294967295,
         "pressedContentColor": 4294967295,
         "fontSize": 14,
@@ -2947,16 +2947,16 @@
         "borderColor": 4294967295,
         "pressedBorderColor": 4294967295,
         "borderRadius": {
-          "topStart": 8.66293,
-          "topEnd": 8.66293,
-          "bottomEnd": 8.66293,
-          "bottomStart": 8.66293
+          "topStart": 6.30031,
+          "topEnd": 6.30031,
+          "bottomEnd": 6.30031,
+          "bottomStart": 6.30031
         },
         "pressedBorderRadius": {
-          "topStart": 8.66293,
-          "topEnd": 8.66293,
-          "bottomEnd": 8.66293,
-          "bottomStart": 8.66293
+          "topStart": 6.30031,
+          "topEnd": 6.30031,
+          "bottomEnd": 6.30031,
+          "bottomStart": 6.30031
         }
       }
     },
@@ -2968,8 +2968,8 @@
       "lightStyle": {
         "alpha": 1.0,
         "pressedAlpha": 1.0,
-        "backgroundColor": 2004976001,
-        "pressedBackgroundColor": 1291845632,
+        "backgroundColor": 1291845632,
+        "pressedBackgroundColor": 2004976001,
         "contentColor": 4294967295,
         "pressedContentColor": 4294967295,
         "fontSize": 14,
@@ -2979,23 +2979,23 @@
         "borderColor": 4294967295,
         "pressedBorderColor": 4294967295,
         "borderRadius": {
-          "topStart": 8.6972,
-          "topEnd": 8.6972,
-          "bottomEnd": 8.6972,
-          "bottomStart": 8.6972
+          "topStart": 6.32523,
+          "topEnd": 6.32523,
+          "bottomEnd": 6.32523,
+          "bottomStart": 6.32523
         },
         "pressedBorderRadius": {
-          "topStart": 8.6972,
-          "topEnd": 8.6972,
-          "bottomEnd": 8.6972,
-          "bottomStart": 8.6972
+          "topStart": 6.32523,
+          "topEnd": 6.32523,
+          "bottomEnd": 6.32523,
+          "bottomStart": 6.32523
         }
       },
       "darkStyle": {
         "alpha": 1.0,
         "pressedAlpha": 1.0,
-        "backgroundColor": 2004976001,
-        "pressedBackgroundColor": 1291845632,
+        "backgroundColor": 1291845632,
+        "pressedBackgroundColor": 2004976001,
         "contentColor": 4294967295,
         "pressedContentColor": 4294967295,
         "fontSize": 14,
@@ -3005,16 +3005,16 @@
         "borderColor": 4294967295,
         "pressedBorderColor": 4294967295,
         "borderRadius": {
-          "topStart": 8.6972,
-          "topEnd": 8.6972,
-          "bottomEnd": 8.6972,
-          "bottomStart": 8.6972
+          "topStart": 6.32523,
+          "topEnd": 6.32523,
+          "bottomEnd": 6.32523,
+          "bottomStart": 6.32523
         },
         "pressedBorderRadius": {
-          "topStart": 8.6972,
-          "topEnd": 8.6972,
-          "bottomEnd": 8.6972,
-          "bottomStart": 8.6972
+          "topStart": 6.32523,
+          "topEnd": 6.32523,
+          "bottomEnd": 6.32523,
+          "bottomStart": 6.32523
         }
       }
     },
@@ -3026,8 +3026,8 @@
       "lightStyle": {
         "alpha": 1.0,
         "pressedAlpha": 1.0,
-        "backgroundColor": 2004976001,
-        "pressedBackgroundColor": 1291845632,
+        "backgroundColor": 1291845632,
+        "pressedBackgroundColor": 2004976001,
         "contentColor": 4294967295,
         "pressedContentColor": 4294967295,
         "fontSize": 14,
@@ -3037,23 +3037,23 @@
         "borderColor": 4294967295,
         "pressedBorderColor": 4294967295,
         "borderRadius": {
-          "topStart": 5.48287,
-          "topEnd": 5.48287,
-          "bottomEnd": 5.48287,
-          "bottomStart": 5.48287
+          "topStart": 3.98754,
+          "topEnd": 3.98754,
+          "bottomEnd": 3.98754,
+          "bottomStart": 3.98754
         },
         "pressedBorderRadius": {
-          "topStart": 5.48287,
-          "topEnd": 5.48287,
-          "bottomEnd": 5.48287,
-          "bottomStart": 5.48287
+          "topStart": 3.98754,
+          "topEnd": 3.98754,
+          "bottomEnd": 3.98754,
+          "bottomStart": 3.98754
         }
       },
       "darkStyle": {
         "alpha": 1.0,
         "pressedAlpha": 1.0,
-        "backgroundColor": 2004976001,
-        "pressedBackgroundColor": 1291845632,
+        "backgroundColor": 1291845632,
+        "pressedBackgroundColor": 2004976001,
         "contentColor": 4294967295,
         "pressedContentColor": 4294967295,
         "fontSize": 14,
@@ -3063,16 +3063,16 @@
         "borderColor": 4294967295,
         "pressedBorderColor": 4294967295,
         "borderRadius": {
-          "topStart": 5.48287,
-          "topEnd": 5.48287,
-          "bottomEnd": 5.48287,
-          "bottomStart": 5.48287
+          "topStart": 3.98754,
+          "topEnd": 3.98754,
+          "bottomEnd": 3.98754,
+          "bottomStart": 3.98754
         },
         "pressedBorderRadius": {
-          "topStart": 5.48287,
-          "topEnd": 5.48287,
-          "bottomEnd": 5.48287,
-          "bottomStart": 5.48287
+          "topStart": 3.98754,
+          "topEnd": 3.98754,
+          "bottomEnd": 3.98754,
+          "bottomStart": 3.98754
         }
       }
     },
@@ -3084,8 +3084,8 @@
       "lightStyle": {
         "alpha": 1.0,
         "pressedAlpha": 1.0,
-        "backgroundColor": 2004976001,
-        "pressedBackgroundColor": 1291845632,
+        "backgroundColor": 1291845632,
+        "pressedBackgroundColor": 2004976001,
         "contentColor": 4294967295,
         "pressedContentColor": 4294967295,
         "fontSize": 14,
@@ -3110,8 +3110,8 @@
       "darkStyle": {
         "alpha": 1.0,
         "pressedAlpha": 1.0,
-        "backgroundColor": 2004976001,
-        "pressedBackgroundColor": 1291845632,
+        "backgroundColor": 1291845632,
+        "pressedBackgroundColor": 2004976001,
         "contentColor": 4294967295,
         "pressedContentColor": 4294967295,
         "fontSize": 14,
@@ -3142,53 +3142,53 @@
       "lightStyle": {
         "alpha": 1.0,
         "pressedAlpha": 1.0,
-        "backgroundColor": 2791480471,
-        "pressedBackgroundColor": 1291845632,
+        "backgroundColor": 1291845632,
+        "pressedBackgroundColor": 2791480471,
         "contentColor": 4294967295,
         "pressedContentColor": 4294967295,
         "fontSize": 14,
         "pressedFontSize": 14,
         "borderWidth": 1,
         "pressedBorderWidth": 1,
-        "borderColor": 4290766305,
-        "pressedBorderColor": 4294967295,
+        "borderColor": 4294967295,
+        "pressedBorderColor": 4290766305,
         "borderRadius": {
-          "topStart": 7.34019,
-          "topEnd": 7.34019,
-          "bottomEnd": 7.34019,
-          "bottomStart": 7.34019
+          "topStart": 5.33832,
+          "topEnd": 5.33832,
+          "bottomEnd": 5.33832,
+          "bottomStart": 5.33832
         },
         "pressedBorderRadius": {
-          "topStart": 7.34019,
-          "topEnd": 7.34019,
-          "bottomEnd": 7.34019,
-          "bottomStart": 7.34019
+          "topStart": 5.33832,
+          "topEnd": 5.33832,
+          "bottomEnd": 5.33832,
+          "bottomStart": 5.33832
         }
       },
       "darkStyle": {
         "alpha": 1.0,
         "pressedAlpha": 1.0,
-        "backgroundColor": 2791480471,
-        "pressedBackgroundColor": 1291845632,
+        "backgroundColor": 1291845632,
+        "pressedBackgroundColor": 2791480471,
         "contentColor": 4294967295,
         "pressedContentColor": 4294967295,
         "fontSize": 14,
         "pressedFontSize": 14,
         "borderWidth": 1,
         "pressedBorderWidth": 1,
-        "borderColor": 4290766305,
-        "pressedBorderColor": 4294967295,
+        "borderColor": 4294967295,
+        "pressedBorderColor": 4290766305,
         "borderRadius": {
-          "topStart": 7.34019,
-          "topEnd": 7.34019,
-          "bottomEnd": 7.34019,
-          "bottomStart": 7.34019
+          "topStart": 5.33832,
+          "topEnd": 5.33832,
+          "bottomEnd": 5.33832,
+          "bottomStart": 5.33832
         },
         "pressedBorderRadius": {
-          "topStart": 7.34019,
-          "topEnd": 7.34019,
-          "bottomEnd": 7.34019,
-          "bottomStart": 7.34019
+          "topStart": 5.33832,
+          "topEnd": 5.33832,
+          "bottomEnd": 5.33832,
+          "bottomStart": 5.33832
         }
       }
     },
@@ -3200,8 +3200,8 @@
       "lightStyle": {
         "alpha": 1.0,
         "pressedAlpha": 1.0,
-        "backgroundColor": 2004976001,
-        "pressedBackgroundColor": 1291845632,
+        "backgroundColor": 1291845632,
+        "pressedBackgroundColor": 2004976001,
         "contentColor": 4294967295,
         "pressedContentColor": 4294967295,
         "fontSize": 14,
@@ -3226,8 +3226,8 @@
       "darkStyle": {
         "alpha": 1.0,
         "pressedAlpha": 1.0,
-        "backgroundColor": 2004976001,
-        "pressedBackgroundColor": 1291845632,
+        "backgroundColor": 1291845632,
+        "pressedBackgroundColor": 2004976001,
         "contentColor": 4294967295,
         "pressedContentColor": 4294967295,
         "fontSize": 14,
@@ -3258,8 +3258,8 @@
       "lightStyle": {
         "alpha": 1.0,
         "pressedAlpha": 1.0,
-        "backgroundColor": 2004976001,
-        "pressedBackgroundColor": 1291845632,
+        "backgroundColor": 1291845632,
+        "pressedBackgroundColor": 2004976001,
         "contentColor": 4294967295,
         "pressedContentColor": 4294967295,
         "fontSize": 14,
@@ -3269,23 +3269,23 @@
         "borderColor": 4294967295,
         "pressedBorderColor": 4294967295,
         "borderRadius": {
-          "topStart": 3.55016,
-          "topEnd": 3.55016,
-          "bottomEnd": 3.55016,
-          "bottomStart": 3.55016
+          "topStart": 2.58193,
+          "topEnd": 2.58193,
+          "bottomEnd": 2.58193,
+          "bottomStart": 2.58193
         },
         "pressedBorderRadius": {
-          "topStart": 3.55016,
-          "topEnd": 3.55016,
-          "bottomEnd": 3.55016,
-          "bottomStart": 3.55016
+          "topStart": 2.58193,
+          "topEnd": 2.58193,
+          "bottomEnd": 2.58193,
+          "bottomStart": 2.58193
         }
       },
       "darkStyle": {
         "alpha": 1.0,
         "pressedAlpha": 1.0,
-        "backgroundColor": 2004976001,
-        "pressedBackgroundColor": 1291845632,
+        "backgroundColor": 1291845632,
+        "pressedBackgroundColor": 2004976001,
         "contentColor": 4294967295,
         "pressedContentColor": 4294967295,
         "fontSize": 14,
@@ -3295,16 +3295,16 @@
         "borderColor": 4294967295,
         "pressedBorderColor": 4294967295,
         "borderRadius": {
-          "topStart": 3.55016,
-          "topEnd": 3.55016,
-          "bottomEnd": 3.55016,
-          "bottomStart": 3.55016
+          "topStart": 2.58193,
+          "topEnd": 2.58193,
+          "bottomEnd": 2.58193,
+          "bottomStart": 2.58193
         },
         "pressedBorderRadius": {
-          "topStart": 3.55016,
-          "topEnd": 3.55016,
-          "bottomEnd": 3.55016,
-          "bottomStart": 3.55016
+          "topStart": 2.58193,
+          "topEnd": 2.58193,
+          "bottomEnd": 2.58193,
+          "bottomStart": 2.58193
         }
       }
     },
@@ -3316,8 +3316,8 @@
       "lightStyle": {
         "alpha": 1.0,
         "pressedAlpha": 1.0,
-        "backgroundColor": 2004976001,
-        "pressedBackgroundColor": 1291845632,
+        "backgroundColor": 1291845632,
+        "pressedBackgroundColor": 2004976001,
         "contentColor": 4294967295,
         "pressedContentColor": 4294967295,
         "fontSize": 14,
@@ -3327,23 +3327,23 @@
         "borderColor": 4294967295,
         "pressedBorderColor": 4294967295,
         "borderRadius": {
-          "topStart": 3.83801,
-          "topEnd": 3.83801,
-          "bottomEnd": 3.83801,
-          "bottomStart": 3.83801
+          "topStart": 2.79128,
+          "topEnd": 2.79128,
+          "bottomEnd": 2.79128,
+          "bottomStart": 2.79128
         },
         "pressedBorderRadius": {
-          "topStart": 3.83801,
-          "topEnd": 3.83801,
-          "bottomEnd": 3.83801,
-          "bottomStart": 3.83801
+          "topStart": 2.79128,
+          "topEnd": 2.79128,
+          "bottomEnd": 2.79128,
+          "bottomStart": 2.79128
         }
       },
       "darkStyle": {
         "alpha": 1.0,
         "pressedAlpha": 1.0,
-        "backgroundColor": 2004976001,
-        "pressedBackgroundColor": 1291845632,
+        "backgroundColor": 1291845632,
+        "pressedBackgroundColor": 2004976001,
         "contentColor": 4294967295,
         "pressedContentColor": 4294967295,
         "fontSize": 14,
@@ -3353,16 +3353,16 @@
         "borderColor": 4294967295,
         "pressedBorderColor": 4294967295,
         "borderRadius": {
-          "topStart": 3.83801,
-          "topEnd": 3.83801,
-          "bottomEnd": 3.83801,
-          "bottomStart": 3.83801
+          "topStart": 2.79128,
+          "topEnd": 2.79128,
+          "bottomEnd": 2.79128,
+          "bottomStart": 2.79128
         },
         "pressedBorderRadius": {
-          "topStart": 3.83801,
-          "topEnd": 3.83801,
-          "bottomEnd": 3.83801,
-          "bottomStart": 3.83801
+          "topStart": 2.79128,
+          "topEnd": 2.79128,
+          "bottomEnd": 2.79128,
+          "bottomStart": 2.79128
         }
       }
     },
@@ -3374,8 +3374,8 @@
       "lightStyle": {
         "alpha": 1.0,
         "pressedAlpha": 1.0,
-        "backgroundColor": 2004976001,
-        "pressedBackgroundColor": 1291845632,
+        "backgroundColor": 1291845632,
+        "pressedBackgroundColor": 2004976001,
         "contentColor": 4294967295,
         "pressedContentColor": 4294967295,
         "fontSize": 14,
@@ -3385,23 +3385,23 @@
         "borderColor": 4294967295,
         "pressedBorderColor": 4294967295,
         "borderRadius": {
-          "topStart": 9.10156,
-          "topEnd": 9.10156,
-          "bottomEnd": 9.10156,
-          "bottomStart": 9.10156
+          "topStart": 6.61931,
+          "topEnd": 6.61931,
+          "bottomEnd": 6.61931,
+          "bottomStart": 6.61931
         },
         "pressedBorderRadius": {
-          "topStart": 9.10156,
-          "topEnd": 9.10156,
-          "bottomEnd": 9.10156,
-          "bottomStart": 9.10156
+          "topStart": 6.61931,
+          "topEnd": 6.61931,
+          "bottomEnd": 6.61931,
+          "bottomStart": 6.61931
         }
       },
       "darkStyle": {
         "alpha": 1.0,
         "pressedAlpha": 1.0,
-        "backgroundColor": 2004976001,
-        "pressedBackgroundColor": 1291845632,
+        "backgroundColor": 1291845632,
+        "pressedBackgroundColor": 2004976001,
         "contentColor": 4294967295,
         "pressedContentColor": 4294967295,
         "fontSize": 14,
@@ -3411,16 +3411,16 @@
         "borderColor": 4294967295,
         "pressedBorderColor": 4294967295,
         "borderRadius": {
-          "topStart": 9.10156,
-          "topEnd": 9.10156,
-          "bottomEnd": 9.10156,
-          "bottomStart": 9.10156
+          "topStart": 6.61931,
+          "topEnd": 6.61931,
+          "bottomEnd": 6.61931,
+          "bottomStart": 6.61931
         },
         "pressedBorderRadius": {
-          "topStart": 9.10156,
-          "topEnd": 9.10156,
-          "bottomEnd": 9.10156,
-          "bottomStart": 9.10156
+          "topStart": 6.61931,
+          "topEnd": 6.61931,
+          "bottomEnd": 6.61931,
+          "bottomStart": 6.61931
         }
       }
     },
@@ -3432,16 +3432,16 @@
       "lightStyle": {
         "alpha": 1.0,
         "pressedAlpha": 1.0,
-        "backgroundColor": 2791480471,
-        "pressedBackgroundColor": 1291845632,
+        "backgroundColor": 1291845632,
+        "pressedBackgroundColor": 2791480471,
         "contentColor": 4294967295,
         "pressedContentColor": 4294967295,
         "fontSize": 14,
         "pressedFontSize": 14,
         "borderWidth": 1,
         "pressedBorderWidth": 1,
-        "borderColor": 4290766305,
-        "pressedBorderColor": 4294967295,
+        "borderColor": 4294967295,
+        "pressedBorderColor": 4290766305,
         "borderRadius": {
           "topStart": 0.0,
           "topEnd": 0.0,
@@ -3458,16 +3458,16 @@
       "darkStyle": {
         "alpha": 1.0,
         "pressedAlpha": 1.0,
-        "backgroundColor": 2791480471,
-        "pressedBackgroundColor": 1291845632,
+        "backgroundColor": 1291845632,
+        "pressedBackgroundColor": 2791480471,
         "contentColor": 4294967295,
         "pressedContentColor": 4294967295,
         "fontSize": 14,
         "pressedFontSize": 14,
         "borderWidth": 1,
         "pressedBorderWidth": 1,
-        "borderColor": 4290766305,
-        "pressedBorderColor": 4294967295,
+        "borderColor": 4294967295,
+        "pressedBorderColor": 4290766305,
         "borderRadius": {
           "topStart": 0.0,
           "topEnd": 0.0,
@@ -3490,8 +3490,8 @@
       "lightStyle": {
         "alpha": 0.0,
         "pressedAlpha": 0.0,
-        "backgroundColor": 2004976001,
-        "pressedBackgroundColor": 1291845632,
+        "backgroundColor": 1291845632,
+        "pressedBackgroundColor": 2004976001,
         "contentColor": 4294967295,
         "pressedContentColor": 4294967295,
         "fontSize": 14,
@@ -3516,8 +3516,8 @@
       "darkStyle": {
         "alpha": 0.0,
         "pressedAlpha": 0.0,
-        "backgroundColor": 2004976001,
-        "pressedBackgroundColor": 1291845632,
+        "backgroundColor": 1291845632,
+        "pressedBackgroundColor": 2004976001,
         "contentColor": 4294967295,
         "pressedContentColor": 4294967295,
         "fontSize": 14,
@@ -3548,8 +3548,8 @@
       "lightStyle": {
         "alpha": 0.0,
         "pressedAlpha": 0.0,
-        "backgroundColor": 2004976001,
-        "pressedBackgroundColor": 1291845632,
+        "backgroundColor": 1291845632,
+        "pressedBackgroundColor": 2004976001,
         "contentColor": 4294967295,
         "pressedContentColor": 4294967295,
         "fontSize": 14,
@@ -3574,8 +3574,8 @@
       "darkStyle": {
         "alpha": 0.0,
         "pressedAlpha": 0.0,
-        "backgroundColor": 2004976001,
-        "pressedBackgroundColor": 1291845632,
+        "backgroundColor": 1291845632,
+        "pressedBackgroundColor": 2004976001,
         "contentColor": 4294967295,
         "pressedContentColor": 4294967295,
         "fontSize": 14,
