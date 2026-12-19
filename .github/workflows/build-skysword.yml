@@ -1,6 +1,9 @@
 name: Build SkySwordPlugin for Paper 1.21.11
 
 on:
+  push:
+    paths-ignore:
+      - 'SkySwordPlugin-1.2.0-1.21.11.jar'
   workflow_dispatch:
 
 permissions:
