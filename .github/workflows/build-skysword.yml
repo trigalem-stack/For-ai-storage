@@ -115,7 +115,22 @@ jobs:
           cache: maven
           cache-dependency-path: excalibur-plugin/pom.xml
       - name: Compile for Paper 1.21.11
-        run: mvn --batch-mode --no-transfer-progress -f excalibur-plugin/pom.xml clean package
+        shell: bash
+        run: |
+          set +e
+          mvn --batch-mode --no-transfer-progress -f excalibur-plugin/pom.xml clean package > /tmp/excalibur-build.log 2>&1
+          result=$?
+          cat /tmp/excalibur-build.log
+          cat /tmp/excalibur-build.log >> "$GITHUB_STEP_SUMMARY"
+          if [ "$result" -ne 0 ]; then
+            cp /tmp/excalibur-build.log excalibur-plugin/build-failure.log
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add excalibur-plugin/build-failure.log
+            git commit -m "Record Excalibur build diagnostics"
+            git push origin "HEAD:${GITHUB_REF}"
+            exit "$result"
+          fi
       - name: Stage distributable JAR
         run: cp excalibur-plugin/target/ExcaliburPlugin-1.0.1-1.21.11.jar ExcaliburPlugin-1.0.1-1.21.11.jar
       - name: Upload compiled JAR
