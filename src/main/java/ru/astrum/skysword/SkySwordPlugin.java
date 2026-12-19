@@ -325,21 +325,18 @@ CommandExecutor {
 
         double predictedX = x + state.velocityX * predictionTicks;
         double predictedZ = z + state.velocityZ * predictionTicks;
-        double predictedFeetY = y + velocityY * predictionTicks
-            - 0.04 * predictionTicks * (predictionTicks - 1);
-
-        // While still above the last safe support plane, predict the landing on
-        // that plane. After crossing it, predict a lower landing block instead.
-        int predictedBlockY = state.hasSupport && y >= state.supportY + 1.0
-            ? state.supportY
-            : (int) Math.floor(predictedFeetY - 1.0E-4) - 1;
+        double predictedFeetY = onGround
+            ? y
+            : MovementPrediction.predictFeetY(y, velocityY, predictionTicks);
         World world = player.getWorld();
-        predictedBlockY = Math.max(world.getMinHeight(), Math.min(world.getMaxHeight() - 2, predictedBlockY));
+        int currentSupportY = location.getBlockY() - 1;
+        int predictedBlockY = MovementPrediction.platformY(
+            predictedFeetY, currentSupportY, world.getMinHeight(), world.getMaxHeight() - 2
+        );
         int targetX = (int) Math.floor(predictedX);
         int targetZ = (int) Math.floor(predictedZ);
         int currentX = location.getBlockX();
         int currentZ = location.getBlockZ();
-        int currentSupportY = location.getBlockY() - 1;
 
         boolean placed = false;
         if (!this.isColumnFilled(player, currentX, currentSupportY, currentZ)) {
@@ -357,10 +354,12 @@ CommandExecutor {
     }
 
     private int ticksToSupport(double feetY, double velocityY, int supportY) {
+        double futureY = feetY;
+        double futureVelocityY = velocityY;
         double supportTop = supportY + 1.0;
         for (int tick = 1; tick <= 20; tick++) {
-            double futureY = feetY + velocityY * tick - 0.04 * tick * (tick - 1);
-            double futureVelocityY = velocityY - 0.08 * tick;
+            futureY += futureVelocityY;
+            futureVelocityY = (futureVelocityY - 0.08) * 0.98;
             if (futureY <= supportTop && futureVelocityY < 0.0) {
                 return tick;
             }

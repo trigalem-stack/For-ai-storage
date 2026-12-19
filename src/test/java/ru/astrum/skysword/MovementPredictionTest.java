@@ -63,6 +63,21 @@ class MovementPredictionTest {
         assertTrue(at200ms.hasDirectionalInput());
     }
 
+    @Test
+    void predictsJumpArcWithGravityAndAirResistance() {
+        assertEquals(65.2492, MovementPrediction.predictFeetY(64.0, 0.42, 5), 0.001);
+        assertEquals(63.6765, MovementPrediction.predictFeetY(64.0, 0.42, 12), 0.001);
+    }
+
+    @Test
+    void keepsPredictedPlatformAtPlayerLevelOrAtMostTwoBlocksBelow() {
+        assertEquals(63, MovementPrediction.platformY(64.0, 63, -64, 320));
+        assertEquals(63, MovementPrediction.platformY(70.5, 63, -64, 320));
+        assertEquals(61, MovementPrediction.platformY(59.0, 63, -64, 320));
+        assertEquals(61, MovementPrediction.platformY(62.5, 63, -64, 320));
+        assertEquals(-64, MovementPrediction.platformY(-100.0, -64, -64, 320));
+    }
+
     private static MovementPrediction.Forecast predict(
         float yaw,
         boolean forward,

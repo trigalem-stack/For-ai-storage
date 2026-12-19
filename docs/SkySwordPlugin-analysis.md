@@ -16,7 +16,7 @@ The replacement predictor now:
 - Converts directional keys through the player's current yaw, so pressing forward after turning predicts along the new look direction; combines diagonal input without increasing diagonal speed.
 - Blends current input with observed displacement and server velocity. Input gets more weight as ping rises, allowing a turn to affect the forecast before several delayed position updates arrive.
 - Uses `ceil(ping / 40 ms) + 4` lead ticks, clamped to 4–18. At 200 ms this is 9 server ticks, giving the next 3×3 segment more warning before the player reaches the current platform edge. A fresh jump forecasts up to its estimated landing time (capped at 12 ticks), while falling estimates vertical motion with gravity and places the candidate below the future feet level.
-- Remembers the last safe support plane for an airborne player, so jumping predicts the landing surface instead of chasing the rising Y coordinate.
+- Predicts vertical movement using per-tick gravity and air resistance, then selects a platform level from the projected feet height. The candidate is constrained to the current support level or at most two blocks below it, preventing long-horizon fall estimates from putting the next platform far beneath a running/jumping player.
 - Checks the actual player bounding box against every block in the proposed 3×3 platform before placing it. This prevents the new platform itself from intersecting the player.
 - Does not override Paper movement-failure checks. Platform placement is handled by the movement forecast; this avoids granting movement exceptions or allowing a player to clip through blocks.
 
