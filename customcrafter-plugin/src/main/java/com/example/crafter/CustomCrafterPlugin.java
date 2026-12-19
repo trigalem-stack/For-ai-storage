@@ -154,12 +154,11 @@ implements Listener {
 
             public void run() {
                 for (CrafterNode crafterNode : new ArrayList<CrafterNode>(CustomCrafterPlugin.this.nodes.values())) {
-                    float f;
                     if (crafterNode.itemDisplay == null || !crafterNode.itemDisplay.isValid()) continue;
                     Location location = crafterNode.loc;
                     float f2 = CustomCrafterPlugin.this.rotationAngles.getOrDefault(location, Float.valueOf(0.0f)).floatValue();
                     f2 += (float)Math.toRadians(3.0);
-                    if ((double)f > Math.PI * 2) {
+                    if ((double)f2 > Math.PI * 2) {
                         f2 -= (float)Math.PI * 2;
                     }
                     CustomCrafterPlugin.this.rotationAngles.put(location, Float.valueOf(f2));
