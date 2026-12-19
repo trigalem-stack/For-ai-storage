@@ -70,27 +70,6 @@ public final class MovementPrediction {
         return new Forecast(predictedX, predictedZ, leadTicks, hasInput);
     }
 
-    /**
-     * Only bypass Paper's MOVED_WRONGLY correction when the destination is
-     * collision-free, supported by this plugin's platform, and within a
-     * ping-scaled movement envelope. Clipping and unsupported movement remain blocked.
-     */
-    public static boolean canAcceptMoveCorrection(
-        boolean movedWrongly,
-        boolean destinationIsClear,
-        boolean supportedByOwnedPlatform,
-        double horizontalDistance,
-        double verticalDistance,
-        int pingMillis
-    ) {
-        if (!movedWrongly || !destinationIsClear || !supportedByOwnedPlatform
-            || !Double.isFinite(horizontalDistance) || !Double.isFinite(verticalDistance)) {
-            return false;
-        }
-        double maxHorizontalDistance = Math.min(1.5, 0.45 + Math.max(0, pingMillis) / 250.0);
-        return horizontalDistance <= maxHorizontalDistance && Math.abs(verticalDistance) <= 1.5;
-    }
-
     private static double finite(double value) {
         return Double.isFinite(value) ? value : 0.0;
     }

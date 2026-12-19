@@ -1,7 +1,6 @@
 package ru.astrum.skysword;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
@@ -61,16 +60,6 @@ class MovementPredictionTest {
         assertEquals(9, at200ms.leadTicks());
         assertEquals(18, atMaxPing.leadTicks());
         assertTrue(at200ms.hasDirectionalInput());
-    }
-
-    @Test
-    void acceptsOnlySafeMoveCorrectionsOntoOwnedPlatforms() {
-        assertTrue(MovementPrediction.canAcceptMoveCorrection(true, true, true, 1.1, 0.8, 200));
-        assertFalse(MovementPrediction.canAcceptMoveCorrection(false, true, true, 0.2, 0.0, 200));
-        assertFalse(MovementPrediction.canAcceptMoveCorrection(true, false, true, 0.2, 0.0, 200));
-        assertFalse(MovementPrediction.canAcceptMoveCorrection(true, true, false, 0.2, 0.0, 200));
-        assertFalse(MovementPrediction.canAcceptMoveCorrection(true, true, true, 1.3, 0.0, 200));
-        assertFalse(MovementPrediction.canAcceptMoveCorrection(true, true, true, 0.2, 1.6, 200));
     }
 
     private static MovementPrediction.Forecast predict(
