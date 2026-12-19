@@ -120,8 +120,8 @@ CommandExecutor {
         ItemStack itemStack = new ItemStack(material);
         this.updateSwordMeta(itemStack);
         ItemMeta itemMeta = itemStack.getItemMeta();
-        itemMeta.getPersistentDataContainer().set(this.usesKey, PersistentDataType.INTEGER, (Object)20);
-        itemMeta.getPersistentDataContainer().set(this.activeKey, PersistentDataType.BYTE, (Object)0);
+        itemMeta.getPersistentDataContainer().set(this.usesKey, PersistentDataType.INTEGER, 20);
+        itemMeta.getPersistentDataContainer().set(this.activeKey, PersistentDataType.BYTE, (byte) 0);
         itemStack.setItemMeta(itemMeta);
         return itemStack;
     }
@@ -165,7 +165,7 @@ CommandExecutor {
         itemMeta.addAttributeModifier(Attribute.MOVEMENT_SPEED, new AttributeModifier(new NamespacedKey((Plugin)this, "ns_speed"), 0.15, AttributeModifier.Operation.ADD_SCALAR, EquipmentSlotGroup.HAND));
         itemMeta.addAttributeModifier(Attribute.ATTACK_DAMAGE, new AttributeModifier(new NamespacedKey((Plugin)this, "ns_damage"), 6.5, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND));
         itemMeta.addAttributeModifier(Attribute.ATTACK_SPEED, new AttributeModifier(new NamespacedKey((Plugin)this, "ns_attack_speed"), -2.4, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND));
-        itemMeta.getPersistentDataContainer().set(this.isSwordKey, PersistentDataType.BYTE, (Object)1);
+        itemMeta.getPersistentDataContainer().set(this.isSwordKey, PersistentDataType.BYTE, (byte) 1);
         itemStack.setItemMeta(itemMeta);
     }
 
@@ -190,22 +190,22 @@ CommandExecutor {
         }
         playerInteractEvent.setCancelled(true);
         ItemMeta itemMeta = itemStack.getItemMeta();
-        long l = (Long)itemMeta.getPersistentDataContainer().getOrDefault(this.cdEndKey, PersistentDataType.LONG, (Object)0L);
+        long l = (Long)itemMeta.getPersistentDataContainer().getOrDefault(this.cdEndKey, PersistentDataType.LONG, 0L);
         if (System.currentTimeMillis() < l) {
             playerInteractEvent.getPlayer().sendMessage("\u00a7c\u041c\u0435\u0447 \u043f\u0435\u0440\u0435\u0437\u0430\u0440\u044f\u0436\u0430\u0435\u0442\u0441\u044f!");
             return;
         }
-        byte by = (Byte)itemMeta.getPersistentDataContainer().getOrDefault(this.activeKey, PersistentDataType.BYTE, (Object)0);
-        int n = (Integer)itemMeta.getPersistentDataContainer().getOrDefault(this.usesKey, PersistentDataType.INTEGER, (Object)20);
+        byte by = (Byte)itemMeta.getPersistentDataContainer().getOrDefault(this.activeKey, PersistentDataType.BYTE, (byte) 0);
+        int n = (Integer)itemMeta.getPersistentDataContainer().getOrDefault(this.usesKey, PersistentDataType.INTEGER, 20);
         if (n <= 0) {
             return;
         }
         if (by == 0) {
-            itemMeta.getPersistentDataContainer().set(this.activeKey, PersistentDataType.BYTE, (Object)1);
+            itemMeta.getPersistentDataContainer().set(this.activeKey, PersistentDataType.BYTE, (byte) 1);
             playerInteractEvent.getPlayer().playSound(playerInteractEvent.getPlayer().getLocation(), Sound.ENTITY_ILLUSIONER_PREPARE_MIRROR, 1.0f, 1.5f);
             playerInteractEvent.getPlayer().sendActionBar((Component)Component.text((String)"\u00a7b\u041e\u0431\u043b\u0430\u0447\u043d\u0430\u044f \u043f\u043e\u0445\u043e\u0434\u043a\u0430 \u00a7a\u0432\u043a\u043b\u044e\u0447\u0435\u043d\u0430"));
         } else {
-            itemMeta.getPersistentDataContainer().set(this.activeKey, PersistentDataType.BYTE, (Object)0);
+            itemMeta.getPersistentDataContainer().set(this.activeKey, PersistentDataType.BYTE, (byte) 0);
             playerInteractEvent.getPlayer().playSound(playerInteractEvent.getPlayer().getLocation(), Sound.ENTITY_ILLUSIONER_MIRROR_MOVE, 1.0f, 1.0f);
             playerInteractEvent.getPlayer().sendActionBar((Component)Component.text((String)"\u00a7b\u041e\u0431\u043b\u0430\u0447\u043d\u0430\u044f \u043f\u043e\u0445\u043e\u0434\u043a\u0430 \u00a7c\u0432\u044b\u043a\u043b\u044e\u0447\u0435\u043d\u0430"));
         }
@@ -398,17 +398,17 @@ CommandExecutor {
     }
 
     private boolean spendUse(Player player, ItemStack itemStack, ItemMeta itemMeta, long l) {
-        int n = (Integer)itemMeta.getPersistentDataContainer().getOrDefault(this.usesKey, PersistentDataType.INTEGER, (Object)20);
+        int n = (Integer)itemMeta.getPersistentDataContainer().getOrDefault(this.usesKey, PersistentDataType.INTEGER, 20);
         if (n <= 0) {
             return false;
         }
-        itemMeta.getPersistentDataContainer().set(this.usesKey, PersistentDataType.INTEGER, (Object)(--n));
+        itemMeta.getPersistentDataContainer().set(this.usesKey, PersistentDataType.INTEGER, --n);
         player.playSound(player.getLocation(), Sound.BLOCK_SNOW_PLACE, 0.5f, 1.5f);
         if (n <= 0) {
-            itemMeta.getPersistentDataContainer().set(this.activeKey, PersistentDataType.BYTE, (Object)0);
+            itemMeta.getPersistentDataContainer().set(this.activeKey, PersistentDataType.BYTE, (byte) 0);
             int n2 = this.getConfig().getInt("cooldown", 50);
-            itemMeta.getPersistentDataContainer().set(this.cdEndKey, PersistentDataType.LONG, (Object)(l + (long)n2 * 1000L));
-            itemMeta.getPersistentDataContainer().set(this.usesKey, PersistentDataType.INTEGER, (Object)20);
+            itemMeta.getPersistentDataContainer().set(this.cdEndKey, PersistentDataType.LONG, l + (long) n2 * 1000L);
+            itemMeta.getPersistentDataContainer().set(this.usesKey, PersistentDataType.INTEGER, 20);
             player.sendTitle("", "\u00a7c\u041e\u0431\u043b\u0430\u0447\u043d\u0430\u044f \u043f\u043e\u0445\u043e\u0434\u043a\u0430 \u0440\u0430\u0437\u0440\u044f\u0436\u0435\u043d\u0430!", 5, 30, 5);
             player.playSound(player.getLocation(), Sound.BLOCK_BEACON_DEACTIVATE, 1.0f, 1.5f);
         }
