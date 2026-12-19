@@ -1,0 +1,8 @@
+name: CustomCrafter
+version: 1.0-1.21.11
+main: com.example.crafter.CustomCrafterPlugin
+api-version: '1.21.11'
+commands:
+  pedestal:
+    description: Выдать алтарь крафта
+    permission: op

@@ -63,6 +63,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -71,6 +72,8 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Properties;
+import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 import org.bukkit.Bukkit;
 import org.bukkit.Chunk;
@@ -111,6 +114,8 @@ import org.bukkit.event.world.ChunkUnloadEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.inventory.meta.PotionMeta;
+import org.bukkit.potion.PotionType;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -729,485 +734,63 @@ implements Listener {
         this.forgetChunkEntities(chunkUnloadEvent.getChunk());
     }
 
+    private static final Properties RUSSIAN_MATERIAL_NAMES = loadRussianMaterialNames();
+
+    private static Properties loadRussianMaterialNames() {
+        Properties names = new Properties();
+        try (InputStream stream = CustomCrafterPlugin.class.getResourceAsStream("/minecraft-items-ru.properties")) {
+            if (stream == null) {
+                throw new IOException("Missing /minecraft-items-ru.properties");
+            }
+            names.load(new InputStreamReader(stream, StandardCharsets.UTF_8));
+        } catch (IOException exception) {
+            throw new ExceptionInInitializerError(exception);
+        }
+        return names;
+    }
+
     private String getRussianName(ItemStack itemStack) {
         if (itemStack.hasItemMeta() && itemStack.getItemMeta().hasDisplayName()) {
             return itemStack.getItemMeta().getDisplayName();
         }
-        Material material = itemStack.getType();
-        switch (material) {
-            case DIAMOND: {
-                return "\u0410\u043b\u043c\u0430\u0437";
-            }
-            case IRON_INGOT: {
-                return "\u0416\u0435\u043b\u0435\u0437\u043d\u044b\u0439 \u0441\u043b\u0438\u0442\u043e\u043a";
-            }
-            case GOLD_INGOT: {
-                return "\u0417\u043e\u043b\u043e\u0442\u043e\u0439 \u0441\u043b\u0438\u0442\u043e\u043a";
-            }
-            case COPPER_INGOT: {
-                return "\u041c\u0435\u0434\u043d\u044b\u0439 \u0441\u043b\u0438\u0442\u043e\u043a";
-            }
-            case NETHERITE_INGOT: {
-                return "\u041d\u0435\u0437\u0435\u0440\u0438\u0442\u043e\u0432\u044b\u0439 \u0441\u043b\u0438\u0442\u043e\u043a";
-            }
-            case EMERALD: {
-                return "\u0418\u0437\u0443\u043c\u0440\u0443\u0434";
-            }
-            case REDSTONE: {
-                return "\u0420\u0435\u0434\u0441\u0442\u043e\u0443\u043d";
-            }
-            case LAPIS_LAZULI: {
-                return "\u041b\u0430\u0437\u0443\u0440\u0438\u0442";
-            }
-            case COAL: {
-                return "\u0423\u0433\u043e\u043b\u044c";
-            }
-            case CHARCOAL: {
-                return "\u0414\u0440\u0435\u0432\u0435\u0441\u043d\u044b\u0439 \u0443\u0433\u043e\u043b\u044c";
-            }
-            case RAW_IRON: {
-                return "\u0421\u044b\u0440\u043e\u0435 \u0436\u0435\u043b\u0435\u0437\u043e";
-            }
-            case RAW_GOLD: {
-                return "\u0421\u044b\u0440\u043e\u0435 \u0437\u043e\u043b\u043e\u0442\u043e";
-            }
-            case RAW_COPPER: {
-                return "\u0421\u044b\u0440\u0430\u044f \u043c\u0435\u0434\u044c";
-            }
-            case NETHERITE_SCRAP: {
-                return "\u041d\u0435\u0437\u0435\u0440\u0438\u0442\u043e\u0432\u044b\u0439 \u043b\u043e\u043c";
-            }
-            case QUARTZ: {
-                return "\u041a\u0432\u0430\u0440\u0446";
-            }
-            case AMETHYST_SHARD: {
-                return "\u041e\u0441\u043a\u043e\u043b\u043e\u043a \u0430\u043c\u0435\u0442\u0438\u0441\u0442\u0430";
-            }
-            case STICK: {
-                return "\u041f\u0430\u043b\u043a\u0430";
-            }
-            case STRING: {
-                return "\u041d\u0438\u0442\u044c";
-            }
-            case FEATHER: {
-                return "\u041f\u0435\u0440\u043e";
-            }
-            case GUNPOWDER: {
-                return "\u041f\u043e\u0440\u043e\u0445";
-            }
-            case LEATHER: {
-                return "\u041a\u043e\u0436\u0430";
-            }
-            case FLINT: {
-                return "\u041a\u0440\u0435\u043c\u0435\u043d\u044c";
-            }
-            case CLAY_BALL: {
-                return "\u041a\u043e\u043c\u043e\u043a \u0433\u043b\u0438\u043d\u044b";
-            }
-            case BRICK: {
-                return "\u041a\u0438\u0440\u043f\u0438\u0447";
-            }
-            case NETHER_BRICK: {
-                return "\u041d\u0435\u0437\u0435\u0440\u0441\u043a\u0438\u0439 \u043a\u0438\u0440\u043f\u0438\u0447";
-            }
-            case BLAZE_ROD: {
-                return "\u0421\u0442\u0435\u0440\u0436\u0435\u043d\u044c \u0438\u0444\u0440\u0438\u0442\u0430";
-            }
-            case BLAZE_POWDER: {
-                return "\u041e\u0433\u043d\u0435\u043d\u043d\u044b\u0439 \u043f\u043e\u0440\u043e\u0448\u043e\u043a";
-            }
-            case ENDER_PEARL: {
-                return "\u042d\u043d\u0434\u0435\u0440-\u0436\u0435\u043c\u0447\u0443\u0433";
-            }
-            case ENDER_EYE: {
-                return "\u041e\u043a\u043e \u042d\u043d\u0434\u0435\u0440\u0430";
-            }
-            case SLIME_BALL: {
-                return "\u0421\u0433\u0443\u0441\u0442\u043e\u043a \u0441\u043b\u0438\u0437\u0438";
-            }
-            case MAGMA_CREAM: {
-                return "\u0421\u0433\u0443\u0441\u0442\u043e\u043a \u043c\u0430\u0433\u043c\u044b";
-            }
-            case BONE: {
-                return "\u041a\u043e\u0441\u0442\u044c";
-            }
-            case GHAST_TEAR: {
-                return "\u0421\u043b\u0435\u0437\u0430 \u0433\u0430\u0441\u0442\u0430";
-            }
-            case PHANTOM_MEMBRANE: {
-                return "\u041c\u0435\u043c\u0431\u0440\u0430\u043d\u0430 \u0444\u0430\u043d\u0442\u043e\u043c\u0430";
-            }
-            case ROTTEN_FLESH: {
-                return "\u0413\u043d\u0438\u043b\u0430\u044f \u043f\u043b\u043e\u0442\u044c";
-            }
-            case SPIDER_EYE: {
-                return "\u041f\u0430\u0443\u0447\u0438\u0439 \u0433\u043b\u0430\u0437";
-            }
-            case FERMENTED_SPIDER_EYE: {
-                return "\u041c\u0430\u0440\u0438\u043d\u043e\u0432\u0430\u043d\u043d\u044b\u0439 \u043f\u0430\u0443\u0447\u0438\u0439 \u0433\u043b\u0430\u0437";
-            }
-            case RABBIT_FOOT: {
-                return "\u041a\u0440\u043e\u043b\u0438\u0447\u044c\u044f \u043b\u0430\u043f\u043a\u0430";
-            }
-            case RABBIT_HIDE: {
-                return "\u041a\u0440\u043e\u043b\u0438\u0447\u044c\u044f \u0448\u043a\u0443\u0440\u043a\u0430";
-            }
-            case PAPER: {
-                return "\u0411\u0443\u043c\u0430\u0433\u0430";
-            }
-            case BOOK: {
-                return "\u041a\u043d\u0438\u0433\u0430";
-            }
-            case SUGAR: {
-                return "\u0421\u0430\u0445\u0430\u0440";
-            }
-            case GLOWSTONE_DUST: {
-                return "\u0421\u0432\u0435\u0442\u043e\u043f\u044b\u043b\u044c";
-            }
-            case NETHER_STAR: {
-                return "\u0417\u0432\u0435\u0437\u0434\u0430 \u041d\u0435\u0437\u0435\u0440\u0430";
-            }
-            case TOTEM_OF_UNDYING: {
-                return "\u0422\u043e\u0442\u0435\u043c \u0431\u0435\u0441\u0441\u043c\u0435\u0440\u0442\u0438\u044f";
-            }
-            case ELYTRA: {
-                return "\u042d\u043b\u0438\u0442\u0440\u044b";
-            }
-            case SHULKER_SHELL: {
-                return "\u041f\u0430\u043d\u0446\u0438\u0440\u044c \u0448\u0430\u043b\u043a\u0435\u0440\u0430";
-            }
-            case WHEAT: {
-                return "\u041f\u0448\u0435\u043d\u0438\u0446\u0430";
-            }
-            case CARROT: {
-                return "\u041c\u043e\u0440\u043a\u043e\u0432\u044c";
-            }
-            case POTATO: {
-                return "\u041a\u0430\u0440\u0442\u043e\u0444\u0435\u043b\u044c";
-            }
-            case BAKED_POTATO: {
-                return "\u0417\u0430\u043f\u0435\u0447\u0435\u043d\u043d\u044b\u0439 \u043a\u0430\u0440\u0442\u043e\u0444\u0435\u043b\u044c";
-            }
-            case APPLE: {
-                return "\u042f\u0431\u043b\u043e\u043a\u043e";
-            }
-            case BREAD: {
-                return "\u0425\u043b\u0435\u0431";
-            }
-            case BEEF: {
-                return "\u0421\u044b\u0440\u0430\u044f \u0433\u043e\u0432\u044f\u0434\u0438\u043d\u0430";
-            }
-            case COOKED_BEEF: {
-                return "\u0421\u0442\u0435\u0439\u043a";
-            }
-            case PORKCHOP: {
-                return "\u0421\u044b\u0440\u0430\u044f \u0441\u0432\u0438\u043d\u0438\u043d\u0430";
-            }
-            case COOKED_PORKCHOP: {
-                return "\u0416\u0430\u0440\u0435\u043d\u0430\u044f \u0441\u0432\u0438\u043d\u0438\u043d\u0430";
-            }
-            case CHICKEN: {
-                return "\u0421\u044b\u0440\u0430\u044f \u043a\u0443\u0440\u0438\u0446\u0430";
-            }
-            case COOKED_CHICKEN: {
-                return "\u0416\u0430\u0440\u0435\u043d\u0430\u044f \u043a\u0443\u0440\u0438\u0446\u0430";
-            }
-            case MUTTON: {
-                return "\u0421\u044b\u0440\u0430\u044f \u0431\u0430\u0440\u0430\u043d\u0438\u043d\u0430";
-            }
-            case COOKED_MUTTON: {
-                return "\u0416\u0430\u0440\u0435\u043d\u0430\u044f \u0431\u0430\u0440\u0430\u043d\u0438\u043d\u0430";
-            }
-            case RABBIT: {
-                return "\u0421\u044b\u0440\u0430\u044f \u043a\u0440\u043e\u043b\u044c\u0447\u0430\u0442\u0438\u043d\u0430";
-            }
-            case COOKED_RABBIT: {
-                return "\u0416\u0430\u0440\u0435\u043d\u0430\u044f \u043a\u0440\u043e\u043b\u044c\u0447\u0430\u0442\u0438\u043d\u0430";
-            }
-            case COD: {
-                return "\u0421\u044b\u0440\u0430\u044f \u0442\u0440\u0435\u0441\u043a\u0430";
-            }
-            case COOKED_COD: {
-                return "\u0416\u0430\u0440\u0435\u043d\u0430\u044f \u0442\u0440\u0435\u0441\u043a\u0430";
-            }
-            case SALMON: {
-                return "\u0421\u044b\u0440\u043e\u0439 \u043b\u043e\u0441\u043e\u0441\u044c";
-            }
-            case COOKED_SALMON: {
-                return "\u0416\u0430\u0440\u0435\u043d\u044b\u0439 \u043b\u043e\u0441\u043e\u0441\u044c";
-            }
-            case GOLDEN_APPLE: {
-                return "\u0417\u043e\u043b\u043e\u0442\u043e\u0435 \u044f\u0431\u043b\u043e\u043a\u043e";
-            }
-            case ENCHANTED_GOLDEN_APPLE: {
-                return "\u0417\u0430\u0447\u0430\u0440\u043e\u0432\u0430\u043d\u043d\u043e\u0435 \u044f\u0431\u043b\u043e\u043a\u043e";
-            }
-            case GOLDEN_CARROT: {
-                return "\u0417\u043e\u043b\u043e\u0442\u0430\u044f \u043c\u043e\u0440\u043a\u043e\u0432\u044c";
-            }
-            case MELON_SLICE: {
-                return "\u041b\u043e\u043c\u0442\u0438\u043a \u0430\u0440\u0431\u0443\u0437\u0430";
-            }
-            case SWEET_BERRIES: {
-                return "\u0421\u043b\u0430\u0434\u043a\u0438\u0435 \u044f\u0433\u043e\u0434\u044b";
-            }
-            case GLOW_BERRIES: {
-                return "\u0421\u0432\u0435\u0442\u044f\u0449\u0438\u0435\u0441\u044f \u044f\u0433\u043e\u0434\u044b";
-            }
-            case DIAMOND_HELMET: {
-                return "\u0410\u043b\u043c\u0430\u0437\u043d\u044b\u0439 \u0448\u043b\u0435\u043c";
-            }
-            case DIAMOND_CHESTPLATE: {
-                return "\u0410\u043b\u043c\u0430\u0437\u043d\u044b\u0439 \u043d\u0430\u0433\u0440\u0443\u0434\u043d\u0438\u043a";
-            }
-            case DIAMOND_LEGGINGS: {
-                return "\u0410\u043b\u043c\u0430\u0437\u043d\u044b\u0435 \u043f\u043e\u043d\u043e\u0436\u0438";
-            }
-            case DIAMOND_BOOTS: {
-                return "\u0410\u043b\u043c\u0430\u0437\u043d\u044b\u0435 \u0431\u043e\u0442\u0438\u043d\u043a\u0438";
-            }
-            case IRON_HELMET: {
-                return "\u0416\u0435\u043b\u0435\u0437\u043d\u044b\u0439 \u0448\u043b\u0435\u043c";
-            }
-            case IRON_CHESTPLATE: {
-                return "\u0416\u0435\u043b\u0435\u0437\u043d\u044b\u0439 \u043d\u0430\u0433\u0440\u0443\u0434\u043d\u0438\u043a";
-            }
-            case IRON_LEGGINGS: {
-                return "\u0416\u0435\u043b\u0435\u0437\u043d\u044b\u0435 \u043f\u043e\u043d\u043e\u0436\u0438";
-            }
-            case IRON_BOOTS: {
-                return "\u0416\u0435\u043b\u0435\u0437\u043d\u044b\u0435 \u0431\u043e\u0442\u0438\u043d\u043a\u0438";
-            }
-            case GOLDEN_HELMET: {
-                return "\u0417\u043e\u043b\u043e\u0442\u043e\u0439 \u0448\u043b\u0435\u043c";
-            }
-            case GOLDEN_CHESTPLATE: {
-                return "\u0417\u043e\u043b\u043e\u0442\u043e\u0439 \u043d\u0430\u0433\u0440\u0443\u0434\u043d\u0438\u043a";
-            }
-            case GOLDEN_LEGGINGS: {
-                return "\u0417\u043e\u043b\u043e\u0442\u044b\u0435 \u043f\u043e\u043d\u043e\u0436\u0438";
-            }
-            case GOLDEN_BOOTS: {
-                return "\u0417\u043e\u043b\u043e\u0442\u044b\u0435 \u0431\u043e\u0442\u0438\u043d\u043a\u0438";
-            }
-            case NETHERITE_HELMET: {
-                return "\u041d\u0435\u0437\u0435\u0440\u0438\u0442\u043e\u0432\u044b\u0439 \u0448\u043b\u0435\u043c";
-            }
-            case NETHERITE_CHESTPLATE: {
-                return "\u041d\u0435\u0437\u0435\u0440\u0438\u0442\u043e\u0432\u044b\u0439 \u043d\u0430\u0433\u0440\u0443\u0434\u043d\u0438\u043a";
-            }
-            case NETHERITE_LEGGINGS: {
-                return "\u041d\u0435\u0437\u0435\u0440\u0438\u0442\u043e\u0432\u044b\u0435 \u043f\u043e\u043d\u043e\u0436\u0438";
-            }
-            case NETHERITE_BOOTS: {
-                return "\u041d\u0435\u0437\u0435\u0440\u0438\u0442\u043e\u0432\u044b\u0435 \u0431\u043e\u0442\u0438\u043d\u043a\u0438";
-            }
-            case LEATHER_HELMET: {
-                return "\u041a\u043e\u0436\u0430\u043d\u044b\u0439 \u0448\u043b\u0435\u043c";
-            }
-            case LEATHER_CHESTPLATE: {
-                return "\u041a\u043e\u0436\u0430\u043d\u0430\u044f \u043a\u0443\u0440\u0442\u043a\u0430";
-            }
-            case LEATHER_LEGGINGS: {
-                return "\u041a\u043e\u0436\u0430\u043d\u044b\u0435 \u0448\u0442\u0430\u043d\u044b";
-            }
-            case LEATHER_BOOTS: {
-                return "\u041a\u043e\u0436\u0430\u043d\u044b\u0435 \u0431\u043e\u0442\u0438\u043d\u043a\u0438";
-            }
-            case DIAMOND_SWORD: {
-                return "\u0410\u043b\u043c\u0430\u0437\u043d\u044b\u0439 \u043c\u0435\u0447";
-            }
-            case IRON_SWORD: {
-                return "\u0416\u0435\u043b\u0435\u0437\u043d\u044b\u0439 \u043c\u0435\u0447";
-            }
-            case NETHERITE_SWORD: {
-                return "\u041d\u0435\u0437\u0435\u0440\u0438\u0442\u043e\u0432\u044b\u0439 \u043c\u0435\u0447";
-            }
-            case GOLDEN_SWORD: {
-                return "\u0417\u043e\u043b\u043e\u0442\u043e\u0439 \u043c\u0435\u0447";
-            }
-            case STONE_SWORD: {
-                return "\u041a\u0430\u043c\u0435\u043d\u043d\u044b\u0439 \u043c\u0435\u0447";
-            }
-            case WOODEN_SWORD: {
-                return "\u0414\u0435\u0440\u0435\u0432\u044f\u043d\u043d\u044b\u0439 \u043c\u0435\u0447";
-            }
-            case BOW: {
-                return "\u041b\u0443\u043a";
-            }
-            case CROSSBOW: {
-                return "\u0410\u0440\u0431\u0430\u043b\u0435\u0442";
-            }
-            case MACE: {
-                return "\u0411\u0443\u043b\u0430\u0432\u0430";
-            }
-            case TRIDENT: {
-                return "\u0422\u0440\u0435\u0437\u0443\u0431\u0435\u0446";
-            }
-            case SHIELD: {
-                return "\u0429\u0438\u0442";
-            }
-            case DIAMOND_PICKAXE: {
-                return "\u0410\u043b\u043c\u0430\u0437\u043d\u0430\u044f \u043a\u0438\u0440\u043a\u0430";
-            }
-            case DIAMOND_AXE: {
-                return "\u0410\u043b\u043c\u0430\u0437\u043d\u044b\u0439 \u0442\u043e\u043f\u043e\u0440";
-            }
-            case DIAMOND_SHOVEL: {
-                return "\u0410\u043b\u043c\u0430\u0437\u043d\u0430\u044f \u043b\u043e\u043f\u0430\u0442\u0430";
-            }
-            case DIAMOND_HOE: {
-                return "\u0410\u043b\u043c\u0430\u0437\u043d\u0430\u044f \u043c\u043e\u0442\u044b\u0433\u0430";
-            }
-            case IRON_PICKAXE: {
-                return "\u0416\u0435\u043b\u0435\u0437\u043d\u0430\u044f \u043a\u0438\u0440\u043a\u0430";
-            }
-            case IRON_AXE: {
-                return "\u0416\u0435\u043b\u0435\u0437\u043d\u044b\u0439 \u0442\u043e\u043f\u043e\u0440";
-            }
-            case IRON_SHOVEL: {
-                return "\u0416\u0435\u043b\u0435\u0437\u043d\u0430\u044f \u043b\u043e\u043f\u0430\u0442\u0430";
-            }
-            case IRON_HOE: {
-                return "\u0416\u0435\u043b\u0435\u0437\u043d\u0430\u044f \u043c\u043e\u0442\u044b\u0433\u0430";
-            }
-            case NETHERITE_PICKAXE: {
-                return "\u041d\u0435\u0437\u0435\u0440\u0438\u0442\u043e\u0432\u0430\u044f \u043a\u0438\u0440\u043a\u0430";
-            }
-            case NETHERITE_AXE: {
-                return "\u041d\u0435\u0437\u0435\u0440\u0438\u0442\u043e\u0432\u044b\u0439 \u0442\u043e\u043f\u043e\u0440";
-            }
-            case NETHERITE_SHOVEL: {
-                return "\u041d\u0435\u0437\u0435\u0440\u0438\u0442\u043e\u0432\u0430\u044f \u043b\u043e\u043f\u0430\u0442\u0430";
-            }
-            case DIRT: {
-                return "\u0417\u0435\u043c\u043b\u044f";
-            }
-            case GRASS_BLOCK: {
-                return "\u0411\u043b\u043e\u043a \u0442\u0440\u0430\u0432\u044b";
-            }
-            case STONE: {
-                return "\u041a\u0430\u043c\u0435\u043d\u044c";
-            }
-            case COBBLESTONE: {
-                return "\u0411\u0443\u043b\u044b\u0436\u043d\u0438\u043a";
-            }
-            case SAND: {
-                return "\u041f\u0435\u0441\u043e\u043a";
-            }
-            case GRAVEL: {
-                return "\u0413\u0440\u0430\u0432\u0438\u0439";
-            }
-            case GLASS: {
-                return "\u0421\u0442\u0435\u043a\u043b\u043e";
-            }
-            case OAK_LOG: {
-                return "\u0414\u0443\u0431\u043e\u0432\u043e\u0435 \u0431\u0440\u0435\u0432\u043d\u043e";
-            }
-            case OAK_PLANKS: {
-                return "\u0414\u0443\u0431\u043e\u0432\u044b\u0435 \u0434\u043e\u0441\u043a\u0438";
-            }
-            case SPRUCE_LOG: {
-                return "\u0415\u043b\u043e\u0432\u043e\u0435 \u0431\u0440\u0435\u0432\u043d\u043e";
-            }
-            case SPRUCE_PLANKS: {
-                return "\u0415\u043b\u043e\u0432\u044b\u0435 \u0434\u043e\u0441\u043a\u0438";
-            }
-            case BIRCH_LOG: {
-                return "\u0411\u0435\u0440\u0435\u0437\u043e\u0432\u043e\u0435 \u0431\u0440\u0435\u0432\u043d\u043e";
-            }
-            case BIRCH_PLANKS: {
-                return "\u0411\u0435\u0440\u0435\u0437\u043e\u0432\u044b\u0435 \u0434\u043e\u0441\u043a\u0438";
-            }
-            case JUNGLE_LOG: {
-                return "\u0422\u0440\u043e\u043f\u0438\u0447\u0435\u0441\u043a\u043e\u0435 \u0431\u0440\u0435\u0432\u043d\u043e";
-            }
-            case JUNGLE_PLANKS: {
-                return "\u0422\u0440\u043e\u043f\u0438\u0447\u0435\u0441\u043a\u0438\u0435 \u0434\u043e\u0441\u043a\u0438";
-            }
-            case ACACIA_LOG: {
-                return "\u0410\u043a\u0430\u0446\u0438\u0435\u0432\u043e\u0435 \u0431\u0440\u0435\u0432\u043d\u043e";
-            }
-            case ACACIA_PLANKS: {
-                return "\u0410\u043a\u0430\u0446\u0438\u0435\u0432\u044b\u0435 \u0434\u043e\u0441\u043a\u0438";
-            }
-            case DARK_OAK_LOG: {
-                return "\u0411\u0440\u0435\u0432\u043d\u043e \u0442\u0435\u043c\u043d\u043e\u0433\u043e \u0434\u0443\u0431\u0430";
-            }
-            case DARK_OAK_PLANKS: {
-                return "\u0414\u043e\u0441\u043a\u0438 \u0438\u0437 \u0442\u0435\u043c\u043d\u043e\u0433\u043e \u0434\u0443\u0431\u0430";
-            }
-            case MANGROVE_LOG: {
-                return "\u041c\u0430\u043d\u0433\u0440\u043e\u0432\u043e\u0435 \u0431\u0440\u0435\u0432\u043d\u043e";
-            }
-            case MANGROVE_PLANKS: {
-                return "\u041c\u0430\u043d\u0433\u0440\u043e\u0432\u044b\u0435 \u0434\u043e\u0441\u043a\u0438";
-            }
-            case CHERRY_LOG: {
-                return "\u0412\u0438\u0448\u043d\u0435\u0432\u043e\u0435 \u0431\u0440\u0435\u0432\u043d\u043e";
-            }
-            case CHERRY_PLANKS: {
-                return "\u0412\u0438\u0448\u043d\u0435\u0432\u044b\u0435 \u0434\u043e\u0441\u043a\u0438";
-            }
-            case REINFORCED_DEEPSLATE: {
-                return "\u0423\u043a\u0440\u0435\u043f\u043b\u0451\u043d\u043d\u044b\u0439 \u0433\u043b\u0443\u0431\u0438\u043d\u043d\u044b\u0439 \u0441\u043b\u0430\u043d\u0435\u0446";
-            }
-            case DEEPSLATE: {
-                return "\u0413\u043b\u0443\u0431\u0438\u043d\u043d\u044b\u0439 \u0441\u043b\u0430\u043d\u0435\u0446";
-            }
-            case COBBLED_DEEPSLATE: {
-                return "\u0414\u0440\u043e\u0431\u043b\u0435\u043d\u044b\u0439 \u0433\u043b\u0443\u0431\u0438\u043d\u043d\u044b\u0439 \u0441\u043b\u0430\u043d\u0435\u0446";
-            }
-            case OBSIDIAN: {
-                return "\u041e\u0431\u0441\u0438\u0434\u0438\u0430\u043d";
-            }
-            case CRYING_OBSIDIAN: {
-                return "\u041f\u043b\u0430\u0447\u0443\u0449\u0438\u0439 \u043e\u0431\u0441\u0438\u0434\u0438\u0430\u043d";
-            }
-            case NETHERRACK: {
-                return "\u041d\u0435\u0437\u0435\u0440\u0430\u043a";
-            }
-            case SOUL_SAND: {
-                return "\u041f\u0435\u0441\u043e\u043a \u0434\u0443\u0448";
-            }
-            case SOUL_SOIL: {
-                return "\u041f\u043e\u0447\u0432\u0430 \u0434\u0443\u0448";
-            }
-            case GLOWSTONE: {
-                return "\u0421\u0432\u0435\u0442\u043e\u043a\u0430\u043c\u0435\u043d\u044c";
-            }
-            case MAGMA_BLOCK: {
-                return "\u0411\u043b\u043e\u043a \u043c\u0430\u0433\u043c\u044b";
-            }
-            case WATER_BUCKET: {
-                return "\u0412\u0435\u0434\u0440\u043e \u0432\u043e\u0434\u044b";
-            }
-            case LAVA_BUCKET: {
-                return "\u0412\u0435\u0434\u0440\u043e \u043b\u0430\u0432\u044b";
-            }
-            case MILK_BUCKET: {
-                return "\u0412\u0435\u0434\u0440\u043e \u043c\u043e\u043b\u043e\u043a\u0430";
-            }
-            case BUCKET: {
-                return "\u041f\u0443\u0441\u0442\u043e\u0435 \u0432\u0435\u0434\u0440\u043e";
-            }
-            case EXPERIENCE_BOTTLE: {
-                return "\u041f\u0443\u0437\u044b\u0440\u0451\u043a \u043e\u043f\u044b\u0442\u0430";
+
+        String material = itemStack.getType().name().toLowerCase(java.util.Locale.ROOT);
+        ItemMeta meta = itemStack.getItemMeta();
+        if (meta instanceof PotionMeta potionMeta) {
+            PotionType potionType = potionMeta.getBasePotionType();
+            if (potionType != null) {
+                String effect = potionType.getKey().getKey();
+                if (effect.startsWith("long_")) effect = effect.substring(5);
+                if (effect.startsWith("strong_")) effect = effect.substring(7);
+                String itemPrefix = switch (material) {
+                    case "splash_potion" -> "splash_potion";
+                    case "lingering_potion" -> "lingering_potion";
+                    case "tipped_arrow" -> "tipped_arrow";
+                    default -> "potion";
+                };
+                String potionName = RUSSIAN_MATERIAL_NAMES.getProperty(
+                        "item.minecraft." + itemPrefix + ".effect." + effect);
+                if (potionName != null) return potionName;
             }
         }
-        String[] stringArray = material.name().toLowerCase().split("_");
-        StringBuilder stringBuilder = new StringBuilder();
-        String[] stringArray2 = stringArray;
-        int n = stringArray.length;
-        int n2 = 0;
-        while (n2 < n) {
-            String string = stringArray2[n2];
-            if (!string.isEmpty()) {
-                stringBuilder.append(Character.toUpperCase(string.charAt(0))).append(string.substring(1)).append(" ");
-            }
-            ++n2;
+
+        String name = RUSSIAN_MATERIAL_NAMES.getProperty("item.minecraft." + material);
+        if (name == null) {
+            name = RUSSIAN_MATERIAL_NAMES.getProperty("block.minecraft." + material);
         }
-        return stringBuilder.toString().trim();
+        if (name != null) {
+            return name;
+        }
+
+        // Keep a readable fallback for non-vanilla materials supplied by other plugins.
+        StringBuilder fallback = new StringBuilder();
+        for (String part : material.split("_")) {
+            if (!part.isEmpty()) {
+                if (fallback.length() > 0) fallback.append(' ');
+                fallback.append(Character.toUpperCase(part.charAt(0))).append(part.substring(1));
+            }
+        }
+        return fallback.toString();
     }
 
     private void savePedestals() {

@@ -13,6 +13,7 @@ on:
         options:
           - excalibur
           - customcrafter
+          - customcrafter-build
 
 permissions:
   contents: write
@@ -191,4 +192,46 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add customcrafter-plugin/src/main/java/com/example/crafter/CustomCrafterPlugin.java
           git commit -m "Add decompiled CustomCrafter source"
+          git push origin "HEAD:${GITHUB_REF}"
+
+  build-customcrafter:
+    if: github.event_name == 'workflow_dispatch' && inputs.target == 'customcrafter-build'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out this branch
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref }}
+          persist-credentials: true
+      - name: Set up Java 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: customcrafter-plugin/pom.xml
+      - name: Compile for Paper 1.21.11
+        run: mvn --batch-mode --no-transfer-progress -f customcrafter-plugin/pom.xml clean package
+      - name: Stage distributable JAR
+        run: cp customcrafter-plugin/target/CustomCrafter-1.0-1.21.11.jar CustomCrafter-1.0-1.21.11.jar
+      - name: Verify plugin metadata and bundled Russian translations
+        run: |
+          set -euo pipefail
+          jar tf CustomCrafter-1.0-1.21.11.jar | grep -Fx 'plugin.yml'
+          jar tf CustomCrafter-1.0-1.21.11.jar | grep -Fx 'minecraft-items-ru.properties'
+          unzip -p CustomCrafter-1.0-1.21.11.jar plugin.yml | grep -F "api-version: '1.21.11'"
+      - name: Upload compiled JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: CustomCrafter-1.0-Paper-1.21.11-Russian
+          path: CustomCrafter-1.0-1.21.11.jar
+          if-no-files-found: error
+      - name: Commit compiled JAR to this branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+users.noreply.github.com"
+          git add CustomCrafter-1.0-1.21.11.jar
+          git commit -m "Build Russian CustomCrafter for Paper 1.21.11"
           git push origin "HEAD:${GITHUB_REF}"
