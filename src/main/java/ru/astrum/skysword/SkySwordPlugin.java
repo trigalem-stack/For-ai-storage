@@ -74,7 +74,7 @@ CommandExecutor {
     }
 
     public void onDisable() {
-        for (Platform platform : new ArrayList(this.platforms)) {
+        for (Platform platform : new ArrayList<>(this.platforms)) {
             this.removePlatform(platform);
         }
         this.platforms.clear();
@@ -432,8 +432,8 @@ CommandExecutor {
                     && (block = world.getBlockAt(n6, n2, n7)).getType().isAir()
                     && !this.intersectsPlayer(player, n6, n2, n7)) {
                     BlockState blockState = block.getState();
-                    platform.blocks.put((Object)pos, (Object)blockState);
-                    this.owners.put((Object)pos, (Object)platform);
+                    platform.blocks.put(pos, blockState);
+                    this.owners.put(pos, platform);
                     block.setType(Material.SNOW_BLOCK);
                 }
                 ++n5;
@@ -443,7 +443,7 @@ CommandExecutor {
         if (platform.blocks.isEmpty()) {
             return null;
         }
-        this.platforms.add((Object)platform);
+        this.platforms.add(platform);
         if (this.platforms.size() > 1024) {
             this.removePlatform((Platform)this.platforms.get(0));
         }
