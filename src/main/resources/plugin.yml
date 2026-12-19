@@ -1,0 +1,7 @@
+name: SkySwordPlugin
+version: 1.2.0
+main: ru.astrum.skysword.SkySwordPlugin
+api-version: '1.21.11'
+commands:
+  n_s:
+    description: Управление Небесным мечом

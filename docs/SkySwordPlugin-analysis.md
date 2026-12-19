@@ -1,30 +1,29 @@
-# SkySwordPlugin: recovered behavior and movement fix
+# SkySwordPlugin — full decompilation and 1.21.11 rewrite
 
-## Input and target
+## What was inspected
 
-The only upstream implementation available in this repository was `SkySwordPlugin-1.0-1.21.11.jar`; there were no Java sources. Its class files are Java 21 bytecode (class-file major 65). I inspected the class methods and their Bukkit/Paper symbols and preserved the original classes rather than replacing the plugin's sword, command, cooldown, or platform-lifecycle behavior.
+The repository originally contained only `SkySwordPlugin-1.0-1.21.11.jar`. I fetched the CFR 0.152 JavaScript/WebAssembly port from the npm registry, decompiled every plugin class from that JAR, and saved the recovered main-class source at [`SkySwordPlugin-original-decompiled.java`](SkySwordPlugin-original-decompiled.java). The resulting source matches the actual classes in the input JAR, including command handling, sword metadata, cooldown/use counters, platform ownership/restoration, and event handlers.
 
-The embedded Maven metadata declares Paper API `1.21.4-R0.1-SNAPSHOT`, while the filename says 1.21.11. The original bytecode uses Bukkit/Paper APIs that remain present in Paper 1.21.11. The descriptor continues to use `api-version: '1.21'`, which is the Bukkit API-version format (not a patch-version field).
+The original JAR's embedded Maven POM declared Paper API `1.21.4-R0.1-SNAPSHOT`; the filename alone did not make it a 1.21.11 build. The replacement Maven project now compiles against `paper-api:1.21.11-R0.1-SNAPSHOT` using Java 21, and sets the matching `api-version: '1.21.11'`. Paper's 1.21.11 source confirms that patch-level API versions are accepted and that `Player#getCurrentInput()` plus `org.bukkit.Input` are available.
 
-## Problems identified
+## Prediction and collision changes
 
-`handlePlayerTick` runs once per server tick. It estimates horizontal movement from a smoothed previous displacement and current position, predicts a future block using `1.5 + leadTicks * 0.5`, and checks if the projected vertical position is within one block of the current floor. Two implementation choices caused missed support:
+The old predictor only extrapolated a smoothed position delta and used a linear vertical estimate. It ignored control changes and camera turns, disabled its forward prediction during much of a jump, and could place a full snow block into the player's current body. Its Paper fail-move listener could also explicitly allow movement into one of its own blocks, explaining why a player could clip through a platform.
 
-1. While jumping, it applied `vy * horizon` to the projected Y. That could move the estimate several blocks above the take-off surface, fail the one-block check, and suppress the forward platform even while the player was moving horizontally.
-2. Its positive-vertical-speed branch skipped forward placement outright. A player who jumped while running therefore kept only the block directly under the take-off point; that is not sufficient to cover the landing point.
+The replacement predictor now:
 
-For falling, the target Y was estimated with only `vy * 3`, and the ping lead was capped at an effective 5.5-tick total horizon. That delayed/block-height estimate did not leave enough time for client-visible movement at higher latency.
+- Reads `Player#getCurrentInput()` every server tick: forward/back, left/right, sprint, sneak, and jump.
+- Converts directional keys through the player's current yaw, so pressing forward after turning predicts along the new look direction; combines diagonal input without increasing diagonal speed.
+- Blends current input with observed displacement and server velocity. Input gets more weight as ping rises, allowing a turn to affect the forecast before several delayed position updates arrive.
+- Uses `ceil(ping / 50 ms) + 3` lead ticks, clamped to 3–14. At 200 ms this is 7 server ticks. A fresh jump forecasts up to its estimated landing time (capped at 12 ticks), while falling estimates vertical motion with gravity and places the candidate below the future feet level.
+- Remembers the last safe support plane for an airborne player, so jumping predicts the landing surface instead of chasing the rising Y coordinate.
+- Checks the actual player bounding box against every block in the proposed 3×3 platform before placing it. This prevents the new platform itself from intersecting the player.
+- Removes the old `PlayerFailMoveEvent` override. Paper now resolves real collisions normally instead of the plugin authorizing a clip into its own snow blocks.
 
-## Changes in 1.1.0
+The rest of the original sword, command, cooldown, charge, and platform restoration behavior is retained in the recovered source.
 
-- The projected horizontal route now stays on the current support level while computing the route. Vertical ascent no longer invalidates horizontal prediction.
-- Horizontal route placement is permitted during ascent as well as descent; it still requires detected horizontal motion and still passes the original occupied-block, support, and platform checks.
-- Ping lead now scales at 3 ticks per 100 ms of reported ping, rounded and clamped to 2–8 ticks. With the original extra 1.5 ticks and 0.5 weighting, a reported 200 ms ping yields a 4.5-tick route horizon (instead of 3.5 ticks).
-- Falling placement looks 4.5 ticks ahead instead of 3 ticks.
-- The original collision avoidance and owned-platform checks are retained. In particular, `tryPlace` rejects a block inside the player's current body, and the Paper fail-move hook only permits clipping into the plugin's own snow blocks.
+## Build and tests
 
-## Build and verification
+The project is a normal Maven build now. Run `mvn clean verify` with Java 21; the dependency is the exact Paper API 1.21.11 snapshot. `MovementPredictionTest` tests look-yaw direction, strafing/diagonal normalization, sprint/sneak speed, inertial motion without directional input, and the 200 ms lead window.
 
-Run `python3 tools/patch_skysword.py` from the repository root to reproduce the patched JAR. This is a bytecode-preserving patch/repack, not a source-level Maven rebuild: there is no upstream Java source and the build sandbox cannot retrieve Paper's Maven repository. The script validates the exact original Java 21 class layout before modifying it; it fails closed if that layout changes.
-
-Run `python3 -m unittest discover -s tests -v` to check the bytecode edit locations, Java 21 class-file version, latency math and metadata. The produced JAR also passes `unzip -t`; the patch tool parses the classfile structure and enforces the expected Java 21 layout before making its edits. A live Paper server/player session was not available in this workspace, so networked in-game behavior still needs a real server test. No predictor can guarantee a perfect landing under arbitrary packet loss, server lag, or latency spikes; this widens the prediction window but does not change network physics.
+The GitHub Actions workflow `.github/workflows/build-skysword.yml` is manually dispatched on the current branch. It compiles against Paper 1.21.11, runs the unit tests, uploads the build artifact, and commits the resulting JAR back to that same branch. The local workspace does not contain a running Paper server, so a real multiplayer test at 200 ms still needs to be performed on a server; no server plugin can guarantee perfect prediction during server TPS drops, packet loss, or abrupt movement changes the client has not yet sent.
