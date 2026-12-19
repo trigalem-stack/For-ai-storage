@@ -25,6 +25,7 @@ import org.bukkit.block.BlockState;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.PluginCommand;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -41,6 +42,7 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.util.BoundingBox;
 
 public class SkySwordPlugin
 extends JavaPlugin
@@ -63,7 +65,7 @@ CommandExecutor {
         this.activeKey = new NamespacedKey((Plugin)this, "sky_active");
         this.cdEndKey = new NamespacedKey((Plugin)this, "sky_cooldown_end");
         this.getServer().getPluginManager().registerEvents((Listener)this, (Plugin)this);
-        Command skySwordCommand = this.getCommand("n_s");
+        PluginCommand skySwordCommand = this.getCommand("n_s");
         if (skySwordCommand == null) {
             this.getLogger().severe("Command n_s is missing from plugin.yml; plugin commands are disabled.");
         } else {
