@@ -1,0 +1,13 @@
+name: ExcaliburPlugin
+version: 1.0.1-1.21.11
+main: ru.astrum.excalibur.ExcaliburPlugin
+api-version: '1.21.11'
+commands:
+  excalibur:
+    description: Управление Экскалибуром
+    usage: /excalibur <give|config cooldown|reload>
+    permission: excalibur.admin
+permissions:
+  excalibur.admin:
+    description: Управление плагином Экскалибур
+    default: op

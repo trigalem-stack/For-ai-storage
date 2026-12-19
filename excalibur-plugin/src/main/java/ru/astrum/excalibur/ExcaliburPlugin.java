@@ -58,7 +58,9 @@ import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.inventory.PrepareSmithingEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.inventory.EquipmentSlotGroup;
+import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -78,6 +80,7 @@ CommandExecutor {
         if (this.getCommand("excalibur") != null) {
             this.getCommand("excalibur").setExecutor((CommandExecutor)this);
         }
+        refreshAllExcaliburLore();
         Bukkit.getScheduler().runTaskTimer((Plugin)this, () -> {
             long now = System.currentTimeMillis();
             for (Player p : Bukkit.getOnlinePlayers()) {
@@ -114,18 +117,97 @@ CommandExecutor {
         }, 0L, 20L);
     }
 
+    @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (args.length >= 2 && args[0].equalsIgnoreCase("give")) {
-            Player target = Bukkit.getPlayer((String)args[1]);
+        if (!sender.hasPermission("excalibur.admin")) {
+            sender.sendMessage("§cНедостаточно прав.");
+            return true;
+        }
+        if (args.length == 0) {
+            sendHelp(sender);
+            return true;
+        }
+        if (args[0].equalsIgnoreCase("config")) {
+            if (args.length == 2 && args[1].equalsIgnoreCase("reload")) {
+                reloadCooldownConfig(sender);
+                return true;
+            }
+            if (args.length >= 2 && args[1].equalsIgnoreCase("cooldown")) {
+                if (args.length != 3) {
+                    sender.sendMessage("§cИспользование: /excalibur config cooldown <секунды>");
+                    return true;
+                }
+                final int seconds;
+                try {
+                    seconds = Integer.parseInt(args[2]);
+                } catch (NumberFormatException exception) {
+                    sender.sendMessage("§cУкажите целое число секунд.");
+                    return true;
+                }
+                if (seconds < 0) {
+                    sender.sendMessage("§cКулдаун не может быть отрицательным.");
+                    return true;
+                }
+                getConfig().set("cooldown", seconds);
+                saveConfig();
+                refreshAllExcaliburLore();
+                sender.sendMessage("§aКулдаун Экскалибура установлен: §e" + seconds + " сек.");
+                return true;
+            }
+            sendHelp(sender);
+            return true;
+        }
+        if (args[0].equalsIgnoreCase("reload")) {
+            reloadCooldownConfig(sender);
+            return true;
+        }
+        if (args[0].equalsIgnoreCase("give") && args.length >= 2) {
+            Player target = Bukkit.getPlayer(args[1]);
             if (target != null) {
-                target.getInventory().addItem(new ItemStack[]{this.createExcalibur()});
-                sender.sendMessage("\u00a7a\u042d\u043a\u0441\u043a\u0430\u043b\u0438\u0431\u0443\u0440 \u0432\u044b\u0434\u0430\u043d \u0438\u0433\u0440\u043e\u043a\u0443 " + target.getName());
+                target.getInventory().addItem(createExcalibur());
+                sender.sendMessage("§aЭкскалибур выдан игроку " + target.getName());
             } else {
-                sender.sendMessage("\u00a7c\u0418\u0433\u0440\u043e\u043a \u043d\u0435 \u043d\u0430\u0439\u0434\u0435\u043d.");
+                sender.sendMessage("§cИгрок не найден.");
             }
             return true;
         }
-        return false;
+        sendHelp(sender);
+        return true;
+    }
+
+    private void sendHelp(CommandSender sender) {
+        sender.sendMessage("§6Экскалибур: §e/excalibur give <игрок>");
+        sender.sendMessage("§e/excalibur config cooldown <секунды>");
+        sender.sendMessage("§e/excalibur reload §7— перечитать config.yml и обновить описание мечей");
+    }
+
+    private void reloadCooldownConfig(CommandSender sender) {
+        reloadConfig();
+        refreshAllExcaliburLore();
+        sender.sendMessage("§aКонфиг перечитан. Кулдаун: §e" + getConfig().getInt("cooldown", 45) + " сек.");
+    }
+
+    private void refreshAllExcaliburLore() {
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            refreshInventory(player.getInventory());
+            refreshInventory(player.getEnderChest());
+        }
+    }
+
+    private void refreshInventory(Inventory inventory) {
+        for (int slot = 0; slot < inventory.getSize(); slot++) {
+            ItemStack item = inventory.getItem(slot);
+            if (isExcalibur(item)) {
+                updateExcaliburMeta(item);
+                inventory.setItem(slot, item);
+            }
+        }
+    }
+
+    @EventHandler
+    public void onJoin(PlayerJoinEvent event) {
+        refreshInventory(event.getPlayer().getInventory());
+        refreshInventory(event.getPlayer().getEnderChest());
     }
 
     private ItemStack createExcalibur() {
@@ -145,7 +227,7 @@ CommandExecutor {
         meta.addItemFlags(new ItemFlag[]{ItemFlag.HIDE_ATTRIBUTES, ItemFlag.HIDE_UNBREAKABLE});
         meta.setItemModel(new NamespacedKey("astrum", "battle_royale/excalibur_sword"));
         int cd = this.getConfig().getInt("cooldown", 45);
-        ArrayList<Object> lore = new ArrayList<Object>();
+        ArrayList<String> lore = new ArrayList<>();
         lore.add("");
         lore.add("\u00a77 \u0421\u043f\u043e\u0441\u043e\u0431\u043d\u043e\u0441\u0442\u044c \u00a76\u0441\u0432\u044f\u0449\u0435\u043d\u043d\u044b\u0439 \u0449\u0438\u0442");
         lore.add("\u00a77 \u041f\u043e\u0433\u043b\u043e\u0449\u0430\u0435\u0442 \u00a7e3 \u0443\u0434\u0430\u0440\u0430 \u00a77(\u0444\u0438\u0437. \u0443\u0440\u043e\u043d)");
