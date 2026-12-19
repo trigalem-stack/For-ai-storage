@@ -11,6 +11,7 @@ permissions:
 
 jobs:
   build:
+    if: github.event_name != 'workflow_dispatch' && !contains(github.event.head_commit.message, 'Excalibur')
     runs-on: ubuntu-latest
     steps:
       - name: Check out the selected branch
@@ -85,9 +86,14 @@ jobs:
             --output /tmp/cfr.jar
           java -jar /tmp/cfr.jar /tmp/ExcaliburPlugin-1.0-1.21.11.jar --outputdir decompiled-excalibur
           find decompiled-excalibur -type f -maxdepth 8 -print
-      - name: Upload decompiled source
-        uses: actions/upload-artifact@v4
-        with:
-          name: decompiled-excalibur-source
-          path: decompiled-excalibur/**/*.java
-          if-no-files-found: error
+      - name: Commit decompiled source to this branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p excalibur-plugin/src/main/java/ru/astrum/excalibur
+          cp decompiled-excalibur/ru/astrum/excalibur/ExcaliburPlugin.java excalibur-plugin/src/main/java/ru/astrum/excalibur/ExcaliburPlugin.java
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add excalibur-plugin/src/main/java/ru/astrum/excalibur/ExcaliburPlugin.java
+          git commit -m "Add decompiled ExcaliburPlugin source"
+          git push origin "HEAD:${GITHUB_REF}"
