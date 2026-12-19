@@ -6,7 +6,7 @@
 
     <groupId>ru.astrum</groupId>
     <artifactId>SkySwordPlugin</artifactId>
-    <version>1.2.2</version>
+    <version>1.2.3</version>
     <packaging>jar</packaging>
 
     <properties>
@@ -37,7 +37,7 @@
     </dependencies>
 
     <build>
-        <finalName>SkySwordPlugin-1.2.2-1.21.11</finalName>
+        <finalName>SkySwordPlugin-1.2.3-1.21.11</finalName>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

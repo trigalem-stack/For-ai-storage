@@ -328,7 +328,9 @@ CommandExecutor {
         World world = player.getWorld();
         // Project horizontal travel ahead, but place the future platform directly
         // below the player's current feet instead of several ticks of predicted Y.
-        int currentSupportY = MovementPrediction.platformYAtFeet(y);
+        // Use the body's actual lower face, not eye/look pitch or a long-horizon Y forecast.
+        double feetY = player.getBoundingBox().getMinY();
+        int currentSupportY = MovementPrediction.platformYAtFeet(feetY);
         int predictedBlockY = Math.max(
             world.getMinHeight(), Math.min(world.getMaxHeight() - 2, currentSupportY)
         );
