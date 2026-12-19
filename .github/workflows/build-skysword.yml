@@ -5,13 +5,21 @@ on:
     paths-ignore:
       - 'SkySwordPlugin-1.2.3-1.21.11.jar'
   workflow_dispatch:
+    inputs:
+      target:
+        description: Which plugin task to run
+        required: true
+        type: choice
+        options:
+          - excalibur
+          - customcrafter
 
 permissions:
   contents: write
 
 jobs:
   build:
-    if: github.event_name != 'workflow_dispatch' && !contains(github.event.head_commit.message, 'Excalibur')
+    if: github.event_name != 'workflow_dispatch' && !contains(github.event.head_commit.message, 'Excalibur') && !contains(github.event.head_commit.message, 'CustomCrafter')
     runs-on: ubuntu-latest
     steps:
       - name: Check out the selected branch
@@ -63,7 +71,7 @@ jobs:
           fi
 
   decompile-excalibur:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.target == 'excalibur'
     runs-on: ubuntu-latest
     steps:
       - name: Check out this branch
@@ -147,4 +155,40 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add ExcaliburPlugin-1.0.1-1.21.11.jar
           git commit -m "Build ExcaliburPlugin 1.0.1 for Paper 1.21.11"
+          git push origin "HEAD:${GITHUB_REF}"
+
+  decompile-customcrafter:
+    if: github.event_name == 'workflow_dispatch' && inputs.target == 'customcrafter'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out this branch
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref }}
+      - name: Set up Java 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Fetch and decompile uploaded CustomCrafter JAR
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          git show origin/main:CustomCrafter-1.0-1.21.11.jar > /tmp/CustomCrafter-1.0-1.21.11.jar
+          curl --fail --location --retry 3 \
+            https://github.com/leibnitz27/cfr/releases/download/0.152/cfr-0.152.jar \
+            --output /tmp/cfr.jar
+          java -jar /tmp/cfr.jar /tmp/CustomCrafter-1.0-1.21.11.jar --outputdir decompiled-customcrafter
+          find decompiled-customcrafter -type f -maxdepth 8 -print
+      - name: Commit decompiled source to this branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p customcrafter-plugin/src/main/java/com/example/crafter
+          cp decompiled-customcrafter/com/example/crafter/CustomCrafterPlugin.java customcrafter-plugin/src/main/java/com/example/crafter/CustomCrafterPlugin.java
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add customcrafter-plugin/src/main/java/com/example/crafter/CustomCrafterPlugin.java
+          git commit -m "Add decompiled CustomCrafter source"
           git push origin "HEAD:${GITHUB_REF}"
