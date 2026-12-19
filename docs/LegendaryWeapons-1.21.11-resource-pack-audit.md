@@ -39,7 +39,7 @@
 | PoseidonPlugin | `TRIDENT` | 9 | `poseidon_trident.json` |
 | SculkCrossbow | `CROSSBOW` | 5 | item-definition `sonic_crossbow.json` (анимация взведения передана в selector) |
 
-В selectors вложены полные model trees из исходных item definitions, а не только базовые model-файлы: у Emerald Blade поэтому сохранены варианты `snow` и `fir`, у Sonic Crossbow — состояния взведения. Плагины допускают передачу альтернативного CMD при выдаче предмета. В selector используется threshold со значением из плагина по умолчанию; как и принято для `range_dispatch`, он покрывает это значение и значения выше. Для альтернативного CMD ниже указанного threshold selector потребуется изменить.
+В selectors вложены полные model trees из исходных item definitions, а не только базовые model-файлы: у Emerald Blade поэтому сохранены варианты `snow` и `fir`, у Sonic Crossbow — состояния взведения. JAR задают значения по умолчанию 5, 9 и 5 соответственно, но также позволяют передать альтернативный CMD. Поэтому vanilla selectors для этих трёх предметов используют threshold 1 и направляют все положительные CMD в соответствующие model trees; это покрывает и CMD по умолчанию, и положительные альтернативные значения.
 
 ## Проверки
 
