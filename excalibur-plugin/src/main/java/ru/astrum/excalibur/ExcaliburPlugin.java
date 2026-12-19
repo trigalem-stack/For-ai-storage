@@ -246,7 +246,7 @@ CommandExecutor {
         meta.addAttributeModifier(Attribute.ATTACK_DAMAGE, new AttributeModifier(dmgKey, attributeDamage, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND));
         NamespacedKey spdKey = new NamespacedKey((Plugin)this, "excalibur_speed");
         meta.addAttributeModifier(Attribute.ATTACK_SPEED, new AttributeModifier(spdKey, -2.4, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND));
-        meta.getPersistentDataContainer().set(new NamespacedKey((Plugin)this, "is_excalibur"), PersistentDataType.BYTE, (Object)1);
+        meta.getPersistentDataContainer().set(new NamespacedKey((Plugin)this, "is_excalibur"), PersistentDataType.BYTE, (byte) 1);
         item.setItemMeta(meta);
     }
 
@@ -261,7 +261,7 @@ CommandExecutor {
         if (!this.isExcalibur(item)) {
             return 0L;
         }
-        return (Long)item.getItemMeta().getPersistentDataContainer().getOrDefault(new NamespacedKey((Plugin)this, "cooldown_end"), PersistentDataType.LONG, (Object)0L);
+        return (Long)item.getItemMeta().getPersistentDataContainer().getOrDefault(new NamespacedKey((Plugin)this, "cooldown_end"), PersistentDataType.LONG, 0L);
     }
 
     @EventHandler
@@ -272,13 +272,13 @@ CommandExecutor {
             Player p = e.getPlayer();
             long now = System.currentTimeMillis();
             NamespacedKey cdKey = new NamespacedKey((Plugin)this, "cooldown_end");
-            long cdEnd = (Long)item.getItemMeta().getPersistentDataContainer().getOrDefault(cdKey, PersistentDataType.LONG, (Object)0L);
+            long cdEnd = (Long)item.getItemMeta().getPersistentDataContainer().getOrDefault(cdKey, PersistentDataType.LONG, 0L);
             if (now < cdEnd) {
                 return;
             }
             int maxCd = this.getConfig().getInt("cooldown", 45);
             ItemMeta meta = item.getItemMeta();
-            meta.getPersistentDataContainer().set(cdKey, PersistentDataType.LONG, (Object)(now + (long)maxCd * 1000L));
+            meta.getPersistentDataContainer().set(cdKey, PersistentDataType.LONG, now + (long) maxCd * 1000L);
             item.setItemMeta(meta);
             this.activeShields.put(p.getUniqueId(), new ShieldInfo(now + 30000L, 3));
             p.playSound(p.getLocation(), Sound.ITEM_TOTEM_USE, 0.8f, 1.2f);
