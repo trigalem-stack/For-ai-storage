@@ -3,7 +3,7 @@ name: Build SkySwordPlugin for Paper 1.21.11
 on:
   push:
     paths-ignore:
-      - 'SkySwordPlugin-1.2.1-1.21.11.jar'
+      - 'SkySwordPlugin-1.2.2-1.21.11.jar'
   workflow_dispatch:
 
 permissions:
@@ -40,23 +40,23 @@ jobs:
           fi
 
       - name: Stage the distributable JAR
-        run: cp target/SkySwordPlugin-1.2.1-1.21.11.jar SkySwordPlugin-1.2.1-1.21.11.jar
+        run: cp target/SkySwordPlugin-1.2.2-1.21.11.jar SkySwordPlugin-1.2.2-1.21.11.jar
 
       - name: Upload the build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: SkySwordPlugin-1.2.1-Paper-1.21.11
-          path: SkySwordPlugin-1.2.1-1.21.11.jar
+          name: SkySwordPlugin-1.2.2-Paper-1.21.11
+          path: SkySwordPlugin-1.2.2-1.21.11.jar
           if-no-files-found: error
 
       - name: Commit the compiled JAR to this branch
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add SkySwordPlugin-1.2.1-1.21.11.jar
+          git add SkySwordPlugin-1.2.2-1.21.11.jar
           if git diff --cached --quiet; then
             echo "Compiled JAR is already up to date."
           else
-            git commit -m "Build SkySwordPlugin 1.2.1 for Paper 1.21.11"
+            git commit -m "Build SkySwordPlugin 1.2.2 for Paper 1.21.11"
             git push origin "HEAD:${GITHUB_REF}"
           fi

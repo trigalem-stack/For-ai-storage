@@ -317,7 +317,7 @@ CommandExecutor {
             // Predict the landing point of a fresh jump rather than its take-off block.
             predictionTicks = Math.max(predictionTicks, 12);
         } else if (!onGround && state.hasSupport) {
-            int ticksToLanding = this.ticksToSupport(y, velocityY, state.supportY);
+            int ticksToLanding = MovementPrediction.ticksToSupport(y, velocityY, state.supportY, 20);
             if (ticksToLanding > 0) {
                 predictionTicks = Math.max(predictionTicks, Math.min(ticksToLanding, 12));
             }
@@ -325,13 +325,12 @@ CommandExecutor {
 
         double predictedX = x + state.velocityX * predictionTicks;
         double predictedZ = z + state.velocityZ * predictionTicks;
-        double predictedFeetY = onGround
-            ? y
-            : MovementPrediction.predictFeetY(y, velocityY, predictionTicks);
         World world = player.getWorld();
-        int currentSupportY = location.getBlockY() - 1;
-        int predictedBlockY = MovementPrediction.platformY(
-            predictedFeetY, currentSupportY, world.getMinHeight(), world.getMaxHeight() - 2
+        // Project horizontal travel ahead, but place the future platform directly
+        // below the player's current feet instead of several ticks of predicted Y.
+        int currentSupportY = MovementPrediction.platformYAtFeet(y);
+        int predictedBlockY = Math.max(
+            world.getMinHeight(), Math.min(world.getMaxHeight() - 2, currentSupportY)
         );
         int targetX = (int) Math.floor(predictedX);
         int targetZ = (int) Math.floor(predictedZ);
@@ -343,42 +342,13 @@ CommandExecutor {
             placed |= this.tryPlace(player, currentX, currentSupportY, currentZ);
         }
         if ((targetX != currentX || targetZ != currentZ || predictedBlockY != currentSupportY)
-            && !this.isColumnFilled(player, targetX, predictedBlockY, targetZ)
-            && !this.hasSupportWithin(player, targetX, targetZ, predictedBlockY + 1, 3)) {
+            && !this.isColumnFilled(player, targetX, predictedBlockY, targetZ)) {
             placed |= this.tryPlace(player, targetX, predictedBlockY, targetZ);
         }
 
         if (placed) {
             this.spendUse(player, sword, meta, now);
         }
-    }
-
-    private int ticksToSupport(double feetY, double velocityY, int supportY) {
-        double futureY = feetY;
-        double futureVelocityY = velocityY;
-        double supportTop = supportY + 1.0;
-        for (int tick = 1; tick <= 20; tick++) {
-            futureY += futureVelocityY;
-            futureVelocityY = (futureVelocityY - 0.08) * 0.98;
-            if (futureY <= supportTop && futureVelocityY < 0.0) {
-                return tick;
-            }
-        }
-        return 0;
-    }
-
-    private boolean hasSupportWithin(Player player, int n, int n2, int n3, int n4) {
-        World world = player.getWorld();
-        int n5 = 0;
-        while (n5 <= n4) {
-            int n6 = n3 - 1 - n5;
-            Block block = world.getBlockAt(n, n6, n2);
-            if (!block.getType().isAir() || this.owners.containsKey((Object)new Pos(n, n6, n2))) {
-                return true;
-            }
-            ++n5;
-        }
-        return false;
     }
 
     private boolean isColumnFilled(Player player, int n, int n2, int n3) {

@@ -70,28 +70,27 @@ public final class MovementPrediction {
         return new Forecast(predictedX, predictedZ, leadTicks, hasInput);
     }
 
-    /** Predicts vertical motion with Minecraft's approximate gravity and drag per tick. */
-    public static double predictFeetY(double feetY, double velocityY, int ticks) {
-        if (!Double.isFinite(feetY) || !Double.isFinite(velocityY)) {
-            return finite(feetY);
-        }
-        double y = feetY;
-        double velocity = velocityY;
-        for (int tick = 0; tick < Math.max(0, ticks); tick++) {
-            y += velocity;
-            velocity = (velocity - 0.08) * 0.98;
-        }
-        return y;
+    /** Return the block immediately below the player's current feet height. */
+    public static int platformYAtFeet(double feetY) {
+        return (int) Math.floor(finite(feetY)) - 1;
     }
 
-    /**
-     * Chooses the predicted landing block, but never puts a platform above the
-     * player's current support plane or more than two blocks below it.
-     */
-    public static int platformY(double predictedFeetY, int currentSupportY, int minY, int maxY) {
-        int candidate = (int) Math.floor(predictedFeetY) - 1;
-        candidate = Math.max(currentSupportY - 2, Math.min(currentSupportY, candidate));
-        return Math.max(minY, Math.min(maxY, candidate));
+    /** Estimates when a falling player crosses the support plane using gravity and drag. */
+    public static int ticksToSupport(double feetY, double velocityY, int supportY, int maxTicks) {
+        if (!Double.isFinite(feetY) || !Double.isFinite(velocityY)) {
+            return 0;
+        }
+        double futureY = feetY;
+        double futureVelocityY = velocityY;
+        double supportTop = supportY + 1.0;
+        for (int tick = 1; tick <= Math.max(0, maxTicks); tick++) {
+            futureY += futureVelocityY;
+            futureVelocityY = (futureVelocityY - 0.08) * 0.98;
+            if (futureY <= supportTop && futureVelocityY < 0.0) {
+                return tick;
+            }
+        }
+        return 0;
     }
 
     private static double finite(double value) {
