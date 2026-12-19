@@ -1,0 +1,93 @@
+[INFO] Scanning for projects...
+[INFO] 
+[INFO] ---------------------< ru.astrum:ExcaliburPlugin >----------------------
+[INFO] Building ExcaliburPlugin 1.0.1-1.21.11
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- clean:3.2.0:clean (default-clean) @ ExcaliburPlugin ---
+[INFO] 
+[INFO] --- resources:3.4.0:resources (default-resources) @ ExcaliburPlugin ---
+[INFO] Artifact javax.inject:javax.inject:jar:1 is present in the local repository, but cached from a remote repository ID that is unavailable in current build context, verifying that is downloadable from [central (https://repo.maven.apache.org/maven2, default, releases)]
+[INFO] Artifact javax.inject:javax.inject:jar:1 is present in the local repository, but cached from a remote repository ID that is unavailable in current build context, verifying that is downloadable from [central (https://repo.maven.apache.org/maven2, default, releases)]
+[INFO] Copying 2 resources from src/main/resources to target/classes
+[INFO] 
+[INFO] --- compiler:3.13.0:compile (default-compile) @ ExcaliburPlugin ---
+[INFO] Recompiling the module because of changed source code.
+[INFO] Compiling 1 source file with javac [debug release 21] to target/classes
+[INFO] Annotation processing is enabled because one or more processors were found
+  on the class path. A future release of javac may disable annotation processing
+  unless at least one processor is specified by name (-processor), or a search
+  path is specified (--processor-path, --processor-module-path), or annotation
+  processing is enabled explicitly (-proc:only, -proc:full).
+  Use -Xlint:-options to suppress this message.
+  Use -proc:none to disable annotation processing.
+[INFO] /home/runner/work/For-ai-storage/For-ai-storage/excalibur-plugin/src/main/java/ru/astrum/excalibur/ExcaliburPlugin.java: /home/runner/work/For-ai-storage/For-ai-storage/excalibur-plugin/src/main/java/ru/astrum/excalibur/ExcaliburPlugin.java uses or overrides a deprecated API.
+[INFO] /home/runner/work/For-ai-storage/For-ai-storage/excalibur-plugin/src/main/java/ru/astrum/excalibur/ExcaliburPlugin.java: Recompile with -Xlint:deprecation for details.
+[INFO] -------------------------------------------------------------
+[ERROR] COMPILATION ERROR : 
+[INFO] -------------------------------------------------------------
+[ERROR] /home/runner/work/For-ai-storage/For-ai-storage/excalibur-plugin/src/main/java/ru/astrum/excalibur/ExcaliburPlugin.java:[249,42] method set in interface org.bukkit.persistence.PersistentDataContainer cannot be applied to given types;
+  required: org.bukkit.NamespacedKey,org.bukkit.persistence.PersistentDataType<P,C>,C
+  found:    org.bukkit.NamespacedKey,org.bukkit.persistence.PersistentDataType<java.lang.Byte,java.lang.Byte>,java.lang.Object
+  reason: inference variable C has incompatible bounds
+    equality constraints: java.lang.Byte
+    lower bounds: java.lang.Object
+[ERROR] /home/runner/work/For-ai-storage/For-ai-storage/excalibur-plugin/src/main/java/ru/astrum/excalibur/ExcaliburPlugin.java:[264,69] method getOrDefault in interface io.papermc.paper.persistence.PersistentDataContainerView cannot be applied to given types;
+  required: org.bukkit.NamespacedKey,org.bukkit.persistence.PersistentDataType<P,C>,C
+  found:    org.bukkit.NamespacedKey,org.bukkit.persistence.PersistentDataType<java.lang.Long,java.lang.Long>,java.lang.Object
+  reason: inference variable C has incompatible bounds
+    equality constraints: java.lang.Long
+    lower bounds: java.lang.Object
+[ERROR] /home/runner/work/For-ai-storage/For-ai-storage/excalibur-plugin/src/main/java/ru/astrum/excalibur/ExcaliburPlugin.java:[275,79] method getOrDefault in interface io.papermc.paper.persistence.PersistentDataContainerView cannot be applied to given types;
+  required: org.bukkit.NamespacedKey,org.bukkit.persistence.PersistentDataType<P,C>,C
+  found:    org.bukkit.NamespacedKey,org.bukkit.persistence.PersistentDataType<java.lang.Long,java.lang.Long>,java.lang.Object
+  reason: inference variable C has incompatible bounds
+    equality constraints: java.lang.Long
+    lower bounds: java.lang.Object
+[ERROR] /home/runner/work/For-ai-storage/For-ai-storage/excalibur-plugin/src/main/java/ru/astrum/excalibur/ExcaliburPlugin.java:[281,46] method set in interface org.bukkit.persistence.PersistentDataContainer cannot be applied to given types;
+  required: org.bukkit.NamespacedKey,org.bukkit.persistence.PersistentDataType<P,C>,C
+  found:    org.bukkit.NamespacedKey,org.bukkit.persistence.PersistentDataType<java.lang.Long,java.lang.Long>,java.lang.Object
+  reason: inference variable C has incompatible bounds
+    equality constraints: java.lang.Long
+    lower bounds: java.lang.Object
+[INFO] 4 errors 
+[INFO] -------------------------------------------------------------
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD FAILURE
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  16.776 s
+[INFO] Finished at: 2026-12-19T14:47:57Z
+[INFO] ------------------------------------------------------------------------
+[ERROR] Failed to execute goal org.apache.maven.plugins:maven-compiler-plugin:3.13.0:compile (default-compile) on project ExcaliburPlugin: Compilation failure: Compilation failure: 
+[ERROR] /home/runner/work/For-ai-storage/For-ai-storage/excalibur-plugin/src/main/java/ru/astrum/excalibur/ExcaliburPlugin.java:[249,42] method set in interface org.bukkit.persistence.PersistentDataContainer cannot be applied to given types;
+[ERROR]   required: org.bukkit.NamespacedKey,org.bukkit.persistence.PersistentDataType<P,C>,C
+[ERROR]   found:    org.bukkit.NamespacedKey,org.bukkit.persistence.PersistentDataType<java.lang.Byte,java.lang.Byte>,java.lang.Object
+[ERROR]   reason: inference variable C has incompatible bounds
+[ERROR]     equality constraints: java.lang.Byte
+[ERROR]     lower bounds: java.lang.Object
+[ERROR] /home/runner/work/For-ai-storage/For-ai-storage/excalibur-plugin/src/main/java/ru/astrum/excalibur/ExcaliburPlugin.java:[264,69] method getOrDefault in interface io.papermc.paper.persistence.PersistentDataContainerView cannot be applied to given types;
+[ERROR]   required: org.bukkit.NamespacedKey,org.bukkit.persistence.PersistentDataType<P,C>,C
+[ERROR]   found:    org.bukkit.NamespacedKey,org.bukkit.persistence.PersistentDataType<java.lang.Long,java.lang.Long>,java.lang.Object
+[ERROR]   reason: inference variable C has incompatible bounds
+[ERROR]     equality constraints: java.lang.Long
+[ERROR]     lower bounds: java.lang.Object
+[ERROR] /home/runner/work/For-ai-storage/For-ai-storage/excalibur-plugin/src/main/java/ru/astrum/excalibur/ExcaliburPlugin.java:[275,79] method getOrDefault in interface io.papermc.paper.persistence.PersistentDataContainerView cannot be applied to given types;
+[ERROR]   required: org.bukkit.NamespacedKey,org.bukkit.persistence.PersistentDataType<P,C>,C
+[ERROR]   found:    org.bukkit.NamespacedKey,org.bukkit.persistence.PersistentDataType<java.lang.Long,java.lang.Long>,java.lang.Object
+[ERROR]   reason: inference variable C has incompatible bounds
+[ERROR]     equality constraints: java.lang.Long
+[ERROR]     lower bounds: java.lang.Object
+[ERROR] /home/runner/work/For-ai-storage/For-ai-storage/excalibur-plugin/src/main/java/ru/astrum/excalibur/ExcaliburPlugin.java:[281,46] method set in interface org.bukkit.persistence.PersistentDataContainer cannot be applied to given types;
+[ERROR]   required: org.bukkit.NamespacedKey,org.bukkit.persistence.PersistentDataType<P,C>,C
+[ERROR]   found:    org.bukkit.NamespacedKey,org.bukkit.persistence.PersistentDataType<java.lang.Long,java.lang.Long>,java.lang.Object
+[ERROR]   reason: inference variable C has incompatible bounds
+[ERROR]     equality constraints: java.lang.Long
+[ERROR]     lower bounds: java.lang.Object
+[ERROR] -> [Help 1]
+[ERROR] 
+[ERROR] To see the full stack trace of the errors, re-run Maven with the -e switch.
+[ERROR] Re-run Maven using the -X switch to enable full debug logging.
+[ERROR] 
+[ERROR] For more information about the errors and possible solutions, please read the following articles:
+[ERROR] [Help 1] http://cwiki.apache.org/confluence/display/MAVEN/MojoFailureException
