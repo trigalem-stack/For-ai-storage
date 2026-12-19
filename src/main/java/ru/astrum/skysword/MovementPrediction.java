@@ -9,7 +9,7 @@ public final class MovementPrediction {
     private static final double NORMAL_SPEED = 0.10;
     private static final double SPRINT_SPEED = 0.13;
     private static final double SNEAK_SPEED = 0.035;
-    private static final int MAX_LEAD_TICKS = 14;
+    private static final int MAX_LEAD_TICKS = 18;
 
     private MovementPrediction() {
     }
@@ -66,8 +66,29 @@ public final class MovementPrediction {
             predictedZ = measuredZ;
         }
 
-        int leadTicks = Math.min(MAX_LEAD_TICKS, Math.max(3, 3 + (ping + 49) / 50));
+        int leadTicks = Math.min(MAX_LEAD_TICKS, Math.max(4, 4 + (ping + 39) / 40));
         return new Forecast(predictedX, predictedZ, leadTicks, hasInput);
+    }
+
+    /**
+     * Only bypass Paper's MOVED_WRONGLY correction when the destination is
+     * collision-free, supported by this plugin's platform, and within a
+     * ping-scaled movement envelope. Clipping and unsupported movement remain blocked.
+     */
+    public static boolean canAcceptMoveCorrection(
+        boolean movedWrongly,
+        boolean destinationIsClear,
+        boolean supportedByOwnedPlatform,
+        double horizontalDistance,
+        double verticalDistance,
+        int pingMillis
+    ) {
+        if (!movedWrongly || !destinationIsClear || !supportedByOwnedPlatform
+            || !Double.isFinite(horizontalDistance) || !Double.isFinite(verticalDistance)) {
+            return false;
+        }
+        double maxHorizontalDistance = Math.min(1.5, 0.45 + Math.max(0, pingMillis) / 250.0);
+        return horizontalDistance <= maxHorizontalDistance && Math.abs(verticalDistance) <= 1.5;
     }
 
     private static double finite(double value) {

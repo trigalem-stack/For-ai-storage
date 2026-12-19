@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import net.kyori.adventure.text.Component;
+import io.papermc.paper.event.player.PlayerFailMoveEvent;
 import org.bukkit.Bukkit;
 import org.bukkit.Input;
 import org.bukkit.Location;
@@ -224,6 +225,95 @@ CommandExecutor {
         if (this.isSkySword(player.getInventory().getItemInMainHand()) || this.isSkySword(player.getInventory().getItemInOffHand())) {
             entityDamageEvent.setCancelled(true);
         }
+    }
+
+    @EventHandler
+    public void onFailMove(PlayerFailMoveEvent event) {
+        if (event.isAllowed() || event.getFailReason() != PlayerFailMoveEvent.FailReason.MOVED_WRONGLY) {
+            return;
+        }
+        Player player = event.getPlayer();
+        if (!this.holdsSkySword(player)) {
+            return;
+        }
+
+        Location from = event.getFrom();
+        Location to = event.getTo();
+        if (from.getWorld() == null || from.getWorld() != player.getWorld() || to.getWorld() != player.getWorld()) {
+            return;
+        }
+        double horizontalDistance = Math.hypot(to.getX() - from.getX(), to.getZ() - from.getZ());
+        double verticalDistance = to.getY() - from.getY();
+        BoundingBox destinationBox = this.playerBoxAt(player, to);
+        boolean destinationIsClear = this.isPlayerVolumeClear(player.getWorld(), destinationBox);
+        boolean supportedByPlatform = this.hasOwnedPlatformUnder(player.getWorld(), destinationBox, to.getY());
+
+        if (MovementPrediction.canAcceptMoveCorrection(
+            true, destinationIsClear, supportedByPlatform, horizontalDistance, verticalDistance, player.getPing()
+        )) {
+            // Prevent a safe landing on our platform from being rubber-banded,
+            // but never allow clipping through a snow block or unsupported space.
+            event.setAllowed(true);
+            event.setLogWarning(false);
+        }
+    }
+
+    private boolean holdsSkySword(Player player) {
+        return this.isSkySword(player.getInventory().getItemInMainHand())
+            || this.isSkySword(player.getInventory().getItemInOffHand());
+    }
+
+    private BoundingBox playerBoxAt(Player player, Location destination) {
+        Location current = player.getLocation();
+        BoundingBox currentBox = player.getBoundingBox();
+        double dx = destination.getX() - current.getX();
+        double dy = destination.getY() - current.getY();
+        double dz = destination.getZ() - current.getZ();
+        return new BoundingBox(
+            currentBox.getMinX() + dx, currentBox.getMinY() + dy, currentBox.getMinZ() + dz,
+            currentBox.getMaxX() + dx, currentBox.getMaxY() + dy, currentBox.getMaxZ() + dz
+        );
+    }
+
+    private boolean isPlayerVolumeClear(World world, BoundingBox box) {
+        int minX = (int) Math.floor(box.getMinX());
+        int maxX = (int) Math.floor(box.getMaxX() - 1.0E-7);
+        int minY = (int) Math.floor(box.getMinY());
+        int maxY = (int) Math.floor(box.getMaxY() - 1.0E-7);
+        int minZ = (int) Math.floor(box.getMinZ());
+        int maxZ = (int) Math.floor(box.getMaxZ() - 1.0E-7);
+        for (int x = minX; x <= maxX; x++) {
+            for (int y = minY; y <= maxY; y++) {
+                for (int z = minZ; z <= maxZ; z++) {
+                    if (!world.isChunkLoaded(x >> 4, z >> 4)) {
+                        return false;
+                    }
+                    BoundingBox collision = world.getBlockAt(x, y, z).getBoundingBox();
+                    if (collision.overlaps(box)) {
+                        return false;
+                    }
+                }
+            }
+        }
+        return true;
+    }
+
+    private boolean hasOwnedPlatformUnder(World world, BoundingBox playerBox, double feetY) {
+        int supportY = (int) Math.floor(feetY - 1.0E-4);
+        int minX = (int) Math.floor(playerBox.getMinX());
+        int maxX = (int) Math.floor(playerBox.getMaxX() - 1.0E-7);
+        int minZ = (int) Math.floor(playerBox.getMinZ());
+        int maxZ = (int) Math.floor(playerBox.getMaxZ() - 1.0E-7);
+        for (int x = minX; x <= maxX; x++) {
+            for (int z = minZ; z <= maxZ; z++) {
+                Pos pos = new Pos(x, supportY, z);
+                if (this.owners.containsKey(pos)
+                    && world.getBlockAt(x, supportY, z).getType() == Material.SNOW_BLOCK) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     @EventHandler

@@ -58,9 +58,19 @@ class MovementPredictionTest {
         MovementPrediction.Forecast at200ms = predict(0.0f, true, false, false, false, false, false, 200);
         MovementPrediction.Forecast atMaxPing = predict(0.0f, true, false, false, false, false, false, 10_000);
 
-        assertEquals(7, at200ms.leadTicks());
-        assertEquals(14, atMaxPing.leadTicks());
+        assertEquals(9, at200ms.leadTicks());
+        assertEquals(18, atMaxPing.leadTicks());
         assertTrue(at200ms.hasDirectionalInput());
+    }
+
+    @Test
+    void acceptsOnlySafeMoveCorrectionsOntoOwnedPlatforms() {
+        assertTrue(MovementPrediction.canAcceptMoveCorrection(true, true, true, 1.1, 0.8, 200));
+        assertFalse(MovementPrediction.canAcceptMoveCorrection(false, true, true, 0.2, 0.0, 200));
+        assertFalse(MovementPrediction.canAcceptMoveCorrection(true, false, true, 0.2, 0.0, 200));
+        assertFalse(MovementPrediction.canAcceptMoveCorrection(true, true, false, 0.2, 0.0, 200));
+        assertFalse(MovementPrediction.canAcceptMoveCorrection(true, true, true, 1.3, 0.0, 200));
+        assertFalse(MovementPrediction.canAcceptMoveCorrection(true, true, true, 0.2, 1.6, 200));
     }
 
     private static MovementPrediction.Forecast predict(

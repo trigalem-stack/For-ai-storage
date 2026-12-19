@@ -15,10 +15,10 @@ The replacement predictor now:
 - Reads `Player#getCurrentInput()` every server tick: forward/back, left/right, sprint, sneak, and jump.
 - Converts directional keys through the player's current yaw, so pressing forward after turning predicts along the new look direction; combines diagonal input without increasing diagonal speed.
 - Blends current input with observed displacement and server velocity. Input gets more weight as ping rises, allowing a turn to affect the forecast before several delayed position updates arrive.
-- Uses `ceil(ping / 50 ms) + 3` lead ticks, clamped to 3–14. At 200 ms this is 7 server ticks. A fresh jump forecasts up to its estimated landing time (capped at 12 ticks), while falling estimates vertical motion with gravity and places the candidate below the future feet level.
+- Uses `ceil(ping / 40 ms) + 4` lead ticks, clamped to 4–18. At 200 ms this is 9 server ticks, giving the next 3×3 segment more warning before the player reaches the current platform edge. A fresh jump forecasts up to its estimated landing time (capped at 12 ticks), while falling estimates vertical motion with gravity and places the candidate below the future feet level.
 - Remembers the last safe support plane for an airborne player, so jumping predicts the landing surface instead of chasing the rising Y coordinate.
 - Checks the actual player bounding box against every block in the proposed 3×3 platform before placing it. This prevents the new platform itself from intersecting the player.
-- Removes the old `PlayerFailMoveEvent` override. Paper now resolves real collisions normally instead of the plugin authorizing a clip into its own snow blocks.
+- Adds a narrow `PlayerFailMoveEvent` grace path for `MOVED_WRONGLY` only when the proposed player box is collision-free, supported by a plugin-owned snow block, and within a ping-scaled movement limit. `CLIPPED_INTO_BLOCK` and unsupported movement are never allowed, so it avoids the old rubber-band without opening a path through solid blocks.
 
 The rest of the original sword, command, cooldown, charge, and platform restoration behavior is retained in the recovered source.
 
