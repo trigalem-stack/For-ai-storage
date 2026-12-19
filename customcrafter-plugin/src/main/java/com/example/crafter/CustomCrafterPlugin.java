@@ -432,7 +432,7 @@ implements Listener {
     }
 
     private void tag(Entity entity) {
-        entity.getPersistentDataContainer().set(this.tagKey, PersistentDataType.BYTE, (Object)1);
+        entity.getPersistentDataContainer().set(this.tagKey, PersistentDataType.BYTE, (byte)1);
         entity.setPersistent(true);
     }
 
@@ -441,15 +441,17 @@ implements Listener {
     }
 
     private String buildNodeText(CrafterNode crafterNode) {
-        Object object2;
-        StringBuilder stringBuilder = new StringBuilder();
-        stringBuilder.append("\u00a76\u25b6 \u0418\u043d\u0433\u0440\u0435\u0434\u0438\u0435\u043d\u0442\u044b:\n");
-        for (Object object2 : crafterNode.ingredients) {
-            stringBuilder.append("\u00a7f\u2022 ").append(object2.getAmount()).append("x ").append(this.getRussianName((ItemStack)object2)).append("\n");
+        StringBuilder text = new StringBuilder();
+        text.append("\u00a76\u25b6 \u0418\u043d\u0433\u0440\u0435\u0434\u0438\u0435\u043d\u0442\u044b:\n");
+        for (ItemStack ingredient : crafterNode.ingredients) {
+            text.append("\u00a7f\u2022 ").append(ingredient.getAmount()).append("x ")
+                    .append(this.getRussianName(ingredient)).append("\n");
         }
-        object2 = crafterNode.result.hasItemMeta() && crafterNode.result.getItemMeta().hasDisplayName() ? crafterNode.result.getItemMeta().getDisplayName() : this.getRussianName(crafterNode.result);
-        stringBuilder.append("\u00a7e\u26a1 ").append((String)object2);
-        return stringBuilder.toString();
+        String resultName = crafterNode.result.hasItemMeta() && crafterNode.result.getItemMeta().hasDisplayName()
+                ? crafterNode.result.getItemMeta().getDisplayName()
+                : this.getRussianName(crafterNode.result);
+        text.append("\u00a7e\u26a1 ").append(resultName);
+        return text.toString();
     }
 
     private void despawnNode(CrafterNode crafterNode) {
@@ -621,7 +623,7 @@ implements Listener {
 
     private ItemStack markGuiItem(ItemStack itemStack) {
         ItemMeta itemMeta = itemStack.getItemMeta();
-        itemMeta.getPersistentDataContainer().set(this.guiKey, PersistentDataType.BYTE, (Object)1);
+        itemMeta.getPersistentDataContainer().set(this.guiKey, PersistentDataType.BYTE, (byte)1);
         itemStack.setItemMeta(itemMeta);
         return itemStack;
     }
@@ -659,8 +661,8 @@ implements Listener {
             return;
         }
         if (player != null && player.isOnline()) {
-            HashMap hashMap = player.getInventory().addItem(new ItemStack[]{itemStack.clone()});
-            for (ItemStack itemStack2 : hashMap.values()) {
+            Map<Integer, ItemStack> leftovers = player.getInventory().addItem(itemStack.clone());
+            for (ItemStack itemStack2 : leftovers.values()) {
                 player.getWorld().dropItemNaturally(player.getLocation().add(0.0, 1.0, 0.0), itemStack2);
             }
         } else if (player != null) {
@@ -852,15 +854,10 @@ implements Listener {
                 this.rotationAngles.put(location, Float.valueOf(0.0f));
             }
         }
-        for (YamlConfiguration yamlConfiguration22 : Bukkit.getWorlds()) {
-            world = yamlConfiguration22.getLoadedChunks();
-            int n = ((Chunk[])world).length;
-            int n2 = 0;
-            while (n2 < n) {
-                Chunk chunk = world[n2];
+        for (World loadedWorld : Bukkit.getWorlds()) {
+            for (Chunk chunk : loadedWorld.getLoadedChunks()) {
                 this.forgetChunkEntities(chunk);
                 this.purgeTaggedEntities(chunk);
-                ++n2;
             }
         }
         int n = 0;
