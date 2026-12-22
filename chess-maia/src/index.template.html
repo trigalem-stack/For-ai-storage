@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
-<meta name="theme-color" content="#14161c">
+<meta name="theme-color" content="#312e2b">
 <meta name="app-build" content="__BUILD__">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Шахматы · Maia 1900</title>
 <style>
 :root{
-  --bg:#14161c; --panel:#1d2028; --panel2:#252935; --line:#303646;
-  --text:#e9ecf3; --dim:#98a1b3; --accent:#ffd166; --accent2:#4da3ff;
-  --light:#e8d7b9; --dark:#a67c52; --sel:#4da3ff; --hint:rgba(255,209,102,.5);
+  --bg:#312e2b; --panel:#262421; --panel2:#3c3b39; --line:#4b4844;
+  --text:#f0efed; --dim:#a8a49e; --accent:#ffd166; --green:#81b64c; --green2:#95bb4a;
+  --light:#ebecd0; --dark:#739552;
   --sq:min(11.6vw,11.6vh,58px);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -22,78 +22,90 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 #app{position:fixed;inset:0;display:flex;flex-direction:column;
   padding:calc(6px + env(safe-area-inset-top)) 8px calc(6px + env(safe-area-inset-bottom));
   gap:6px;max-width:620px;margin:0 auto}
-header{display:flex;align-items:center;gap:8px;padding:0 2px}
+header{display:flex;align-items:center;gap:8px;padding:0 2px;flex:0 0 auto}
 .brand{font-size:14px;font-weight:700;letter-spacing:.2px}
 .brand small{display:block;font-weight:400;font-size:10.5px;color:var(--dim);margin-top:1px}
-.status{margin-left:auto;text-align:right;font-size:12.5px;line-height:1.25;color:var(--dim);max-width:52%}
+.status{margin-left:auto;text-align:right;font-size:12.5px;line-height:1.25;color:var(--dim);max-width:54%}
 .status b{color:var(--text);font-size:13.5px}
-.evalwrap{height:7px;border-radius:4px;background:#0e1015;overflow:hidden;display:flex;flex:0 0 auto}
-.evalwrap i{display:block;height:100%;background:#f2f2f2;transition:width .35s ease}
-.evalwrap span{display:block;height:100%;background:#1b1e26;flex:1}
+.status .check{color:#ff7b72}
+.evalwrap{height:8px;border-radius:4px;background:#1d1b19;overflow:hidden;display:flex;flex:0 0 auto;
+  box-shadow:inset 0 0 0 1px #00000040}
+.evalwrap i{display:block;height:100%;background:#e8e8e8;transition:width .35s ease}
+.evalwrap span{display:block;height:100%;background:#3b3a37;flex:1}
 .boardzone{position:relative;flex:1 1 auto;display:flex;align-items:center;justify-content:center;min-height:0}
 .boardwrap{position:relative;width:calc(var(--sq)*8);height:calc(var(--sq)*8);
-  border-radius:10px;box-shadow:0 8px 26px rgba(0,0,0,.5),0 0 0 1px #0006}
+  border-radius:5px;box-shadow:0 10px 30px rgba(0,0,0,.45),0 0 0 1px #00000055}
 .board{position:relative;display:grid;grid-template-columns:repeat(8,var(--sq));
-  grid-template-rows:repeat(8,var(--sq));width:100%;height:100%;
-  border-radius:10px;overflow:hidden}
-.sq{position:relative;display:flex;align-items:center;justify-content:center;
-  font-size:calc(var(--sq)*.78);line-height:1;cursor:pointer}
+  grid-template-rows:repeat(8,var(--sq));width:100%;height:100%;border-radius:5px;overflow:hidden;
+  touch-action:none}
+.sq{position:relative;display:block;cursor:pointer;overflow:hidden;touch-action:none}
 .sq.l{background:var(--light)}.sq.d{background:var(--dark)}
-.sq.lm::after{content:"";position:absolute;inset:0;background:rgba(255,209,102,.35);pointer-events:none}
-.sq.chk::after{content:"";position:absolute;inset:0;background:radial-gradient(circle,rgba(255,60,60,.85),rgba(255,60,60,0) 72%);pointer-events:none}
-.sq.sel{outline:3px solid var(--accent2);outline-offset:-3px;z-index:2}
-.sq.mv::before{content:"";position:absolute;width:26%;height:26%;border-radius:50%;background:rgba(0,0,0,.28);pointer-events:none}
-.sq.cap::before{content:"";position:absolute;inset:6%;border-radius:50%;border:5px solid rgba(0,0,0,.26);pointer-events:none}
-.pc{position:relative;z-index:1;pointer-events:none;
-  font-family:"Segoe UI Symbol","Noto Sans Symbols 2","DejaVu Sans","Arial Unicode MS",sans-serif;
-  text-shadow:0 1px 2px rgba(0,0,0,.45)}
-.pc.w{color:#fff}
-.pc.b{color:#1a1a1a}
-.pc.w{text-shadow:0 0 1px #000,0 0 2px #000,0 2px 3px rgba(0,0,0,.55)}
-svg.arrows{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:visible}
-svg.arrows line{stroke:var(--accent);stroke-width:.17;stroke-linecap:round;filter:drop-shadow(0 0 2px rgba(0,0,0,.7))}
-svg.arrows circle{fill:var(--accent)}
-svg.arrows .ghost{stroke:rgba(255,209,102,.35);stroke-dasharray:.2 .2}
-.engineline{display:flex;align-items:center;gap:8px;min-height:38px;padding:6px 9px;border-radius:9px;
-  background:var(--panel);font-size:12.5px;line-height:1.3}
-.engineline .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);flex:0 0 auto}
-.engineline .dot.think{animation:pulse .9s infinite ease-in-out}
-@keyframes pulse{0%,100%{opacity:.25;transform:scale(.8)}50%{opacity:1;transform:scale(1.15)}}
+/* подсветка последнего хода и выбранной фигуры — как на chess.com */
+.sq.lm::before,.sq.sel::before{content:"";position:absolute;inset:0;background:rgba(255,255,51,.5);z-index:0}
+.sq.chk::after{content:"";position:absolute;inset:0;z-index:0;
+  background:radial-gradient(circle at 50% 50%,rgba(255,0,0,.75) 0%,rgba(231,0,0,.55) 30%,rgba(169,0,0,0) 80%)}
+.sq .dot{position:absolute;left:50%;top:50%;width:30%;height:30%;margin:-15% 0 0 -15%;
+  border-radius:50%;background:rgba(0,0,0,.14);z-index:1;pointer-events:none}
+.sq .ring{position:absolute;inset:0;z-index:1;pointer-events:none;border-radius:50%;
+  box-shadow:inset 0 0 0 calc(var(--sq)*.09) rgba(0,0,0,.14)}
+.sq.hover::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 4px rgba(255,255,255,.55);z-index:3;pointer-events:none}
+.sq .pc{position:absolute;inset:0;z-index:2;display:block;pointer-events:none;
+  filter:drop-shadow(0 1px 1px rgba(0,0,0,.25))}
+.sq .pc svg{width:100%;height:100%;display:block}
+.sq.lift .pc{opacity:0}
+.coord{position:absolute;z-index:3;font-size:calc(var(--sq)*.22);font-weight:700;line-height:1;
+  pointer-events:none;opacity:.9}
+.coord.rank{top:2px;left:3px}
+.coord.file{bottom:1px;right:3px}
+.coord.on-l{color:var(--dark)}.coord.on-d{color:var(--light)}
+svg.arrows{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:4;overflow:visible}
+svg.arrows line{stroke:#ffd166;stroke-width:.16;stroke-linecap:round;opacity:.92;
+  filter:drop-shadow(0 0 2px rgba(0,0,0,.55))}
+svg.arrows circle{fill:#ffd166;opacity:.92}
+.engineline{display:flex;align-items:center;gap:8px;min-height:38px;padding:6px 9px;border-radius:8px;
+  background:var(--panel);font-size:12.5px;line-height:1.3;flex:0 0 auto}
+.engineline .dot{width:8px;height:8px;border-radius:50%;background:var(--green);flex:0 0 auto}
+.engineline .dot.think{animation:pulse .9s infinite ease-in-out;background:var(--accent)}
+@keyframes pulse{0%,100%{opacity:.3;transform:scale(.8)}50%{opacity:1;transform:scale(1.15)}}
 .engineline .txt{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.engineline .txt b{color:var(--accent)}
+.engineline .txt b{color:var(--accent);font-weight:700}
 .engineline .txt em{font-style:normal;color:var(--dim)}
-.movelist{height:30px;overflow-y:auto;background:var(--panel);border-radius:8px;padding:6px 9px;
-  font-size:12px;color:var(--dim);flex:0 0 auto;font-variant-numeric:tabular-nums}
+.movelist{height:32px;overflow-y:auto;background:var(--panel);border-radius:8px;padding:7px 9px;
+  font-size:12px;color:var(--dim);flex:0 0 auto;font-variant-numeric:tabular-nums;line-height:1.35}
 .movelist b{color:var(--text);font-weight:600}
+.movelist .num{color:#77736d}
 .controls{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;flex:0 0 auto}
-button{font:inherit;font-size:12.5px;color:var(--text);background:var(--panel2);border:1px solid var(--line);
-  border-radius:9px;padding:10px 4px;display:flex;flex-direction:column;align-items:center;gap:3px;
-  line-height:1.1;cursor:pointer;transition:transform .06s,background .15s}
-button:active{transform:scale(.96);background:#2f3542}
-button .ic{font-size:15px;line-height:1}
-button.on{border-color:var(--accent);color:var(--accent)}
-button:disabled{opacity:.4}
-.overlay{position:fixed;inset:0;background:rgba(8,9,12,.72);display:none;align-items:center;
+button{font:inherit;font-size:12.5px;color:var(--text);background:var(--panel2);
+  border:0;border-bottom:2px solid #00000055;border-radius:8px;padding:10px 4px;
+  display:flex;flex-direction:column;align-items:center;gap:3px;line-height:1.1;cursor:pointer;
+  transition:transform .06s,filter .15s;font-weight:600}
+button:active{transform:scale(.97);filter:brightness(1.15)}
+button .ic{font-size:15px;line-height:1;font-weight:400}
+button.on{color:#1d1b19;background:var(--green)}
+button:disabled{opacity:.45}
+.overlay{position:fixed;inset:0;background:rgba(20,19,18,.72);display:none;align-items:center;
   justify-content:center;z-index:50;backdrop-filter:blur(3px)}
 .overlay.show{display:flex}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px;
-  max-width:min(92vw,360px);text-align:center;box-shadow:0 18px 50px #000a}
+.card{background:var(--panel);border-radius:12px;padding:16px 18px;max-width:min(92vw,360px);
+  text-align:center;box-shadow:0 18px 50px #000a}
 .card h3{margin:0 0 4px;font-size:15px}
 .card p{margin:0 0 12px;font-size:12.5px;color:var(--dim);line-height:1.4}
 .promos{display:flex;gap:8px;justify-content:center}
-.promos button{width:56px;height:56px;font-size:30px;padding:0;justify-content:center}
+.promos button{width:58px;height:58px;padding:4px;display:block}
+.promos button svg{width:100%;height:100%}
 .card .row{display:flex;gap:8px;justify-content:center;margin-top:6px}
-.card .row button{flex:1;padding:10px 12px;flex-direction:row}
-.drag{position:fixed;z-index:60;pointer-events:none;font-size:calc(var(--sq)*.82);line-height:1;
-  transform:translate(-50%,-50%);font-family:"Segoe UI Symbol","Noto Sans Symbols 2","DejaVu Sans",sans-serif;
-  text-shadow:0 3px 6px #000a}
-@media (min-width:520px){:root{--sq:min(9vh,62px)}}
+.card .row button{flex:1;padding:11px 12px;flex-direction:row;justify-content:center}
+.card .row button.primary{background:var(--green);color:#1d1b19}
+.drag{position:fixed;z-index:60;pointer-events:none;transform:translate(-50%,-50%);
+  filter:drop-shadow(0 6px 8px rgba(0,0,0,.5))}
+.drag svg{width:100%;height:100%;display:block}
+@media (min-width:520px){:root{--sq:min(9.2vh,64px)}}
 </style>
 </head>
 <body>
 <div id="app">
   <header>
-    <div class="brand">Шахматы <small>движок Maia 1900 · офлайн · <span id="build">__BUILD__</span></small></div>
+    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">__BUILD__</span></small></div>
     <div class="status" id="status"></div>
   </header>
   <div class="evalwrap" id="evalwrap"><i id="evalwhite" style="width:50%"></i><span></span></div>
@@ -124,12 +136,14 @@ button:disabled{opacity:.4}
   <div class="card">
     <h3 id="endTitle">—</h3>
     <p id="endText">—</p>
-    <div class="row"><button id="endNew">Новая партия</button><button id="endClose">Закрыть</button></div>
+    <div class="row"><button id="endNew" class="primary">Новая партия</button><button id="endClose">Закрыть</button></div>
   </div>
 </div>
 
 <!-- ==== шахматные правила ==== -->
 <script>/*__ENGINE__*/</script>
+<!-- ==== фигуры cburnett (GPLv2+) ==== -->
+<script>/*__PIECES__*/</script>
 <!-- ==== веса Maia 1900 ==== -->
 <script>/*__MODEL__*/</script>
 <!-- ==== инференс Maia ==== -->
@@ -138,10 +152,11 @@ button:disabled{opacity:.4}
 (function () {
   'use strict';
   var C = window.Chess, K = window.Maia;
+  var START = C.START_FEN;
+  var FILES = 'abcdefgh';
+  var ROLE_CH = ['', 'P', 'N', 'B', 'R', 'Q', 'K'];
   var BUILD = (document.querySelector('meta[name="app-build"]') || {}).content || '';
   window.APP_BUILD = BUILD;
-  var START = C.START_FEN;
-  var GLYPH = { 1: '♟', 2: '♞', 3: '♝', 4: '♜', 5: '♛', 6: '♚' };
 
   var S = {
     fens: [START],        // история FEN (последний = текущая позиция)
@@ -153,10 +168,10 @@ button:disabled{opacity:.4}
     evalWhite: 0.5,
     arrowOn: true,
     thinking: false,
-    cache: {},            // fen -> {uci, san, prior, wdl, list}
+    cache: {},            // fen -> {wdl, list, ms}
     ended: false
   };
-  var STORAGE_KEY = 'maia1900chess.v1';
+  var STORAGE_KEY = 'maia1900chess.v2';
 
   // ---------- утилиты ----------
   function $(id) { return document.getElementById(id); }
@@ -172,7 +187,7 @@ button:disabled{opacity:.4}
   }
   function load() {
     try {
-      var raw = localStorage.getItem(STORAGE_KEY);
+      var raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('maia1900chess.v1');
       if (!raw) return;
       var d = JSON.parse(raw);
       if (!d || !d.fens || !Array.isArray(d.fens) || !d.fens.length) return;
@@ -181,10 +196,19 @@ button:disabled{opacity:.4}
       S.moves = Array.isArray(d.moves) ? d.moves : [];
       S.flipped = !!d.flipped;
       S.arrowOn = d.arrowOn !== false;
-    } catch (e) { /* игнор битого состояния */ }
+    } catch (e) {
+      S.fens = [START]; S.moves = []; S.flipped = false; S.arrowOn = true;
+    }
   }
 
-  // ---------- отрисовка доски ----------
+  // ---------- фигуры ----------
+  function pieceSvg(pc) {
+    var key = (pc > 0 ? 'w' : 'b') + ROLE_CH[Math.abs(pc)];
+    var inner = (window.PIECE_SVG || {})[key] || '';
+    return '<svg viewBox="0 0 45 45" xmlns="http://www.w3.org/2000/svg">' + inner + '</svg>';
+  }
+
+  // ---------- доска ----------
   var cells = [];
   function buildBoard() {
     var board = $('board');
@@ -193,18 +217,17 @@ button:disabled{opacity:.4}
     for (var i = 0; i < 64; i++) {
       var d = document.createElement('div');
       d.className = 'sq';
-      d.dataset.sq = i;
+      d.dataset.dom = i;
       board.appendChild(d);
       cells.push(d);
     }
   }
 
-  // индекс клетки в DOM (0 = верхний левый угол экрана) для шахматного поля
+  // клетка экрана (0 = верхний левый) <-> шахматное поле (0 = a1)
   function domIndex(sq) {
     var f = sq & 7, r = sq >> 3;
     return S.flipped ? r * 8 + (7 - f) : (7 - r) * 8 + f;
   }
-  // обратное преобразование
   function sqOfDom(dom) {
     var r = dom >> 3, f = dom & 7;
     return S.flipped ? r * 8 + (7 - f) : (7 - r) * 8 + f;
@@ -226,22 +249,29 @@ button:disabled{opacity:.4}
       if (S.last && (S.last.from === sq || S.last.to === sq)) cls += ' lm';
       if (check && sq === kSq) cls += ' chk';
       if (S.sel === sq) cls += ' sel';
-      if (targets[sq]) cls += (p.squares[sq] || targets[sq].ep) ? ' cap' : ' mv';
       cell.className = cls;
       cell.dataset.sq = sq;
       var pc = p.squares[sq];
-      cell.innerHTML = pc
-        ? '<span class="pc ' + (pc > 0 ? 'w' : 'b') + '">' + GLYPH[Math.abs(pc)] + '</span>'
-        : '';
+      var html = '';
+      if (targets[sq]) {
+        html += (pc || targets[sq].ep) ? '<span class="ring"></span>' : '<span class="dot"></span>';
+      }
+      if (pc) html += '<span class="pc">' + pieceSvg(pc) + '</span>';
+      var col = dom & 7, row = dom >> 3;
+      var tone = light ? 'on-l' : 'on-d';
+      if (col === 0) html += '<span class="coord rank ' + tone + '">' + ((sq >> 3) + 1) + '</span>';
+      if (row === 7) html += '<span class="coord file ' + tone + '">' + FILES[sq & 7] + '</span>';
+      cell.innerHTML = html;
     }
     drawArrow();
   }
 
   function squareCenter(sq) {
     var f = sq & 7, r = sq >> 3;
-    var x = (S.flipped ? 7 - f : f) + 0.5;
-    var y = (S.flipped ? r : 7 - r) + 0.5;
-    return { x: x, y: y };
+    return {
+      x: (S.flipped ? 7 - f : f) + 0.5,
+      y: (S.flipped ? r : 7 - r) + 0.5
+    };
   }
 
   function drawArrow() {
@@ -252,8 +282,6 @@ button:disabled{opacity:.4}
     var dx = b.x - a.x, dy = b.y - a.y, len = Math.sqrt(dx * dx + dy * dy);
     if (!len) return;
     var ux = dx / len, uy = dy / len;
-    var sx = a.x + ux * 0.30, sy = a.y + uy * 0.30;
-    var ex = b.x - ux * 0.30, ey = b.y - uy * 0.30;
     var ns = 'http://www.w3.org/2000/svg';
     function el(name, attrs) {
       var n = document.createElementNS(ns, name);
@@ -262,34 +290,40 @@ button:disabled{opacity:.4}
     }
     var defs = el('defs', {});
     var marker = el('marker', {
-      id: 'head', markerWidth: 4, markerHeight: 4, refX: 2.1, refY: 2,
+      id: 'head', markerWidth: 4, markerHeight: 4, refX: 2.2, refY: 2,
       orient: 'auto', markerUnits: 'strokeWidth'
     });
-    marker.appendChild(el('path', { d: 'M0,0 L4,2 L0,4 L1,2 Z', fill: 'var(--accent)' }));
+    marker.appendChild(el('path', { d: 'M0,0 L4,2 L0,4 L1,2 Z', fill: '#ffd166' }));
     defs.appendChild(marker);
     svg.appendChild(defs);
     svg.appendChild(el('line', {
-      x1: sx, y1: sy, x2: ex, y2: ey, 'marker-end': 'url(#head)'
+      x1: a.x + ux * 0.32, y1: a.y + uy * 0.32,
+      x2: b.x - ux * 0.30, y2: b.y - uy * 0.30,
+      'marker-end': 'url(#head)'
     }));
-    svg.appendChild(el('circle', { cx: a.x, cy: a.y, r: 0.11 }));
+    svg.appendChild(el('circle', { cx: a.x, cy: a.y, r: 0.105 }));
   }
 
   // ---------- статус ----------
+  function repetitionCount() {
+    var key = C.repetitionKey(pos()), reps = 1;
+    for (var i = 0; i < S.fens.length - 1; i++) {
+      if (C.repetitionKey(C.parseFen(S.fens[i])) === key) reps++;
+    }
+    return reps;
+  }
+
   function gameStatus() {
     var p = pos(), legal = C.legalMoves(p);
     var check = C.inCheck(p);
     if (!legal.length) {
       return check
-        ? { over: true, title: p.turn > 0 ? 'Мат! Победили чёрные' : 'Мат! Победили белые', why: 'мат' }
-        : { over: true, title: 'Пат — ничья', why: 'пат' };
+        ? { over: true, title: p.turn > 0 ? 'Мат! Победили чёрные' : 'Мат! Победили белые' }
+        : { over: true, title: 'Пат — ничья' };
     }
-    if (C.insufficientMaterial(p)) return { over: true, title: 'Ничья: не хватает материала', why: 'материал' };
-    if (p.halfmove >= 100) return { over: true, title: 'Ничья: правило 50 ходов', why: '50 ходов' };
-    var key = C.repetitionKey(p), reps = 1;
-    for (var i = 0; i < S.fens.length - 1; i++) {
-      if (C.repetitionKey(C.parseFen(S.fens[i])) === key) reps++;
-    }
-    if (reps >= 3) return { over: true, title: 'Ничья: троекратное повторение', why: 'повторение' };
+    if (C.insufficientMaterial(p)) return { over: true, title: 'Ничья: не хватает материала' };
+    if (p.halfmove >= 100) return { over: true, title: 'Ничья: правило 50 ходов' };
+    if (repetitionCount() >= 3) return { over: true, title: 'Ничья: троекратное повторение' };
     return { over: false, check: check };
   }
 
@@ -301,20 +335,19 @@ button:disabled{opacity:.4}
     if (st.over) {
       el.innerHTML = '<b>' + st.title + '</b><br>' + S.moves.length + ' ходов';
     } else {
-      el.innerHTML = '<b>Ход ' + (p.turn > 0 ? 'белых' : 'чёрных') + '</b>' +
-        (st.check ? '<br>шах!' : '<br>' + S.moves.length + ' ходов');
+      el.innerHTML = (st.check ? '<b class="check">Шах!</b><br>' : '') +
+        '<b>Ход ' + (p.turn > 0 ? 'белых' : 'чёрных') + '</b><br>' + S.moves.length + ' ходов';
     }
-    // полоса оценки
     var w = Math.max(0.03, Math.min(0.97, S.evalWhite));
     $('evalwhite').style.width = (w * 100).toFixed(1) + '%';
     return st;
   }
 
   function renderMoves() {
-    var html = [], i;
-    for (i = 0; i < S.moves.length; i += 2) {
+    var html = [];
+    for (var i = 0; i < S.moves.length; i += 2) {
       var n = (i >> 1) + 1;
-      html.push('<span>' + n + '.</span> <b>' + S.moves[i].san + '</b>');
+      html.push('<span class="num">' + n + '.</span> <b>' + S.moves[i].san + '</b>');
       if (S.moves[i + 1]) html.push('<b>' + S.moves[i + 1].san + '</b>');
     }
     var box = $('movelist');
@@ -331,31 +364,33 @@ button:disabled{opacity:.4}
     return st;
   }
 
-  // ---------- движок: стрелка на каждый ход ----------
+  // ---------- движок ----------
   var evalToken = 0;
   function askMaia() {
     var token = ++evalToken;
     var key = fenKey();
-    var cached = S.cache[key];
-    if (cached) { applyEval(cached); return; }
+    if (S.cache[key]) { applyEval(S.cache[key]); return; }
     S.thinking = true;
     $('dot').classList.add('think');
     $('enginetext').innerHTML = 'Maia 1900 считает ход…';
-    // даём браузеру перерисовать индикатор, затем один проход сети
     setTimeout(function () {
       if (token !== evalToken) return;
       var t0 = (window.performance || Date).now();
-      var ms = 0, res;
+      var res;
       try {
         res = K.evaluate(S.fens.slice(-8), C.legalMoves(C.parseFen(key)));
       } catch (e) {
         $('enginetext').textContent = 'движок недоступен: ' + e.message;
         return;
       }
-      ms = (window.performance || Date).now() - t0;
-      var data = { wdl: res.wdl, list: res.priors.slice(0, 3).map(function (m) {
-        return { uci: C.moveToUci(m.move), prior: m.prior, move: m.move };
-      }), ms: ms };
+      var ms = (window.performance || Date).now() - t0;
+      var data = {
+        wdl: res.wdl,
+        ms: ms,
+        list: res.priors.slice(0, 3).map(function (m) {
+          return { uci: C.moveToUci(m.move), prior: m.prior, move: m.move };
+        })
+      };
       S.cache[key] = data;
       if (token !== evalToken) return;
       applyEval(data);
@@ -366,20 +401,17 @@ button:disabled{opacity:.4}
     S.thinking = false;
     $('dot').classList.remove('think');
     var p = pos();
-    // WDL даётся с точки зрения того, кто ходит
     var white = p.turn > 0 ? data.wdl[0] + data.wdl[1] / 2 : data.wdl[2] + data.wdl[1] / 2;
     S.evalWhite = white;
     var top = data.list && data.list[0];
     if (top) {
       var m = top.move;
-      var san = C.moveNumber(p, m);
-      S.arrow = { from: m.from, to: m.to, uci: top.uci, san: san, prior: top.prior };
+      S.arrow = { from: m.from, to: m.to, uci: top.uci, san: C.moveNumber(p, m), prior: top.prior };
       var parts = data.list.map(function (x) {
         return C.moveToUci(x.move) + ' ' + Math.round(x.prior * 100) + '%';
       });
-      var who = p.turn > 0 ? 'белым' : 'чёрным';
-      $('enginetext').innerHTML = '<b>' + san + '</b> <em>(' + Math.round(top.prior * 100) +
-        '%) — совет ' + who + '</em> · ' + parts.slice(1).join(' · ') +
+      $('enginetext').innerHTML = '<b>' + S.arrow.san + '</b> <em>(' + Math.round(top.prior * 100) +
+        '%) — совет ' + (p.turn > 0 ? 'белым' : 'чёрным') + '</em> · ' + parts.slice(1).join(' · ') +
         ' <em>· ' + Math.round(data.ms || 0) + ' мс</em>';
     } else {
       S.arrow = null;
@@ -402,10 +434,9 @@ button:disabled{opacity:.4}
     save();
     var st = renderAll();
     if (st.over) {
-      S.ended = true;
       $('endTitle').textContent = st.title;
       $('endText').textContent = 'Ходов: ' + S.moves.length + '. Нажмите «Новая партия», чтобы начать заново.';
-      setTimeout(function () { $('endOverlay').classList.add('show'); }, 350);
+      setTimeout(function () { $('endOverlay').classList.add('show'); }, 300);
       $('enginetext').textContent = st.title;
       return;
     }
@@ -422,17 +453,17 @@ button:disabled{opacity:.4}
   }
 
   function openPromo(cands) {
+    var S_ = S;
+    void S_;
     var box = $('promoBtns');
     box.innerHTML = '';
     var order = [5, 4, 3, 2];
     for (var i = 0; i < order.length; i++) {
-      var promo = order[i];
-      var m = null;
+      var promo = order[i], m = null;
       for (var j = 0; j < cands.length; j++) if (cands[j].promo === promo) m = cands[j];
       if (!m) continue;
       var b = document.createElement('button');
-      b.innerHTML = '<span class="pc ' + (m.from > 0 && pos().squares[m.from] > 0 ? 'w' : 'b') + '">' +
-        GLYPH[promo] + '</span>';
+      b.innerHTML = pieceSvg(promo * pos().turn);
       b.dataset.promo = promo;
       b.onclick = function () {
         var pr = Number(this.dataset.promo), chosen = null;
@@ -446,60 +477,137 @@ button:disabled{opacity:.4}
   }
 
   // ---------- ввод: тап и перетаскивание ----------
-  var drag = null;
-  function sqAt(clientX, clientY) {
-    var board = $('board');
-    var r = board.getBoundingClientRect();
-    var f = Math.floor((clientX - r.left) / (r.width / 8));
-    var rr = Math.floor((clientY - r.top) / (r.height / 8));
-    if (f < 0 || f > 7 || rr < 0 || rr > 7) return -1;
-    if (S.flipped) { f = 7 - f; rr = 7 - rr; }
-    return rr * 8 + f;
+  var HAS_POINTER = typeof window.PointerEvent === 'function';
+  var press = null;
+
+  function ptOf(e) {
+    if (e.touches && e.touches.length) return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    if (e.changedTouches && e.changedTouches.length) {
+      return { x: e.changedTouches[0].clientX, y: e.changedTouches[0].clientY };
+    }
+    return { x: e.clientX || 0, y: e.clientY || 0 };
   }
 
-  function onDown(ev) {
-    if (S.ended || $('promoOverlay').classList.contains('show')) return;
-    var sq = sqAt(ev.clientX, ev.clientY);
+  function sqAt(x, y) {
+    var r = $('board').getBoundingClientRect();
+    if (!r.width || !r.height) return -1;
+    var col = Math.floor((x - r.left) / (r.width / 8));
+    var row = Math.floor((y - r.top) / (r.height / 8));
+    if (col < 0 || col > 7 || row < 0 || row > 7) return -1;
+    return sqOfDom(row * 8 + col);
+  }
+
+  function promoOpen() { return $('promoOverlay').classList.contains('show'); }
+
+  function onDown(e) {
+    if (e.button && e.button !== 0) return;
+    if (promoOpen() || S.ended) return;
+    var pt = ptOf(e);
+    var sq = sqAt(pt.x, pt.y);
     if (sq < 0) return;
-    var p = pos();
-    var pc = p.squares[sq];
-    // клик по подсвеченной цели
-    if (S.sel >= 0 && tryMove(S.sel, sq)) { ev.preventDefault(); return; }
-    if (!pc || (pc > 0) !== (p.turn > 0)) { S.sel = -1; renderBoard(); return; }
-    if (S.sel === sq) { S.sel = -1; renderBoard(); return; }
-    S.sel = sq;
+    if (e.cancelable !== false && e.preventDefault) e.preventDefault();
+    var p = pos(), pc = p.squares[sq];
+
+    // 1) есть выбранная фигура и мы тапнули по клетке-цели
+    if (S.sel >= 0 && S.sel !== sq && tryMove(S.sel, sq)) return;
+
+    // 2) своя фигура — выбираем и готовим перетаскивание
+    if (pc && (pc > 0) === (p.turn > 0)) {
+      S.sel = sq;
+      renderBoard();
+      press = { sq: sq, pc: pc, x0: pt.x, y0: pt.y, moved: false, ghost: null, over: sq };
+      addDocListeners();
+      return;
+    }
+
+    // 3) мимо — снимаем выбор
+    if (S.sel >= 0) { S.sel = -1; renderBoard(); }
+  }
+
+  function onMove(e) {
+    if (!press) return;
+    var pt = ptOf(e);
+    if (!press.moved && (Math.abs(pt.x - press.x0) > 5 || Math.abs(pt.y - press.y0) > 5)) {
+      press.moved = true;
+      var size = $('board').getBoundingClientRect().width / 8;
+      var g = document.createElement('div');
+      g.className = 'drag';
+      g.style.width = g.style.height = size + 'px';
+      g.innerHTML = pieceSvg(press.pc);
+      document.body.appendChild(g);
+      press.ghost = g;
+      cells[domIndex(press.sq)].classList.add('lift');
+    }
+    if (press.moved) {
+      if (e.cancelable !== false && e.preventDefault) e.preventDefault();
+      press.ghost.style.left = pt.x + 'px';
+      press.ghost.style.top = pt.y + 'px';
+      var over = sqAt(pt.x, pt.y);
+      if (over !== press.over) {
+        if (press.over >= 0) cells[domIndex(press.over)].classList.remove('hover');
+        if (over >= 0) cells[domIndex(over)].classList.add('hover');
+        press.over = over;
+      }
+    }
+  }
+
+  function onUp(e) {
+    if (!press) return;
+    var pt = ptOf(e);
+    var moved = press.moved, from = press.sq, ghost = press.ghost, over = press.over;
+    removeDocListeners();
+    if (ghost) ghost.remove();
+    if (over >= 0) cells[domIndex(over)].classList.remove('hover');
+    cells[domIndex(from)].classList.remove('lift');
+    press = null;
+    if (moved) {
+      var to = sqAt(pt.x, pt.y);
+      if (to >= 0 && to !== from && tryMove(from, to)) return;
+      renderBoard();          // вернуть фигуру на место
+    }
+    // обычный тап: фигура осталась выбранной, ждём второй тап
+  }
+
+  function onCancel() {
+    if (!press) return;
+    removeDocListeners();
+    if (press.ghost) press.ghost.remove();
+    if (press.over >= 0) cells[domIndex(press.over)].classList.remove('hover');
+    cells[domIndex(press.sq)].classList.remove('lift');
+    press = null;
     renderBoard();
-    // перетаскивание
-    var startX = ev.clientX, startY = ev.clientY, moved = false, ghost = null;
-    function move(e) {
-      if (!ghost && (Math.abs(e.clientX - startX) > 6 || Math.abs(e.clientY - startY) > 6)) {
-        moved = true;
-        ghost = document.createElement('div');
-        ghost.className = 'drag pc ' + (pc > 0 ? 'w' : 'b');
-        ghost.textContent = GLYPH[Math.abs(pc)];
-        document.body.appendChild(ghost);
-        cells[domIndex(sq)].style.opacity = '.35';
-      }
-      if (ghost) {
-        ghost.style.left = e.clientX + 'px';
-        ghost.style.top = e.clientY + 'px';
-      }
+  }
+
+  var docBound = false;
+  function addDocListeners() {
+    if (docBound) return;
+    docBound = true;
+    if (HAS_POINTER) {
+      document.addEventListener('pointermove', onMove, { passive: false });
+      document.addEventListener('pointerup', onUp);
+      document.addEventListener('pointercancel', onCancel);
+    } else {
+      document.addEventListener('mousemove', onMove);
+      document.addEventListener('mouseup', onUp);
+      document.addEventListener('touchmove', onMove, { passive: false });
+      document.addEventListener('touchend', onUp);
+      document.addEventListener('touchcancel', onCancel);
     }
-    function up(e) {
-      document.removeEventListener('pointermove', move);
-      document.removeEventListener('pointerup', up);
-      document.removeEventListener('pointercancel', up);
-      cells[domIndex(sq)].style.opacity = '';
-      if (ghost) ghost.remove();
-      if (!moved) return;
-      var target = sqAt(e.clientX, e.clientY);
-      if (target >= 0 && target !== sq) tryMove(sq, target);
-      else renderBoard();
+  }
+  function removeDocListeners() {
+    if (!docBound) return;
+    docBound = false;
+    if (HAS_POINTER) {
+      document.removeEventListener('pointermove', onMove);
+      document.removeEventListener('pointerup', onUp);
+      document.removeEventListener('pointercancel', onCancel);
+    } else {
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+      document.removeEventListener('touchmove', onMove);
+      document.removeEventListener('touchend', onUp);
+      document.removeEventListener('touchcancel', onCancel);
     }
-    document.addEventListener('pointermove', move);
-    document.addEventListener('pointerup', up);
-    document.addEventListener('pointercancel', up);
-    ev.preventDefault();
   }
 
   // ---------- кнопки ----------
@@ -526,7 +634,6 @@ button:disabled{opacity:.4}
     S.ended = false;
     S.arrow = null;
     S.last = null;
-    // подсветить ход, который привёл к этой позиции
     if (S.moves.length) {
       var prev = C.parseFen(S.fens[S.fens.length - 2]);
       var lm = C.uciToMove(prev, S.moves[S.moves.length - 1].uci);
@@ -551,7 +658,7 @@ button:disabled{opacity:.4}
     $('btnArrow').classList.toggle('on', S.arrowOn);
   }
 
-  // ---------- подгонка размера доски под экран ----------
+  // ---------- размер доски ----------
   function fitBoard() {
     var zone = document.querySelector('.boardzone');
     if (!zone) return;
@@ -566,7 +673,8 @@ button:disabled{opacity:.4}
   function boot() {
     load();
     buildBoard();
-    $('board').addEventListener('pointerdown', onDown);
+    $('board').addEventListener(HAS_POINTER ? 'pointerdown' : 'touchstart', onDown, { passive: false });
+    if (!HAS_POINTER) $('board').addEventListener('mousedown', onDown);
     $('btnNew').onclick = newGame;
     $('btnFlip').onclick = flip;
     $('btnUndo').onclick = undo;
@@ -575,20 +683,17 @@ button:disabled{opacity:.4}
     $('endClose').onclick = function () { $('endOverlay').classList.remove('show'); };
 
     window.onAndroidBack = function () {
-      if ($('promoOverlay').classList.contains('show')) { $('promoOverlay').classList.remove('show'); return true; }
+      if (promoOpen()) { $('promoOverlay').classList.remove('show'); return true; }
       if ($('endOverlay').classList.contains('show')) { $('endOverlay').classList.remove('show'); return true; }
       if (S.moves.length) { undo(); return true; }
       return false;
     };
 
-    // восстановить последний ход после перезагрузки
-    if (S.fens.length > 1) {
+    if (S.fens.length > 1 && S.moves.length) {
       var prev = C.parseFen(S.fens[S.fens.length - 2]);
-      var lastUci = S.moves[S.moves.length - 1] && S.moves[S.moves.length - 1].uci;
-      if (lastUci) {
-        var lm = C.uciToMove(prev, lastUci);
-        if (lm) S.last = { from: lm.from, to: lm.to };
-      }
+      var lastUci = S.moves[S.moves.length - 1].uci;
+      var lm = C.uciToMove(prev, lastUci);
+      if (lm) S.last = { from: lm.from, to: lm.to };
     }
 
     fitBoard();
@@ -597,6 +702,12 @@ button:disabled{opacity:.4}
     if (window.visualViewport) window.visualViewport.addEventListener('resize', fitBoard);
 
     renderAll();
+    // если сохранённая партия уже закончилась — начинаем новую
+    if (S.ended) {
+      S.fens = [START]; S.moves = []; S.last = null; S.sel = -1; S.ended = false;
+      renderAll();
+    }
+
     $('enginetext').textContent = 'Загрузка весов Maia 1900…';
     setTimeout(function () {
       try {
@@ -611,11 +722,14 @@ button:disabled{opacity:.4}
     }, 30);
   }
 
-  // небольшие хуки для отладки и тестов (в приложении не используются)
+  // хуки для тестов и отладки
   window.__app = {
     state: S,
     engine: { Chess: C, Maia: K },
     fen: fenKey,
+    sqAt: sqAt,
+    sqOfDom: sqOfDom,
+    domIndex: domIndex,
     moveUci: function (uci) {
       var m = C.uciToMove(pos(), uci);
       if (!m) throw new Error('нелегальный ход ' + uci);
@@ -628,14 +742,16 @@ button:disabled{opacity:.4}
     toggleArrow: toggleArrow,
     fitBoard: fitBoard,
     status: function () { return gameStatus(); },
-    think: function () { return new Promise(function (res) {
-      var tries = 0;
-      (function wait() {
-        if (!S.thinking && tries++ > 600) return res(S.arrow);
-        if (!S.thinking && S.arrow !== undefined && S.arrow) return res(S.arrow);
-        setTimeout(wait, 10);
-      })();
-    }); }
+    tapSquare: function (sq) {           // программный «тап» по полю
+      var r = $('board').getBoundingClientRect();
+      var dom = domIndex(sq);
+      var x = r.left + ((dom & 7) + 0.5) * (r.width / 8);
+      var y = r.top + ((dom >> 3) + 0.5) * (r.height / 8);
+      var ev = { clientX: x, clientY: y, cancelable: false, button: 0, preventDefault: function () {} };
+      onDown(ev);
+      onUp(ev);
+      return S.sel;
+    }
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

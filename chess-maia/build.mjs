@@ -32,6 +32,7 @@ function stamp() {
 html = html.replace(/__BUILD__/g, stamp());
 const parts = {
   '/*__ENGINE__*/': read('engine.js'),
+  '/*__PIECES__*/': read('pieces.js'),
   '/*__MODEL__*/': read('model.js'),
   '/*__MAIA__*/': read('maia.js')
 };

@@ -12,6 +12,10 @@
 
 * Правила шахмат, интерфейс и JS-инференс — этот репозиторий (GPL-3.0).
 
+* Шахматные фигуры — набор «cburnett» (Colin M.L. Burnett), GPLv2+,
+  взят из lichess-org/lila/public/piece/cburnett.
+  Файлы фигур встроены в index.html и src/pieces.js (tools/fetch_pieces.py).
+
 * Формат входных плоскостей CLASSICAL_112 и список ходов политики соответствуют
   Leela Chess Zero (GPL-3.0-or-later).
 

@@ -43,6 +43,15 @@ public class MainActivity extends Activity {
 
         web.setWebViewClient(new WebViewClient());
         web.setWebChromeClient(new WebChromeClient());
+        // долгое нажатие не должно вызывать выделение текста и мешать перетаскиванию фигур
+        web.setLongClickable(false);
+        web.setHapticFeedbackEnabled(false);
+        web.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View v) {
+                return true;
+            }
+        });
         web.loadUrl("file:///android_asset/index.html");
         setContentView(web);
     }
