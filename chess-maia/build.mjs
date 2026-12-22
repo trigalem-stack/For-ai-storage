@@ -16,6 +16,20 @@ const SRC = path.join(ROOT, 'src');
 const read = (f) => fs.readFileSync(path.join(SRC, f), 'utf8');
 
 let html = read('index.template.html');
+
+// штамп сборки: дата + короткий хеш коммита (позволяет отличить версии APK/HTML)
+import { execSync } from 'node:child_process';
+let hash = '';
+try {
+  hash = execSync('git -C "' + ROOT + '" rev-parse --short HEAD', { encoding: 'utf8' }).trim();
+} catch (e) { hash = ''; }
+function stamp() {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()) +
+    (hash ? '-' + hash : '');
+}
+html = html.replace(/__BUILD__/g, stamp());
 const parts = {
   '/*__ENGINE__*/': read('engine.js'),
   '/*__MODEL__*/': read('model.js'),

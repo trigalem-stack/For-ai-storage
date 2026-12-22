@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#14161c">
+<meta name="app-build" content="__BUILD__">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Шахматы · Maia 1900</title>
@@ -90,7 +91,7 @@ button:disabled{opacity:.4}
 <body>
 <div id="app">
   <header>
-    <div class="brand">Шахматы <small>движок Maia 1900 · офлайн</small></div>
+    <div class="brand">Шахматы <small>движок Maia 1900 · офлайн · <span id="build">__BUILD__</span></small></div>
     <div class="status" id="status"></div>
   </header>
   <div class="evalwrap" id="evalwrap"><i id="evalwhite" style="width:50%"></i><span></span></div>
@@ -133,6 +134,8 @@ button:disabled{opacity:.4}
 (function () {
   'use strict';
   var C = window.Chess, K = window.Maia;
+  var BUILD = (document.querySelector('meta[name="app-build"]') || {}).content || '';
+  window.APP_BUILD = BUILD;
   var START = C.START_FEN;
   var GLYPH = { 1: '♟', 2: '♞', 3: '♝', 4: '♜', 5: '♛', 6: '♚' };
 

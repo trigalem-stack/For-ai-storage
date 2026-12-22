@@ -48,6 +48,8 @@ jobs:
           unzip -l "$APK" | head -30
           unzip -l "$APK" | grep -q 'assets/index.html'
           unzip -l "$APK" | grep -q 'classes.dex'
+          echo "версия внутри HTML: $(grep -o 'app-build. content=.\S*' chess-maia/index.html | head -1)"
+          echo "версия внутри APK:  $(unzip -p "$APK" assets/index.html | grep -o 'app-build. content=.\S*' | head -1)"
           ls -la chess-maia/dist
 
       - name: Сохранить файлы как артефакты
