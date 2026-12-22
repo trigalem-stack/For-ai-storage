@@ -2,7 +2,7 @@ name: Maia 1900 chess — собрать APK и ZIP
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: ['**']
     paths:
       - 'chess-maia/**'
       - '.github/workflows/maia-chess-apk.yml'
