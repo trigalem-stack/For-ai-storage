@@ -95,6 +95,68 @@ async function legacyScenario() {
   return ok;
 }
 
+// четвёртый сценарий: приложение с настоящим Worker (в jsdom его нет — подменяем
+// песочницей vm, как в браузере: блоб + postMessage + структурное клонирование).
+async function workerPathScenario() {
+  const vm = require('vm');
+  const blobs = new Map();
+  const dom2 = new JSDOM(html, {
+    runScripts: 'dangerously', pretendToBeVisual: true, url: 'file:///index.html',
+    virtualConsole: new VirtualConsole(),
+    beforeParse(win) {
+      win.Blob = function (parts) { this._text = String((parts && parts[0]) || ''); };
+      win.URL.createObjectURL = function (blob) {
+        const u = 'blob:t' + (blobs.size + 1);
+        blobs.set(u, blob._text);
+        return u;
+      };
+      win.Worker = function (url) {
+        const worker = this;
+        const code = blobs.get(url);
+        if (!code) throw new Error('нет кода воркера по ' + url);
+        const sandbox = { console, Date, Math, JSON, RegExp, setTimeout, clearTimeout, Int8Array, Uint8Array, Float32Array, Int32Array, Object, Array, String, Number, Boolean, Error, isNaN, parseInt, parseFloat };
+        sandbox.self = sandbox;
+        sandbox.globalThis = sandbox;
+        sandbox.postMessage = function (o) {
+          const copy = JSON.parse(JSON.stringify(o));
+          setTimeout(function () { if (worker.onmessage) worker.onmessage({ data: copy }); }, 0);
+        };
+        vm.createContext(sandbox);
+        vm.runInContext(code, sandbox, { filename: 'worker.js' });
+        worker.onmessage = null;
+        worker.onerror = null;
+        worker.postMessage = function (msg) {
+          const copy = JSON.parse(JSON.stringify(msg));
+          setTimeout(function () { if (sandbox.self.onmessage) sandbox.self.onmessage({ data: copy }); }, 0);
+        };
+      };
+    }
+  });
+  const w2 = dom2.window;
+  await sleep(1200);
+  const a = w2.__app;
+  if (!a) return { ok: false, why: 'приложение не запустилось' };
+  w2.document.getElementById('board').getBoundingClientRect = () => RECT;
+  w2.document.querySelector('.boardzone').getBoundingClientRect = () => RECT;
+  a.fitBoard();
+  a.setBudget(500);
+  await a.waitAnalysis(60000);
+  const arrow1 = a.arrow();
+  const text1 = w2.document.getElementById('enginetext').textContent;
+  const line1 = w2.document.getElementById('arrows').querySelector('line');
+  a.moveUci('e2e4');
+  await a.waitAnalysis(60000);
+  const arrow2 = a.arrow();
+  const text2 = w2.document.getElementById('enginetext').textContent;
+  const line2 = w2.document.getElementById('arrows').querySelector('line');
+  const ok = a.hasWorker() === true && !a.workerBroken() &&
+    !!arrow1 && !!line1 && !!arrow2 && !!line2 &&
+    !/выключена/i.test(text1) && !/выключена/i.test(text2) && /перебрано/.test(text2);
+  dom2.window.close();
+  return { ok: ok, why: 'воркер=' + a.hasWorker() + ', ход1=' + (arrow1 && arrow1.uci) +
+    ', ход2=' + (arrow2 && arrow2.uci) + ', строка="' + text2 + '"' };
+}
+
 // третий сценарий: настоящий код воркера (собираем строку и исполняем в окне)
 async function workerScenario(app) {
   const code = app.workerSource();
@@ -413,6 +475,28 @@ async function workerScenario(app) {
     d.getElementById('settingsClose').click();
   }
 
+  // --- стрелка вкл/выкл: текст строки не врёт ---
+  {
+    app.newGame();
+    await wait();
+    const on = app.state.settings.arrow;
+    if (!on) app.toggleArrow();
+    check('при включённой стрелке строка показывает ход', /[А-ЯA-Za-z]/.test(w.document.getElementById('enginetext').textContent) &&
+      !/выключена/i.test(w.document.getElementById('enginetext').textContent),
+      w.document.getElementById('enginetext').textContent);
+    app.toggleArrow();
+    check('выключение прячет стрелку сразу',
+      !w.document.getElementById('arrows').querySelector('line') && /скрыт/i.test(w.document.getElementById('enginetext').textContent),
+      w.document.getElementById('enginetext').textContent);
+    app.toggleArrow();
+    check('включение возвращает стрелку сразу', !!w.document.getElementById('arrows').querySelector('line'),
+      w.document.getElementById('enginetext').textContent);
+  }
+
+  // --- книжная ориентация ---
+  check('есть заглушка для альбомной ориентации', !!w.document.getElementById('rotate') &&
+    /Поверните телефон вертикально/i.test(w.document.getElementById('rotate').textContent));
+
   // --- отмена и «назад» ---
   app.moveUci('d2d4');
   await sleep(200);
@@ -434,6 +518,9 @@ async function workerScenario(app) {
   // --- код воркера (реальный анализ в отдельном потоке) ---
   const wr = await workerScenario(app);
   check('воркер считает анализ и отдаёт оценку', wr.ok, wr.why);
+
+  const wp = await workerPathScenario();
+  check('через Web Worker стрелка и строка движка работают', wp.ok, wp.why);
 
   const legacyOk = await legacyScenario();
   check('старый WebView без Pointer Events: перетаскивание работает', legacyOk);

@@ -4,8 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
-<meta name="app-build" content="2026-12-22-fb9248d">
+<meta name="app-build" content="2026-12-22-aa6d10d">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="screen-orientation" content="portrait">
+<meta name="x5-orientation" content="portrait">
+<meta name="format-detection" content="telephone=no">
 <title>Шахматы · Maia 1900</title>
 <style>
 :root{
@@ -138,6 +141,16 @@ button:disabled{opacity:.45}
 .drag{position:fixed;left:0;top:0;z-index:70;pointer-events:none;will-change:transform;
   backface-visibility:hidden;contain:layout style}
 .drag svg{width:100%;height:100%;display:block}
+.rotate{position:fixed;inset:0;z-index:200;background:#1d1b19;display:none;
+  flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:28px}
+.rotate .ic{font-size:46px;line-height:1;display:block;animation:tilt 1.6s ease-in-out infinite}
+@keyframes tilt{0%,100%{transform:rotate(0)}50%{transform:rotate(-90deg)}}
+.rotate b{display:block;font-size:15px;margin-bottom:6px}
+.rotate p{font-size:13px;color:var(--dim);margin:0;line-height:1.45;max-width:260px}
+/* только телефоны: на десктопе альбомное окно работает как обычно */
+@media (orientation: landscape) and (max-height: 560px) and (pointer: coarse) {
+  .rotate { display: flex; }
+}
 .toast{position:fixed;left:50%;bottom:calc(74px + env(safe-area-inset-bottom));transform:translateX(-50%);
   background:#1d1b19ee;color:#f0efed;font-size:12.5px;line-height:1.35;padding:9px 14px;border-radius:10px;
   max-width:min(88vw,420px);text-align:center;z-index:85;box-shadow:0 8px 24px #000a;
@@ -149,7 +162,7 @@ button:disabled{opacity:.45}
 <body>
 <div id="app">
   <header>
-    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-22-fb9248d</span></small></div>
+    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-22-aa6d10d</span></small></div>
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
@@ -174,6 +187,12 @@ button:disabled{opacity:.45}
     <button id="btnUndo"><span class="ic">↶</span>Отменить</button>
     <button id="btnArrow" class="on"><span class="ic">➤</span>Стрелка</button>
   </div>
+</div>
+
+<div class="rotate" id="rotate">
+  <span class="ic">📱</span>
+  <p><b>Только книжная ориентация</b>Поверните телефон вертикально — приложение
+    работает в вертикальном положении</p>
 </div>
 
 <div class="banner" id="banner"><div class="pill" id="bannerPill"></div></div>
@@ -1114,12 +1133,33 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
 
   // ---------- base64 -> typed array ----------
   function b64bytes(str) {
-    var bin;
-    if (typeof atob === 'function') bin = atob(str);
-    else bin = Buffer.from(str, 'base64').toString('binary');
-    var out = new Uint8Array(bin.length);
-    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-    return out;
+    var i, out, o, buf, bits, c, v;
+    if (typeof atob === 'function') {
+      var bin = atob(str);
+      out = new Uint8Array(bin.length);
+      for (i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    }
+    // свой декодер base64: работает и там, где atob недоступен (старые WebView, тесты)
+    out = new Uint8Array((str.length * 3) >> 2);
+    o = 0; buf = 0; bits = 0;
+    for (i = 0; i < str.length; i++) {
+      c = str.charCodeAt(i);
+      if (c === 61) break;                       // '='
+      if (c >= 65 && c <= 90) v = c - 65;        // A-Z
+      else if (c >= 97 && c <= 122) v = c - 71;  // a-z
+      else if (c >= 48 && c <= 57) v = c + 4;    // 0-9
+      else if (c === 43) v = 62;                 // +
+      else if (c === 47) v = 63;                 // /
+      else continue;                             // переводы строк и мусор
+      buf = (buf << 6) | v;
+      bits += 6;
+      if (bits >= 8) { bits -= 8; out[o++] = (buf >> bits) & 0xff; }
+    }
+    if (o === out.length) return out;
+    var exact = new Uint8Array(o);
+    exact.set(out.subarray(0, o));
+    return exact;
   }
   function b64i16(str) { return new Int16Array(b64bytes(str).buffer); }
   function b64f32(str) {
@@ -1933,7 +1973,9 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     '      var p2 = job.partial;',
     '      if (!done) { post({ kind: "progress", i: p2.i, total: p2.total, ep: p2.ep }); setTimeout(loop, 0); return; }',
     '      var full = job.result;',
-    '      var pick = Analysis.pickMove(pos, full, { timeMs: m.engineMs, depth: 4, cands: 5, verifyDepth: 2 });',
+    '      var pick = null;',
+    '      try { pick = Analysis.pickMove(pos, full, { timeMs: m.engineMs, depth: 4, cands: 5, verifyDepth: 2 }); }',
+    '      catch (pe) { pick = null; }',
     '      post({ kind: "final", maia: full, pick: pick });',
     '    }',
     '    setTimeout(loop, 0);',
@@ -2045,8 +2087,10 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     }
   }
 
+  // ход-подсказка хранится в S.arrow всегда; показывать его или нет — решает
+  // настройка (drawArrow), поэтому включение стрелки действует сразу
   function setArrowFromUci(uci) {
-    if (!S.settings.arrow || !uci) return false;
+    if (!uci) return false;
     var p = pos();
     var m = C.uciToMove(p, uci);
     if (!m) return false;
@@ -2078,22 +2122,37 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     $('dot').classList.remove('think');
     var p = pos();
     var maia = data.maia || {};
+    // если воркер вернул анализ без перебора — добираем ход здесь же
+    if (!data.pick && !data.pickTried) {
+      data.pickTried = true;
+      try {
+        data.pick = AN.pickMove(p, maia, { timeMs: 120, depth: 4, cands: 5, verifyDepth: 2 });
+      } catch (e) { data.pick = null; }
+    }
     var pick = data.pick || {};
     var eng = pick.eng || {};
     if (eng.cp !== undefined) {
       S.engCheck = { cp: eng.cp, best: eng.best, fen: fenKey(), depth: eng.depth, mateIn: eng.mateIn };
     }
     // стрелка: ровно один готовый ход, выбранный перебором (Мая + движок)
-    if (S.settings.arrow && pick.move && pick.move.uci) setArrowFromUci(pick.move.uci);
-    else if (S.settings.arrow && maia.best) setArrowFromUci(maia.best.uci);
-    else S.arrow = null;
-    var txt = S.arrow ? '<b>' + S.arrow.san + '</b> ' : '';
+    var uci = (pick.move && pick.move.uci) || (maia.best && maia.best.uci) || eng.best || null;
+    S.arrow = null;
+    setArrowFromUci(uci);
+    if (!S.arrow) {
+      // последний рубеж: быстрый поиск сам предложит ход
+      try {
+        var fb = SRCH.search(p, { depth: 2, timeMs: 60 });
+        if (fb && fb.best) setArrowFromUci(C.moveToUci(fb.best));
+      } catch (e) { /* ignore */ }
+    }
+    var txt;
     if (S.arrow) {
-      txt += '<em>· перебрано ' + (pick.checked || 0) + ' ' +
+      txt = '<b>' + S.arrow.san + '</b> <em>· перебрано ' + (pick.checked || 0) + ' ' +
         plural(pick.checked || 0, 'ход', 'хода', 'ходов') + ' · ' +
         Math.round((maia.ms || 0) + (pick.ms || 0)) + ' мс</em>';
+      if (!S.settings.arrow) txt += ' <em>· стрелка скрыта</em>';
     } else {
-      txt = '<em>подсказка выключена</em>';
+      txt = '<em>ход не найден</em>';
     }
     $('enginetext').innerHTML = txt;
     renderEval();
@@ -2494,9 +2553,24 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     S.settings.arrow = S.settings.arrow ? 0 : 1;
     saveSettings();
     renderBoard();
+    var cached = S.analysis[fenKey()];
+    if (cached) applyAnalysis(cached);
+    else requestAnalysis();
   }
 
   // ---------- размеры ----------
+  // книжная ориентация: в APK задана манифестом, в браузере пробуем lock()
+  function lockPortrait() {
+    try {
+      if (screen && screen.orientation && screen.orientation.lock) {
+        var pr = screen.orientation.lock('portrait');
+        if (pr && pr.catch) pr.catch(function () { /* браузер не разрешил — покажем заглушку */ });
+      } else if (screen && screen.lockOrientation) {
+        screen.lockOrientation('portrait');
+      }
+    } catch (e) { /* ignore */ }
+  }
+
   function fitBoard() {
     var zone = document.querySelector('.boardzone');
     if (!zone) return;
@@ -2550,6 +2624,15 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
       var lm = C.uciToMove(prevF, S.moves[S.moves.length - 1].uci);
       if (lm) S.last = { from: lm.from, to: lm.to };
     }
+
+    lockPortrait();
+    // некоторые браузеры разрешают блокировку только после касания
+    ['pointerdown', 'touchend', 'click'].forEach(function (ev) {
+      document.addEventListener(ev, function once() {
+        lockPortrait();
+        document.removeEventListener(ev, once);
+      }, { passive: true });
+    });
 
     fitBoard();
     window.addEventListener('resize', function () { fitBoard(); });

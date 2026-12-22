@@ -13,12 +13,33 @@
 
   // ---------- base64 -> typed array ----------
   function b64bytes(str) {
-    var bin;
-    if (typeof atob === 'function') bin = atob(str);
-    else bin = Buffer.from(str, 'base64').toString('binary');
-    var out = new Uint8Array(bin.length);
-    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-    return out;
+    var i, out, o, buf, bits, c, v;
+    if (typeof atob === 'function') {
+      var bin = atob(str);
+      out = new Uint8Array(bin.length);
+      for (i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    }
+    // свой декодер base64: работает и там, где atob недоступен (старые WebView, тесты)
+    out = new Uint8Array((str.length * 3) >> 2);
+    o = 0; buf = 0; bits = 0;
+    for (i = 0; i < str.length; i++) {
+      c = str.charCodeAt(i);
+      if (c === 61) break;                       // '='
+      if (c >= 65 && c <= 90) v = c - 65;        // A-Z
+      else if (c >= 97 && c <= 122) v = c - 71;  // a-z
+      else if (c >= 48 && c <= 57) v = c + 4;    // 0-9
+      else if (c === 43) v = 62;                 // +
+      else if (c === 47) v = 63;                 // /
+      else continue;                             // переводы строк и мусор
+      buf = (buf << 6) | v;
+      bits += 6;
+      if (bits >= 8) { bits -= 8; out[o++] = (buf >> bits) & 0xff; }
+    }
+    if (o === out.length) return out;
+    var exact = new Uint8Array(o);
+    exact.set(out.subarray(0, o));
+    return exact;
   }
   function b64i16(str) { return new Int16Array(b64bytes(str).buffer); }
   function b64f32(str) {
