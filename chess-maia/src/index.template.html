@@ -779,7 +779,17 @@ button:disabled{opacity:.45}
   }
 
   function onWorkerMessage(d) {
-    if (d.id !== undefined && d.id !== analysisToken) return;
+    if (d.id !== undefined && d.id !== analysisToken) {
+      // ход сделали раньше, чем нейросеть договорила: результат уже не для
+      // текущей позиции, но он нужен для оценки хода — кладём в кэш по FEN
+      if (d.kind === 'final' && d.fen && d.maia) {
+        d.maia.full = true;
+        S.analysis[d.fen] = d.maia;
+        var latePly = S.fens.indexOf(d.fen) - 1;
+        if (latePly >= 0) tryClassifyPly(latePly);
+      }
+      return;
+    }
     if (d.kind === 'partial') onPartial(d);
     else if (d.kind === 'progress') showProgress(d);
     else if (d.kind === 'final') onAnalysis(d.maia, d.eng);
@@ -792,7 +802,8 @@ button:disabled{opacity:.45}
 
   function requestAnalysis() {
     var key = fenKey();
-    if (S.analysis[key]) { applyAnalysis(S.analysis[key]); return; }
+    var cachedA = S.analysis[key];
+    if (cachedA && !cachedA.quick) { applyAnalysis(cachedA); return; }
     if (S.thinking && analyzingFen === key) return;   // эта позиция уже считается
     analyzingFen = key;
     var token = ++analysisToken;
@@ -804,7 +815,7 @@ button:disabled{opacity:.45}
     S.engineMs = engineMs;
     if (worker) {
       $('enginetext').innerHTML = '<em>Maia 1900 думает…</em>';
-      worker.postMessage({ cmd: 'analyze', id: token, fens: S.fens.slice(-8),
+      worker.postMessage({ cmd: 'analyze', id: token, fen: key, fens: S.fens.slice(-8),
         maiaBudget: maiaBudget, engineMs: engineMs });
     } else {
       $('enginetext').innerHTML = 'Maia 1900 думает…';
@@ -825,7 +836,7 @@ button:disabled{opacity:.45}
         $('enginetext').textContent = 'движок недоступен: ' + ((e && e.message) || e);
         return;
       }
-      st = { job: job, quick: false };
+      st = { job: job, quick: false, fen: S.fens[S.fens.length - 1] };
     }
     var done = false;
     try { done = st.job.step(); } catch (e) {
@@ -850,7 +861,10 @@ button:disabled{opacity:.45}
           timeMs: S.engineMs || 120, depth: 4, cands: 5, verifyDepth: 2
         });
       } catch (e) { pick = null; }
-      onAnalysis({ maia: st.job.result, pick: pick });
+      var doneData = { maia: st.job.result, pick: pick };
+      doneData.full = true;
+      S.analysis[st.fen] = doneData;
+      onAnalysis(doneData);
     } else {
       setTimeout(function () { startLocalAnalysis(token, st); }, 0);
     }
@@ -993,12 +1007,48 @@ button:disabled{opacity:.45}
   var SEVERITY = { brilliant: 0, great: 1, best: 2, book: 3, excellent: 4, good: 5,
     interesting: 6, inaccuracy: 7, mistake: 8, miss: 9, blunder: 10, forced: 2 };
 
-  function classifyLastMove(afterData) {
+  // Позиция могла не успеть посчитаться (быстрый темп игры): берём дешёвую
+  // оценку движка (2 полухода), чтобы значок хода всё равно появился.
+  // Такая запись помечена quick — настоящий анализ её потом заменит.
+  function ensureEval(fen) {
+    var a = S.analysis[fen];
+    if (a && a.maia) return a;
+    try {
+      var r = SRCH.search(C.parseFen(fen), { depth: 2, timeMs: 30 });
+      var ep = 1 - SRCH.winProb(r.cp);
+      a = {
+        quick: true,
+        maia: { ep: ep, epBest: ep, cands: null, ms: r.ms || 30, quick: true },
+        pick: { eng: { cp: r.cp, depth: 2 } }
+      };
+      S.analysis[fen] = a;
+      return a;
+    } catch (e) { return null; }
+  }
+  function ensureBefore(fen) { return ensureEval(fen); }
+
+  // оценка хода, для которого только что пришёл (в том числе запоздавший) анализ
+  function tryClassifyPly(ply) {
+    if (ply === undefined || ply === null) ply = S.moves.length - 1;
+    if (ply < 0 || ply >= S.moves.length) return;
+    var after = S.analysis[S.fens[ply + 1]] || ensureEval(S.fens[ply + 1]);
+    if (!after || !after.maia) return;
+    var pick = after.pick || {}, eng = pick.eng || {};
+    var cp = eng.cp !== undefined ? eng.cp : after.maia.cp;
+    classifyLastMove({
+      ep: after.maia.ep, epBest: after.maia.epBest, cands: after.maia.cands,
+      cp: cp,
+      verify: (cp === undefined || after.quick) ? null : { ep: 1 - SRCH.winProb(cp) }
+    }, ply);
+  }
+  function tryClassifyLast() { tryClassifyPly(S.moves.length - 1); }
+
+  function classifyLastMove(afterData, ply) {
     // настройка «Оценка ходов» управляет только показом: сама классификация
     // считается всегда, чтобы включение галочки сразу показывало значки
     if (!S.moves.length || !afterData) return;
-    var idx = S.moves.length - 1;
-    var before = S.analysis[S.fens[idx]];
+    var idx = (ply === undefined || ply === null) ? S.moves.length - 1 : ply;
+    var before = S.analysis[S.fens[idx]] || ensureBefore(S.fens[idx]);
     if (!before || !before.maia) return;
     if (afterData.ep === null || afterData.ep === undefined) return;
     var mv = S.moves[idx];
@@ -1007,7 +1057,8 @@ button:disabled{opacity:.45}
     var move = C.uciToMove(posBefore, mv.uci);
     if (!move) return;
     var verify = afterData.verify || null;
-    var key = AN.classify({
+    var key = null;
+    try { key = AN.classify({
       before: before.maia,
       after: {
         ep: afterData.ep, epBest: afterData.epBest, cands: afterData.cands,
@@ -1023,16 +1074,18 @@ button:disabled{opacity:.45}
       posAfter: posAfter,
       forced: legal(posBefore).length === 1,
       verify: verify
-    });
+    }); } catch (e) { key = null; }
     if (!key) return;
     var prev = S.marks[idx];
-    // предварительная оценка уточняется, только если ход оказался хуже
-    if (prev && !(SEVERITY[key] > SEVERITY[prev])) return;
+    if (prev === key) return;        // ничего не изменилось
     S.marks[idx] = key;
-    S.badges[idx] = { sq: mv.to, key: key };
+    var isLast = idx === S.moves.length - 1;
+    if (isLast) S.badges[idx] = { sq: mv.to, key: key };
     renderMoves();
-    renderBadges(true);              // без кэша: значок точно появится
-    renderMarkTag(key);
+    if (isLast) {
+      renderBadges(true);            // без кэша: значок точно появится
+      renderMarkTag(key);
+    }
     var lab = AN.LABELS[key];
     if (lab && lab.big) showBanner(key, mv.san);
     save();
@@ -1078,10 +1131,16 @@ button:disabled{opacity:.45}
       $('enginetext').textContent = st.title;
       return;
     }
+    var madePly = S.moves.length - 1;
+    // оценка хода — сразу после приземления фигуры
+    tryClassifyPly(madePly);
     // анализ стартует после анимации: иначе воркер грузит процессор ровно
     // в те кадры, когда фигура летит, и движение подёргивается
     var delay = S.settings.anim ? S.settings.speed + 50 : 20;
-    setTimeout(requestAnalysis, delay);
+    setTimeout(function () {
+      tryClassifyPly(madePly);      // на случай, если анализ пришёл позже
+      requestAnalysis();
+    }, delay);
   }
 
   function tryMove(from, to) {
@@ -1338,7 +1397,7 @@ button:disabled{opacity:.45}
     save();
     renderAll();
     var st = S.analysis[fenKey()];
-    if (st) applyAnalysis(st); else requestAnalysis();
+    if (st && !st.quick) applyAnalysis(st); else requestAnalysis();   // быстрая оценка — не ответ
   }
 
   function flip() {
@@ -1530,7 +1589,9 @@ button:disabled{opacity:.45}
       return new Promise(function (res) {
         var t0 = Date.now();
         (function poll() {
-          if (S.analysis[key] || Date.now() - t0 > (ms || 8000)) return res(S.analysis[key] || null);
+          var got = S.analysis[key];
+          var real = got && !got.quick;          // быстрая оценка движком не считается
+          if (real || Date.now() - t0 > (ms || 8000)) return res(real ? got : (got || null));
           setTimeout(poll, 15);
         })();
       });

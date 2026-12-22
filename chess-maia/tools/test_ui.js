@@ -479,6 +479,23 @@ async function workerScenario(app) {
       r2.mateIn ? '#' + r2.mateIn.moves : 'cp=' + r2.cp);
   }
 
+  // --- значок не теряется при быстром темпе (анализ не успевает) ---
+  {
+    app.newGame();
+    await wait();
+    await wait();
+    const seen = [];
+    let okAll = true;
+    for (const u of ['e2e4', 'e7e5', 'g1f3']) {
+      app.moveUci(u);
+      await sleep(160);                     // быстрее, чем считается анализ
+      const ev = w.document.querySelector('#fx .ev');
+      seen.push(ev ? ev.textContent : '—');
+      if (!ev) okAll = false;
+    }
+    check('значок хода есть даже при быстром темпе', okAll, seen.join(' '));
+  }
+
   // --- анимация как на chess.com: длительность, исчезновение съеденной фигуры ---
   {
     const d = w.document;
