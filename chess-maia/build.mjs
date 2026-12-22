@@ -1,0 +1,58 @@
+#!/usr/bin/env node
+/*
+ * Собирает однофайловое приложение chess-maia/index.html:
+ * правила + веса Maia 1900 + инференс + интерфейс в одном HTML без внешних запросов.
+ * Дополнительно кладёт zip-архив для скачивания и копию в android/assets.
+ *
+ *   node build.mjs
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.dirname(fileURLToPath(import.meta.url));
+const SRC = path.join(ROOT, 'src');
+const read = (f) => fs.readFileSync(path.join(SRC, f), 'utf8');
+
+let html = read('index.template.html');
+const parts = {
+  '/*__ENGINE__*/': read('engine.js'),
+  '/*__MODEL__*/': read('model.js'),
+  '/*__MAIA__*/': read('maia.js')
+};
+for (const [needle, code] of Object.entries(parts)) {
+  if (!html.includes(needle)) throw new Error('в шаблоне нет метки ' + needle);
+  if (code.includes('</script')) throw new Error('код содержит </script — нужно экранировать');
+  html = html.replace(needle, () => code);
+}
+html = html.replace('<!-- ==== шахматные правила ==== -->',
+  '<!-- ==== шахматные правила (chess-maia/src/engine.js) ==== -->');
+const noNs = html.replace(/<!--[\s\S]*?-->/g, '').replace(/http:\/\/www\.w3\.org\/[^'"]*/g, '');
+if (/https?:\/\//i.test(noNs)) {
+  console.warn('внимание: в HTML есть внешние ссылки — приложение должно быть полностью офлайн');
+}
+
+const outIndex = path.join(ROOT, 'index.html');
+fs.writeFileSync(outIndex, html);
+console.log('index.html:', (fs.statSync(outIndex).size / 1048576).toFixed(2), 'МБ');
+
+const assets = path.join(ROOT, 'android', 'assets');
+fs.mkdirSync(assets, { recursive: true });
+fs.copyFileSync(outIndex, path.join(assets, 'index.html'));
+
+// ---- zip для скачивания ----
+const dist = path.join(ROOT, 'dist');
+fs.mkdirSync(dist, { recursive: true });
+const stage = path.join(dist, 'maia1900-chess');
+fs.rmSync(stage, { recursive: true, force: true });
+fs.mkdirSync(stage, { recursive: true });
+fs.copyFileSync(outIndex, path.join(stage, 'index.html'));
+for (const f of ['README.txt', 'LICENSE-Maia-GPL-3.0.txt', 'LICENSE-chess.txt']) {
+  const p = path.join(ROOT, 'docs', f);
+  if (fs.existsSync(p)) fs.copyFileSync(p, path.join(stage, f));
+}
+const zipPath = path.join(dist, 'maia1900-chess.zip');
+fs.rmSync(zipPath, { force: true });
+execFileSync('zip', ['-9', '-q', '-r', 'maia1900-chess.zip', 'maia1900-chess'], { cwd: dist });
+console.log('zip:', (fs.statSync(zipPath).size / 1048576).toFixed(2), 'МБ');

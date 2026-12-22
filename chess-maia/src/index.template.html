@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#14161c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Шахматы · Maia 1900</title>
+<style>
+:root{
+  --bg:#14161c; --panel:#1d2028; --panel2:#252935; --line:#303646;
+  --text:#e9ecf3; --dim:#98a1b3; --accent:#ffd166; --accent2:#4da3ff;
+  --light:#e8d7b9; --dark:#a67c52; --sel:#4da3ff; --hint:rgba(255,209,102,.5);
+  --sq:min(11.6vw,11.6vh,58px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  overscroll-behavior:none;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;
+  padding:calc(6px + env(safe-area-inset-top)) 8px calc(6px + env(safe-area-inset-bottom));
+  gap:6px;max-width:620px;margin:0 auto}
+header{display:flex;align-items:center;gap:8px;padding:0 2px}
+.brand{font-size:14px;font-weight:700;letter-spacing:.2px}
+.brand small{display:block;font-weight:400;font-size:10.5px;color:var(--dim);margin-top:1px}
+.status{margin-left:auto;text-align:right;font-size:12.5px;line-height:1.25;color:var(--dim);max-width:52%}
+.status b{color:var(--text);font-size:13.5px}
+.evalwrap{height:7px;border-radius:4px;background:#0e1015;overflow:hidden;display:flex;flex:0 0 auto}
+.evalwrap i{display:block;height:100%;background:#f2f2f2;transition:width .35s ease}
+.evalwrap span{display:block;height:100%;background:#1b1e26;flex:1}
+.boardzone{position:relative;flex:1 1 auto;display:flex;align-items:center;justify-content:center;min-height:0}
+.board{position:relative;display:grid;grid-template-columns:repeat(8,var(--sq));
+  grid-template-rows:repeat(8,var(--sq));border-radius:10px;overflow:hidden;
+  box-shadow:0 8px 26px rgba(0,0,0,.5),0 0 0 1px #0006}
+.sq{position:relative;display:flex;align-items:center;justify-content:center;
+  font-size:calc(var(--sq)*.78);line-height:1;cursor:pointer}
+.sq.l{background:var(--light)}.sq.d{background:var(--dark)}
+.sq.lm::after{content:"";position:absolute;inset:0;background:rgba(255,209,102,.35);pointer-events:none}
+.sq.chk::after{content:"";position:absolute;inset:0;background:radial-gradient(circle,rgba(255,60,60,.85),rgba(255,60,60,0) 72%);pointer-events:none}
+.sq.sel{outline:3px solid var(--accent2);outline-offset:-3px;z-index:2}
+.sq.mv::before{content:"";position:absolute;width:26%;height:26%;border-radius:50%;background:rgba(0,0,0,.28);pointer-events:none}
+.sq.cap::before{content:"";position:absolute;inset:6%;border-radius:50%;border:5px solid rgba(0,0,0,.26);pointer-events:none}
+.pc{position:relative;z-index:1;pointer-events:none;
+  font-family:"Segoe UI Symbol","Noto Sans Symbols 2","DejaVu Sans","Arial Unicode MS",sans-serif;
+  text-shadow:0 1px 2px rgba(0,0,0,.45)}
+.pc.w{color:#fff}
+.pc.b{color:#1a1a1a}
+.pc.w{text-shadow:0 0 1px #000,0 0 2px #000,0 2px 3px rgba(0,0,0,.55)}
+svg.arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+svg.arrows line{stroke:var(--accent);stroke-width:.17;stroke-linecap:round;filter:drop-shadow(0 0 2px rgba(0,0,0,.7))}
+svg.arrows circle{fill:var(--accent)}
+svg.arrows .ghost{stroke:rgba(255,209,102,.35);stroke-dasharray:.2 .2}
+.engineline{display:flex;align-items:center;gap:8px;min-height:38px;padding:6px 9px;border-radius:9px;
+  background:var(--panel);font-size:12.5px;line-height:1.3}
+.engineline .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);flex:0 0 auto}
+.engineline .dot.think{animation:pulse .9s infinite ease-in-out}
+@keyframes pulse{0%,100%{opacity:.25;transform:scale(.8)}50%{opacity:1;transform:scale(1.15)}}
+.engineline .txt{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.engineline .txt b{color:var(--accent)}
+.engineline .txt em{font-style:normal;color:var(--dim)}
+.movelist{height:30px;overflow-y:auto;background:var(--panel);border-radius:8px;padding:6px 9px;
+  font-size:12px;color:var(--dim);flex:0 0 auto;font-variant-numeric:tabular-nums}
+.movelist b{color:var(--text);font-weight:600}
+.controls{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;flex:0 0 auto}
+button{font:inherit;font-size:12.5px;color:var(--text);background:var(--panel2);border:1px solid var(--line);
+  border-radius:9px;padding:10px 4px;display:flex;flex-direction:column;align-items:center;gap:3px;
+  line-height:1.1;cursor:pointer;transition:transform .06s,background .15s}
+button:active{transform:scale(.96);background:#2f3542}
+button .ic{font-size:15px;line-height:1}
+button.on{border-color:var(--accent);color:var(--accent)}
+button:disabled{opacity:.4}
+.overlay{position:fixed;inset:0;background:rgba(8,9,12,.72);display:none;align-items:center;
+  justify-content:center;z-index:50;backdrop-filter:blur(3px)}
+.overlay.show{display:flex}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px;
+  max-width:min(92vw,360px);text-align:center;box-shadow:0 18px 50px #000a}
+.card h3{margin:0 0 4px;font-size:15px}
+.card p{margin:0 0 12px;font-size:12.5px;color:var(--dim);line-height:1.4}
+.promos{display:flex;gap:8px;justify-content:center}
+.promos button{width:56px;height:56px;font-size:30px;padding:0;justify-content:center}
+.card .row{display:flex;gap:8px;justify-content:center;margin-top:6px}
+.card .row button{flex:1;padding:10px 12px;flex-direction:row}
+.drag{position:fixed;z-index:60;pointer-events:none;font-size:calc(var(--sq)*.82);line-height:1;
+  transform:translate(-50%,-50%);font-family:"Segoe UI Symbol","Noto Sans Symbols 2","DejaVu Sans",sans-serif;
+  text-shadow:0 3px 6px #000a}
+@media (min-width:520px){:root{--sq:min(9vh,62px)}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand">Шахматы <small>движок Maia 1900 · офлайн</small></div>
+    <div class="status" id="status"></div>
+  </header>
+  <div class="evalwrap" id="evalwrap"><i id="evalwhite" style="width:50%"></i><span></span></div>
+  <div class="boardzone">
+    <div class="board" id="board"></div>
+    <svg class="arrows" id="arrows" viewBox="0 0 8 8" preserveAspectRatio="none"></svg>
+  </div>
+  <div class="engineline"><span class="dot" id="dot"></span><div class="txt" id="enginetext">Загрузка движка…</div></div>
+  <div class="movelist" id="movelist"></div>
+  <div class="controls">
+    <button id="btnNew"><span class="ic">↺</span>Новая</button>
+    <button id="btnFlip"><span class="ic">⇅</span>Перевернуть</button>
+    <button id="btnUndo"><span class="ic">↶</span>Отменить</button>
+    <button id="btnArrow" class="on"><span class="ic">➤</span>Стрелка</button>
+  </div>
+</div>
+
+<div class="overlay" id="promoOverlay">
+  <div class="card">
+    <h3>Превращение пешки</h3>
+    <p>Выберите фигуру</p>
+    <div class="promos" id="promoBtns"></div>
+  </div>
+</div>
+<div class="overlay" id="endOverlay">
+  <div class="card">
+    <h3 id="endTitle">—</h3>
+    <p id="endText">—</p>
+    <div class="row"><button id="endNew">Новая партия</button><button id="endClose">Закрыть</button></div>
+  </div>
+</div>
+
+<!-- ==== шахматные правила ==== -->
+<script>/*__ENGINE__*/</script>
+<!-- ==== веса Maia 1900 ==== -->
+<script>/*__MODEL__*/</script>
+<!-- ==== инференс Maia ==== -->
+<script>/*__MAIA__*/</script>
+<script>
+(function () {
+  'use strict';
+  var C = window.Chess, K = window.Maia;
+  var START = C.START_FEN;
+  var GLYPH = { 1: '♟', 2: '♞', 3: '♝', 4: '♜', 5: '♛', 6: '♚' };
+
+  var S = {
+    fens: [START],        // история FEN (последний = текущая позиция)
+    moves: [],            // {uci, san}
+    flipped: false,
+    sel: -1,
+    last: null,           // {from, to}
+    arrow: null,          // {from, to, uci, san, prior}
+    evalWhite: 0.5,
+    arrowOn: true,
+    thinking: false,
+    cache: {},            // fen -> {uci, san, prior, wdl, list}
+    ended: false
+  };
+  var STORAGE_KEY = 'maia1900chess.v1';
+
+  // ---------- утилиты ----------
+  function $(id) { return document.getElementById(id); }
+  function pos() { return C.parseFen(S.fens[S.fens.length - 1]); }
+  function fenKey() { return S.fens[S.fens.length - 1]; }
+
+  function save() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        fens: S.fens, moves: S.moves, flipped: S.flipped, arrowOn: S.arrowOn
+      }));
+    } catch (e) { /* приватный режим */ }
+  }
+  function load() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      var d = JSON.parse(raw);
+      if (!d || !d.fens || !Array.isArray(d.fens) || !d.fens.length) return;
+      for (var i = 0; i < d.fens.length; i++) C.parseFen(d.fens[i]);
+      S.fens = d.fens;
+      S.moves = Array.isArray(d.moves) ? d.moves : [];
+      S.flipped = !!d.flipped;
+      S.arrowOn = d.arrowOn !== false;
+    } catch (e) { /* игнор битого состояния */ }
+  }
+
+  // ---------- отрисовка доски ----------
+  var cells = [];
+  function buildBoard() {
+    var board = $('board');
+    board.innerHTML = '';
+    cells = [];
+    for (var i = 0; i < 64; i++) {
+      var d = document.createElement('div');
+      d.className = 'sq';
+      d.dataset.sq = i;
+      board.appendChild(d);
+      cells.push(d);
+    }
+  }
+
+  // индекс клетки в DOM (0 = верхний левый угол экрана) для шахматного поля
+  function domIndex(sq) {
+    var f = sq & 7, r = sq >> 3;
+    return S.flipped ? r * 8 + (7 - f) : (7 - r) * 8 + f;
+  }
+  // обратное преобразование
+  function sqOfDom(dom) {
+    var r = dom >> 3, f = dom & 7;
+    return S.flipped ? r * 8 + (7 - f) : (7 - r) * 8 + f;
+  }
+
+  function renderBoard() {
+    var p = pos(), legal = C.legalMoves(p);
+    var targets = {};
+    if (S.sel >= 0) {
+      for (var i = 0; i < legal.length; i++) if (legal[i].from === S.sel) targets[legal[i].to] = legal[i];
+    }
+    var kSq = C.kingSquare(p.squares, p.turn);
+    var check = kSq >= 0 && C.isAttacked(p.squares, kSq, -p.turn);
+    for (var dom = 0; dom < 64; dom++) {
+      var sq = sqOfDom(dom);
+      var cell = cells[dom];
+      var light = (((sq & 7) + (sq >> 3)) & 1) === 1;
+      var cls = 'sq ' + (light ? 'l' : 'd');
+      if (S.last && (S.last.from === sq || S.last.to === sq)) cls += ' lm';
+      if (check && sq === kSq) cls += ' chk';
+      if (S.sel === sq) cls += ' sel';
+      if (targets[sq]) cls += (p.squares[sq] || targets[sq].ep) ? ' cap' : ' mv';
+      cell.className = cls;
+      cell.dataset.sq = sq;
+      var pc = p.squares[sq];
+      cell.innerHTML = pc
+        ? '<span class="pc ' + (pc > 0 ? 'w' : 'b') + '">' + GLYPH[Math.abs(pc)] + '</span>'
+        : '';
+    }
+    drawArrow();
+  }
+
+  function squareCenter(sq) {
+    var f = sq & 7, r = sq >> 3;
+    var x = (S.flipped ? 7 - f : f) + 0.5;
+    var y = (S.flipped ? r : 7 - r) + 0.5;
+    return { x: x, y: y };
+  }
+
+  function drawArrow() {
+    var svg = $('arrows');
+    svg.innerHTML = '';
+    if (!S.arrowOn || !S.arrow) return;
+    var a = squareCenter(S.arrow.from), b = squareCenter(S.arrow.to);
+    var dx = b.x - a.x, dy = b.y - a.y, len = Math.sqrt(dx * dx + dy * dy);
+    if (!len) return;
+    var ux = dx / len, uy = dy / len;
+    var sx = a.x + ux * 0.30, sy = a.y + uy * 0.30;
+    var ex = b.x - ux * 0.30, ey = b.y - uy * 0.30;
+    var ns = 'http://www.w3.org/2000/svg';
+    function el(name, attrs) {
+      var n = document.createElementNS(ns, name);
+      for (var k in attrs) n.setAttribute(k, attrs[k]);
+      return n;
+    }
+    var defs = el('defs', {});
+    var marker = el('marker', {
+      id: 'head', markerWidth: 4, markerHeight: 4, refX: 2.1, refY: 2,
+      orient: 'auto', markerUnits: 'strokeWidth'
+    });
+    marker.appendChild(el('path', { d: 'M0,0 L4,2 L0,4 L1,2 Z', fill: 'var(--accent)' }));
+    defs.appendChild(marker);
+    svg.appendChild(defs);
+    svg.appendChild(el('line', {
+      x1: sx, y1: sy, x2: ex, y2: ey, 'marker-end': 'url(#head)'
+    }));
+    svg.appendChild(el('circle', { cx: a.x, cy: a.y, r: 0.11 }));
+  }
+
+  // ---------- статус ----------
+  function gameStatus() {
+    var p = pos(), legal = C.legalMoves(p);
+    var check = C.inCheck(p);
+    if (!legal.length) {
+      return check
+        ? { over: true, title: p.turn > 0 ? 'Мат! Победили чёрные' : 'Мат! Победили белые', why: 'мат' }
+        : { over: true, title: 'Пат — ничья', why: 'пат' };
+    }
+    if (C.insufficientMaterial(p)) return { over: true, title: 'Ничья: не хватает материала', why: 'материал' };
+    if (p.halfmove >= 100) return { over: true, title: 'Ничья: правило 50 ходов', why: '50 ходов' };
+    var key = C.repetitionKey(p), reps = 1;
+    for (var i = 0; i < S.fens.length - 1; i++) {
+      if (C.repetitionKey(C.parseFen(S.fens[i])) === key) reps++;
+    }
+    if (reps >= 3) return { over: true, title: 'Ничья: троекратное повторение', why: 'повторение' };
+    return { over: false, check: check };
+  }
+
+  function renderStatus() {
+    var st = gameStatus();
+    var p = pos();
+    var el = $('status');
+    if (st.over) {
+      el.innerHTML = '<b>' + st.title + '</b><br>' + S.moves.length + ' ходов';
+    } else {
+      el.innerHTML = '<b>Ход ' + (p.turn > 0 ? 'белых' : 'чёрных') + '</b>' +
+        (st.check ? '<br>шах!' : '<br>' + S.moves.length + ' ходов');
+    }
+    // полоса оценки
+    var w = Math.max(0.03, Math.min(0.97, S.evalWhite));
+    $('evalwhite').style.width = (w * 100).toFixed(1) + '%';
+    return st;
+  }
+
+  function renderMoves() {
+    var html = [], i;
+    for (i = 0; i < S.moves.length; i += 2) {
+      var n = (i >> 1) + 1;
+      html.push('<span>' + n + '.</span> <b>' + S.moves[i].san + '</b>');
+      if (S.moves[i + 1]) html.push('<b>' + S.moves[i + 1].san + '</b>');
+    }
+    var box = $('movelist');
+    box.innerHTML = html.join(' ') || '<span>Начните партию — первый ход белых</span>';
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function renderAll() {
+    renderBoard();
+    var st = renderStatus();
+    renderMoves();
+    $('btnUndo').disabled = S.moves.length === 0;
+    $('btnArrow').classList.toggle('on', S.arrowOn);
+    return st;
+  }
+
+  // ---------- движок: стрелка на каждый ход ----------
+  var evalToken = 0;
+  function askMaia() {
+    var token = ++evalToken;
+    var key = fenKey();
+    var cached = S.cache[key];
+    if (cached) { applyEval(cached); return; }
+    S.thinking = true;
+    $('dot').classList.add('think');
+    $('enginetext').innerHTML = 'Maia 1900 считает ход…';
+    // даём браузеру перерисовать индикатор, затем один проход сети
+    setTimeout(function () {
+      if (token !== evalToken) return;
+      var t0 = (window.performance || Date).now();
+      var ms = 0, res;
+      try {
+        res = K.evaluate(S.fens.slice(-8), C.legalMoves(C.parseFen(key)));
+      } catch (e) {
+        $('enginetext').textContent = 'движок недоступен: ' + e.message;
+        return;
+      }
+      ms = (window.performance || Date).now() - t0;
+      var data = { wdl: res.wdl, list: res.priors.slice(0, 3).map(function (m) {
+        return { uci: C.moveToUci(m.move), prior: m.prior, move: m.move };
+      }), ms: ms };
+      S.cache[key] = data;
+      if (token !== evalToken) return;
+      applyEval(data);
+    }, 20);
+  }
+
+  function applyEval(data) {
+    S.thinking = false;
+    $('dot').classList.remove('think');
+    var p = pos();
+    // WDL даётся с точки зрения того, кто ходит
+    var white = p.turn > 0 ? data.wdl[0] + data.wdl[1] / 2 : data.wdl[2] + data.wdl[1] / 2;
+    S.evalWhite = white;
+    var top = data.list && data.list[0];
+    if (top) {
+      var m = top.move;
+      var san = C.moveNumber(p, m);
+      S.arrow = { from: m.from, to: m.to, uci: top.uci, san: san, prior: top.prior };
+      var parts = data.list.map(function (x) {
+        return C.moveToUci(x.move) + ' ' + Math.round(x.prior * 100) + '%';
+      });
+      var who = p.turn > 0 ? 'белым' : 'чёрным';
+      $('enginetext').innerHTML = '<b>' + san + '</b> <em>(' + Math.round(top.prior * 100) +
+        '%) — совет ' + who + '</em> · ' + parts.slice(1).join(' · ') +
+        ' <em>· ' + Math.round(data.ms || 0) + ' мс</em>';
+    } else {
+      S.arrow = null;
+      $('enginetext').textContent = 'нет доступных ходов';
+    }
+    renderBoard();
+    renderStatus();
+  }
+
+  // ---------- ходы ----------
+  function pushMove(m) {
+    var p = pos();
+    var san = C.moveNumber(p, m);
+    var next = C.makeMove(p, m);
+    S.moves.push({ uci: C.moveToUci(m), san: san });
+    S.fens.push(C.toFen(next));
+    S.last = { from: m.from, to: m.to };
+    S.sel = -1;
+    S.arrow = null;
+    save();
+    var st = renderAll();
+    if (st.over) {
+      S.ended = true;
+      $('endTitle').textContent = st.title;
+      $('endText').textContent = 'Ходов: ' + S.moves.length + '. Нажмите «Новая партия», чтобы начать заново.';
+      setTimeout(function () { $('endOverlay').classList.add('show'); }, 350);
+      $('enginetext').textContent = st.title;
+      return;
+    }
+    askMaia();
+  }
+
+  function tryMove(from, to) {
+    var legal = C.legalMoves(pos());
+    var cands = legal.filter(function (m) { return m.from === from && m.to === to; });
+    if (!cands.length) return false;
+    if (cands.length > 1) { openPromo(cands); return true; }
+    pushMove(cands[0]);
+    return true;
+  }
+
+  function openPromo(cands) {
+    var box = $('promoBtns');
+    box.innerHTML = '';
+    var order = [5, 4, 3, 2];
+    for (var i = 0; i < order.length; i++) {
+      var promo = order[i];
+      var m = null;
+      for (var j = 0; j < cands.length; j++) if (cands[j].promo === promo) m = cands[j];
+      if (!m) continue;
+      var b = document.createElement('button');
+      b.innerHTML = '<span class="pc ' + (m.from > 0 && pos().squares[m.from] > 0 ? 'w' : 'b') + '">' +
+        GLYPH[promo] + '</span>';
+      b.dataset.promo = promo;
+      b.onclick = function () {
+        var pr = Number(this.dataset.promo), chosen = null;
+        for (var k = 0; k < cands.length; k++) if (cands[k].promo === pr) chosen = cands[k];
+        $('promoOverlay').classList.remove('show');
+        if (chosen) pushMove(chosen);
+      };
+      box.appendChild(b);
+    }
+    $('promoOverlay').classList.add('show');
+  }
+
+  // ---------- ввод: тап и перетаскивание ----------
+  var drag = null;
+  function sqAt(clientX, clientY) {
+    var board = $('board');
+    var r = board.getBoundingClientRect();
+    var f = Math.floor((clientX - r.left) / (r.width / 8));
+    var rr = Math.floor((clientY - r.top) / (r.height / 8));
+    if (f < 0 || f > 7 || rr < 0 || rr > 7) return -1;
+    if (S.flipped) { f = 7 - f; rr = 7 - rr; }
+    return rr * 8 + f;
+  }
+
+  function onDown(ev) {
+    if (S.ended || $('promoOverlay').classList.contains('show')) return;
+    var sq = sqAt(ev.clientX, ev.clientY);
+    if (sq < 0) return;
+    var p = pos();
+    var pc = p.squares[sq];
+    // клик по подсвеченной цели
+    if (S.sel >= 0 && tryMove(S.sel, sq)) { ev.preventDefault(); return; }
+    if (!pc || (pc > 0) !== (p.turn > 0)) { S.sel = -1; renderBoard(); return; }
+    S.sel = sq;
+    renderBoard();
+    // перетаскивание
+    var startX = ev.clientX, startY = ev.clientY, moved = false, ghost = null;
+    function move(e) {
+      if (!ghost && (Math.abs(e.clientX - startX) > 6 || Math.abs(e.clientY - startY) > 6)) {
+        moved = true;
+        ghost = document.createElement('div');
+        ghost.className = 'drag pc ' + (pc > 0 ? 'w' : 'b');
+        ghost.textContent = GLYPH[Math.abs(pc)];
+        document.body.appendChild(ghost);
+        cells[domIndex(sq)].style.opacity = '.35';
+      }
+      if (ghost) {
+        ghost.style.left = e.clientX + 'px';
+        ghost.style.top = e.clientY + 'px';
+      }
+    }
+    function up(e) {
+      document.removeEventListener('pointermove', move);
+      document.removeEventListener('pointerup', up);
+      document.removeEventListener('pointercancel', up);
+      cells[domIndex(sq)].style.opacity = '';
+      if (ghost) ghost.remove();
+      if (!moved) return;
+      var target = sqAt(e.clientX, e.clientY);
+      if (target >= 0 && target !== sq) tryMove(sq, target);
+      else renderBoard();
+    }
+    document.addEventListener('pointermove', move);
+    document.addEventListener('pointerup', up);
+    document.addEventListener('pointercancel', up);
+    ev.preventDefault();
+  }
+
+  // ---------- кнопки ----------
+  function newGame() {
+    S.fens = [START];
+    S.moves = [];
+    S.sel = -1;
+    S.last = null;
+    S.arrow = null;
+    S.ended = false;
+    S.evalWhite = 0.5;
+    evalToken++;
+    $('endOverlay').classList.remove('show');
+    save();
+    renderAll();
+    askMaia();
+  }
+
+  function undo() {
+    if (!S.moves.length) return;
+    S.moves.pop();
+    S.fens.pop();
+    S.sel = -1;
+    S.ended = false;
+    S.arrow = null;
+    var prevFen = S.fens[S.fens.length - 1];
+    var p = C.parseFen(prevFen);
+    void p;
+    S.last = null;
+    evalToken++;
+    save();
+    renderAll();
+    askMaia();
+  }
+
+  function flip() {
+    S.flipped = !S.flipped;
+    save();
+    renderBoard();
+  }
+
+  function toggleArrow() {
+    S.arrowOn = !S.arrowOn;
+    save();
+    renderBoard();
+    $('btnArrow').classList.toggle('on', S.arrowOn);
+  }
+
+  // ---------- подгонка размера доски под экран ----------
+  function fitBoard() {
+    var zone = document.querySelector('.boardzone');
+    if (!zone) return;
+    var r = zone.getBoundingClientRect();
+    var w = r.width || window.innerWidth - 16;
+    var h = r.height || window.innerHeight * 0.55;
+    var sq = Math.max(24, Math.floor(Math.min(w, h) / 8));
+    document.documentElement.style.setProperty('--sq', sq + 'px');
+  }
+
+  // ---------- запуск ----------
+  function boot() {
+    load();
+    buildBoard();
+    $('board').addEventListener('pointerdown', onDown);
+    $('btnNew').onclick = newGame;
+    $('btnFlip').onclick = flip;
+    $('btnUndo').onclick = undo;
+    $('btnArrow').onclick = toggleArrow;
+    $('endNew').onclick = newGame;
+    $('endClose').onclick = function () { $('endOverlay').classList.remove('show'); };
+
+    window.onAndroidBack = function () {
+      if ($('promoOverlay').classList.contains('show')) { $('promoOverlay').classList.remove('show'); return true; }
+      if ($('endOverlay').classList.contains('show')) { $('endOverlay').classList.remove('show'); return true; }
+      if (S.moves.length) { undo(); return true; }
+      return false;
+    };
+
+    // восстановить последний ход после перезагрузки
+    if (S.fens.length > 1) {
+      var prev = C.parseFen(S.fens[S.fens.length - 2]);
+      var lastUci = S.moves[S.moves.length - 1] && S.moves[S.moves.length - 1].uci;
+      if (lastUci) {
+        var lm = C.uciToMove(prev, lastUci);
+        if (lm) S.last = { from: lm.from, to: lm.to };
+      }
+    }
+
+    fitBoard();
+    window.addEventListener('resize', fitBoard);
+    window.addEventListener('orientationchange', function () { setTimeout(fitBoard, 120); });
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', fitBoard);
+
+    renderAll();
+    $('enginetext').textContent = 'Загрузка весов Maia 1900…';
+    setTimeout(function () {
+      try {
+        K.init();
+      } catch (e) {
+        $('enginetext').textContent = 'Ошибка движка: ' + e.message;
+        return;
+      }
+      var st = renderStatus();
+      if (st.over) { $('enginetext').textContent = st.title; return; }
+      askMaia();
+    }, 30);
+  }
+
+  // небольшие хуки для отладки и тестов (в приложении не используются)
+  window.__app = {
+    state: S,
+    engine: { Chess: C, Maia: K },
+    fen: fenKey,
+    moveUci: function (uci) {
+      var m = C.uciToMove(pos(), uci);
+      if (!m) throw new Error('нелегальный ход ' + uci);
+      pushMove(m);
+      return true;
+    },
+    newGame: newGame,
+    undo: undo,
+    flip: flip,
+    toggleArrow: toggleArrow,
+    fitBoard: fitBoard,
+    status: function () { return gameStatus(); },
+    think: function () { return new Promise(function (res) {
+      var tries = 0;
+      (function wait() {
+        if (!S.thinking && tries++ > 600) return res(S.arrow);
+        if (!S.thinking && S.arrow !== undefined && S.arrow) return res(S.arrow);
+        setTimeout(wait, 10);
+      })();
+    }); }
+  };
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();
+</script>
+</body>
+</html>

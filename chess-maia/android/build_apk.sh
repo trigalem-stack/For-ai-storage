@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# Сборка APK без Gradle: только инструменты Android SDK (aapt2, javac, d8, zipalign, apksigner).
+# Нужен JDK 11+ и установленный Android SDK (ANDROID_HOME).
+#
+#   bash android/build_apk.sh
+#
+# Результат: dist/maia1900-chess.apk
+set -euo pipefail
+
+HERE="$(cd "$(dirname "$0")" && pwd)"
+ROOT="$(dirname "$HERE")"
+OUT_DIR="$ROOT/dist"
+OUT="$OUT_DIR/maia1900-chess.apk"
+
+SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+if [ -z "$SDK" ] || [ ! -d "$SDK" ]; then
+  echo "не найден Android SDK (ANDROID_HOME)" >&2
+  exit 1
+fi
+
+pick() { ls -d "$1"/* 2>/dev/null | sort -V | tail -1; }
+BT="$(pick "$SDK/build-tools")"
+PLAT="$(pick "$SDK/platforms")"
+if [ -z "${BT:-}" ] || [ ! -x "$BT/aapt2" ] || [ -z "${PLAT:-}" ]; then
+  echo "нет build-tools или platforms в $SDK" >&2
+  exit 1
+fi
+echo "build-tools: $BT"
+echo "platform:    $PLAT"
+
+WORK="$HERE/build"
+rm -rf "$WORK"
+mkdir -p "$WORK/gen" "$WORK/classes" "$WORK/dex" "$OUT_DIR"
+
+cd "$HERE"
+
+# 1. ресурсы и манифест -> базовый APK (там же assets/index.html)
+"$BT/aapt2" compile --dir res -o "$WORK/res.zip"
+"$BT/aapt2" link \
+  -o "$WORK/app-unsigned.apk" \
+  -I "$PLAT/android.jar" \
+  --manifest AndroidManifest.xml \
+  -R "$WORK/res.zip" \
+  -A assets \
+  --java "$WORK/gen" \
+  --min-sdk-version 21 \
+  --target-sdk-version 34 \
+  --auto-add-overlay
+
+# 2. java -> class -> dex
+find java -name '*.java' > "$WORK/sources.txt"
+javac -source 8 -target 8 -Xlint:-options -encoding UTF-8 \
+  -classpath "$PLAT/android.jar" -d "$WORK/classes" @"$WORK/sources.txt"
+find "$WORK/classes" -name '*.class' > "$WORK/classes.txt"
+"$BT/d8" --lib "$PLAT/android.jar" --min-api 21 --output "$WORK/dex" @"$WORK/classes.txt"
+
+# 3. classes.dex внутрь APK
+cp "$WORK/app-unsigned.apk" "$WORK/app.apk"
+(cd "$WORK/dex" && zip -q -X "$WORK/app.apk" classes.dex)
+
+# 4. выравнивание и подпись
+"$BT/zipalign" -f -p 4 "$WORK/app.apk" "$WORK/app-aligned.apk"
+
+KS="${MAIA_KEYSTORE:-$WORK/maia-debug.jks}"
+if [ ! -f "$KS" ]; then
+  keytool -genkeypair -v -keystore "$KS" -storepass android -keypass android \
+    -alias maia -keyalg RSA -keysize 2048 -validity 10000 \
+    -dname "CN=Maia 1900 Chess, OU=Offline, O=Maia, L=, S=, C=RU" >/dev/null 2>&1
+fi
+
+"$BT/apksigner" sign \
+  --ks "$KS" --ks-pass pass:android --key-pass pass:android \
+  --v1-signing-enabled true --v2-signing-enabled true \
+  --out "$OUT" "$WORK/app-aligned.apk"
+"$BT/apksigner" verify "$OUT"
+
+echo "готово: $OUT ($(du -h "$OUT" | cut -f1))"
