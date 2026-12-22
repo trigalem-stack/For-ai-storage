@@ -420,8 +420,18 @@ async function workerScenario(app) {
   const check2 = app.engCheck();
   check('второй движок даёт свою оценку', !!check2 && typeof check2.cp === 'number',
     check2 ? 'cp=' + check2.cp + ', совет ' + check2.best : 'нет данных');
-  check('оценка проверки показана в строке движка',
-    /[⚖≠]/.test(w.document.getElementById('evtag').textContent), w.document.getElementById('evtag').textContent);
+  check('согласие движка показано в строке под доской',
+    /⚖|движок: /.test(w.document.getElementById('enginetext').textContent),
+    w.document.getElementById('enginetext').textContent);
+  app.moveUci('e2e4');
+  await wait();
+  {
+    const tag = w.document.getElementById('evtag');
+    check('категория хода подписана под доской',
+      tag.style.display !== 'none' &&
+      /(Бриллиант|Замечательный|Лучший|Отличный|Хороший|Теория|Интересный|Неточность|Ошибка|Промах|Зевок|Вынужденный)/.test(tag.textContent),
+      JSON.stringify(tag.textContent) + ' display=' + tag.style.display);
+  }
   {
     const S2 = app.engine.Search;
     const r = S2.search(C.parseFen(C.START_FEN), 3, 3);
@@ -448,19 +458,48 @@ async function workerScenario(app) {
       r2.mateIn ? '#' + r2.mateIn.moves : 'cp=' + r2.cp);
   }
 
+  // --- анимация как на chess.com: длительность, исчезновение съеденной фигуры ---
+  {
+    const d = w.document;
+    w.document.querySelector('#setAnim button[data-v="1"]').click();
+    w.document.querySelector('#setSpeed button[data-v="220"]').click();
+    app.newGame();
+    await wait();
+    await wait();
+    app.moveUci('e2e4');
+    await wait();
+    app.moveUci('d7d5');
+    await wait();
+    app.moveUci('e4d5');                       // взятие
+    const cap = d.querySelector('#fx .cap');
+    const fly = d.querySelector('#fx .fly');
+    check('взятая фигура исчезает с анимацией', !!cap, cap ? 'есть' : 'нет');
+    check('фигура летит отдельным слоем', !!fly, fly ? 'есть' : 'нет');
+    await sleep(400);
+    check('после анимации слои очищаются', !d.querySelector('#fx .cap') && !d.querySelector('#fx .fly'));
+    check('длительность анимации берётся из настроек',
+      d.documentElement.style.getPropertyValue('--anim') === '220ms',
+      d.documentElement.style.getPropertyValue('--anim'));
+  }
+
   // --- настройки анимаций ---
   {
     const d = w.document;
     d.getElementById('btnSettings').click();
     check('окно настроек открывается', d.getElementById('settingsOverlay').classList.contains('show'));
-    d.querySelector('#setSpeed button[data-v="120"]').click();
-    check('скорость анимаций переключается', app.state.settings.speed === 120,
+    check('в настройках 4 скорости', d.querySelectorAll('#setSpeed button').length === 4,
+      'кнопок=' + d.querySelectorAll('#setSpeed button').length);
+    d.querySelector('#setSpeed button[data-v="100"]').click();
+    check('скорость анимаций переключается', app.state.settings.speed === 100,
+      '--anim=' + d.documentElement.style.getPropertyValue('--anim'));
+    d.querySelector('#setSpeed button[data-v="320"]').click();
+    check('самая плавная скорость', app.state.settings.speed === 320,
       '--anim=' + d.documentElement.style.getPropertyValue('--anim'));
     d.querySelector('#setAnim button[data-v="0"]').click();
     check('анимации отключаются', app.state.settings.anim === 0);
     d.querySelector('#setAnim button[data-v="1"]').click();
-    d.querySelector('#setSpeed button[data-v="180"]').click();
-    check('настройки анимаций вернулись', app.state.settings.anim === 1 && app.state.settings.speed === 180);
+    d.querySelector('#setSpeed button[data-v="150"]').click();
+    check('настройки анимаций вернулись', app.state.settings.anim === 1 && app.state.settings.speed === 150);
     app.state.badges[0] = { sq: 28, key: 'best' };
     d.querySelector('#setMarks button[data-v="1"]').click();
     check('значок оценки рисуется', d.querySelectorAll('#fx .ev').length > 0,

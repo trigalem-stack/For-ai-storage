@@ -73,11 +73,16 @@ svg.arrows circle{fill:#ffd166;opacity:.92}
 .fly{position:absolute;left:0;top:0;will-change:transform;
   transition:transform var(--anim) cubic-bezier(.22,.61,.36,1)}
 .fly svg{width:100%;height:100%;display:block}
+.cap{position:absolute;pointer-events:none;will-change:transform,opacity;
+  animation:capOut var(--anim) ease-in both}
+.cap svg{width:100%;height:100%;display:block}
+@keyframes capOut{from{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(.55)}}
 .ev{position:absolute;display:flex;align-items:center;justify-content:center;
-  width:calc(var(--sq)*.52);height:calc(var(--sq)*.52);border-radius:50%;
-  font-size:calc(var(--sq)*.28);font-weight:800;color:#fff;
-  box-shadow:0 2px 8px rgba(0,0,0,.45);border:2px solid #ffffff22;
-  animation:evPop .45s cubic-bezier(.2,1.5,.4,1) both}
+  width:calc(var(--sq)*.56);height:calc(var(--sq)*.56);border-radius:50%;
+  font-size:calc(var(--sq)*.3);font-weight:800;color:#fff;opacity:1;z-index:2;
+  box-shadow:0 2px 8px rgba(0,0,0,.55),0 0 0 2px rgba(0,0,0,.25);
+  border:2px solid rgba(255,255,255,.35);
+  animation:evPop .42s cubic-bezier(.2,1.5,.4,1) both}
 @keyframes evPop{0%{opacity:0;transform:scale(.3)}60%{opacity:1;transform:scale(1.12)}100%{opacity:1;transform:scale(1)}}
 .ev.big{width:100%;height:100%;border-radius:6px;background:transparent!important;box-shadow:none;border:0;
   font-size:calc(var(--sq)*.95);text-shadow:0 2px 12px rgba(0,0,0,.7);
@@ -104,7 +109,8 @@ svg.arrows circle{fill:#ffd166;opacity:.92}
 .engineline .txt{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .engineline .txt b{color:var(--accent);font-weight:700}
 .engineline .txt em{font-style:normal;color:var(--dim)}
-.engineline .evtag{font-size:11px;font-weight:700;padding:2px 6px;border-radius:6px;flex:0 0 auto}
+.engineline .evtag{font-size:11px;font-weight:800;padding:3px 7px;border-radius:6px;flex:0 0 auto;
+  letter-spacing:.2px;white-space:nowrap;max-width:46%;overflow:hidden;text-overflow:ellipsis}
 .movelist{height:30px;overflow-y:auto;background:var(--panel);border-radius:8px;padding:6px 9px;
   font-size:12px;color:var(--dim);flex:0 0 auto;font-variant-numeric:tabular-nums;line-height:1.35;
   white-space:nowrap}
@@ -124,7 +130,7 @@ button:disabled{opacity:.45}
   justify-content:center;z-index:90}
 .overlay.show{display:flex}
 .card{background:var(--panel);border-radius:12px;padding:16px 18px;max-width:min(92vw,380px);
-  text-align:center;box-shadow:0 18px 50px #000a}
+  text-align:center;box-shadow:0 10px 26px #000a}
 .card h3{margin:0 0 6px;font-size:15px}
 .card p{margin:0 0 12px;font-size:12.5px;color:var(--dim);line-height:1.4}
 .promos{display:flex;gap:8px;justify-content:center}
@@ -220,8 +226,8 @@ button:disabled{opacity:.45}
     <div class="setting"><span>Анимации</span>
       <span class="chips" id="setAnim"><button data-v="1">Вкл</button><button data-v="0">Выкл</button></span>
     </div>
-    <div class="setting"><span>Скорость анимаций</span>
-      <span class="chips" id="setSpeed"><button data-v="120">Быстро</button><button data-v="180">Обычно</button><button data-v="260">Плавно</button></span>
+    <div class="setting"><span>Длительность хода</span>
+      <span class="chips" id="setSpeed"><button data-v="100">Быстро</button><button data-v="150">Обычно</button><button data-v="220">Плавно</button><button data-v="320">Очень плавно</button></span>
     </div>
     <div class="setting"><span>Время анализа</span>
       <span class="chips" id="setBudget"><button data-v="400">0,4 с</button><button data-v="1000">1 с</button><button data-v="2000">2 с</button></span>
@@ -266,7 +272,7 @@ button:disabled{opacity:.45}
     engCheck: null,       // проверка вторым движком: {cp, best, fen, depth}
     marks: {},            // ply -> {key, label}
     badges: {},           // ply (номер полухода) -> {sq, key}
-    settings: { anim: 1, speed: 180, budget: 1000, marks: 1, arrow: 1 }
+    settings: { anim: 1, speed: 150, budget: 1000, marks: 1, arrow: 1 }
   };
   var KEY = 'maia1900chess.v3';
 
@@ -321,6 +327,8 @@ button:disabled{opacity:.45}
         for (var k in S.settings) if (d[k] !== undefined) S.settings[k] = d[k];
       }
     } catch (e) { /* ignore */ }
+    var SPEEDS = [100, 150, 220, 320];
+    if (SPEEDS.indexOf(Number(S.settings.speed)) < 0) S.settings.speed = 150;
     applySettings();
   }
   function saveSettings() {
@@ -341,6 +349,19 @@ button:disabled{opacity:.45}
   }
 
   // ---------- фигуры ----------
+  var pieceTpl = {};
+  function pieceNode(pc) {
+    var key = (pc > 0 ? 'w' : 'b') + ROLE_CH[Math.abs(pc)];
+    var tpl = pieceTpl[key];
+    if (!tpl) {
+      tpl = document.createElement('span');
+      tpl.className = 'pc';
+      tpl.innerHTML = pieceSvg(pc);
+      pieceTpl[key] = tpl;
+    }
+    return tpl.cloneNode(true);
+  }
+
   function pieceSvg(pc) {
     var key = (pc > 0 ? 'w' : 'b') + ROLE_CH[Math.abs(pc)];
     return '<svg viewBox="0 0 45 45" xmlns="http://www.w3.org/2000/svg">' + ((window.PIECE_SVG || {})[key] || '') + '</svg>';
@@ -446,7 +467,11 @@ button:disabled{opacity:.45}
     return { x: (S.flipped ? 7 - f : f) + 0.5, y: (S.flipped ? r : 7 - r) + 0.5 };
   }
 
+  var arrowSig = '';
   function drawArrow() {
+    var sig = (S.settings.arrow ? 1 : 0) + '|' + (S.arrow ? S.arrow.from + '-' + S.arrow.to : '-') + '|' + (S.flipped ? 1 : 0);
+    if (sig === arrowSig) return;
+    arrowSig = sig;
     var svg = $('arrows');
     svg.innerHTML = '';
     if (!S.settings.arrow || !S.arrow) return;
@@ -473,7 +498,7 @@ button:disabled{opacity:.45}
 
   // ---------- значки оценки ходов ----------
   var badgeSig = '';
-  function renderBadges() {
+  function renderBadges(force) {
     var size0 = cellSize();
     var sigParts = [S.settings.marks ? 1 : 0, size0.toFixed(1)];
     if (S.settings.marks) {
@@ -484,7 +509,7 @@ button:disabled{opacity:.45}
       }
     }
     var sig = sigParts.join('|');
-    if (sig === badgeSig) return;
+    if (!force && sig === badgeSig) return;
     badgeSig = sig;
     var fx = $('fx');
     var old = fx.querySelectorAll('.ev');
@@ -514,21 +539,36 @@ button:disabled{opacity:.45}
     }
   }
 
+  var cellCache = 0;
   function cellSize() {
+    if (cellCache) return cellCache;
     var r = $('board').getBoundingClientRect();
-    return r.width ? r.width / 8 : 56;
+    if (r.width) cellCache = r.width / 8;
+    return cellCache || 56;
   }
+  function cellSizeReset() { cellCache = 0; }
 
   // ---------- анимация хода ----------
-  function animateMove(from, to, pc, cb) {
+  function animateMove(from, to, pc, capSq, capPc, cb) {
     if (!S.settings.anim) { if (cb) cb(); return; }
     var size = cellSize();
     var a = squareCenter(from), b = squareCenter(to);
+    var dur = S.settings.speed;
+    if (capPc) {
+      var c = document.createElement('div');
+      c.className = 'cap';
+      c.style.width = c.style.height = size + 'px';
+      c.style.left = ((squareCenter(capSq).x - 0.5) * size) + 'px';
+      c.style.top = ((squareCenter(capSq).y - 0.5) * size) + 'px';
+      c.appendChild(pieceNode(capPc));
+      $('fx').appendChild(c);
+      setTimeout(function () { if (c.parentNode) c.remove(); }, dur + 60);
+    }
     var el = document.createElement('div');
     el.className = 'fly';
     el.style.width = el.style.height = size + 'px';
-    el.innerHTML = pieceSvg(pc);
-    el.style.transform = 'translate(' + ((a.x - 0.5) * size) + 'px,' + ((a.y - 0.5) * size) + 'px)';
+    el.appendChild(pieceNode(pc));
+    el.style.transform = 'translate3d(' + ((a.x - 0.5) * size) + 'px,' + ((a.y - 0.5) * size) + 'px,0)';
     $('fx').appendChild(el);
     var destCell = cells[domIndex(to)];
     destCell.pc.classList.add('off');
@@ -537,13 +577,13 @@ button:disabled{opacity:.45}
       if (done) return;
       done = true;
       destCell.pc.classList.remove('off');
-      el.remove();
+      if (el.parentNode) el.remove();
       if (cb) cb();
     }
     requestAnimationFrame(function () {
-      el.style.transform = 'translate(' + ((b.x - 0.5) * size) + 'px,' + ((b.y - 0.5) * size) + 'px)';
+      el.style.transform = 'translate3d(' + ((b.x - 0.5) * size) + 'px,' + ((b.y - 0.5) * size) + 'px,0)';
     });
-    setTimeout(finish, S.settings.speed + 30);
+    setTimeout(finish, dur + 30);
   }
 
   // ---------- статус/ходы ----------
@@ -553,10 +593,11 @@ button:disabled{opacity:.45}
     var p = pos();
     var el = $('status');
     var who = p.turn > 0 ? 'белых' : 'чёрных';
-    el.innerHTML = st.over
+    var html = st.over
       ? '<b>' + st.title + '</b>'
-      : (st.check ? '<b class="chk">Шах!</b> <b>ход ' : '<b>Ход ') + (st.over ? '' :
-        who + '</b><br>' + S.moves.length + ' ' + plural(S.moves.length, 'ход', 'хода', 'ходов'));
+      : (st.check ? '<b class="chk">Шах!</b> <b>ход ' : '<b>Ход ') +
+        who + '</b><br>' + S.moves.length + ' ' + plural(S.moves.length, 'ход', 'хода', 'ходов');
+    if (el._html !== html) { el.innerHTML = html; el._html = html; }
     return st;
   }
   function plural(n, a, b, c) {
@@ -591,12 +632,13 @@ button:disabled{opacity:.45}
     renderBoard();
     renderStatus();
     renderEval();
+    renderMarkTag(S.marks[S.moves.length - 1]);
     renderMoves();
     $('btnUndo').disabled = S.moves.length === 0;
   }
 
   // ---------- анализ: Web Worker, чтобы интерфейс не подвисал ----------
-  var worker = null, workerBroken = false, analysisToken = 0;
+  var worker = null, workerBroken = false, analysisToken = 0, analyzingFen = null;
 
   var WORKER_MAIN = [
     'self.onmessage = function (ev) {',
@@ -607,7 +649,7 @@ button:disabled{opacity:.45}
     '  try {',
     '    Maia.init();',
     '    var pos = Chess.parseFen(fens[fens.length - 1]);',
-    '    var job = Maia.beginAnalysis(fens, { budgetMs: m.maiaBudget, candidates: 8 });',
+    '    var job = Maia.beginAnalysis(fens, { budgetMs: m.maiaBudget, candidates: 6 });',
     '    job.step();',
     '    var part = job.partial;',
     '    var quick = Search.search(pos, { depth: 2, timeMs: 60, qdepth: 2 });',
@@ -671,10 +713,12 @@ button:disabled{opacity:.45}
   function requestAnalysis() {
     var key = fenKey();
     if (S.analysis[key]) { applyAnalysis(S.analysis[key]); return; }
+    if (S.thinking && analyzingFen === key) return;   // эта позиция уже считается
+    analyzingFen = key;
     var token = ++analysisToken;
     S.thinking = true;
     $('dot').classList.add('think');
-    var maiaBudget = Math.max(150, Math.round(S.settings.budget * 0.62));
+    var maiaBudget = Math.max(150, Math.round(S.settings.budget * 0.55));
     var engineMs = Math.max(50, Math.min(170, Math.round(S.settings.budget * 0.22)));
     S.maiaBudget = maiaBudget;
     S.engineMs = engineMs;
@@ -696,7 +740,7 @@ button:disabled{opacity:.45}
       var job;
       try {
         K.init();
-        job = K.beginAnalysis(S.fens.slice(-8), { budgetMs: S.maiaBudget || 600, candidates: 8 });
+        job = K.beginAnalysis(S.fens.slice(-8), { budgetMs: S.maiaBudget || 600, candidates: 6 });
       } catch (e) {
         $('enginetext').textContent = 'движок недоступен: ' + ((e && e.message) || e);
         return;
@@ -764,6 +808,7 @@ button:disabled{opacity:.45}
 
   function applyAnalysis(data) {
     S.thinking = false;
+    analyzingFen = null;
     $('dot').classList.remove('think');
     var p = pos();
     var maia = data.maia || {};
@@ -796,6 +841,7 @@ button:disabled{opacity:.45}
         plural(pick.checked || 0, 'ход', 'хода', 'ходов') + ' · ' +
         Math.round((maia.ms || 0) + (pick.ms || 0)) + ' мс</em>';
       if (!S.settings.arrow) txt += ' <em>· стрелка скрыта</em>';
+      txt += '<em>' + checkNote() + '</em>';
     } else {
       txt = '<em>ход не найден</em>';
     }
@@ -803,7 +849,7 @@ button:disabled{opacity:.45}
     renderEval();
     renderBoard();
     renderStatus();
-    renderCheck();
+    renderMarkTag(S.marks[S.moves.length - 1]);
     classifyLastMove({
       ep: (maia.ep === null || maia.ep === undefined) ? 0.5 : maia.ep,
       epBest: maia.epBest, cands: maia.cands,
@@ -838,28 +884,29 @@ button:disabled{opacity:.45}
     $('evalwhite').style.width = (Math.max(0.02, Math.min(0.98, S.evalWhite)) * 100).toFixed(1) + '%';
   }
 
-  // ---------- сравнение с проверочным движком ----------
-  function renderCheck() {
+  // ---------- подпись категории хода ----------
+  function renderMarkTag(key) {
     var tag = $('evtag');
+    var lab = key && AN.LABELS[key];
+    if (!lab || !S.settings.marks) { tag.style.display = 'none'; return; }
+    tag.style.display = 'inline-block';
+    tag.style.background = lab.color;
+    tag.style.color = '#14130f';
+    tag.textContent = lab.sym + ' ' + lab.short;
+    tag.title = lab.name;
+  }
+
+  // ---------- согласие второго движка (короткая пометка в строке) ----------
+  function checkNote() {
     var e = S.engCheck;
-    if (!e || e.cp === undefined || e.fen !== fenKey() || !S.settings.marks) {
-      tag.style.display = 'none';
-      return;
-    }
+    if (!e || e.cp === undefined || e.fen !== fenKey()) return '';
     var p = pos();
     var best = S.arrow ? S.arrow.uci : null;
-    var diff = !!(e.best && best && e.best !== best);
-    tag.style.display = 'inline-block';
-    tag.style.background = diff ? '#8a5a2b' : '#33512a';
-    tag.style.color = '#f0efed';
-    if (diff) {
+    if (e.best && best && e.best !== best) {
       var m = C.uciToMove(p, e.best);
-      tag.textContent = '≠ ' + (m ? C.moveNumber(p, m) : e.best);
-    } else {
-      tag.textContent = '⚖';
+      return ' · движок: ' + (m ? C.moveNumber(p, m) : e.best);
     }
-    tag.title = 'Проверка вторым движком (глубина ' + (e.depth || '?') + '): ' +
-      evalText(e.cp, p.turn) + (diff ? ', совет движка: ' + e.best : '');
+    return ' · ⚖';
   }
 
   // ---------- классификация последнего хода ----------
@@ -902,7 +949,8 @@ button:disabled{opacity:.45}
     S.marks[idx] = key;
     S.badges[idx] = { sq: mv.to, key: key };
     renderMoves();
-    renderBadges();
+    renderBadges(true);              // без кэша: значок точно появится
+    renderMarkTag(key);
     var lab = AN.LABELS[key];
     if (lab && lab.big) showBanner(key, mv.san);
     save();
@@ -935,17 +983,23 @@ button:disabled{opacity:.45}
     renderBoard();
     var st = renderStatus();
     $('btnUndo').disabled = false;
-    animateMove(m.from, m.to, p.squares[m.from]);
+    var capSq = m.ep ? (m.to + (p.turn > 0 ? -8 : 8)) : m.to;
+    var capPc = m.ep ? p.squares[capSq] : (p.squares[m.to] || 0);
+    animateMove(m.from, m.to, p.squares[m.from], capSq, capPc);
     if (m.castle === 1) animateMove(m.to + 1, m.to - 1, p.squares[m.to + 1]);
     else if (m.castle === 2) animateMove(m.to - 2, m.to + 1, p.squares[m.to - 2]);
     if (st.over) {
       $('endTitle').textContent = st.title;
       $('endText').textContent = 'Ходов: ' + S.moves.length + '. Нажмите «Новая партия», чтобы начать заново.';
-      setTimeout(function () { $('endOverlay').classList.add('show'); }, 320);
+      setTimeout(function () { $('endOverlay').classList.add('show'); },
+        (S.settings.anim ? S.settings.speed : 120) + 120);
       $('enginetext').textContent = st.title;
       return;
     }
-    requestAnalysis();
+    // анализ стартует после анимации: иначе воркер грузит процессор ровно
+    // в те кадры, когда фигура летит, и движение подёргивается
+    var delay = S.settings.anim ? S.settings.speed + 50 : 20;
+    setTimeout(requestAnalysis, delay);
   }
 
   function tryMove(from, to) {
@@ -1111,12 +1165,30 @@ button:disabled{opacity:.45}
   }
 
   // ---------- сохранение ----------
-  function save() {
+  var saveTimer = 0, savePending = false;
+  function saveNow() {
+    savePending = false;
     try {
       localStorage.setItem(KEY, JSON.stringify({
         fens: S.fens, moves: S.moves, flipped: S.flipped, marks: S.marks
       }));
     } catch (e) { /* ignore */ }
+  }
+  // отложенная запись: localStorage на телефоне синхронный и может подвесить кадр
+  function save() {
+    savePending = true;
+    if (saveTimer) return;
+    saveTimer = setTimeout(function () {
+      saveTimer = 0;
+      if (!savePending) return;
+      if (window.requestIdleCallback) requestIdleCallback(saveNow, { timeout: 1200 });
+      else saveNow();
+    }, 450);
+  }
+  function saveFlush() {
+    if (!savePending) return;
+    if (saveTimer) { clearTimeout(saveTimer); saveTimer = 0; }
+    saveNow();
   }
   function load() {
     try {
@@ -1224,6 +1296,7 @@ button:disabled{opacity:.45}
     var h = r.height || window.innerHeight * 0.5;
     var sq = Math.max(24, Math.floor(Math.min(w, h) / 8));
     document.documentElement.style.setProperty('--sq', sq + 'px');
+    cellSizeReset();
     measure();
   }
 
@@ -1251,7 +1324,11 @@ button:disabled{opacity:.45}
         if (!b) return;
         S.settings[pair[1]] = Number(b.dataset.v);
         saveSettings();
-        if (pair[1] === 'marks' || pair[1] === 'arrow') { renderBoard(); renderMoves(); renderCheck(); }
+        if (pair[1] === 'marks' || pair[1] === 'arrow') {
+          renderBoard();
+          renderMoves();
+          renderMarkTag(S.marks[S.moves.length - 1]);
+        }
         if (pair[1] === 'budget') { analysisToken++; S.analysis = {}; requestAnalysis(); }
       });
     });
@@ -1280,6 +1357,11 @@ button:disabled{opacity:.45}
     });
 
     fitBoard();
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) saveFlush();
+    });
+    window.addEventListener('pagehide', saveFlush);
+    window.addEventListener('beforeunload', saveFlush);
     window.addEventListener('resize', function () { fitBoard(); });
     window.addEventListener('orientationchange', function () { setTimeout(fitBoard, 150); });
     if (window.visualViewport) window.visualViewport.addEventListener('resize', fitBoard);
