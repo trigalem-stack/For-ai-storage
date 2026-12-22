@@ -95,6 +95,27 @@ async function legacyScenario() {
   return ok;
 }
 
+// третий сценарий: испорченная запись настроек от прошлой сборки не должна
+// навсегда отключать значки оценки («marks», скорость, стиль).
+async function poisonedSettingsScenario() {
+  const bad = { marks: null, anim: null, speed: 'abc', budget: 'x', style: 'неведомый', arrow: true };
+  const dom2 = new JSDOM(html, {
+    runScripts: 'dangerously', pretendToBeVisual: true, url: 'http://localhost/index.html',
+    virtualConsole: new VirtualConsole(),
+    beforeParse(win) {
+      try { win.localStorage.setItem('maia1900chess.v3.settings.v2', JSON.stringify(bad)); } catch (e) { /* ignore */ }
+    }
+  });
+  const w2 = dom2.window;
+  await sleep(900);
+  const a2 = w2.__app;
+  const set = a2.state.settings;
+  const healed = set.marks === 1 && set.anim === 1 && set.speed === 150 &&
+    set.budget === 1000 && set.style === 'arcade';
+  w2.close();
+  return { healed, got: JSON.stringify(set) };
+}
+
 // четвёртый сценарий: приложение с настоящим Worker (в jsdom его нет — подменяем
 // песочницей vm, как в браузере: блоб + postMessage + структурное клонирование).
 async function workerPathScenario() {
@@ -475,8 +496,13 @@ async function workerScenario(app) {
     const fly = d.querySelector('#fx .fly');
     check('взятая фигура исчезает с анимацией', !!cap, cap ? 'есть' : 'нет');
     check('фигура летит отдельным слоем', !!fly, fly ? 'есть' : 'нет');
+    check('аркадная оболочка .hop у летящей фигуры', !!(fly && fly.querySelector('.hop')),
+      fly ? 'hop=' + !!fly.querySelector('.hop') : 'нет полёта');
+    check('при приземлении вспыхивает клетка', d.querySelectorAll('#fx .land').length > 0,
+      'вспышек=' + d.querySelectorAll('#fx .land').length);
     await sleep(400);
-    check('после анимации слои очищаются', !d.querySelector('#fx .cap') && !d.querySelector('#fx .fly'));
+    check('после анимации слои очищаются', !d.querySelector('#fx .cap') && !d.querySelector('#fx .fly') &&
+      !d.querySelector('#fx .land'));
     check('длительность анимации берётся из настроек',
       d.documentElement.style.getPropertyValue('--anim') === '220ms',
       d.documentElement.style.getPropertyValue('--anim'));
@@ -495,6 +521,15 @@ async function workerScenario(app) {
     d.querySelector('#setSpeed button[data-v="320"]').click();
     check('самая плавная скорость', app.state.settings.speed === 320,
       '--anim=' + d.documentElement.style.getPropertyValue('--anim'));
+    check('в настройках есть выбор стиля хода', d.querySelectorAll('#setStyle button').length === 2,
+      'кнопок=' + d.querySelectorAll('#setStyle button').length);
+    check('по умолчанию аркадный стиль', d.documentElement.getAttribute('data-style') === 'arcade' &&
+      app.state.settings.style === 'arcade', 'data-style=' + d.documentElement.getAttribute('data-style'));
+    d.querySelector('#setStyle button[data-v="classic"]').click();
+    check('классический стиль включается', d.documentElement.getAttribute('data-style') === 'classic' &&
+      app.state.settings.style === 'classic', 'data-style=' + d.documentElement.getAttribute('data-style'));
+    d.querySelector('#setStyle button[data-v="arcade"]').click();
+    check('аркадный стиль возвращается', d.documentElement.getAttribute('data-style') === 'arcade');
     d.querySelector('#setAnim button[data-v="0"]').click();
     check('анимации отключаются', app.state.settings.anim === 0);
     d.querySelector('#setAnim button[data-v="1"]').click();
@@ -563,6 +598,9 @@ async function workerScenario(app) {
 
   const legacyOk = await legacyScenario();
   check('старый WebView без Pointer Events: перетаскивание работает', legacyOk);
+
+  const poison = await poisonedSettingsScenario();
+  check('испорченные настройки не отключают значки и анимацию', poison.healed, poison.got);
 
   console.log('\nошибки консоли:', errors.length ? errors.slice(0, 5) : 'нет');
   console.log(fails.length ? 'ПРОБЛЕМЫ: ' + fails.join(', ') : 'все проверки интерфейса пройдены');

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
-<meta name="app-build" content="2026-12-22-1a99c74">
+<meta name="app-build" content="2026-12-22-83e0319">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="portrait">
 <meta name="x5-orientation" content="portrait">
@@ -72,7 +72,30 @@ svg.arrows circle{fill:#ffd166;opacity:.92}
 .fx{position:absolute;inset:0;pointer-events:none;z-index:6}
 .fly{position:absolute;left:0;top:0;will-change:transform;
   transition:transform var(--anim) cubic-bezier(.22,.61,.36,1)}
+.fly .hop{width:100%;height:100%;transform-origin:50% 78%}
 .fly svg{width:100%;height:100%;display:block}
+/* аркада: фигура подпрыгивает, летит и приземляется с отскоком */
+html[data-style="arcade"] .fly{transition-timing-function:cubic-bezier(.34,1.22,.64,1)}
+html[data-style="arcade"] .fly .hop{animation:hopArc var(--anim) cubic-bezier(.3,.62,.4,1) both}
+@keyframes hopArc{
+  0%{transform:scale(1.04) translateY(0) rotate(0)}
+  20%{transform:scale(1.22) translateY(-18%) rotate(-5deg)}
+  60%{transform:scale(1.16) translateY(-11%) rotate(4deg)}
+  84%{transform:scale(.93) translateY(4%) rotate(0)}
+  100%{transform:scale(1) translateY(0) rotate(0)}
+}
+/* вспышка на клетке приземления и брызги при взятии */
+.land{position:absolute;border-radius:50%;pointer-events:none;opacity:0;
+  background:radial-gradient(circle,rgba(255,214,102,.55) 0%,rgba(255,214,102,0) 70%);
+  box-shadow:inset 0 0 0 2px rgba(255,214,102,.85);
+  animation:landPulse .34s ease-out both}
+@keyframes landPulse{0%{opacity:.95;transform:scale(.45)}100%{opacity:0;transform:scale(1.3)}}
+.burst{position:absolute;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle,rgba(255,255,255,.55) 0%,rgba(255,255,255,0) 72%);
+  animation:burstOut .33s ease-out both}
+@keyframes burstOut{0%{opacity:1;transform:scale(.4)}100%{opacity:0;transform:scale(1.6)}}
+html[data-style="arcade"] .cap{animation:capPop var(--anim) ease-out both}
+@keyframes capPop{0%{opacity:1;transform:scale(1) rotate(0)}100%{opacity:0;transform:scale(1.32) rotate(16deg)}}
 .cap{position:absolute;pointer-events:none;will-change:transform,opacity;
   animation:capOut var(--anim) ease-in both}
 .cap svg{width:100%;height:100%;display:block}
@@ -168,7 +191,7 @@ button:disabled{opacity:.45}
 <body>
 <div id="app">
   <header>
-    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-22-1a99c74</span></small></div>
+    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-22-83e0319</span></small></div>
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
@@ -228,6 +251,9 @@ button:disabled{opacity:.45}
     </div>
     <div class="setting"><span>Длительность хода</span>
       <span class="chips" id="setSpeed"><button data-v="100">Быстро</button><button data-v="150">Обычно</button><button data-v="220">Плавно</button><button data-v="320">Очень плавно</button></span>
+    </div>
+    <div class="setting"><span>Стиль хода</span>
+      <span class="chips" id="setStyle"><button data-v="arcade">Аркада</button><button data-v="classic">Классика</button></span>
     </div>
     <div class="setting"><span>Время анализа</span>
       <span class="chips" id="setBudget"><button data-v="400">0,4 с</button><button data-v="1000">1 с</button><button data-v="2000">2 с</button></span>
@@ -1627,7 +1653,7 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     engCheck: null,       // проверка вторым движком: {cp, best, fen, depth}
     marks: {},            // ply -> {key, label}
     badges: {},           // ply (номер полухода) -> {sq, key}
-    settings: { anim: 1, speed: 150, budget: 1000, marks: 1, arrow: 1 }
+    settings: { anim: 1, speed: 150, budget: 1000, marks: 1, arrow: 1, style: 'arcade' }
   };
   var KEY = 'maia1900chess.v3';
 
@@ -1674,31 +1700,61 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
   }
 
   // ---------- настройки ----------
+  // Скорости/стили — фиксированные наборы. Всё, что не входит в набор
+  // (мусор, null, NaN от старой записи), заменяется значением по умолчанию:
+  // иначе испорченная настройка «Оценка ходов» навсегда скрывала значки.
+  var SPEEDS = [100, 150, 220, 320];
+  var BUDGETS = [400, 1000, 2000];
+  var STYLES = ['arcade', 'classic'];
+  var SETTINGS_KEY = KEY + '.settings.v2';
+
+  function settingsDefault() {
+    return { anim: 1, speed: 150, budget: 1000, marks: 1, arrow: 1, style: 'arcade' };
+  }
+  function coerceSetting(name, raw) {
+    if (raw === undefined || raw === null) return null;
+    if (name === 'style') {
+      var st = String(raw);
+      return STYLES.indexOf(st) >= 0 ? st : null;
+    }
+    if (raw === true) raw = 1;
+    if (raw === false) raw = 0;
+    var v = Number(raw);
+    if (!isFinite(v)) return null;
+    if (name === 'speed') return SPEEDS.indexOf(v) >= 0 ? v : null;
+    if (name === 'budget') return BUDGETS.indexOf(v) >= 0 ? v : null;
+    return (v === 0 || v === 1) ? v : null;
+  }
+  function normSettings(src) {
+    var out = settingsDefault();
+    if (!src || typeof src !== 'object') return out;
+    for (var k in out) {
+      var v = coerceSetting(k, src[k]);
+      if (v !== null) out[k] = v;
+    }
+    return out;
+  }
   function loadSettings() {
-    try {
-      var raw = localStorage.getItem(KEY + '.settings');
-      if (raw) {
-        var d = JSON.parse(raw);
-        for (var k in S.settings) if (d[k] !== undefined) S.settings[k] = d[k];
-      }
-    } catch (e) { /* ignore */ }
-    var SPEEDS = [100, 150, 220, 320];
-    if (SPEEDS.indexOf(Number(S.settings.speed)) < 0) S.settings.speed = 150;
+    var d = null;
+    try { d = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null'); } catch (e) { d = null; }
+    S.settings = normSettings(d);
     applySettings();
   }
   function saveSettings() {
-    try { localStorage.setItem(KEY + '.settings', JSON.stringify(S.settings)); } catch (e) { /* ignore */ }
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(S.settings)); } catch (e) { /* ignore */ }
     applySettings();
   }
   function applySettings() {
     document.documentElement.style.setProperty('--anim', S.settings.speed + 'ms');
+    document.documentElement.setAttribute('data-style', S.settings.style === 'classic' ? 'classic' : 'arcade');
     $('btnArrow').classList.toggle('on', !!S.settings.arrow);
-    [['setAnim', 'anim'], ['setSpeed', 'speed'], ['setBudget', 'budget'], ['setMarks', 'marks'], ['setArrow', 'arrow']].forEach(function (pair) {
+    [['setAnim', 'anim'], ['setSpeed', 'speed'], ['setBudget', 'budget'], ['setMarks', 'marks'],
+     ['setArrow', 'arrow'], ['setStyle', 'style']].forEach(function (pair) {
       var box = $(pair[0]);
       if (!box) return;
       var btns = box.querySelectorAll('button');
       for (var i = 0; i < btns.length; i++) {
-        btns[i].classList.toggle('on', Number(btns[i].dataset.v) === Number(S.settings[pair[1]]));
+        btns[i].classList.toggle('on', String(btns[i].dataset.v) === String(S.settings[pair[1]]));
       }
     });
   }
@@ -1909,6 +1965,7 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     var size = cellSize();
     var a = squareCenter(from), b = squareCenter(to);
     var dur = S.settings.speed;
+    var arcade = S.settings.style !== 'classic';
     if (capPc) {
       var c = document.createElement('div');
       c.className = 'cap';
@@ -1918,13 +1975,34 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
       c.appendChild(pieceNode(capPc));
       $('fx').appendChild(c);
       setTimeout(function () { if (c.parentNode) c.remove(); }, dur + 60);
+      if (arcade) {
+        var bb = document.createElement('div');
+        bb.className = 'burst';
+        bb.style.width = bb.style.height = (size * 1.2) + 'px';
+        bb.style.left = ((squareCenter(capSq).x - 0.5) * size - size * 0.1) + 'px';
+        bb.style.top = ((squareCenter(capSq).y - 0.5) * size - size * 0.1) + 'px';
+        $('fx').appendChild(bb);
+        setTimeout(function () { if (bb.parentNode) bb.remove(); }, 400);
+      }
     }
     var el = document.createElement('div');
     el.className = 'fly';
     el.style.width = el.style.height = size + 'px';
-    el.appendChild(pieceNode(pc));
+    var hop = document.createElement('div');
+    hop.className = 'hop';
+    hop.appendChild(pieceNode(pc));
+    el.appendChild(hop);
     el.style.transform = 'translate3d(' + ((a.x - 0.5) * size) + 'px,' + ((a.y - 0.5) * size) + 'px,0)';
     $('fx').appendChild(el);
+    if (arcade) {
+      var land = document.createElement('div');
+      land.className = 'land';
+      land.style.width = land.style.height = (size * 1.1) + 'px';
+      land.style.left = ((b.x - 0.5) * size - size * 0.05) + 'px';
+      land.style.top = ((b.y - 0.5) * size - size * 0.05) + 'px';
+      land.style.animationDelay = Math.max(0, dur - 70) + 'ms';
+      $('fx').appendChild(land);
+    }
     var destCell = cells[domIndex(to)];
     destCell.pc.classList.add('off');
     var done = false;
@@ -1933,6 +2011,8 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
       done = true;
       destCell.pc.classList.remove('off');
       if (el.parentNode) el.remove();
+      var stale = $('fx').querySelectorAll('.land');
+      for (var i2 = 0; i2 < stale.length; i2++) if (stale[i2] !== null) stale[i2].remove();
       if (cb) cb();
     }
     requestAnimationFrame(function () {
@@ -2269,7 +2349,9 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     interesting: 6, inaccuracy: 7, mistake: 8, miss: 9, blunder: 10, forced: 2 };
 
   function classifyLastMove(afterData) {
-    if (!S.settings.marks || !S.moves.length || !afterData) return;
+    // настройка «Оценка ходов» управляет только показом: сама классификация
+    // считается всегда, чтобы включение галочки сразу показывало значки
+    if (!S.moves.length || !afterData) return;
     var idx = S.moves.length - 1;
     var before = S.analysis[S.fens[idx]];
     if (!before || !before.maia) return;
@@ -2672,16 +2754,21 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     $('endNew').onclick = newGame;
     $('endClose').onclick = function () { $('endOverlay').classList.remove('show'); };
 
-    [['setAnim', 'anim'], ['setSpeed', 'speed'], ['setBudget', 'budget'], ['setMarks', 'marks'], ['setArrow', 'arrow']].forEach(function (pair) {
+    [['setAnim', 'anim'], ['setSpeed', 'speed'], ['setBudget', 'budget'], ['setMarks', 'marks'],
+     ['setArrow', 'arrow'], ['setStyle', 'style']].forEach(function (pair) {
       var box = $(pair[0]);
+      if (!box) return;
       box.addEventListener('click', function (ev) {
         var b = ev.target.closest('button');
         if (!b) return;
-        S.settings[pair[1]] = Number(b.dataset.v);
+        var v = coerceSetting(pair[1], b.dataset.v);
+        if (v === null) return;              // мусор в data-v не портит настройку
+        S.settings[pair[1]] = v;
         saveSettings();
         if (pair[1] === 'marks' || pair[1] === 'arrow') {
           renderBoard();
           renderMoves();
+          renderBadges(true);
           renderMarkTag(S.marks[S.moves.length - 1]);
         }
         if (pair[1] === 'budget') { analysisToken++; S.analysis = {}; requestAnalysis(); }
