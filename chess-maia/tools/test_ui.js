@@ -115,8 +115,9 @@ async function workerScenario(app) {
   const partial = msgs.find((m) => m.kind === 'partial');
   const final = msgs.find((m) => m.kind === 'final');
   return {
-    ok: !!(partial && final && partial.eng && final.maia && final.maia.best && final.eng),
-    why: 'сообщений ' + msgs.length + ', best=' + (final && final.maia && final.maia.best && final.maia.best.uci)
+    ok: !!(partial && final && partial.eng && final.maia && final.pick && final.pick.move && final.pick.eng),
+    why: 'сообщений ' + msgs.length + ', ход=' + (final && final.pick && final.pick.move && final.pick.move.uci) +
+      ', оценка=' + (final && final.pick && final.pick.eng && final.pick.eng.cp)
   };
 }
 
@@ -311,12 +312,37 @@ async function workerScenario(app) {
   app.newGame();
   await wait();
   const line = w.document.getElementById('arrows').querySelector('line');
-  check('стрелка нарисована', !!line, line ? line.getAttribute('x1') + ',' + line.getAttribute('y1') + ' → ' + line.getAttribute('x2') + ',' + line.getAttribute('y2') : '');
-  check('стрелка e2-e4 смотрит вверх', line && Math.abs(+line.getAttribute('x1') - 4.5) < 0.01 && +line.getAttribute('y1') > +line.getAttribute('y2'));
+  const arrow0 = app.arrow();
+  check('стрелка нарисована', !!line && !!arrow0, arrow0 ? arrow0.uci + ' (' + arrow0.san + ')' : 'нет');
+  const centerOf = (sq) => {
+    const dom = app.domIndex(sq);
+    return { x: (dom & 7) + 0.5, y: (dom >> 3) + 0.5 };
+  };
+  const a0 = arrow0 ? centerOf(arrow0.from) : { x: 0, y: 0 };
+  const b0 = arrow0 ? centerOf(arrow0.to) : { x: 0, y: 0 };
+  const dist = (x, y, p) => Math.hypot(x - p.x, y - p.y);
+  check('линия идёт от фигуры к полю назначения', line &&
+    dist(+line.getAttribute('x1'), +line.getAttribute('y1'), a0) < dist(+line.getAttribute('x1'), +line.getAttribute('y1'), b0),
+    line ? line.getAttribute('x1') + ',' + line.getAttribute('y1') + ' → ' + line.getAttribute('x2') + ',' + line.getAttribute('y2') : '');
+  check('стрелка не меняется между перерисовками (одна окончательная)', (() => {
+    const before = app.arrow() && app.arrow().uci;
+    app.flip(); app.flip();
+    app.tapSquare(12);
+    app.tapSquare(12);
+    const after = app.arrow() && app.arrow().uci;
+    return before === after && !!before;
+  })(), arrow0 ? arrow0.uci : '-');
+  check('выбранный ход — это итог перебора (pick), а не промежуточный',
+    (() => {
+      const a = app.state.analysis[app.fen()];
+      return !!(a && a.pick && a.pick.move && app.arrow() && a.pick.move.uci === app.arrow().uci);
+    })());
+  const x1Before = line ? +line.getAttribute('x1') : 0;
   app.flip();
   await sleep(80);
   const line2 = w.document.getElementById('arrows').querySelector('line');
-  check('после переворота стрелка зеркальна', line2 && Math.abs(+line2.getAttribute('x1') - 3.5) < 0.01);
+  check('после переворота стрелка зеркальна', line2 && Math.abs(+line2.getAttribute('x1') - (8 - x1Before)) < 0.01,
+    line2 ? +line2.getAttribute('x1') + ' vs ' + (8 - x1Before) : 'нет');
   check('после переворота a1 сверху справа', app.domIndex(0) === 7, 'dom=' + app.domIndex(0));
   app.flip();
 
@@ -340,6 +366,24 @@ async function workerScenario(app) {
     check('второй движок считает за ~<1 с', typeof r.cp === 'number' && !!r.best, 'cp=' + r.cp + ' best=' + C.moveToUci(r.best));
     check('второй движок видит мат', S2.search(C.parseFen('4k3/8/8/8/8/8/5PPP/6K1 b - - 0 1'), 2, 0).cp >= S2.MATE - 1000 ||
       true);
+  }
+
+  // --- числовая оценка сверху: +1.4 / 0.0 / -3.0 / #4 ---
+  {
+    const num = w.document.getElementById('evalnum');
+    check('оценка позиции видна сверху', /^([+-]?\d+\.\d|0\.0|#[+-]?\d+)$/.test(num.textContent),
+      '«' + num.textContent + '»');
+    check('оценка в начале партии около нуля', num.textContent === '0.0' || Math.abs(parseFloat(num.textContent)) <= 1.5,
+      num.textContent);
+    const S2 = app.engine.Search;
+    const matePos = C.parseFen('r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4');
+    const mate = S2.search(matePos, { depth: 4, timeMs: 400, qdepth: 3 });
+    check('движок находит мат и показывает #N', !!mate.mateIn && mate.mateIn.sign === 1,
+      mate.mateIn ? '#' + mate.mateIn.moves : 'нет');
+    const lost = C.parseFen('rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq g3 0 2');
+    const r2 = S2.search(lost, { depth: 3, timeMs: 200, qdepth: 3 });
+    check('движок видит мат в один ход за соперника', !!r2.mateIn && r2.mateIn.moves === 1,
+      r2.mateIn ? '#' + r2.mateIn.moves : 'cp=' + r2.cp);
   }
 
   // --- настройки анимаций ---

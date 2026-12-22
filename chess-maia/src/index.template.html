@@ -31,7 +31,10 @@ header{display:flex;align-items:center;gap:6px;height:38px;flex:0 0 auto;overflo
 .status .chk{color:#ff7b72}
 .gear{flex:0 0 auto;width:34px;height:34px;padding:0;border-radius:9px;font-size:16px;display:flex;
   align-items:center;justify-content:center}
-.evalwrap{height:7px;border-radius:4px;background:#1d1b19;overflow:hidden;display:flex;flex:0 0 auto}
+.evalrow{display:flex;align-items:center;gap:7px;flex:0 0 auto;height:16px}
+.evalnum{font-size:11.5px;font-weight:800;min-width:36px;text-align:right;line-height:1;
+  font-variant-numeric:tabular-nums;color:var(--dim);letter-spacing:.2px}
+.evalwrap{height:7px;border-radius:4px;background:#1d1b19;overflow:hidden;display:flex;flex:1 1 auto}
 .evalwrap i{display:block;height:100%;background:#e9e9e9;transition:width .3s ease}
 .evalwrap span{display:block;height:100%;background:#3b3a37;flex:1}
 .boardzone{position:relative;flex:1 1 auto;display:flex;align-items:center;justify-content:center;
@@ -150,7 +153,8 @@ button:disabled{opacity:.45}
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
-  <div class="evalwrap"><i id="evalwhite" style="width:50%"></i><span></span></div>
+  <div class="evalrow"><span class="evalnum" id="evalnum">0.0</span>
+    <div class="evalwrap"><i id="evalwhite" style="width:50%"></i><span></span></div></div>
   <div class="boardzone">
     <div class="boardwrap" id="boardwrap">
       <div class="board" id="board"></div>
@@ -534,7 +538,6 @@ button:disabled{opacity:.45}
       ? '<b>' + st.title + '</b>'
       : (st.check ? '<b class="chk">Шах!</b> <b>ход ' : '<b>Ход ') + (st.over ? '' :
         who + '</b><br>' + S.moves.length + ' ' + plural(S.moves.length, 'ход', 'хода', 'ходов'));
-    $('evalwhite').style.width = (Math.max(0.03, Math.min(0.97, S.evalWhite)) * 100).toFixed(1) + '%';
     return st;
   }
   function plural(n, a, b, c) {
@@ -568,6 +571,7 @@ button:disabled{opacity:.45}
   function renderAll() {
     renderBoard();
     renderStatus();
+    renderEval();
     renderMoves();
     $('btnUndo').disabled = S.moves.length === 0;
   }
@@ -584,20 +588,19 @@ button:disabled{opacity:.45}
     '  try {',
     '    Maia.init();',
     '    var pos = Chess.parseFen(fens[fens.length - 1]);',
-    '    var job = Maia.beginAnalysis(fens, { budgetMs: m.budget, candidates: 8 });',
+    '    var job = Maia.beginAnalysis(fens, { budgetMs: m.maiaBudget, candidates: 8 });',
     '    job.step();',
     '    var part = job.partial;',
-    '    var quick = Search.search(pos, 2, 2);',
+    '    var quick = Search.search(pos, { depth: 2, timeMs: 60, qdepth: 2 });',
     '    post({ kind: "partial", ep: part.ep, wdl: part.wdl, total: part.total, moves: part.moves,',
-    '      eng: { cp: quick.cp, best: quick.best ? Chess.moveToUci(quick.best) : null, depth: 2 } });',
+    '      eng: { cp: quick.cp, best: quick.best ? Chess.moveToUci(quick.best) : null, depth: quick.depth } });',
     '    function loop() {',
     '      var done = job.step();',
     '      var p2 = job.partial;',
     '      if (!done) { post({ kind: "progress", i: p2.i, total: p2.total, ep: p2.ep }); setTimeout(loop, 0); return; }',
     '      var full = job.result;',
-    '      var deep = Search.search(pos, 3, 3);',
-    '      post({ kind: "final", maia: full,',
-    '        eng: { cp: deep.cp, best: deep.best ? Chess.moveToUci(deep.best) : null, depth: 3 } });',
+    '      var pick = Analysis.pickMove(pos, full, { timeMs: m.engineMs, depth: 4, cands: 5, verifyDepth: 2 });',
+    '      post({ kind: "final", maia: full, pick: pick });',
     '    }',
     '    setTimeout(loop, 0);',
     '  } catch (e) { post({ kind: "error", error: String((e && e.message) || e) }); }',
@@ -606,7 +609,7 @@ button:disabled{opacity:.45}
 
   function workerSource() {
     var parts = ['self.window = self;'];
-    ['engine', 'search', 'model', 'maia'].forEach(function (name) {
+    ['engine', 'search', 'analysis', 'model', 'maia'].forEach(function (name) {
       var el = document.querySelector('script[data-src="' + name + '"]');
       if (el) parts.push(el.textContent);
     });
@@ -650,9 +653,14 @@ button:disabled{opacity:.45}
     var token = ++analysisToken;
     S.thinking = true;
     $('dot').classList.add('think');
+    var maiaBudget = Math.max(150, Math.round(S.settings.budget * 0.62));
+    var engineMs = Math.max(50, Math.min(170, Math.round(S.settings.budget * 0.22)));
+    S.maiaBudget = maiaBudget;
+    S.engineMs = engineMs;
     if (worker) {
       $('enginetext').innerHTML = '<em>Maia 1900 думает…</em>';
-      worker.postMessage({ cmd: 'analyze', id: token, fens: S.fens.slice(-8), budget: S.settings.budget });
+      worker.postMessage({ cmd: 'analyze', id: token, fens: S.fens.slice(-8),
+        maiaBudget: maiaBudget, engineMs: engineMs });
     } else {
       $('enginetext').innerHTML = 'Maia 1900 думает…';
       setTimeout(function () { startLocalAnalysis(token); }, 20);
@@ -667,7 +675,7 @@ button:disabled{opacity:.45}
       var job;
       try {
         K.init();
-        job = K.beginAnalysis(S.fens.slice(-8), { budgetMs: S.settings.budget, candidates: 8 });
+        job = K.beginAnalysis(S.fens.slice(-8), { budgetMs: S.maiaBudget || 600, candidates: 8 });
       } catch (e) {
         $('enginetext').textContent = 'движок недоступен: ' + ((e && e.message) || e);
         return;
@@ -691,12 +699,13 @@ button:disabled{opacity:.45}
       onPartial({ ep: part.ep, wdl: part.wdl, total: part.total, moves: part.moves, eng: quickEng });
     }
     if (done) {
-      var eng = null;
+      var pick = null;
       try {
-        var deep = SRCH.search(pos(), 3, 3);
-        eng = { cp: deep.cp, best: deep.best ? C.moveToUci(deep.best) : null, depth: 3 };
-      } catch (e) { eng = null; }
-      onAnalysis(st.job.result, eng);
+        pick = AN.pickMove(pos(), st.job.result, {
+          timeMs: S.engineMs || 120, depth: 4, cands: 5, verifyDepth: 2
+        });
+      } catch (e) { pick = null; }
+      onAnalysis({ maia: st.job.result, pick: pick });
     } else {
       setTimeout(function () { startLocalAnalysis(token, st); }, 0);
     }
@@ -711,37 +720,21 @@ button:disabled{opacity:.45}
     return true;
   }
 
+  // первый проход сети готов: ставим только значок хода, стрелка ждёт итогового перебора
   function onPartial(d) {
-    if (!S.thinking) return;
-    S.thinking = false;
-    $('dot').classList.remove('think');
-    if (d.eng) S.engCheck = { cp: d.eng.cp, best: d.eng.best, fen: fenKey(), depth: d.eng.depth };
-    var p = pos();
     var ep = (d.ep === null || d.ep === undefined) ? 0.5 : d.ep;
-    S.evalWhite = p.turn > 0 ? ep : 1 - ep;
-    if (!S.analysis[fenKey()] && d.eng && d.eng.best) setArrowFromUci(d.eng.best);
     classifyLastMove({ ep: ep, cp: d.eng ? d.eng.cp : undefined });
     renderBoard();
-    renderStatus();
-    renderCheck();
-    $('enginetext').innerHTML = '<b>' + (S.arrow ? S.arrow.san : '…') + '</b> <em>· ' +
-      Math.round(ep * 100) + '% для ходящего · считаю варианты 0/' + (d.total || 0) + '</em>';
-    S.thinking = true;
-    $('dot').classList.add('think');
+    $('enginetext').innerHTML = '<em>перебираю ходы… 0/' + (d.total || 0) + '</em>';
   }
 
   function showProgress(d) {
-    var p = pos();
-    var ep = (d.ep === null || d.ep === undefined) ? 0.5 : d.ep;
-    $('enginetext').innerHTML = '<b>' + (S.arrow ? S.arrow.san : '…') + '</b> <em>· ' +
-      Math.round(ep * 100) + '% · варианты ' + (d.i || 0) + '/' + (d.total || 0) + '</em>';
-    S.evalWhite = p.turn > 0 ? ep : 1 - ep;
-    $('evalwhite').style.width = (Math.max(0.03, Math.min(0.97, S.evalWhite)) * 100).toFixed(1) + '%';
+    $('enginetext').innerHTML = '<em>перебираю ходы… ' + (d.i || 0) + '/' + (d.total || 0) + '</em>';
   }
 
-  function onAnalysis(maia, eng) {
+  function onAnalysis(data) {
     var key = fenKey();
-    var data = { maia: maia, eng: eng, full: true };
+    data.full = true;
     S.analysis[key] = data;
     applyAnalysis(data);
   }
@@ -751,43 +744,84 @@ button:disabled{opacity:.45}
     $('dot').classList.remove('think');
     var p = pos();
     var maia = data.maia || {};
-    var ep = (maia.ep === null || maia.ep === undefined) ? 0.5 : maia.ep;
-    S.evalWhite = p.turn > 0 ? ep : 1 - ep;
-    if (data.eng) S.engCheck = { cp: data.eng.cp, best: data.eng.best, fen: fenKey(), depth: data.eng.depth };
-    if (S.settings.arrow && maia.best) setArrowFromUci(maia.best.uci);
-    else if (S.settings.arrow && data.eng && data.eng.best) setArrowFromUci(data.eng.best);
+    var pick = data.pick || {};
+    var eng = pick.eng || {};
+    if (eng.cp !== undefined) {
+      S.engCheck = { cp: eng.cp, best: eng.best, fen: fenKey(), depth: eng.depth, mateIn: eng.mateIn };
+    }
+    // стрелка: ровно один готовый ход, выбранный перебором (Мая + движок)
+    if (S.settings.arrow && pick.move && pick.move.uci) setArrowFromUci(pick.move.uci);
+    else if (S.settings.arrow && maia.best) setArrowFromUci(maia.best.uci);
     else S.arrow = null;
-    var txt;
+    var txt = S.arrow ? '<b>' + S.arrow.san + '</b> ' : '';
     if (S.arrow) {
-      txt = '<b>' + S.arrow.san + '</b> <em>· ' + Math.round(ep * 100) + '% · ' +
-        (maia.cands ? maia.cands.length : 0) + ' вар · ' + Math.round(maia.ms || 0) + ' мс</em>';
+      txt += '<em>· перебрано ' + (pick.checked || 0) + ' ' +
+        plural(pick.checked || 0, 'ход', 'хода', 'ходов') + ' · ' +
+        Math.round((maia.ms || 0) + (pick.ms || 0)) + ' мс</em>';
     } else {
-      txt = '<em>оценка ' + Math.round(ep * 100) + '% для ходящего</em>';
+      txt = '<em>подсказка выключена</em>';
     }
     $('enginetext').innerHTML = txt;
+    renderEval();
     renderBoard();
     renderStatus();
     renderCheck();
-    classifyLastMove({ ep: ep, epBest: maia.epBest, cands: maia.cands,
-      cp: data.eng ? data.eng.cp : undefined });
+    classifyLastMove({
+      ep: (maia.ep === null || maia.ep === undefined) ? 0.5 : maia.ep,
+      epBest: maia.epBest, cands: maia.cands,
+      cp: eng.cp,
+      verify: eng.cp === undefined ? null : { ep: 1 - SRCH.winProb(eng.cp) }
+    });
+  }
+
+  // ---------- шкала оценки сверху: +1.4 / 0.0 / -3.0 / #4 ----------
+  function evalText(cp, turn) {
+    if (cp === undefined || cp === null) return '0.0';
+    var white = cp * turn;
+    if (Math.abs(white) >= SRCH.MATE - 1000) {
+      var mm = SRCH.mateInfo(white);
+      return (white > 0 ? '#' : '#-') + (mm ? mm.moves : 0);
+    }
+    var v = white / 100;
+    if (Math.abs(v) < 0.05) return '0.0';
+    return (v > 0 ? '+' : '') + v.toFixed(1);
+  }
+
+  function renderEval() {
+    var p = pos();
+    var e = S.engCheck;
+    var cp = (e && e.fen === fenKey()) ? e.cp : undefined;
+    var txt = evalText(cp, p.turn);
+    var el = $('evalnum');
+    el.textContent = txt;
+    el.style.color = txt.charAt(0) === '#' ? '#ffd166'
+      : (txt.charAt(0) === '-' ? '#e08a7c' : (txt === '0.0' ? 'var(--dim)' : '#8ad07f'));
+    if (cp !== undefined) S.evalWhite = SRCH.winProb(cp * p.turn);
+    $('evalwhite').style.width = (Math.max(0.02, Math.min(0.98, S.evalWhite)) * 100).toFixed(1) + '%';
   }
 
   // ---------- сравнение с проверочным движком ----------
   function renderCheck() {
     var tag = $('evtag');
     var e = S.engCheck;
-    if (!e || e.cp === undefined || !S.settings.marks) { tag.style.display = 'none'; return; }
+    if (!e || e.cp === undefined || e.fen !== fenKey() || !S.settings.marks) {
+      tag.style.display = 'none';
+      return;
+    }
     var p = pos();
-    var cpWhite = e.cp * p.turn;                  // в сантипешках от белых
-    var txt = (cpWhite >= 0 ? '+' : '') + (cpWhite / 100).toFixed(1);
     var best = S.arrow ? S.arrow.uci : null;
     var diff = !!(e.best && best && e.best !== best);
     tag.style.display = 'inline-block';
     tag.style.background = diff ? '#8a5a2b' : '#33512a';
     tag.style.color = '#f0efed';
-    tag.textContent = (diff ? '≠ ' : '⚖ ') + txt;
-    tag.title = 'Проверка вторым движком (глубина ' + (e.depth || '?') + '): ' + txt +
-      (diff ? ', совет: ' + e.best : '');
+    if (diff) {
+      var m = C.uciToMove(p, e.best);
+      tag.textContent = '≠ ' + (m ? C.moveNumber(p, m) : e.best);
+    } else {
+      tag.textContent = '⚖';
+    }
+    tag.title = 'Проверка вторым движком (глубина ' + (e.depth || '?') + '): ' +
+      evalText(e.cp, p.turn) + (diff ? ', совет движка: ' + e.best : '');
   }
 
   // ---------- классификация последнего хода ----------
@@ -805,10 +839,7 @@ button:disabled{opacity:.45}
     var posAfter = C.parseFen(S.fens[idx + 1]);
     var move = C.uciToMove(posBefore, mv.uci);
     if (!move) return;
-    var verify = null;
-    if (S.engCheck && S.engCheck.fen === fenKey() && S.engCheck.cp !== undefined) {
-      verify = { ep: 1 - SRCH.winProb(S.engCheck.cp) };
-    }
+    var verify = afterData.verify || null;
     var key = AN.classify({
       before: before.maia,
       after: {
@@ -1079,8 +1110,12 @@ button:disabled{opacity:.45}
     S.evalWhite = 0.5;
     S.engCheck = null;
     S.thinking = false;
+    S.evalWhite = 0.5;
     $('dot').classList.remove('think');
     $('evtag').style.display = 'none';
+    $('evalnum').textContent = '0.0';
+    $('evalnum').style.color = 'var(--dim)';
+    $('evalwhite').style.width = '50%';
     legalCache.fen = null;
     statusCache.fen = null;
     $('endOverlay').classList.remove('show');
@@ -1101,6 +1136,7 @@ button:disabled{opacity:.45}
     S.badges = {};
     S.last = null;
     S.engCheck = null;
+    S.evalWhite = 0.5;
     delete S.marks[S.moves.length];
     if (S.moves.length) {
       var prev = C.parseFen(S.fens[S.fens.length - 2]);

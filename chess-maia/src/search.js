@@ -1,60 +1,71 @@
 /*
- * «Второй движок» — быстрый альфа-бета поиск для оценки ходов и классификации
- * (материал + таблицы позиций, взятия в порядке MVV-LVA, форсированное добивание).
- * Служит опорой для разметки ходов: промах / зевок / неточность / бриллиант.
+ * «Второй движок»: альфа-бета поиск с итеративным углублением и форсированным
+ * добиванием взятий. Оценка — классическая упрощённая функция (материал +
+ * таблицы позиций Т. Миxневского с chessprogramming.org) плюс структура пешек,
+ * пара слонов и ладьи на открытых линиях.
+ *
+ * Используется для трёх вещей:
+ *   1) числовая оценка позиции вверху экрана (+1.4 / 0.0 / -3.0 / #4);
+ *   2) перебор ходов-кандидатов Маи — интерфейс показывает ровно один готовый ход;
+ *   3) тактическая перепроверка разметки (мат в один ход, зевок фигуры).
+ *
+ *   Search.search(pos, {depth, timeMs, qdepth}) -> {cp, best, depth, nodes, ms, mateIn}
+ *   Search.searchMove(pos, move, {depth, qdepth}) -> {cp, mateIn}   (с точки зрения ходящего)
  */
 (function (root) {
   'use strict';
 
-  var VALUE = { 1: 100, 2: 320, 3: 330, 4: 500, 5: 900, 6: 0 };
+  var VALUE = { 1: 100, 2: 325, 3: 335, 4: 500, 5: 950, 6: 0 };
+  var MATE = 100000;
 
-  // таблицы «пешка/конь/слон/ладья/ферзь/король» для белых с точки зрения a1 = 0
-  var PST_P = [
+  // Таблицы позиций: строка 0 — 8-я горизонталь (как принято публиковать).
+  var PST = {};
+  PST[1] = [   // пешка
     0, 0, 0, 0, 0, 0, 0, 0,
-    5, 10, 10, -20, -20, 10, 10, 5,
-    5, -5, -10, 0, 0, -10, -5, 5,
-    0, 0, 0, 20, 20, 0, 0, 0,
-    5, 5, 10, 25, 25, 10, 5, 5,
-    10, 10, 20, 30, 30, 20, 10, 10,
     50, 50, 50, 50, 50, 50, 50, 50,
+    10, 10, 20, 30, 30, 20, 10, 10,
+    5, 5, 10, 25, 25, 10, 5, 5,
+    0, 0, 0, 20, 20, 0, 0, 0,
+    5, -5, -10, 0, 0, -10, -5, 5,
+    5, 10, 10, -20, -20, 10, 10, 5,
     0, 0, 0, 0, 0, 0, 0, 0];
-  var PST_N = [
+  PST[2] = [   // конь
     -50, -40, -30, -30, -30, -30, -40, -50,
-    -40, -20, 0, 5, 5, 0, -20, -40,
-    -30, 5, 10, 15, 15, 10, 5, -30,
-    -30, 0, 15, 20, 20, 15, 0, -30,
-    -30, 5, 15, 20, 20, 15, 5, -30,
-    -30, 0, 10, 15, 15, 10, 0, -30,
     -40, -20, 0, 0, 0, 0, -20, -40,
+    -30, 0, 10, 15, 15, 10, 0, -30,
+    -30, 5, 15, 20, 20, 15, 5, -30,
+    -30, 0, 15, 20, 20, 15, 0, -30,
+    -30, 5, 10, 15, 15, 10, 5, -30,
+    -40, -20, 0, 5, 5, 0, -20, -40,
     -50, -40, -30, -30, -30, -30, -40, -50];
-  var PST_B = [
+  PST[3] = [   // слон
     -20, -10, -10, -10, -10, -10, -10, -20,
-    -10, 5, 0, 0, 0, 0, 5, -10,
-    -10, 10, 10, 10, 10, 10, 10, -10,
-    -10, 0, 10, 10, 10, 10, 0, -10,
-    -10, 5, 5, 10, 10, 5, 5, -10,
-    -10, 0, 5, 10, 10, 5, 0, -10,
     -10, 0, 0, 0, 0, 0, 0, -10,
+    -10, 0, 5, 10, 10, 5, 0, -10,
+    -10, 5, 5, 10, 10, 5, 5, -10,
+    -10, 0, 10, 10, 10, 10, 0, -10,
+    -10, 10, 10, 10, 10, 10, 10, -10,
+    -10, 5, 0, 0, 0, 0, 5, -10,
     -20, -10, -10, -10, -10, -10, -10, -20];
-  var PST_R = [
-    0, 0, 0, 5, 5, 0, 0, 0,
-    -5, 0, 0, 0, 0, 0, 0, -5,
-    -5, 0, 0, 0, 0, 0, 0, -5,
-    -5, 0, 0, 0, 0, 0, 0, -5,
-    -5, 0, 0, 0, 0, 0, 0, -5,
-    -5, 0, 0, 0, 0, 0, 0, -5,
+  PST[4] = [   // ладья
+    0, 0, 0, 0, 0, 0, 0, 0,
     5, 10, 10, 10, 10, 10, 10, 5,
-    0, 0, 0, 0, 0, 0, 0, 0];
-  var PST_Q = [
+    -5, 0, 0, 0, 0, 0, 0, -5,
+    -5, 0, 0, 0, 0, 0, 0, -5,
+    -5, 0, 0, 0, 0, 0, 0, -5,
+    -5, 0, 0, 0, 0, 0, 0, -5,
+    -5, 0, 0, 0, 0, 0, 0, -5,
+    0, 0, 0, 5, 5, 0, 0, 0];
+  PST[5] = [   // ферзь
     -20, -10, -10, -5, -5, -10, -10, -20,
-    -10, 0, 5, 0, 0, 0, 0, -10,
-    -10, 5, 5, 5, 5, 5, 0, -10,
+    -10, 0, 0, 0, 0, 0, 0, -10,
+    -10, 0, 5, 5, 5, 5, 0, -10,
     -5, 0, 5, 5, 5, 5, 0, -5,
     0, 0, 5, 5, 5, 5, 0, -5,
     -10, 5, 5, 5, 5, 5, 0, -10,
     -10, 0, 5, 0, 0, 0, 0, -10,
     -20, -10, -10, -5, -5, -10, -10, -20];
-  var PST_K = [
+  PST[60] = [  // король в миттельшпиле
     -30, -40, -40, -50, -50, -40, -40, -30,
     -30, -40, -40, -50, -50, -40, -40, -30,
     -30, -40, -40, -50, -50, -40, -40, -30,
@@ -63,38 +74,70 @@
     -10, -20, -20, -20, -20, -20, -20, -10,
     20, 20, 0, 0, 0, 0, 20, 20,
     20, 30, 10, 0, 0, 10, 30, 20];
-  var PST = { 1: PST_P, 2: PST_N, 3: PST_B, 4: PST_R, 5: PST_Q, 6: PST_K };
+  PST[61] = [  // король в эндшпиле
+    -50, -40, -30, -20, -20, -30, -40, -50,
+    -30, -20, -10, 0, 0, -10, -20, -30,
+    -30, -10, 20, 30, 30, 20, -10, -30,
+    -30, -10, 30, 40, 40, 30, -10, -30,
+    -30, -10, 30, 40, 40, 30, -10, -30,
+    -30, -10, 20, 30, 30, 20, -10, -30,
+    -30, -30, 0, 0, 0, 0, -30, -30,
+    -50, -30, -30, -30, -30, -30, -30, -50];
 
-  // зеркало таблицы по вертикали (для чёрных)
-  function mirror(sq) { return (7 - (sq >> 3)) * 8 + (sq & 7); }
+  function pstIndex(i, white) { return white ? (i ^ 56) : i; }
 
-  function evaluate(squares, turn) {
-    var score = 0, bishops = { w: 0, b: 0 }, i;
+  var WPAWNS = [0, 0, 0, 0, 0, 0, 0, 0];
+  var BPAWNS = [0, 0, 0, 0, 0, 0, 0, 0];
+  var nodes = 0;
+
+  // Оценка в сантипешках с точки зрения ходящего.
+  function evaluate(pos) {
+    var squares = pos.squares, i, p;
+    var score = 0, wB = 0, bB = 0, phase = 0;
+    var wPawns = WPAWNS, bPawns = BPAWNS;
+    for (i = 0; i < 8; i++) { wPawns[i] = 0; bPawns[i] = 0; }
     for (i = 0; i < 64; i++) {
-      var p = squares[i];
+      p = squares[i];
       if (!p) continue;
-      var role = Math.abs(p), sign = p > 0 ? 1 : -1;
-      var pst = PST[role][p > 0 ? i : mirror(i)];
-      score += sign * (VALUE[role] + pst);
-      if (role === 3) bishops[p > 0 ? 'w' : 'b']++;
+      var role = p > 0 ? p : -p;
+      if (role === 1) { if (p > 0) wPawns[i & 7]++; else bPawns[i & 7]++; }
+      if (role === 3) { if (p > 0) wB++; else bB++; }
+      if (role === 2 || role === 3 || role === 4 || role === 5) phase += 1;
     }
-    if (bishops.w >= 2) score += 25;
-    if (bishops.b >= 2) score -= 25;
-    return (turn > 0 ? score : -score);
-  }
-
-  function material(squares, side) {          // материал одной стороны в пешках
-    var sum = 0;
-    for (var i = 0; i < 64; i++) {
-      var p = squares[i];
-      if (!p || (p > 0) !== (side > 0)) continue;
-      if (Math.abs(p) === 6) continue;
-      sum += VALUE[Math.abs(p)] / 100;
+    var endgame = phase <= 4;                     // ферзи/ладьи почти разменяны
+    for (i = 0; i < 64; i++) {
+      p = squares[i];
+      if (!p) continue;
+      var white = p > 0;
+      var r = white ? p : -p;
+      var table = r === 6 ? (endgame ? PST[61] : PST[60]) : PST[r];
+      var val = VALUE[r] + table[pstIndex(i, white)];
+      score += white ? val : -val;
     }
-    return sum;
+    // пара слонов
+    if (wB >= 2) score += 30;
+    if (bB >= 2) score -= 30;
+    // структура пешек: сдвоенные и изолированные
+    for (var f = 0; f < 8; f++) {
+      if (wPawns[f] > 1) score -= 12 * (wPawns[f] - 1);
+      if (bPawns[f] > 1) score += 12 * (bPawns[f] - 1);
+      var wNb = (f > 0 ? wPawns[f - 1] : 0) + (f < 7 ? wPawns[f + 1] : 0);
+      var bNb = (f > 0 ? bPawns[f - 1] : 0) + (f < 7 ? bPawns[f + 1] : 0);
+      if (wPawns[f] && !wNb) score -= 14;
+      if (bPawns[f] && !bNb) score += 14;
+    }
+    // ладьи на открытых и полуоткрытых линиях
+    for (i = 0; i < 64; i++) {
+      p = squares[i];
+      if (!p || (p !== 4 && p !== -4)) continue;
+      var file = i & 7, own = p > 0 ? wPawns : bPawns, opp = p > 0 ? bPawns : wPawns;
+      var bonus = 0;
+      if (!own[file] && !opp[file]) bonus = 16;
+      else if (!own[file]) bonus = 8;
+      score += p > 0 ? bonus : -bonus;
+    }
+    return pos.turn > 0 ? score : -score;
   }
-
-  var MATE = 100000;
 
   function scoreMove(pos, m) {
     var pc = Math.abs(pos.squares[m.from]), target = pos.squares[m.to];
@@ -105,28 +148,44 @@
     return s;
   }
 
-  var nodes = 0;
+  function sortMoves(pos, moves) {
+    for (var i = 0; i < moves.length; i++) moves[i]._s = scoreMove(pos, moves[i]);
+    moves.sort(function (a, b) { return b._s - a._s; });
+    return moves;
+  }
 
-  function negamax(pos, depth, alpha, beta, qdepth) {
+  function quiesce(pos, alpha, beta, ply, q) {
     nodes++;
+    var stand = evaluate(pos);
+    if (q <= 0) return stand;
+    if (stand >= beta) return stand;
+    if (stand > alpha) alpha = stand;
+    var all = root.Chess.legalMoves(pos);
+    if (!all.length) return root.Chess.inCheck(pos) ? -MATE + ply : 0;
     var squares = pos.squares;
-    var side = pos.turn;
-    if (depth <= 0 && qdepth <= 0) return evaluate(squares, side);
+    var caps = all.filter(function (m) { return squares[m.to] || m.ep || m.promo; });
+    if (!caps.length) return alpha;
+    sortMoves(pos, caps);
+    for (var i = 0; i < caps.length; i++) {
+      var next = root.Chess.makeMove(pos, caps[i]);
+      var sc = -quiesce(next, -beta, -alpha, ply + 1, q - 1);
+      if (sc >= beta) return sc;
+      if (sc > alpha) alpha = sc;
+    }
+    return alpha;
+  }
+
+  function negamax(pos, depth, alpha, beta, ply, qdepth, deadline) {
+    nodes++;
     var moves = root.Chess.legalMoves(pos);
-    if (!moves.length) {
-      return root.Chess.inCheck(pos) ? -MATE + (10 - depth) : 0;
-    }
-    if (depth <= 0) {
-      // форсированное добивание: только взятия и превращения
-      var caps = moves.filter(function (m) { return squares[m.to] || m.ep || m.promo; });
-      if (!caps.length) return evaluate(squares, side);
-      moves = caps;
-    }
-    moves.sort(function (a, b) { return scoreMove(pos, b) - scoreMove(pos, a); });
+    if (!moves.length) return root.Chess.inCheck(pos) ? -MATE + ply : 0;
+    if (depth <= 0) return quiesce(pos, alpha, beta, ply, qdepth);
+    if ((nodes & 1023) === 0 && Date.now() > deadline) return evaluate(pos);
+    sortMoves(pos, moves);
     var best = -Infinity;
     for (var i = 0; i < moves.length; i++) {
       var next = root.Chess.makeMove(pos, moves[i]);
-      var sc = -negamax(next, depth - 1, -beta, -alpha, qdepth - 1);
+      var sc = -negamax(next, depth - 1, -beta, -alpha, ply + 1, qdepth, deadline);
       if (sc > best) best = sc;
       if (sc > alpha) alpha = sc;
       if (alpha >= beta) break;
@@ -134,25 +193,68 @@
     return best;
   }
 
+  function mateInfo(cp) {
+    if (cp >= MATE - 1000) return { moves: Math.ceil((MATE - cp) / 2), sign: 1 };
+    if (cp <= -MATE + 1000) return { moves: Math.ceil((MATE + cp) / 2), sign: -1 };
+    return null;
+  }
+
   /*
-   * Оценка позиции поиском. Возвращает {cp (в сантипешках с точки зрения ходящего),
-   * best (лучший ход), depth}.
+   * Поиск лучшего хода с итеративным углублением.
+   * opts: {depth (макс. глубина, по умолчанию 5), timeMs (по умолчанию 200), qdepth}
    */
-  function search(pos, depth, qdepth) {
-    depth = depth === undefined ? 3 : depth;
-    qdepth = qdepth === undefined ? 3 : qdepth;
+  function search(pos, opts) {
+    if (typeof pos === 'string') pos = root.Chess.parseFen(pos);
+    if (typeof opts === 'number') opts = { depth: opts, timeMs: 1000, qdepth: arguments[2] };
+    opts = opts || {};
+    var maxDepth = opts.depth || 5;
+    var timeMs = opts.timeMs || 200;
+    var qdepth = opts.qdepth === undefined ? 4 : opts.qdepth;
+    var deadline = Date.now() + timeMs;
     nodes = 0;
+    var t0 = Date.now();
     var moves = root.Chess.legalMoves(pos);
-    if (!moves.length) return { cp: root.Chess.inCheck(pos) ? -MATE : 0, best: null, nodes: 0 };
-    moves.sort(function (a, b) { return scoreMove(pos, b) - scoreMove(pos, a); });
-    var alpha = -Infinity, bestMove = moves[0], bestScore = -Infinity;
-    for (var i = 0; i < moves.length; i++) {
-      var next = root.Chess.makeMove(pos, moves[i]);
-      var sc = -negamax(next, depth - 1, -Infinity, -alpha, qdepth);
-      if (sc > bestScore) { bestScore = sc; bestMove = moves[i]; }
-      if (sc > alpha) alpha = sc;
+    if (!moves.length) {
+      return { cp: root.Chess.inCheck(pos) ? -MATE : 0, best: null, depth: 0, nodes: 0,
+        ms: 0, mateIn: root.Chess.inCheck(pos) ? { moves: 0, sign: -1 } : null };
     }
-    return { cp: bestScore, best: bestMove, nodes: nodes };
+    sortMoves(pos, moves);
+    var best = moves[0], bestScore = 0, reached = 0;
+    for (var depth = 1; depth <= maxDepth; depth++) {
+      var alpha = -Infinity, localBest = moves[0], localScore = -Infinity;
+      for (var i = 0; i < moves.length; i++) {
+        var next = root.Chess.makeMove(pos, moves[i]);
+        var sc = -negamax(next, depth - 1, -Infinity, -alpha, 1, qdepth, deadline);
+        if (sc > localScore) { localScore = sc; localBest = moves[i]; }
+        if (sc > alpha) alpha = sc;
+        if (Date.now() > deadline && depth > 2) break;
+      }
+      if (Date.now() > deadline && depth > 2) break;
+      best = localBest;
+      bestScore = localScore;
+      reached = depth;
+      // лучший ход — первым на следующей итерации
+      moves.sort(function (a, b) {
+        if (a === best) return -1;
+        if (b === best) return 1;
+        return 0;
+      });
+      if (Math.abs(bestScore) > MATE - 1000) break;    // мат уже найден
+    }
+    return {
+      cp: bestScore, best: best, depth: reached, nodes: nodes,
+      ms: Date.now() - t0, mateIn: mateInfo(bestScore)
+    };
+  }
+
+  // Оценка конкретного хода: поиск в позиции после него, с точки зрения ходящего.
+  function searchMove(pos, move, opts) {
+    opts = opts || {};
+    var depth = opts.depth || 2;
+    var qdepth = opts.qdepth === undefined ? 4 : opts.qdepth;
+    var next = root.Chess.makeMove(pos, move);
+    var r = search(next, { depth: depth, timeMs: opts.timeMs || 120, qdepth: qdepth });
+    return { cp: -r.cp, mateIn: mateInfo(-r.cp), depth: r.depth };
   }
 
   function winProb(cp) {                      // ожидаемые очки 0..1 по оценке движка
@@ -161,11 +263,19 @@
     return 1 / (1 + Math.exp(-cp / 320));
   }
 
+  function material(pos) {
+    var s = 0, sq = pos.squares;
+    for (var i = 0; i < 64; i++) if (sq[i] && Math.abs(sq[i]) !== 6) s += sq[i] > 0 ? VALUE[sq[i]] : -VALUE[-sq[i]];
+    return s;
+  }
+
   root.Search = {
     evaluate: evaluate,
     search: search,
+    searchMove: searchMove,
     material: material,
     winProb: winProb,
+    mateInfo: mateInfo,
     MATE: MATE
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

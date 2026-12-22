@@ -158,11 +158,57 @@
     return key;
   }
 
+
+  /*
+   * «Готовый ход»: перебор кандидатов Маи вторым движком.
+   * Возвращает ровно один ход + оценку позиции для шкалы сверху.
+   *   pick.move  — {uci, san?, ev (сантипешки за ходящего), mateIn, prior}
+   *   pick.eng   — {cp, best, mateIn, depth}  (оценка позиции, с точки зрения ходящего)
+   */
+  function pickMove(pos, maia, opts) {
+    var C = root.Chess, S = root.Search;
+    opts = opts || {};
+    var t0 = Date.now();
+    var deep = S.search(pos, { depth: opts.depth || 4, timeMs: opts.timeMs || 110, qdepth: 3 });
+    var eng = {
+      cp: deep.cp,
+      best: deep.best ? C.moveToUci(deep.best) : null,
+      mateIn: deep.mateIn,
+      depth: deep.depth,
+      nodes: deep.nodes
+    };
+    var cands = (maia && maia.cands ? maia.cands : []).slice(0, opts.cands === undefined ? 5 : opts.cands);
+    var list = [], i;
+    for (i = 0; i < cands.length; i++) {
+      if (cands[i] && cands[i].move) list.push({ uci: cands[i].uci, move: cands[i].move, prior: cands[i].prior || 0 });
+    }
+    if (deep.best) {
+      var deepUci = C.moveToUci(deep.best), known = false;
+      for (i = 0; i < list.length; i++) if (list[i].uci === deepUci) known = true;
+      if (!known) list.push({ uci: deepUci, move: deep.best, prior: 0 });
+    }
+    var best = null;
+    for (i = 0; i < list.length; i++) {
+      var it = list[i], r;
+      try {
+        r = S.searchMove(pos, it.move, { depth: opts.verifyDepth || 2, qdepth: 2, timeMs: 40 });
+      } catch (e) { continue; }
+      // оценка хода ходящим + небольшой бонус за «человечность» хода по Мае
+      // и приоритет ходу, который движок считает лучшим при более глубоком поиске
+      var score = r.cp + (it.prior || 0) * 10 + (eng.best && it.uci === eng.best ? 18 : 0);
+      if (!best || score > best.score) {
+        best = { score: score, uci: it.uci, ev: r.cp, mateIn: r.mateIn, prior: it.prior };
+      }
+    }
+    return { move: best, eng: eng, checked: list.length, ms: Date.now() - t0 };
+  }
+
   root.Analysis = {
     LABELS: LABELS,
     classify: classify,
     materialGiven: materialGiven,
     threatGain: threatGain,
+    pickMove: pickMove,
     lossOf: function (before, after) {
       if (!before || !after) return null;
       var bestEp = (before.epBest === undefined || before.epBest === null) ? before.ep : before.epBest;
