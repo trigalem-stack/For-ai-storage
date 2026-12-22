@@ -96,6 +96,11 @@ button:disabled{opacity:.45}
 .card .row{display:flex;gap:8px;justify-content:center;margin-top:6px}
 .card .row button{flex:1;padding:11px 12px;flex-direction:row;justify-content:center}
 .card .row button.primary{background:var(--green);color:#1d1b19}
+.toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));transform:translateX(-50%);
+  background:#1d1b19ee;color:#f0efed;font-size:12.5px;line-height:1.35;padding:9px 14px;border-radius:10px;
+  max-width:min(88vw,420px);text-align:center;z-index:70;box-shadow:0 8px 24px #000a;
+  opacity:0;transition:opacity .25s ease;pointer-events:none}
+.toast.show{opacity:1}
 .drag{position:fixed;z-index:60;pointer-events:none;transform:translate(-50%,-50%);
   filter:drop-shadow(0 6px 8px rgba(0,0,0,.5))}
 .drag svg{width:100%;height:100%;display:block}
@@ -124,6 +129,8 @@ button:disabled{opacity:.45}
     <button id="btnArrow" class="on"><span class="ic">➤</span>Стрелка</button>
   </div>
 </div>
+
+<div class="toast" id="toast">Перетащите фигуру пальцем — или тапните по ней, а затем по клетке</div>
 
 <div class="overlay" id="promoOverlay">
   <div class="card">
@@ -707,6 +714,16 @@ button:disabled{opacity:.45}
       S.fens = [START]; S.moves = []; S.last = null; S.sel = -1; S.ended = false;
       renderAll();
     }
+
+    // подсказка про управление — один раз
+    try {
+      if (!localStorage.getItem('maia1900chess.hint')) {
+        localStorage.setItem('maia1900chess.hint', '1');
+        var toast = $('toast');
+        toast.classList.add('show');
+        setTimeout(function () { toast.classList.remove('show'); }, 5200);
+      }
+    } catch (e) { /* нет localStorage — не страшно */ }
 
     $('enginetext').textContent = 'Загрузка весов Maia 1900…';
     setTimeout(function () {
