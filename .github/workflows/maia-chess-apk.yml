@@ -30,7 +30,8 @@ jobs:
 
       - name: Проверить движок (правила + Maia против эталона lc0)
         run: |
-          node chess-maia/tools/test_maia.js || echo "эталонных данных нет в репозитории — пропускаем"
+          node chess-maia/tools/perft.js
+          node chess-maia/tools/test_maia.js || echo "эталонных данных нет в репозитории — пропускаем сверку с lc0"
 
       - name: Найти Android SDK
         run: |
@@ -48,8 +49,8 @@ jobs:
           unzip -l "$APK" | head -30
           unzip -l "$APK" | grep -q 'assets/index.html'
           unzip -l "$APK" | grep -q 'classes.dex'
-          echo "версия внутри HTML: $(grep -o 'app-build. content=.\S*' chess-maia/index.html | head -1)"
-          echo "версия внутри APK:  $(unzip -p "$APK" assets/index.html | grep -o 'app-build. content=.\S*' | head -1)"
+          echo "HTML: $(grep -o 'app-build. content=.\S*' chess-maia/index.html | head -1)"
+          echo "APK : $(unzip -p "$APK" assets/index.html | grep -o 'app-build. content=.\S*' | head -1)"
           ls -la chess-maia/dist
 
       - name: Сохранить файлы как артефакты
@@ -61,19 +62,62 @@ jobs:
             chess-maia/dist/maia1900-chess.zip
             chess-maia/index.html
 
-      - name: Опубликовать релиз с APK и ZIP
+      - name: Опубликовать APK и ZIP в релизе
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: maia1900-chess-v1
         run: |
           set -e
           TITLE="Шахматы · Maia 1900 (офлайн)"
-          NOTES="Полностью офлайн шахматы для телефона: правила, интерфейс и нейросеть Maia 1900 внутри одного HTML. APK — то же приложение в WebView без доступа в интернет."
           if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" --title "$TITLE" --notes "$NOTES"
+            gh release create "$TAG" --title "$TITLE" --notes "офлайн шахматы с нейросетью Maia 1900"
           fi
           gh release upload "$TAG" \
             chess-maia/dist/maia1900-chess.apk \
             chess-maia/dist/maia1900-chess.zip \
             chess-maia/index.html \
             --clobber
+
+      - name: Записать контрольные суммы в описание релиза
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: maia1900-chess-v1
+        run: |
+          set -e
+          APK=chess-maia/dist/maia1900-chess.apk
+          HTML_SHA=$(sha256sum chess-maia/index.html | cut -d' ' -f1)
+          APK_HTML_SHA=$(unzip -p "$APK" assets/index.html | sha256sum | cut -d' ' -f1)
+          APK_SHA=$(sha256sum "$APK" | cut -d' ' -f1)
+          ZIP_SHA=$(sha256sum chess-maia/dist/maia1900-chess.zip | cut -d' ' -f1)
+          STAMP=$(grep -o 'app-build. content=.\S*' chess-maia/index.html | head -1 | sed 's/.*content="//')
+          echo "HTML в APK: $APK_HTML_SHA"
+          echo "HTML файл : $HTML_SHA"
+          if [ "$APK_HTML_SHA" != "$HTML_SHA" ]; then
+            echo "APK собран не из свежего index.html" >&2
+            exit 1
+          fi
+          {
+            echo "## Шахматы · Maia 1900 — полностью офлайн"
+            echo ""
+            echo "Правила, интерфейс и нейросеть **Maia 1900** (CSSLab, 64x6-SE, 880 тыс. весов)"
+            echo "работают на телефоне целиком: ни одного сетевого запроса, в APK нет разрешения INTERNET."
+            echo ""
+            echo "| Файл | Что это |"
+            echo "|---|---|"
+            echo "| maia1900-chess.apk | приложение для Android (~1,5 МБ) |"
+            echo "| maia1900-chess.zip | html + инструкция + лицензии |"
+            echo "| index.html | просто html, открывается в любом браузере |"
+            echo ""
+            echo "Версия сборки: $STAMP"
+            echo ""
+            echo '```'
+            echo "apk  sha256 $APK_SHA"
+            echo "zip  sha256 $ZIP_SHA"
+            echo "html sha256 $HTML_SHA"
+            echo '```'
+            echo ""
+            echo "Как играть: тап по фигуре и по клетке (или перетаскивание). Кнопки — новая партия,"
+            echo "перевернуть доску, отменить ход, включить/выключить стрелку. Стрелка — совет"
+            echo "Maia 1900 тому, чей сейчас ход; она считается один раз на позицию и не меняется."
+          } > NOTES.md
+          gh release edit "$TAG" --notes-file NOTES.md
