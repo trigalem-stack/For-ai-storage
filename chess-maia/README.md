@@ -11,6 +11,8 @@
 * **ZIP с html**: [maia1900-chess.zip](https://github.com/trigalem-stack/For-ai-storage/releases/download/maia1900-chess-v1/maia1900-chess.zip)
 * **Просто html**: [chess-maia/index.html](index.html) (2,3 МБ, открывается в любом браузере)
 
+![доска](docs/board-preview.png)
+
 ## Что умеет
 
 | | |
