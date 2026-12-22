@@ -89,7 +89,7 @@ jobs:
           APK_HTML_SHA=$(unzip -p "$APK" assets/index.html | sha256sum | cut -d' ' -f1)
           APK_SHA=$(sha256sum "$APK" | cut -d' ' -f1)
           ZIP_SHA=$(sha256sum chess-maia/dist/maia1900-chess.zip | cut -d' ' -f1)
-          STAMP=$(grep -o 'app-build. content=.\S*' chess-maia/index.html | head -1 | sed 's/.*content="//')
+          STAMP=$(grep -o 'app-build. content=.\S*' chess-maia/index.html | head -1 | sed 's/.*content="//; s/".*//')
           echo "HTML в APK: $APK_HTML_SHA"
           echo "HTML файл : $HTML_SHA"
           if [ "$APK_HTML_SHA" != "$HTML_SHA" ]; then
