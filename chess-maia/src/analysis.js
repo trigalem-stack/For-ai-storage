@@ -1,0 +1,173 @@
+/*
+ * Классификация ходов в стиле chess.com по данным анализа:
+ *   before — анализ позиции ДО хода (epBest — лучшие ожидаемые очки ходящего)
+ *   after  — анализ позиции ПОСЛЕ хода (ep — ожидаемые очки того, кто теперь ходит,
+ *            то есть соперника; значит ходящий получил 1 - ep)
+ * Потеря = before.epBest - (1 - after.ep) — в «ожидаемых очках» (0…1), как на chess.com.
+ * Порог: 0.02 лучший, 0.05 отличный, 0.10 хороший, 0.13 неточность, 0.20 ошибка,
+ *        0.30 промах/зевок.
+ * Возвращает ключ категории, который интерфейс превращает в значок и цвет.
+ */
+(function (root) {
+  'use strict';
+
+  var LABELS = {
+    brilliant: { name: 'Бриллиант', short: 'Бриллиант', sym: '!!', color: '#26c2a3', big: true },
+    great: { name: 'Замечательный ход', short: 'Замечательный', sym: '!', color: '#749bbf', big: true },
+    best: { name: 'Лучший ход', short: 'Лучший', sym: '★', color: '#81b64c', big: false },
+    excellent: { name: 'Отличный ход', short: 'Отличный', sym: '✓', color: '#81b64c', big: false },
+    good: { name: 'Хороший ход', short: 'Хороший', sym: '✓', color: '#95bb4a', big: false },
+    book: { name: 'Теоретический ход', short: 'Теория', sym: '≣', color: '#a88865', big: false },
+    interesting: { name: 'Интересный ход', short: 'Интересный', sym: '!?', color: '#a06cc4', big: false },
+    inaccuracy: { name: 'Неточность', short: 'Неточность', sym: '?!', color: '#f7c631', big: false },
+    mistake: { name: 'Ошибка', short: 'Ошибка', sym: '?', color: '#ffa459', big: false },
+    miss: { name: 'Промах', short: 'Промах', sym: '×', color: '#ff7769', big: false },
+    blunder: { name: 'Зевок', short: 'Зевок', sym: '??', color: '#fa412d', big: false },
+    forced: { name: 'Вынужденный ход', short: 'Вынужденный', sym: '→', color: '#9c9a97', big: false }
+  };
+
+  // короткий дебютный «учебник» для пометки теоретических ходов
+  var BOOK = {};
+  ('e2e4 d2d4 g1f3 c2c4 e2e3 d2d3 b1c3 g2g3 b2b3 f2f4 ' +
+    'e7e5 c7c5 e7e6 c7c6 g8f6 d7d5 d7d6 b8c6 g7g6 b7b6 f7f5 ' +
+    'f1b5 f8b4 f1c4 f8c5 c2c3 c7c6 d2d4 d7d5 ' +
+    'e4d5 e5d4 c4d5 c5d4 e1g1 e8g8 d1d4 d8d5 c1e3 c8e6 b2b4 b7b5 ' +
+    'c1g5 c8g4 h2h3 h7h6 a2a3 a7a6 h2h4 h7h5').split(' ').forEach(function (u) { BOOK[u] = 1; });
+
+  var VAL = { 1: 1, 2: 3, 3: 3, 4: 5, 5: 9, 6: 100 };
+
+  // сколько материала отдаёт ход: фигура под боем минус взятый материал
+  function materialGiven(posBefore, move, posAfter) {
+    var piece = Math.abs(posBefore.squares[move.from]);
+    var captured = move.ep ? 1 : (posBefore.squares[move.to] ? Math.abs(posBefore.squares[move.to]) : 0);
+    var side = posBefore.turn;
+    var gained = captured ? VAL[captured] : 0;
+    var target = move.promo || piece;
+    var attacked = root.Chess.isAttacked(posAfter.squares, move.to, -side);
+    var defended = root.Chess.isAttacked(posAfter.squares, move.to, side);
+    var risk = attacked ? (defended ? VAL[target] * 0.35 : VAL[target]) : 0;
+    return Math.max(0, risk - gained);
+  }
+
+  // порядок «серьёзности»: чем больше число, тем хуже ход
+  var SEVERITY = {
+    brilliant: 0, great: 1, best: 2, book: 3, excellent: 4, good: 5,
+    interesting: 6, inaccuracy: 7, mistake: 8, miss: 9, blunder: 10, forced: 2
+  };
+  var REPLY_BIAS = 0.05;   // поправка: у соперника всегда есть «лучший ответ»
+
+  function byLoss(loss, ctx) {
+    if (loss <= 0.02) return 'best';
+    if (loss <= 0.05) return 'excellent';
+    if (loss <= 0.10) return 'good';
+    if (loss <= 0.14 && ctx.sharp) return 'interesting';
+    if (loss <= 0.14) return 'inaccuracy';
+    if (loss <= 0.20) return 'mistake';
+    if (ctx.bestEp >= 0.72 && ctx.played >= 0.42) return 'miss';
+    return 'blunder';
+  }
+
+  // максимальный материальный выигрыш соперника прямым взятием в позиции после хода
+  // (простая SEE: ценность взятой фигуры минус ценность бьющей, если её защищают)
+  function threatGain(posAfter) {
+    var squares = posAfter.squares, side = posAfter.turn;
+    var ms = root.Chess.legalMoves(posAfter);
+    var best = 0;
+    for (var i = 0; i < ms.length; i++) {
+      var m = ms[i];
+      var victim = m.ep ? 1 : (squares[m.to] ? Math.abs(squares[m.to]) : 0);
+      if (!victim) continue;
+      var attacker = Math.abs(squares[m.from]);
+      var defended = root.Chess.isAttacked(squares, m.to, -side);
+      var gain = VAL[victim] - (defended ? VAL[attacker] : 0);
+      if (m.promo) gain += VAL[m.promo] - 1;
+      if (gain > best) best = gain;
+    }
+    return best;
+  }
+
+  /*
+   * input: {before, after, move, moveUci, ply, isCheck, isCapture, posBefore, posAfter,
+   *         forced, verify:{ep}}
+   * before — анализ позиции до хода, after — после хода (после: {ep, epBest, cands}).
+   * verify  — проверка вторым движком (ожидаемые очки ходящего в позиции после хода).
+   */
+  function classify(input) {
+    var before = input.before, after = input.after;
+    if (!before || !after) return null;
+    if (input.forced || before.moves === 1) return 'forced';
+
+    var afterEp = (after.ep === null || after.ep === undefined) ? 0.5 : after.ep;
+    var played = 1 - afterEp;                                  // очки ходящего после его хода
+    var bestEp = (before.epBest === undefined || before.epBest === null) ? before.ep : before.epBest;
+    if (bestEp === undefined || bestEp === null) return null;
+    var loss = Math.max(0, bestEp - played);
+
+    var bestUci = before.best ? before.best.uci : null;
+    var isBest = (bestUci && bestUci === input.moveUci) || loss <= 0.02;
+
+    // насколько лучший ход отрывается от второго по оценке
+    var second = -1;
+    if (before.cands) {
+      for (var i = 0; i < before.cands.length; i++) {
+        var c = before.cands[i];
+        if (c.uci === bestUci || c.ep === undefined) continue;
+        if (c.ep > second) second = c.ep;
+      }
+    }
+    var gap = second >= 0 ? Math.max(0, bestEp - second) : 0;
+
+    var sacrifice = 0;
+    if (input.move && input.posBefore && input.posAfter) {
+      sacrifice = materialGiven(input.posBefore, input.move, input.posAfter);
+    }
+    var ctx = { sharp: sacrifice >= 1 || !!input.isCheck || !!input.isCapture, bestEp: bestEp, played: played };
+
+    var key;
+    // бриллиант: лучший ход с жертвой материала, позиция остаётся хорошей
+    if (isBest && sacrifice >= 1.5 && played >= 0.5) key = 'brilliant';
+    // замечательный: единственный хороший ход
+    else if (isBest && gap >= 0.12 && played >= 0.35) key = 'great';
+    else if (input.ply < 16 && BOOK[input.moveUci] && loss <= 0.05) key = 'book';
+    else key = byLoss(loss, ctx);
+
+    // вторая проверка: не получил ли соперник сильный ответ (тактика в один ход)
+    if (after.epBest !== null && after.epBest !== undefined &&
+        after.cands && after.cands.length > 1 && key !== 'brilliant' && key !== 'great') {
+      var tacticalLoss = Math.max(0, bestEp - (1 - after.epBest) - REPLY_BIAS);
+      var keyT = byLoss(tacticalLoss, ctx);
+      if (SEVERITY[keyT] > SEVERITY[key]) key = keyT;
+    }
+
+    // проверка вторым движком: что соперник получает после хода (мат в один ход / материал)
+    if (key !== 'brilliant' && key !== 'great') {
+      var threat = after.threat || 0;
+      var keyT2 = null;
+      if (after.mate && bestEp >= 0.30) keyT2 = 'blunder';
+      else if (threat >= 3 && bestEp >= 0.35) keyT2 = 'blunder';
+      else if (threat >= 2 && bestEp >= 0.45) keyT2 = 'mistake';
+      else if (threat >= 1.2 && bestEp >= 0.55) keyT2 = 'inaccuracy';
+      if (keyT2 && SEVERITY[keyT2] > SEVERITY[key]) key = keyT2;
+    }
+
+    // перепроверка вторым движком: если он сильно расходится, снимаем «бриллиант»/«замечательный»
+    if ((key === 'brilliant' || key === 'great') && input.verify && input.verify.ep !== null &&
+        input.verify.ep !== undefined && input.verify.ep < played - 0.22) {
+      key = 'best';
+    }
+    return key;
+  }
+
+  root.Analysis = {
+    LABELS: LABELS,
+    classify: classify,
+    materialGiven: materialGiven,
+    threatGain: threatGain,
+    lossOf: function (before, after) {
+      if (!before || !after) return null;
+      var bestEp = (before.epBest === undefined || before.epBest === null) ? before.ep : before.epBest;
+      var ep = (after.ep === null || after.ep === undefined) ? 0.5 : after.ep;
+      return Math.max(0, bestEp - (1 - ep));
+    }
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : this);

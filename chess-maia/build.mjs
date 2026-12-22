@@ -33,6 +33,8 @@ html = html.replace(/__BUILD__/g, stamp());
 const parts = {
   '/*__ENGINE__*/': read('engine.js'),
   '/*__PIECES__*/': read('pieces.js'),
+  '/*__SEARCH__*/': read('search.js'),
+  '/*__ANALYSIS__*/': read('analysis.js'),
   '/*__MODEL__*/': read('model.js'),
   '/*__MAIA__*/': read('maia.js')
 };
@@ -43,6 +45,10 @@ for (const [needle, code] of Object.entries(parts)) {
 }
 html = html.replace('<!-- ==== шахматные правила ==== -->',
   '<!-- ==== шахматные правила (chess-maia/src/engine.js) ==== -->');
+// для проверки: все крупные части на месте
+for (const [needle, code] of Object.entries(parts)) {
+  if (html.includes(needle)) throw new Error('метка не заменена: ' + needle);
+}
 const noNs = html.replace(/<!--[\s\S]*?-->/g, '').replace(/http:\/\/www\.w3\.org\/[^'"]*/g, '');
 if (/https?:\/\//i.test(noNs)) {
   console.warn('внимание: в HTML есть внешние ссылки — приложение должно быть полностью офлайн');

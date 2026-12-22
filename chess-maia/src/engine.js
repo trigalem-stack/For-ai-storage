@@ -327,12 +327,19 @@
     else {
       var role = Math.abs(piece);
       var name = { 1: '', 2: 'N', 3: 'B', 4: 'R', 5: 'Q', 6: 'K' }[role];
-      san = name + (target || move.ep ? 'x' : '') + sqName(move.to);
+      var cap = !!(target || move.ep);
+      // у пешки перед «x» ставится буква вертикали: exd5
+      if (role === 1) name = cap ? 'abcdefgh'[move.from & 7] : '';
+      san = name + (cap ? 'x' : '') + sqName(move.to);
       if (move.promo) san += '=' + CHAR_OF_ROLE[move.promo].toUpperCase();
       var same = legalMoves(pos).filter(function (m) {
         return m.to === move.to && m.from !== move.from && pos.squares[m.from] === piece;
       });
-      if (same.length) san = (name || CHAR_OF_ROLE[role].toUpperCase()) + sqName(move.from) + (target ? 'x' : '') + sqName(move.to);
+      if (same.length) {
+        var lead = role === 1 ? 'abcdefgh'[move.from & 7] : (name || CHAR_OF_ROLE[role].toUpperCase());
+        san = lead + sqName(move.from) + (cap ? 'x' : '') + sqName(move.to);
+        if (move.promo) san += '=' + CHAR_OF_ROLE[move.promo].toUpperCase();
+      }
     }
     var next = makeMove(pos, move);
     if (inCheck(next, -next.turn)) san += legalMoves(next).length ? '+' : '#';

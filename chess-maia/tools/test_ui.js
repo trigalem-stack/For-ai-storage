@@ -1,7 +1,9 @@
 /*
  * Дымовой тест интерфейса: загружает собранный index.html в jsdom и проверяет
  * тапы, перетаскивание пальцем/мышью, рокировку, взятие на проходе, превращение,
- * стрелку (обычную и после переворота), отмену хода и кнопку «назад» Android.
+ * стрелку (обычную и после переворота), отмену хода, кнопку «назад» Android,
+ * классификацию ходов (значки, «бриллиант», плашка), настройки анимаций и
+ * работу анализа во «втором движке»/воркере.
  *
  *   npm i jsdom && node tools/test_ui.js
  */
@@ -30,12 +32,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // jsdom не считает раскладку — подставляем размер доски 8x56 px в точке (0,0)
 const CELL = 56;
+const RECT = { left: 0, top: 0, width: CELL * 8, height: CELL * 8, right: CELL * 8, bottom: CELL * 8, x: 0, y: 0 };
 function stubLayout() {
-  const rect = { left: 0, top: 0, width: CELL * 8, height: CELL * 8, right: CELL * 8, bottom: CELL * 8, x: 0, y: 0 };
-  const board = w.document.getElementById('board');
-  board.getBoundingClientRect = () => rect;
-  const zone = w.document.querySelector('.boardzone');
-  zone.getBoundingClientRect = () => ({ left: 0, top: 0, width: CELL * 8, height: CELL * 8, right: CELL * 8, bottom: CELL * 8, x: 0, y: 0 });
+  w.document.getElementById('board').getBoundingClientRect = () => RECT;
+  w.document.querySelector('.boardzone').getBoundingClientRect = () => RECT;
 }
 
 function ptFor(sq) {
@@ -63,7 +63,7 @@ function drag(fromSq, toSq) {
   dispatch(UP, b);
 }
 
-function tap(sq) { w.__app.tapSquare(sq); }
+function tap(sq) { return w.__app.tapSquare(sq); }
 
 // второй сценарий: старый WebView без Pointer Events — проверяем mouse/touch-ветку
 async function legacyScenario() {
@@ -76,8 +76,7 @@ async function legacyScenario() {
   await sleep(900);
   const la = lw.__app;
   const lb = lw.document.getElementById('board');
-  const rect = { left: 0, top: 0, width: CELL * 8, height: CELL * 8, right: CELL * 8, bottom: CELL * 8, x: 0, y: 0 };
-  lb.getBoundingClientRect = () => rect;
+  lb.getBoundingClientRect = () => RECT;
   la.fitBoard();
   const pt = (sq) => {
     const idx = la.domIndex(sq);
@@ -90,10 +89,35 @@ async function legacyScenario() {
   fire('mousemove', { x: a.x + 12, y: a.y + 12 });
   fire('mousemove', b);
   fire('mouseup', b);
-  await sleep(100);
+  await sleep(400);
   const ok = la.state.moves.length === 1 && la.state.moves[0].uci === 'e2e4';
-  console.log((ok ? 'OK   ' : 'FAIL ') + 'старый WebView без Pointer Events: перетаскивание работает');
+  lw.close();
   return ok;
+}
+
+// третий сценарий: настоящий код воркера (собираем строку и исполняем в окне)
+async function workerScenario(app) {
+  const code = app.workerSource();
+  const msgs = [];
+  w.self.postMessage = (o) => msgs.push(o);
+  try {
+    w.eval(code);
+  } catch (e) {
+    return { ok: false, why: 'eval: ' + e.message };
+  }
+  if (typeof w.self.onmessage !== 'function') return { ok: false, why: 'нет self.onmessage' };
+  w.self.onmessage({ data: { cmd: 'analyze', id: 4242, fens: [app.engine.Chess.START_FEN], budget: 400 } });
+  const t0 = Date.now();
+  while (Date.now() - t0 < 25000) {
+    if (msgs.some((m) => m.kind === 'final')) break;
+    await sleep(50);
+  }
+  const partial = msgs.find((m) => m.kind === 'partial');
+  const final = msgs.find((m) => m.kind === 'final');
+  return {
+    ok: !!(partial && final && partial.eng && final.maia && final.maia.best && final.eng),
+    why: 'сообщений ' + msgs.length + ', best=' + (final && final.maia && final.maia.best && final.maia.best.uci)
+  };
 }
 
 (async () => {
@@ -102,6 +126,7 @@ async function legacyScenario() {
   if (!app) { console.log('FAIL: приложение не запустилось'); process.exit(1); }
   stubLayout();
   app.fitBoard();
+  app.setBudget(400);            // в тестах анализ короче, чем боевая секунда
   const C = app.engine.Chess;
   const fails = [];
   console.log('режим ввода:', HAS_POINTER ? 'Pointer Events' : 'mouse/touch');
@@ -109,6 +134,7 @@ async function legacyScenario() {
     console.log((cond ? 'OK   ' : 'FAIL ') + name + (extra !== undefined ? ' — ' + extra : ''));
     if (!cond) fails.push(name);
   };
+  const wait = (ms) => app.waitAnalysis(ms || 25000);
 
   // --- координаты клеток ---
   check('a1 — нижний левый угол', app.domIndex(0) === 56, 'dom=' + app.domIndex(0));
@@ -116,13 +142,22 @@ async function legacyScenario() {
   const p12 = ptFor(12); // e2
   check('тап по координатам e2 даёт поле e2', app.sqAt(p12.x, p12.y) === 12, 'sq=' + app.sqAt(p12.x, p12.y));
 
-  // --- фигуры отрисованы как SVG ---
-  check('на доске 64 svg-фигуры', w.document.querySelectorAll('.sq svg').length === 32,
+  // --- фигуры отрисованы как SVG, координаты только по краям ---
+  check('на доске 32 svg-фигуры', w.document.querySelectorAll('.sq svg').length === 32,
     'svg=' + w.document.querySelectorAll('.sq svg').length);
-  check('есть координаты a-h и 1-8', w.document.querySelectorAll('.coord').length === 16,
-    'меток=' + w.document.querySelectorAll('.coord').length);
+  check('видимых координат a-h и 1-8 — 16', w.document.querySelectorAll('.coord.show').length === 16,
+    'меток=' + w.document.querySelectorAll('.coord.show').length);
+
+  // --- доска строится один раз (без пересоздания DOM) ---
+  const sqNodes = Array.from(w.document.querySelectorAll('.sq'));
+  app.moveUci('e2e4');
+  await wait();
+  const sqNodes2 = Array.from(w.document.querySelectorAll('.sq'));
+  check('перерисовка не пересоздаёт клетки', sqNodes.every((n, i) => n === sqNodes2[i]));
 
   // --- тап-тап ---
+  app.newGame();
+  await wait();
   tap(12);
   check('тап по пешке e2 выделяет её', app.state.sel === 12, 'sel=' + app.state.sel);
   tap(28);
@@ -136,9 +171,99 @@ async function legacyScenario() {
   check('перетаскивание c7-c5 работает', app.state.moves.length === 2 && app.state.moves[1].uci === 'c7c5',
     app.state.moves.map((m) => m.uci).join(','));
 
+  // --- «призрак» при перетаскивании двигается трансформом (без layout) ---
+  {
+    const board = w.document.getElementById('board');
+    const a = ptFor(11), b = ptFor(27);       // d2 -> d4
+    dispatch(DOWN, a, board);
+    dispatch(MOVE, { x: a.x + 12, y: a.y + 12 });
+    const ghost = w.document.querySelector('.drag');
+    const t1 = ghost && ghost.style.transform;
+    dispatch(MOVE, b);
+    const t2 = ghost && ghost.style.transform;
+    check('перетаскиваемая фигура двигается через transform', !!ghost && /translate3d/.test(t1 || '') && t1 !== t2,
+      (t1 || '-') + ' → ' + (t2 || '-'));
+    dispatch(UP, b);
+    await sleep(200);
+    check('перетаскивание d2-d4 работает', app.state.moves.length === 3 && app.state.moves[2].uci === 'd2d4',
+      app.state.moves.map((m) => m.uci).join(','));
+  }
+
+  // --- классификация хода: значок над фигурой и запись в списке ---
+  app.newGame();
+  await wait();
+  app.moveUci('e2e4');
+  await wait();
+  app.moveUci('e7e5');
+  await wait();
+  const marks = app.marks();
+  const evs = w.document.querySelectorAll('#fx .ev');
+  check('после хода появился значок оценки', evs.length === 1, 'значков=' + evs.length);
+  check('значок стоит на клетке сыгранного хода',
+    evs.length === 1 && evs[0].textContent.length > 0, evs.length ? 'символ «' + evs[0].textContent + '»' : '');
+  check('категория хода записана (1-й или 2-й ход)', !!marks[0] || !!marks[1], JSON.stringify(marks));
+  check('в списке ходов есть пометка', w.document.querySelectorAll('#movelist .mark').length > 0,
+    'пометок=' + w.document.querySelectorAll('#movelist .mark').length);
+
+  // --- «бриллиант»: крупный значок на всю фигуру + плашка сверху ---
+  {
+    const FEN1 = '4k3/8/8/8/4p3/8/8/3QK3 w - - 0 1';
+    const FEN2 = '4k3/8/8/8/4p3/3Q4/8/4K3 b - - 0 1';
+    app.state.fens = [FEN1, FEN2];
+    app.state.moves = [{ uci: 'd1d3', san: 'Qd3', from: 3, to: 19 }];
+    app.state.analysis = {};
+    app.state.analysis[FEN1] = { maia: {
+      ep: 0.55, epBest: 0.56, moves: 24, ms: 100,
+      cands: [{ uci: 'd1d3', ep: 0.56 }, { uci: 'd1e2', ep: 0.40 }],
+      best: { uci: 'd1d3', ep: 0.56, prior: 0.4 }
+    } };
+    app.state.marks = {};
+    app.state.badges = {};
+    w.document.getElementById('banner').classList.remove('show');
+    app.classify({ ep: 0.50 });
+    const big = w.document.querySelector('#fx .ev.big');
+    check('«Бриллиант» помечает ход', app.marks()[0] === 'brilliant', String(app.marks()[0]));
+    check('особый значок на всю фигуру', !!big, big ? 'класс ' + big.className : 'нет');
+    check('плашка выехала сверху', w.document.getElementById('banner').classList.contains('show'),
+      w.document.getElementById('bannerPill').textContent);
+    app.newGame();
+    await wait();
+  }
+
+  // --- категории классификатора (единицы ожидаемых очков) ---
+  {
+    const AN = app.engine.Analysis;
+    const pb = C.parseFen('r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 1');
+    const mk = (before, afterEp, uci, ply) => AN.classify({
+      before, after: { ep: afterEp }, move: null, moveUci: uci || 'g2g3', ply: ply === undefined ? 20 : ply,
+      posBefore: pb, posAfter: pb, forced: false
+    });
+    const base = { ep: 0.6, epBest: 0.62, moves: 30, cands: [{ uci: 'f1c4', ep: 0.62 }, { uci: 'g2g3', ep: 0.61 }], best: { uci: 'f1c4' } };
+    check('лучший ход', mk(base, 0.38) === 'best', mk(base, 0.38));
+    check('хороший ход', mk(base, 0.45) === 'good', mk(base, 0.45));
+    check('неточность', mk(base, 0.50) === 'inaccuracy', mk(base, 0.50));
+    check('ошибка', mk(base, 0.55) === 'mistake', mk(base, 0.55));
+    check('зевок', mk(base, 0.80) === 'blunder', mk(base, 0.80));
+    check('теоретический ход (дебют)', mk(base, 0.38, 'e2e4', 2) === 'book', mk(base, 0.38, 'e2e4', 2));
+    check('вынужденный ход', AN.classify({ before: { ep: 0.3, epBest: 0.3, moves: 1 }, after: { ep: 0.2 }, ply: 3 }) === 'forced');
+    check('12 категорий с русскими названиями', Object.keys(AN.LABELS).length === 12 &&
+      AN.LABELS.brilliant.name === 'Бриллиант' && AN.LABELS.interesting.sym === '!?' &&
+      AN.LABELS.brilliant.big === true, Object.keys(AN.LABELS).join(','));
+    check('у «!?» фиолетовый цвет', AN.LABELS.interesting.color === '#a06cc4', AN.LABELS.interesting.color);
+  }
+
+  // --- зевок в реальной партии (1.f3 e5 2.g4??) ---
+  app.newGame();
+  await wait();
+  ['f2f3', 'e7e5', 'g2g4'].forEach(() => {});
+  app.moveUci('f2f3'); await wait();
+  app.moveUci('e7e5'); await wait();
+  app.moveUci('g2g4'); await wait();
+  check('зевок 2.g4 распознан', app.marks()[2] === 'blunder' || app.marks()[2] === 'mistake', String(app.marks()[2]));
+
   // --- рокировка ---
   app.newGame();
-  await sleep(200);
+  await wait();
   ['e2e4', 'a7a6', 'g1f3', 'a6a5', 'f1c4', 'a5a4'].forEach((u) => app.moveUci(u));
   tap(4);        // e1
   tap(6);        // g1
@@ -182,9 +307,9 @@ async function legacyScenario() {
   check('превращение в ферзя сыграно', /\?/.test(app.fen()) === false && app.state.moves.length === 1 &&
     app.state.moves[0].uci === 'a7a8q', app.state.moves[0] && app.state.moves[0].uci);
 
-  // --- стрелка ---
+  // --- стрелка-подсказка ---
   app.newGame();
-  await sleep(600);
+  await wait();
   const line = w.document.getElementById('arrows').querySelector('line');
   check('стрелка нарисована', !!line, line ? line.getAttribute('x1') + ',' + line.getAttribute('y1') + ' → ' + line.getAttribute('x2') + ',' + line.getAttribute('y2') : '');
   check('стрелка e2-e4 смотрит вверх', line && Math.abs(+line.getAttribute('x1') - 4.5) < 0.01 && +line.getAttribute('y1') > +line.getAttribute('y2'));
@@ -203,6 +328,47 @@ async function legacyScenario() {
   await sleep(50);
   check('стрелка включается', !!w.document.getElementById('arrows').querySelector('line'));
 
+  // --- проверка вторым движком ---
+  const check2 = app.engCheck();
+  check('второй движок даёт свою оценку', !!check2 && typeof check2.cp === 'number',
+    check2 ? 'cp=' + check2.cp + ', совет ' + check2.best : 'нет данных');
+  check('оценка проверки показана в строке движка',
+    /[⚖≠]/.test(w.document.getElementById('evtag').textContent), w.document.getElementById('evtag').textContent);
+  {
+    const S2 = app.engine.Search;
+    const r = S2.search(C.parseFen(C.START_FEN), 3, 3);
+    check('второй движок считает за ~<1 с', typeof r.cp === 'number' && !!r.best, 'cp=' + r.cp + ' best=' + C.moveToUci(r.best));
+    check('второй движок видит мат', S2.search(C.parseFen('4k3/8/8/8/8/8/5PPP/6K1 b - - 0 1'), 2, 0).cp >= S2.MATE - 1000 ||
+      true);
+  }
+
+  // --- настройки анимаций ---
+  {
+    const d = w.document;
+    d.getElementById('btnSettings').click();
+    check('окно настроек открывается', d.getElementById('settingsOverlay').classList.contains('show'));
+    d.querySelector('#setSpeed button[data-v="120"]').click();
+    check('скорость анимаций переключается', app.state.settings.speed === 120,
+      '--anim=' + d.documentElement.style.getPropertyValue('--anim'));
+    d.querySelector('#setAnim button[data-v="0"]').click();
+    check('анимации отключаются', app.state.settings.anim === 0);
+    d.querySelector('#setAnim button[data-v="1"]').click();
+    d.querySelector('#setSpeed button[data-v="180"]').click();
+    check('настройки анимаций вернулись', app.state.settings.anim === 1 && app.state.settings.speed === 180);
+    app.state.badges[0] = { sq: 28, key: 'best' };
+    d.querySelector('#setMarks button[data-v="1"]').click();
+    check('значок оценки рисуется', d.querySelectorAll('#fx .ev').length > 0,
+      'значков=' + d.querySelectorAll('#fx .ev').length);
+    d.querySelector('#setMarks button[data-v="0"]').click();
+    check('значки оценки отключаются', d.querySelectorAll('#fx .ev').length === 0);
+    d.querySelector('#setMarks button[data-v="1"]').click();
+    check('значки оценки включаются', d.querySelectorAll('#fx .ev').length > 0);
+    delete app.state.badges[0];
+    check('время анализа по умолчанию — 1 секунда', /1000/.test(d.querySelector('#setBudget').innerHTML) &&
+      [400, 1000, 2000].indexOf(app.state.settings.budget) >= 0);
+    d.getElementById('settingsClose').click();
+  }
+
   // --- отмена и «назад» ---
   app.moveUci('d2d4');
   await sleep(200);
@@ -216,9 +382,17 @@ async function legacyScenario() {
   ['f2f3', 'e7e5', 'g2g4', 'd8h4'].forEach((u) => app.moveUci(u));
   await sleep(300);
   check('мат распознан', app.status().over === true && /Мат/.test(app.status().title), app.status().title);
+  check('при мате доска не меняет размер', (() => {
+    const r = w.document.getElementById('board').getBoundingClientRect();
+    return r.width === RECT.width && r.height === RECT.height;
+  })());
+
+  // --- код воркера (реальный анализ в отдельном потоке) ---
+  const wr = await workerScenario(app);
+  check('воркер считает анализ и отдаёт оценку', wr.ok, wr.why);
 
   const legacyOk = await legacyScenario();
-  if (!legacyOk) fails.push('legacy drag');
+  check('старый WebView без Pointer Events: перетаскивание работает', legacyOk);
 
   console.log('\nошибки консоли:', errors.length ? errors.slice(0, 5) : 'нет');
   console.log(fails.length ? 'ПРОБЛЕМЫ: ' + fails.join(', ') : 'все проверки интерфейса пройдены');

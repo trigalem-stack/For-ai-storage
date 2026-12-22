@@ -5,105 +5,141 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
 <meta name="app-build" content="__BUILD__">
-<meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Шахматы · Maia 1900</title>
 <style>
 :root{
   --bg:#312e2b; --panel:#262421; --panel2:#3c3b39; --line:#4b4844;
-  --text:#f0efed; --dim:#a8a49e; --accent:#ffd166; --green:#81b64c; --green2:#95bb4a;
+  --text:#f0efed; --dim:#a8a49e; --accent:#ffd166; --green:#81b64c;
   --light:#ebecd0; --dark:#739552;
-  --sq:min(11.6vw,11.6vh,58px);
+  --sq:56px;
+  --anim:180ms;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--text);
   font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
   overscroll-behavior:none;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 #app{position:fixed;inset:0;display:flex;flex-direction:column;
-  padding:calc(6px + env(safe-area-inset-top)) 8px calc(6px + env(safe-area-inset-bottom));
-  gap:6px;max-width:620px;margin:0 auto}
-header{display:flex;align-items:center;gap:8px;padding:0 2px;flex:0 0 auto}
-.brand{font-size:14px;font-weight:700;letter-spacing:.2px}
-.brand small{display:block;font-weight:400;font-size:10.5px;color:var(--dim);margin-top:1px}
-.status{margin-left:auto;text-align:right;font-size:12.5px;line-height:1.25;color:var(--dim);max-width:54%}
-.status b{color:var(--text);font-size:13.5px}
-.status .check{color:#ff7b72}
-.evalwrap{height:8px;border-radius:4px;background:#1d1b19;overflow:hidden;display:flex;flex:0 0 auto;
-  box-shadow:inset 0 0 0 1px #00000040}
-.evalwrap i{display:block;height:100%;background:#e8e8e8;transition:width .35s ease}
+  padding:calc(5px + env(safe-area-inset-top)) 8px calc(5px + env(safe-area-inset-bottom));
+  gap:5px;max-width:620px;margin:0 auto}
+header{display:flex;align-items:center;gap:6px;height:38px;flex:0 0 auto;overflow:hidden}
+.brand{font-size:13.5px;font-weight:700;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand small{display:block;font-weight:400;font-size:10px;color:var(--dim);margin-top:1px}
+.status{margin-left:auto;text-align:right;font-size:12px;line-height:1.25;color:var(--dim);
+  max-width:52%;white-space:nowrap;overflow:hidden}
+.status b{color:var(--text);font-size:13px}
+.status .chk{color:#ff7b72}
+.gear{flex:0 0 auto;width:34px;height:34px;padding:0;border-radius:9px;font-size:16px;display:flex;
+  align-items:center;justify-content:center}
+.evalwrap{height:7px;border-radius:4px;background:#1d1b19;overflow:hidden;display:flex;flex:0 0 auto}
+.evalwrap i{display:block;height:100%;background:#e9e9e9;transition:width .3s ease}
 .evalwrap span{display:block;height:100%;background:#3b3a37;flex:1}
-.boardzone{position:relative;flex:1 1 auto;display:flex;align-items:center;justify-content:center;min-height:0}
+.boardzone{position:relative;flex:1 1 auto;display:flex;align-items:center;justify-content:center;
+  min-height:0;overflow:hidden}
 .boardwrap{position:relative;width:calc(var(--sq)*8);height:calc(var(--sq)*8);
-  border-radius:5px;box-shadow:0 10px 30px rgba(0,0,0,.45),0 0 0 1px #00000055}
-.board{position:relative;display:grid;grid-template-columns:repeat(8,var(--sq));
-  grid-template-rows:repeat(8,var(--sq));width:100%;height:100%;border-radius:5px;overflow:hidden;
-  touch-action:none}
-.sq{position:relative;display:block;cursor:pointer;overflow:hidden;touch-action:none}
+  border-radius:5px;box-shadow:0 8px 24px rgba(0,0,0,.45),0 0 0 1px #00000055;touch-action:none}
+.board{position:absolute;inset:0;display:grid;grid-template-columns:repeat(8,1fr);
+  grid-template-rows:repeat(8,1fr);border-radius:5px;overflow:hidden;touch-action:none;contain:layout paint}
+.sq{position:relative;overflow:hidden;touch-action:none}
 .sq.l{background:var(--light)}.sq.d{background:var(--dark)}
-/* подсветка последнего хода и выбранной фигуры — как на chess.com */
-.sq.lm::before,.sq.sel::before{content:"";position:absolute;inset:0;background:rgba(255,255,51,.5);z-index:0}
-.sq.chk::after{content:"";position:absolute;inset:0;z-index:0;
-  background:radial-gradient(circle at 50% 50%,rgba(255,0,0,.75) 0%,rgba(231,0,0,.55) 30%,rgba(169,0,0,0) 80%)}
-.sq .dot{position:absolute;left:50%;top:50%;width:30%;height:30%;margin:-15% 0 0 -15%;
-  border-radius:50%;background:rgba(0,0,0,.14);z-index:1;pointer-events:none}
-.sq .ring{position:absolute;inset:0;z-index:1;pointer-events:none;border-radius:50%;
-  box-shadow:inset 0 0 0 calc(var(--sq)*.09) rgba(0,0,0,.14)}
-.sq.hover::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 4px rgba(255,255,255,.55);z-index:3;pointer-events:none}
-.sq .pc{position:absolute;inset:0;z-index:2;display:block;pointer-events:none;
-  filter:drop-shadow(0 1px 1px rgba(0,0,0,.25))}
+.sq.lm::before,.sq.sel::before{content:"";position:absolute;inset:0;background:rgba(255,255,51,.5)}
+.sq.chk::after{content:"";position:absolute;inset:0;
+  background:radial-gradient(circle at 50% 50%,rgba(255,0,0,.75) 0%,rgba(231,0,0,.5) 32%,rgba(169,0,0,0) 78%)}
+.sq .pc{position:absolute;inset:0;display:block;z-index:2;pointer-events:none}
 .sq .pc svg{width:100%;height:100%;display:block}
-.sq.lift .pc{opacity:0}
-.coord{position:absolute;z-index:3;font-size:calc(var(--sq)*.22);font-weight:700;line-height:1;
-  pointer-events:none;opacity:.9}
+.sq .pc.off{visibility:hidden}
+.sq .dot,.sq .ring{position:absolute;z-index:1;pointer-events:none;opacity:0;transition:opacity .08s}
+.sq .dot{left:35%;top:35%;width:30%;height:30%;border-radius:50%;background:rgba(0,0,0,.14)}
+.sq .ring{inset:0;border-radius:50%;box-shadow:inset 0 0 0 calc(var(--sq)*.085) rgba(0,0,0,.14)}
+.sq .dot.on,.sq .ring.on{opacity:1}
+.sq.hover::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 4px rgba(255,255,255,.55);z-index:3}
+.coord{position:absolute;z-index:3;font-size:calc(var(--sq)*.21);font-weight:700;line-height:1;
+  pointer-events:none;opacity:.9;display:none}
 .coord.rank{top:2px;left:3px}
 .coord.file{bottom:1px;right:3px}
 .coord.on-l{color:var(--dark)}.coord.on-d{color:var(--light)}
+.coord.show{display:block}
 svg.arrows{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:4;overflow:visible}
-svg.arrows line{stroke:#ffd166;stroke-width:.16;stroke-linecap:round;opacity:.92;
-  filter:drop-shadow(0 0 2px rgba(0,0,0,.55))}
+svg.arrows line{stroke:#ffd166;stroke-width:.16;stroke-linecap:round;opacity:.92}
 svg.arrows circle{fill:#ffd166;opacity:.92}
-.engineline{display:flex;align-items:center;gap:8px;min-height:38px;padding:6px 9px;border-radius:8px;
-  background:var(--panel);font-size:12.5px;line-height:1.3;flex:0 0 auto}
+/* слой эффектов: летящая фигура, значки оценки */
+.fx{position:absolute;inset:0;pointer-events:none;z-index:6}
+.fly{position:absolute;left:0;top:0;will-change:transform;
+  transition:transform var(--anim) cubic-bezier(.22,.61,.36,1)}
+.fly svg{width:100%;height:100%;display:block}
+.ev{position:absolute;display:flex;align-items:center;justify-content:center;
+  width:calc(var(--sq)*.52);height:calc(var(--sq)*.52);border-radius:50%;
+  font-size:calc(var(--sq)*.28);font-weight:800;color:#fff;
+  box-shadow:0 2px 8px rgba(0,0,0,.45);border:2px solid #ffffff22;
+  animation:evPop .45s cubic-bezier(.2,1.5,.4,1) both}
+@keyframes evPop{0%{opacity:0;transform:scale(.3)}60%{opacity:1;transform:scale(1.12)}100%{opacity:1;transform:scale(1)}}
+.ev.big{width:100%;height:100%;border-radius:6px;background:transparent!important;box-shadow:none;border:0;
+  font-size:calc(var(--sq)*.95);text-shadow:0 2px 12px rgba(0,0,0,.7);
+  animation:evBig 1.15s cubic-bezier(.2,1.3,.35,1) both}
+@keyframes evBig{
+  0%{opacity:0;transform:scale(.25) rotate(-16deg)}
+  35%{opacity:1;transform:scale(1.22) rotate(3deg)}
+  55%{transform:scale(1) rotate(0)}
+  85%{opacity:1;transform:scale(1)}
+  100%{opacity:0;transform:scale(1.06)}
+}
+.banner{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top) + 4px);display:flex;
+  justify-content:center;pointer-events:none;z-index:80}
+.banner .pill{display:flex;align-items:center;gap:8px;background:#1d1b19f2;color:#fff;
+  font-size:13px;font-weight:700;padding:8px 16px;border-radius:999px;box-shadow:0 10px 30px #000a;
+  transform:translateY(-160%);transition:transform .34s cubic-bezier(.2,.9,.3,1.15);max-width:92vw}
+.banner.show .pill{transform:translateY(0)}
+.banner .pill .sym{font-size:15px}
+.engineline{display:flex;align-items:center;gap:8px;height:40px;padding:4px 9px;border-radius:8px;
+  background:var(--panel);font-size:12.5px;line-height:1.25;flex:0 0 auto;overflow:hidden}
 .engineline .dot{width:8px;height:8px;border-radius:50%;background:var(--green);flex:0 0 auto}
-.engineline .dot.think{animation:pulse .9s infinite ease-in-out;background:var(--accent)}
+.engineline .dot.think{animation:pulse .8s infinite ease-in-out;background:var(--accent)}
 @keyframes pulse{0%,100%{opacity:.3;transform:scale(.8)}50%{opacity:1;transform:scale(1.15)}}
 .engineline .txt{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .engineline .txt b{color:var(--accent);font-weight:700}
 .engineline .txt em{font-style:normal;color:var(--dim)}
-.movelist{height:32px;overflow-y:auto;background:var(--panel);border-radius:8px;padding:7px 9px;
-  font-size:12px;color:var(--dim);flex:0 0 auto;font-variant-numeric:tabular-nums;line-height:1.35}
+.engineline .evtag{font-size:11px;font-weight:700;padding:2px 6px;border-radius:6px;flex:0 0 auto}
+.movelist{height:30px;overflow-y:auto;background:var(--panel);border-radius:8px;padding:6px 9px;
+  font-size:12px;color:var(--dim);flex:0 0 auto;font-variant-numeric:tabular-nums;line-height:1.35;
+  white-space:nowrap}
 .movelist b{color:var(--text);font-weight:600}
 .movelist .num{color:#77736d}
-.controls{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;flex:0 0 auto}
-button{font:inherit;font-size:12.5px;color:var(--text);background:var(--panel2);
-  border:0;border-bottom:2px solid #00000055;border-radius:8px;padding:10px 4px;
-  display:flex;flex-direction:column;align-items:center;gap:3px;line-height:1.1;cursor:pointer;
-  transition:transform .06s,filter .15s;font-weight:600}
+.movelist .mark{font-weight:800;font-size:11px;vertical-align:top}
+.controls{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;flex:0 0 auto;height:52px}
+button{font:inherit;font-size:12px;color:var(--text);background:var(--panel2);border:0;
+  border-bottom:2px solid #00000055;border-radius:8px;padding:6px 3px;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:2px;line-height:1.1;cursor:pointer;font-weight:600;
+  transition:transform .06s,filter .15s}
 button:active{transform:scale(.97);filter:brightness(1.15)}
-button .ic{font-size:15px;line-height:1;font-weight:400}
+button .ic{font-size:14px;line-height:1;font-weight:400}
 button.on{color:#1d1b19;background:var(--green)}
 button:disabled{opacity:.45}
-.overlay{position:fixed;inset:0;background:rgba(20,19,18,.72);display:none;align-items:center;
-  justify-content:center;z-index:50;backdrop-filter:blur(3px)}
+.overlay{position:fixed;inset:0;background:rgba(20,19,18,.75);display:none;align-items:center;
+  justify-content:center;z-index:90}
 .overlay.show{display:flex}
-.card{background:var(--panel);border-radius:12px;padding:16px 18px;max-width:min(92vw,360px);
+.card{background:var(--panel);border-radius:12px;padding:16px 18px;max-width:min(92vw,380px);
   text-align:center;box-shadow:0 18px 50px #000a}
-.card h3{margin:0 0 4px;font-size:15px}
+.card h3{margin:0 0 6px;font-size:15px}
 .card p{margin:0 0 12px;font-size:12.5px;color:var(--dim);line-height:1.4}
 .promos{display:flex;gap:8px;justify-content:center}
-.promos button{width:58px;height:58px;padding:4px;display:block}
+.promos button{width:56px;height:56px;padding:3px;display:block}
 .promos button svg{width:100%;height:100%}
-.card .row{display:flex;gap:8px;justify-content:center;margin-top:6px}
+.card .row{display:flex;gap:8px;justify-content:center;margin-top:10px}
 .card .row button{flex:1;padding:11px 12px;flex-direction:row;justify-content:center}
 .card .row button.primary{background:var(--green);color:#1d1b19}
-.toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));transform:translateX(-50%);
+.setting{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:9px 0;
+  font-size:13px;text-align:left}
+.setting .chips{display:flex;gap:5px}
+.setting .chips button{padding:6px 10px;font-size:12px;border-radius:7px;flex-direction:row;min-width:44px}
+.setting .chips button.on{background:var(--green);color:#1d1b19}
+.drag{position:fixed;left:0;top:0;z-index:70;pointer-events:none;will-change:transform;
+  backface-visibility:hidden;contain:layout style}
+.drag svg{width:100%;height:100%;display:block}
+.toast{position:fixed;left:50%;bottom:calc(74px + env(safe-area-inset-bottom));transform:translateX(-50%);
   background:#1d1b19ee;color:#f0efed;font-size:12.5px;line-height:1.35;padding:9px 14px;border-radius:10px;
-  max-width:min(88vw,420px);text-align:center;z-index:70;box-shadow:0 8px 24px #000a;
+  max-width:min(88vw,420px);text-align:center;z-index:85;box-shadow:0 8px 24px #000a;
   opacity:0;transition:opacity .25s ease;pointer-events:none}
 .toast.show{opacity:1}
-.drag{position:fixed;z-index:60;pointer-events:none;transform:translate(-50%,-50%);
-  filter:drop-shadow(0 6px 8px rgba(0,0,0,.5))}
-.drag svg{width:100%;height:100%;display:block}
 @media (min-width:520px){:root{--sq:min(9.2vh,64px)}}
 </style>
 </head>
@@ -112,15 +148,21 @@ button:disabled{opacity:.45}
   <header>
     <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">__BUILD__</span></small></div>
     <div class="status" id="status"></div>
+    <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
-  <div class="evalwrap" id="evalwrap"><i id="evalwhite" style="width:50%"></i><span></span></div>
+  <div class="evalwrap"><i id="evalwhite" style="width:50%"></i><span></span></div>
   <div class="boardzone">
-    <div class="boardwrap">
+    <div class="boardwrap" id="boardwrap">
       <div class="board" id="board"></div>
       <svg class="arrows" id="arrows" viewBox="0 0 8 8"></svg>
+      <div class="fx" id="fx"></div>
     </div>
   </div>
-  <div class="engineline"><span class="dot" id="dot"></span><div class="txt" id="enginetext">Загрузка движка…</div></div>
+  <div class="engineline">
+    <span class="dot" id="dot"></span>
+    <div class="txt" id="enginetext">Загрузка движка…</div>
+    <span class="evtag" id="evtag" style="display:none"></span>
+  </div>
   <div class="movelist" id="movelist"></div>
   <div class="controls">
     <button id="btnNew"><span class="ic">↺</span>Новая</button>
@@ -130,6 +172,7 @@ button:disabled{opacity:.45}
   </div>
 </div>
 
+<div class="banner" id="banner"><div class="pill" id="bannerPill"></div></div>
 <div class="toast" id="toast">Перетащите фигуру пальцем — или тапните по ней, а затем по клетке</div>
 
 <div class="overlay" id="promoOverlay">
@@ -139,6 +182,7 @@ button:disabled{opacity:.45}
     <div class="promos" id="promoBtns"></div>
   </div>
 </div>
+
 <div class="overlay" id="endOverlay">
   <div class="card">
     <h3 id="endTitle">—</h3>
@@ -147,18 +191,38 @@ button:disabled{opacity:.45}
   </div>
 </div>
 
-<!-- ==== шахматные правила ==== -->
-<script>/*__ENGINE__*/</script>
-<!-- ==== фигуры cburnett (GPLv2+) ==== -->
-<script>/*__PIECES__*/</script>
-<!-- ==== веса Maia 1900 ==== -->
-<script>/*__MODEL__*/</script>
-<!-- ==== инференс Maia ==== -->
-<script>/*__MAIA__*/</script>
+<div class="overlay" id="settingsOverlay">
+  <div class="card">
+    <h3>Настройки</h3>
+    <div class="setting"><span>Анимации</span>
+      <span class="chips" id="setAnim"><button data-v="1">Вкл</button><button data-v="0">Выкл</button></span>
+    </div>
+    <div class="setting"><span>Скорость анимаций</span>
+      <span class="chips" id="setSpeed"><button data-v="120">Быстро</button><button data-v="180">Обычно</button><button data-v="260">Плавно</button></span>
+    </div>
+    <div class="setting"><span>Время анализа</span>
+      <span class="chips" id="setBudget"><button data-v="400">0,4 с</button><button data-v="1000">1 с</button><button data-v="2000">2 с</button></span>
+    </div>
+    <div class="setting"><span>Оценка ходов</span>
+      <span class="chips" id="setMarks"><button data-v="1">Вкл</button><button data-v="0">Выкл</button></span>
+    </div>
+    <div class="setting"><span>Стрелка-совет</span>
+      <span class="chips" id="setArrow"><button data-v="1">Вкл</button><button data-v="0">Выкл</button></span>
+    </div>
+    <div class="row"><button id="settingsClose" class="primary">Готово</button></div>
+  </div>
+</div>
+
+<script data-src="engine">/*__ENGINE__*/</script>
+<script data-src="pieces">/*__PIECES__*/</script>
+<script data-src="search">/*__SEARCH__*/</script>
+<script data-src="analysis">/*__ANALYSIS__*/</script>
+<script data-src="model">/*__MODEL__*/</script>
+<script data-src="maia">/*__MAIA__*/</script>
 <script>
 (function () {
   'use strict';
-  var C = window.Chess, K = window.Maia;
+  var C = window.Chess, K = window.Maia, SRCH = window.Search, AN = window.Analysis;
   var START = C.START_FEN;
   var FILES = 'abcdefgh';
   var ROLE_CH = ['', 'P', 'N', 'B', 'R', 'Q', 'K'];
@@ -166,56 +230,100 @@ button:disabled{opacity:.45}
   window.APP_BUILD = BUILD;
 
   var S = {
-    fens: [START],        // история FEN (последний = текущая позиция)
-    moves: [],            // {uci, san}
+    fens: [START],
+    moves: [],            // {uci, san, from, to, key, color}
     flipped: false,
     sel: -1,
-    last: null,           // {from, to}
-    arrow: null,          // {from, to, uci, san, prior}
+    last: null,
+    arrow: null,
     evalWhite: 0.5,
-    arrowOn: true,
+    ended: false,
     thinking: false,
-    cache: {},            // fen -> {wdl, list, ms}
-    ended: false
+    analysis: {},         // fen -> {maia, eng}
+    engCheck: null,       // проверка вторым движком: {cp, best, fen, depth}
+    marks: {},            // ply -> {key, label}
+    badges: {},           // ply (номер полухода) -> {sq, key}
+    settings: { anim: 1, speed: 180, budget: 1000, marks: 1, arrow: 1 }
   };
-  var STORAGE_KEY = 'maia1900chess.v2';
+  var KEY = 'maia1900chess.v3';
 
-  // ---------- утилиты ----------
   function $(id) { return document.getElementById(id); }
   function pos() { return C.parseFen(S.fens[S.fens.length - 1]); }
   function fenKey() { return S.fens[S.fens.length - 1]; }
 
-  function save() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({
-        fens: S.fens, moves: S.moves, flipped: S.flipped, arrowOn: S.arrowOn
-      }));
-    } catch (e) { /* приватный режим */ }
+  // ---------- кэши (главное лекарство от лагов) ----------
+  var legalCache = { fen: null, list: null };
+  function legal(p) {
+    if (p) return C.legalMoves(p);            // произвольная позиция — без кэша
+    var key = S.fens[S.fens.length - 1];
+    if (legalCache.fen === key) return legalCache.list;
+    var list = C.legalMoves(pos());
+    legalCache.fen = key;
+    legalCache.list = list;
+    return list;
   }
-  function load() {
+  var statusCache = { fen: null, value: null };
+  function gameStatus() {
+    var key = S.fens[S.fens.length - 1];
+    if (statusCache.fen === key) return statusCache.value;
+    var p = pos(), ms = legal(p), check = C.inCheck(p), st;
+    if (!ms.length) st = { over: true, title: check ? (p.turn > 0 ? 'Мат! Победили чёрные' : 'Мат! Победили белые') : 'Пат — ничья' };
+    else if (C.insufficientMaterial(p)) st = { over: true, title: 'Ничья: не хватает материала' };
+    else if (p.halfmove >= 100) st = { over: true, title: 'Ничья: правило 50 ходов' };
+    else if (repetitions() >= 3) st = { over: true, title: 'Ничья: троекратное повторение' };
+    else st = { over: false, check: check };
+    statusCache.fen = key;
+    statusCache.value = st;
+    return st;
+  }
+  var repCache = {};
+  function repKeyOf(fen) {
+    if (repCache[fen]) return repCache[fen];
+    var k = C.repetitionKey(C.parseFen(fen));
+    repCache[fen] = k;
+    return k;
+  }
+  function repetitions() {
+    var key = repKeyOf(fenKey()), n = 1;
+    for (var i = 0; i < S.fens.length - 1; i++) if (repKeyOf(S.fens[i]) === key) n++;
+    return n;
+  }
+
+  // ---------- настройки ----------
+  function loadSettings() {
     try {
-      var raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('maia1900chess.v1');
-      if (!raw) return;
-      var d = JSON.parse(raw);
-      if (!d || !d.fens || !Array.isArray(d.fens) || !d.fens.length) return;
-      for (var i = 0; i < d.fens.length; i++) C.parseFen(d.fens[i]);
-      S.fens = d.fens;
-      S.moves = Array.isArray(d.moves) ? d.moves : [];
-      S.flipped = !!d.flipped;
-      S.arrowOn = d.arrowOn !== false;
-    } catch (e) {
-      S.fens = [START]; S.moves = []; S.flipped = false; S.arrowOn = true;
-    }
+      var raw = localStorage.getItem(KEY + '.settings');
+      if (raw) {
+        var d = JSON.parse(raw);
+        for (var k in S.settings) if (d[k] !== undefined) S.settings[k] = d[k];
+      }
+    } catch (e) { /* ignore */ }
+    applySettings();
+  }
+  function saveSettings() {
+    try { localStorage.setItem(KEY + '.settings', JSON.stringify(S.settings)); } catch (e) { /* ignore */ }
+    applySettings();
+  }
+  function applySettings() {
+    document.documentElement.style.setProperty('--anim', S.settings.speed + 'ms');
+    $('btnArrow').classList.toggle('on', !!S.settings.arrow);
+    [['setAnim', 'anim'], ['setSpeed', 'speed'], ['setBudget', 'budget'], ['setMarks', 'marks'], ['setArrow', 'arrow']].forEach(function (pair) {
+      var box = $(pair[0]);
+      if (!box) return;
+      var btns = box.querySelectorAll('button');
+      for (var i = 0; i < btns.length; i++) {
+        btns[i].classList.toggle('on', Number(btns[i].dataset.v) === Number(S.settings[pair[1]]));
+      }
+    });
   }
 
   // ---------- фигуры ----------
   function pieceSvg(pc) {
     var key = (pc > 0 ? 'w' : 'b') + ROLE_CH[Math.abs(pc)];
-    var inner = (window.PIECE_SVG || {})[key] || '';
-    return '<svg viewBox="0 0 45 45" xmlns="http://www.w3.org/2000/svg">' + inner + '</svg>';
+    return '<svg viewBox="0 0 45 45" xmlns="http://www.w3.org/2000/svg">' + ((window.PIECE_SVG || {})[key] || '') + '</svg>';
   }
 
-  // ---------- доска ----------
+  // ---------- доска: DOM строится один раз ----------
   var cells = [];
   function buildBoard() {
     var board = $('board');
@@ -225,12 +333,22 @@ button:disabled{opacity:.45}
       var d = document.createElement('div');
       d.className = 'sq';
       d.dataset.dom = i;
+      d.innerHTML = '<span class="dot"></span><span class="ring"></span>' +
+        '<span class="pc"></span>' +
+        '<span class="coord rank"></span><span class="coord file"></span>';
       board.appendChild(d);
-      cells.push(d);
+      cells.push({
+        el: d,
+        pc: d.querySelector('.pc'),
+        dot: d.querySelector('.dot'),
+        ring: d.querySelector('.ring'),
+        cr: d.querySelector('.coord.rank'),
+        cf: d.querySelector('.coord.file'),
+        code: 0, cls: '', tone: '', rankTxt: '', fileTxt: ''
+      });
     }
   }
 
-  // клетка экрана (0 = верхний левый) <-> шахматное поле (0 = a1)
   function domIndex(sq) {
     var f = sq & 7, r = sq >> 3;
     return S.flipped ? r * 8 + (7 - f) : (7 - r) * 8 + f;
@@ -241,191 +359,494 @@ button:disabled{opacity:.45}
   }
 
   function renderBoard() {
-    var p = pos(), legal = C.legalMoves(p);
-    var targets = {};
-    if (S.sel >= 0) {
-      for (var i = 0; i < legal.length; i++) if (legal[i].from === S.sel) targets[legal[i].to] = legal[i];
+    if (pressed) { needRender = true; return; }   // не перерисовываем доску из-под пальца
+    var p = pos();
+    var ms = S.sel >= 0 ? legal(p) : null;
+    var targets = null;
+    if (ms) {
+      targets = {};
+      for (var i = 0; i < ms.length; i++) if (ms[i].from === S.sel) targets[ms[i].to] = ms[i];
     }
     var kSq = C.kingSquare(p.squares, p.turn);
     var check = kSq >= 0 && C.isAttacked(p.squares, kSq, -p.turn);
     for (var dom = 0; dom < 64; dom++) {
-      var sq = sqOfDom(dom);
       var cell = cells[dom];
+      var sq = sqOfDom(dom);
       var light = (((sq & 7) + (sq >> 3)) & 1) === 1;
-      var cls = 'sq ' + (light ? 'l' : 'd');
+      var cls = light ? 'sq l' : 'sq d';
       if (S.last && (S.last.from === sq || S.last.to === sq)) cls += ' lm';
       if (check && sq === kSq) cls += ' chk';
       if (S.sel === sq) cls += ' sel';
-      cell.className = cls;
-      cell.dataset.sq = sq;
+      if (cell.cls !== cls) { cell.el.className = cls; cell.cls = cls; }
       var pc = p.squares[sq];
-      var html = '';
-      if (targets[sq]) {
-        html += (pc || targets[sq].ep) ? '<span class="ring"></span>' : '<span class="dot"></span>';
+      if (cell.code !== pc) {
+        cell.pc.innerHTML = pc ? pieceSvg(pc) : '';
+        cell.code = pc;
       }
-      if (pc) html += '<span class="pc">' + pieceSvg(pc) + '</span>';
-      var col = dom & 7, row = dom >> 3;
+      if (targets) {
+        var t = targets[sq];
+        var wantDot = !!t && !(pc || t.ep);
+        var wantRing = !!t && !!(pc || t.ep);
+        if (wantDot !== cell.dot.classList.contains('on')) cell.dot.classList.toggle('on', wantDot);
+        if (wantRing !== cell.ring.classList.contains('on')) cell.ring.classList.toggle('on', wantRing);
+      } else if (cell.dot.classList.contains('on') || cell.ring.classList.contains('on')) {
+        cell.dot.classList.remove('on');
+        cell.ring.classList.remove('on');
+      }
+      // координаты
       var tone = light ? 'on-l' : 'on-d';
-      if (col === 0) html += '<span class="coord rank ' + tone + '">' + ((sq >> 3) + 1) + '</span>';
-      if (row === 7) html += '<span class="coord file ' + tone + '">' + FILES[sq & 7] + '</span>';
-      cell.innerHTML = html;
+      var col = dom & 7, row = dom >> 3;
+      var rankTxt = col === 0 ? String((sq >> 3) + 1) : '';
+      var fileTxt = row === 7 ? FILES[sq & 7] : '';
+      if (cell.tone !== tone) {
+        cell.cr.className = 'coord rank ' + tone;
+        cell.cf.className = 'coord file ' + tone;
+        cell.tone = tone;
+      }
+      if (cell.rankTxt !== rankTxt) {
+        cell.cr.textContent = rankTxt;
+        cell.cr.classList.toggle('show', !!rankTxt);
+        cell.rankTxt = rankTxt;
+      }
+      if (cell.fileTxt !== fileTxt) {
+        cell.cf.textContent = fileTxt;
+        cell.cf.classList.toggle('show', !!fileTxt);
+        cell.fileTxt = fileTxt;
+      }
     }
     drawArrow();
+    renderBadges();
   }
 
   function squareCenter(sq) {
     var f = sq & 7, r = sq >> 3;
-    return {
-      x: (S.flipped ? 7 - f : f) + 0.5,
-      y: (S.flipped ? r : 7 - r) + 0.5
-    };
+    return { x: (S.flipped ? 7 - f : f) + 0.5, y: (S.flipped ? r : 7 - r) + 0.5 };
   }
 
   function drawArrow() {
     var svg = $('arrows');
     svg.innerHTML = '';
-    if (!S.arrowOn || !S.arrow) return;
+    if (!S.settings.arrow || !S.arrow) return;
     var a = squareCenter(S.arrow.from), b = squareCenter(S.arrow.to);
     var dx = b.x - a.x, dy = b.y - a.y, len = Math.sqrt(dx * dx + dy * dy);
     if (!len) return;
-    var ux = dx / len, uy = dy / len;
-    var ns = 'http://www.w3.org/2000/svg';
-    function el(name, attrs) {
-      var n = document.createElementNS(ns, name);
-      for (var k in attrs) n.setAttribute(k, attrs[k]);
-      return n;
+    var ux = dx / len, uy = dy / len, ns = 'http://www.w3.org/2000/svg';
+    function el(n, attrs) {
+      var node = document.createElementNS(ns, n);
+      for (var k in attrs) node.setAttribute(k, attrs[k]);
+      return node;
     }
     var defs = el('defs', {});
-    var marker = el('marker', {
-      id: 'head', markerWidth: 4, markerHeight: 4, refX: 2.2, refY: 2,
-      orient: 'auto', markerUnits: 'strokeWidth'
-    });
+    var marker = el('marker', { id: 'head', markerWidth: 4, markerHeight: 4, refX: 2.2, refY: 2, orient: 'auto', markerUnits: 'strokeWidth' });
     marker.appendChild(el('path', { d: 'M0,0 L4,2 L0,4 L1,2 Z', fill: '#ffd166' }));
     defs.appendChild(marker);
     svg.appendChild(defs);
     svg.appendChild(el('line', {
-      x1: a.x + ux * 0.32, y1: a.y + uy * 0.32,
-      x2: b.x - ux * 0.30, y2: b.y - uy * 0.30,
+      x1: a.x + ux * 0.32, y1: a.y + uy * 0.32, x2: b.x - ux * 0.30, y2: b.y - uy * 0.30,
       'marker-end': 'url(#head)'
     }));
     svg.appendChild(el('circle', { cx: a.x, cy: a.y, r: 0.105 }));
   }
 
-  // ---------- статус ----------
-  function repetitionCount() {
-    var key = C.repetitionKey(pos()), reps = 1;
-    for (var i = 0; i < S.fens.length - 1; i++) {
-      if (C.repetitionKey(C.parseFen(S.fens[i])) === key) reps++;
+  // ---------- значки оценки ходов ----------
+  var badgeSig = '';
+  function renderBadges() {
+    var size0 = cellSize();
+    var sigParts = [S.settings.marks ? 1 : 0, size0.toFixed(1)];
+    if (S.settings.marks) {
+      var keys = Object.keys(S.badges).sort();
+      for (var k = 0; k < keys.length; k++) {
+        var bb = S.badges[keys[k]];
+        if (bb) sigParts.push(keys[k] + ':' + bb.key + ':' + bb.sq);
+      }
     }
-    return reps;
+    var sig = sigParts.join('|');
+    if (sig === badgeSig) return;
+    badgeSig = sig;
+    var fx = $('fx');
+    var old = fx.querySelectorAll('.ev');
+    for (var i = 0; i < old.length; i++) old[i].remove();
+    if (!S.settings.marks) return;
+    var size = size0;
+    for (var ply in S.badges) {
+      var b = S.badges[ply];
+      if (!b) continue;
+      var lab = AN.LABELS[b.key];
+      if (!lab) continue;
+      var pos2 = squareCenter(b.sq);
+      var el = document.createElement('div');
+      el.className = 'ev' + (lab.big ? ' big' : '');
+      el.textContent = lab.sym;
+      if (!lab.big) {
+        el.style.background = lab.color;
+        el.style.left = ((pos2.x - 0.5) * size + size * 0.58) + 'px';
+        el.style.top = ((pos2.y - 0.5) * size - size * 0.2) + 'px';
+      } else {
+        el.style.color = lab.color;
+        el.style.left = ((pos2.x - 0.5) * size) + 'px';
+        el.style.top = ((pos2.y - 0.5) * size) + 'px';
+        el.style.width = el.style.height = size + 'px';
+      }
+      fx.appendChild(el);
+    }
   }
 
-  function gameStatus() {
-    var p = pos(), legal = C.legalMoves(p);
-    var check = C.inCheck(p);
-    if (!legal.length) {
-      return check
-        ? { over: true, title: p.turn > 0 ? 'Мат! Победили чёрные' : 'Мат! Победили белые' }
-        : { over: true, title: 'Пат — ничья' };
-    }
-    if (C.insufficientMaterial(p)) return { over: true, title: 'Ничья: не хватает материала' };
-    if (p.halfmove >= 100) return { over: true, title: 'Ничья: правило 50 ходов' };
-    if (repetitionCount() >= 3) return { over: true, title: 'Ничья: троекратное повторение' };
-    return { over: false, check: check };
+  function cellSize() {
+    var r = $('board').getBoundingClientRect();
+    return r.width ? r.width / 8 : 56;
   }
 
+  // ---------- анимация хода ----------
+  function animateMove(from, to, pc, cb) {
+    if (!S.settings.anim) { if (cb) cb(); return; }
+    var size = cellSize();
+    var a = squareCenter(from), b = squareCenter(to);
+    var el = document.createElement('div');
+    el.className = 'fly';
+    el.style.width = el.style.height = size + 'px';
+    el.innerHTML = pieceSvg(pc);
+    el.style.transform = 'translate(' + ((a.x - 0.5) * size) + 'px,' + ((a.y - 0.5) * size) + 'px)';
+    $('fx').appendChild(el);
+    var destCell = cells[domIndex(to)];
+    destCell.pc.classList.add('off');
+    var done = false;
+    function finish() {
+      if (done) return;
+      done = true;
+      destCell.pc.classList.remove('off');
+      el.remove();
+      if (cb) cb();
+    }
+    requestAnimationFrame(function () {
+      el.style.transform = 'translate(' + ((b.x - 0.5) * size) + 'px,' + ((b.y - 0.5) * size) + 'px)';
+    });
+    setTimeout(finish, S.settings.speed + 30);
+  }
+
+  // ---------- статус/ходы ----------
   function renderStatus() {
     var st = gameStatus();
     S.ended = !!st.over;
     var p = pos();
     var el = $('status');
-    if (st.over) {
-      el.innerHTML = '<b>' + st.title + '</b><br>' + S.moves.length + ' ходов';
-    } else {
-      el.innerHTML = (st.check ? '<b class="check">Шах!</b><br>' : '') +
-        '<b>Ход ' + (p.turn > 0 ? 'белых' : 'чёрных') + '</b><br>' + S.moves.length + ' ходов';
-    }
-    var w = Math.max(0.03, Math.min(0.97, S.evalWhite));
-    $('evalwhite').style.width = (w * 100).toFixed(1) + '%';
+    var who = p.turn > 0 ? 'белых' : 'чёрных';
+    el.innerHTML = st.over
+      ? '<b>' + st.title + '</b>'
+      : (st.check ? '<b class="chk">Шах!</b> <b>ход ' : '<b>Ход ') + (st.over ? '' :
+        who + '</b><br>' + S.moves.length + ' ' + plural(S.moves.length, 'ход', 'хода', 'ходов'));
+    $('evalwhite').style.width = (Math.max(0.03, Math.min(0.97, S.evalWhite)) * 100).toFixed(1) + '%';
     return st;
+  }
+  function plural(n, a, b, c) {
+    var m10 = n % 10, m100 = n % 100;
+    if (m10 === 1 && m100 !== 11) return a;
+    if (m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20)) return b;
+    return c;
   }
 
   function renderMoves() {
     var html = [];
     for (var i = 0; i < S.moves.length; i += 2) {
       var n = (i >> 1) + 1;
-      html.push('<span class="num">' + n + '.</span> <b>' + S.moves[i].san + '</b>');
-      if (S.moves[i + 1]) html.push('<b>' + S.moves[i + 1].san + '</b>');
+      html.push('<span class="num">' + n + '.</span> ' + moveHtml(i));
+      if (S.moves[i + 1]) html.push(moveHtml(i + 1));
     }
     var box = $('movelist');
     box.innerHTML = html.join(' ') || '<span>Начните партию — первый ход белых</span>';
     box.scrollTop = box.scrollHeight;
   }
+  function moveHtml(i) {
+    var m = S.moves[i], mk = S.marks[i];
+    var out = '<b>' + m.san + '</b>';
+    if (mk && S.settings.marks) {
+      var lab = AN.LABELS[mk];
+      if (lab) out += '<span class="mark" style="color:' + lab.color + '">' + lab.sym + '</span>';
+    }
+    return out;
+  }
 
   function renderAll() {
     renderBoard();
-    var st = renderStatus();
+    renderStatus();
     renderMoves();
     $('btnUndo').disabled = S.moves.length === 0;
-    $('btnArrow').classList.toggle('on', S.arrowOn);
-    return st;
   }
 
-  // ---------- движок ----------
-  var evalToken = 0;
-  function askMaia() {
-    var token = ++evalToken;
+  // ---------- анализ: Web Worker, чтобы интерфейс не подвисал ----------
+  var worker = null, workerBroken = false, analysisToken = 0;
+
+  var WORKER_MAIN = [
+    'self.onmessage = function (ev) {',
+    '  var m = ev.data || {};',
+    '  if (m.cmd !== "analyze") return;',
+    '  var id = m.id, fens = m.fens;',
+    '  function post(o) { o.id = id; self.postMessage(o); }',
+    '  try {',
+    '    Maia.init();',
+    '    var pos = Chess.parseFen(fens[fens.length - 1]);',
+    '    var job = Maia.beginAnalysis(fens, { budgetMs: m.budget, candidates: 8 });',
+    '    job.step();',
+    '    var part = job.partial;',
+    '    var quick = Search.search(pos, 2, 2);',
+    '    post({ kind: "partial", ep: part.ep, wdl: part.wdl, total: part.total, moves: part.moves,',
+    '      eng: { cp: quick.cp, best: quick.best ? Chess.moveToUci(quick.best) : null, depth: 2 } });',
+    '    function loop() {',
+    '      var done = job.step();',
+    '      var p2 = job.partial;',
+    '      if (!done) { post({ kind: "progress", i: p2.i, total: p2.total, ep: p2.ep }); setTimeout(loop, 0); return; }',
+    '      var full = job.result;',
+    '      var deep = Search.search(pos, 3, 3);',
+    '      post({ kind: "final", maia: full,',
+    '        eng: { cp: deep.cp, best: deep.best ? Chess.moveToUci(deep.best) : null, depth: 3 } });',
+    '    }',
+    '    setTimeout(loop, 0);',
+    '  } catch (e) { post({ kind: "error", error: String((e && e.message) || e) }); }',
+    '};'
+  ].join('\n');
+
+  function workerSource() {
+    var parts = ['self.window = self;'];
+    ['engine', 'search', 'model', 'maia'].forEach(function (name) {
+      var el = document.querySelector('script[data-src="' + name + '"]');
+      if (el) parts.push(el.textContent);
+    });
+    parts.push(WORKER_MAIN);
+    return parts.join('\n');
+  }
+
+  function initWorker() {
+    if (workerBroken || typeof Worker !== 'function' || typeof Blob !== 'function' ||
+        !window.URL || !URL.createObjectURL) return;
+    try {
+      var url = URL.createObjectURL(new Blob([workerSource()], { type: 'application/javascript' }));
+      worker = new Worker(url);
+      worker.onmessage = function (ev) { onWorkerMessage(ev.data || {}); };
+      worker.onerror = function () {
+        workerBroken = true;
+        worker = null;
+        if (S.thinking) startLocalAnalysis(analysisToken);
+      };
+    } catch (e) {
+      worker = null;
+      workerBroken = true;
+    }
+  }
+
+  function onWorkerMessage(d) {
+    if (d.id !== undefined && d.id !== analysisToken) return;
+    if (d.kind === 'partial') onPartial(d);
+    else if (d.kind === 'progress') showProgress(d);
+    else if (d.kind === 'final') onAnalysis(d.maia, d.eng);
+    else if (d.kind === 'error') {
+      workerBroken = true;
+      worker = null;
+      startLocalAnalysis(analysisToken);
+    }
+  }
+
+  function requestAnalysis() {
     var key = fenKey();
-    if (S.cache[key]) { applyEval(S.cache[key]); return; }
+    if (S.analysis[key]) { applyAnalysis(S.analysis[key]); return; }
+    var token = ++analysisToken;
     S.thinking = true;
     $('dot').classList.add('think');
-    $('enginetext').innerHTML = 'Maia 1900 считает ход…';
-    setTimeout(function () {
-      if (token !== evalToken) return;
-      var t0 = (window.performance || Date).now();
-      var res;
-      try {
-        res = K.evaluate(S.fens.slice(-8), C.legalMoves(C.parseFen(key)));
-      } catch (e) {
-        $('enginetext').textContent = 'движок недоступен: ' + e.message;
-        return;
-      }
-      var ms = (window.performance || Date).now() - t0;
-      var data = {
-        wdl: res.wdl,
-        ms: ms,
-        list: res.priors.slice(0, 3).map(function (m) {
-          return { uci: C.moveToUci(m.move), prior: m.prior, move: m.move };
-        })
-      };
-      S.cache[key] = data;
-      if (token !== evalToken) return;
-      applyEval(data);
-    }, 20);
+    if (worker) {
+      $('enginetext').innerHTML = '<em>Maia 1900 думает…</em>';
+      worker.postMessage({ cmd: 'analyze', id: token, fens: S.fens.slice(-8), budget: S.settings.budget });
+    } else {
+      $('enginetext').innerHTML = 'Maia 1900 думает…';
+      setTimeout(function () { startLocalAnalysis(token); }, 20);
+    }
   }
 
-  function applyEval(data) {
+  // запасной путь без Worker: шаг за шагом, отдавая управление интерфейсу
+  function startLocalAnalysis(token, st) {
+    if (token !== analysisToken) return;
+    if (pressed) { setTimeout(function () { startLocalAnalysis(token, st); }, 90); return; }
+    if (!st) {
+      var job;
+      try {
+        K.init();
+        job = K.beginAnalysis(S.fens.slice(-8), { budgetMs: S.settings.budget, candidates: 8 });
+      } catch (e) {
+        $('enginetext').textContent = 'движок недоступен: ' + ((e && e.message) || e);
+        return;
+      }
+      st = { job: job, quick: false };
+    }
+    var done = false;
+    try { done = st.job.step(); } catch (e) {
+      $('enginetext').textContent = 'ошибка анализа: ' + ((e && e.message) || e);
+      return;
+    }
+    if (token !== analysisToken) return;
+    if (!st.quick) {
+      st.quick = true;
+      var part = st.job.partial;
+      var quickEng = null;
+      try {
+        var q = SRCH.search(pos(), 2, 2);
+        quickEng = { cp: q.cp, best: q.best ? C.moveToUci(q.best) : null, depth: 2 };
+      } catch (e) { quickEng = null; }
+      onPartial({ ep: part.ep, wdl: part.wdl, total: part.total, moves: part.moves, eng: quickEng });
+    }
+    if (done) {
+      var eng = null;
+      try {
+        var deep = SRCH.search(pos(), 3, 3);
+        eng = { cp: deep.cp, best: deep.best ? C.moveToUci(deep.best) : null, depth: 3 };
+      } catch (e) { eng = null; }
+      onAnalysis(st.job.result, eng);
+    } else {
+      setTimeout(function () { startLocalAnalysis(token, st); }, 0);
+    }
+  }
+
+  function setArrowFromUci(uci) {
+    if (!S.settings.arrow || !uci) return false;
+    var p = pos();
+    var m = C.uciToMove(p, uci);
+    if (!m) return false;
+    S.arrow = { from: m.from, to: m.to, uci: uci, san: C.moveNumber(p, m) };
+    return true;
+  }
+
+  function onPartial(d) {
+    if (!S.thinking) return;
+    S.thinking = false;
+    $('dot').classList.remove('think');
+    if (d.eng) S.engCheck = { cp: d.eng.cp, best: d.eng.best, fen: fenKey(), depth: d.eng.depth };
+    var p = pos();
+    var ep = (d.ep === null || d.ep === undefined) ? 0.5 : d.ep;
+    S.evalWhite = p.turn > 0 ? ep : 1 - ep;
+    if (!S.analysis[fenKey()] && d.eng && d.eng.best) setArrowFromUci(d.eng.best);
+    classifyLastMove({ ep: ep, cp: d.eng ? d.eng.cp : undefined });
+    renderBoard();
+    renderStatus();
+    renderCheck();
+    $('enginetext').innerHTML = '<b>' + (S.arrow ? S.arrow.san : '…') + '</b> <em>· ' +
+      Math.round(ep * 100) + '% для ходящего · считаю варианты 0/' + (d.total || 0) + '</em>';
+    S.thinking = true;
+    $('dot').classList.add('think');
+  }
+
+  function showProgress(d) {
+    var p = pos();
+    var ep = (d.ep === null || d.ep === undefined) ? 0.5 : d.ep;
+    $('enginetext').innerHTML = '<b>' + (S.arrow ? S.arrow.san : '…') + '</b> <em>· ' +
+      Math.round(ep * 100) + '% · варианты ' + (d.i || 0) + '/' + (d.total || 0) + '</em>';
+    S.evalWhite = p.turn > 0 ? ep : 1 - ep;
+    $('evalwhite').style.width = (Math.max(0.03, Math.min(0.97, S.evalWhite)) * 100).toFixed(1) + '%';
+  }
+
+  function onAnalysis(maia, eng) {
+    var key = fenKey();
+    var data = { maia: maia, eng: eng, full: true };
+    S.analysis[key] = data;
+    applyAnalysis(data);
+  }
+
+  function applyAnalysis(data) {
     S.thinking = false;
     $('dot').classList.remove('think');
     var p = pos();
-    var white = p.turn > 0 ? data.wdl[0] + data.wdl[1] / 2 : data.wdl[2] + data.wdl[1] / 2;
-    S.evalWhite = white;
-    var top = data.list && data.list[0];
-    if (top) {
-      var m = top.move;
-      S.arrow = { from: m.from, to: m.to, uci: top.uci, san: C.moveNumber(p, m), prior: top.prior };
-      var parts = data.list.map(function (x) {
-        return C.moveToUci(x.move) + ' ' + Math.round(x.prior * 100) + '%';
-      });
-      $('enginetext').innerHTML = '<b>' + S.arrow.san + '</b> <em>(' + Math.round(top.prior * 100) +
-        '%) — совет ' + (p.turn > 0 ? 'белым' : 'чёрным') + '</em> · ' + parts.slice(1).join(' · ') +
-        ' <em>· ' + Math.round(data.ms || 0) + ' мс</em>';
+    var maia = data.maia || {};
+    var ep = (maia.ep === null || maia.ep === undefined) ? 0.5 : maia.ep;
+    S.evalWhite = p.turn > 0 ? ep : 1 - ep;
+    if (data.eng) S.engCheck = { cp: data.eng.cp, best: data.eng.best, fen: fenKey(), depth: data.eng.depth };
+    if (S.settings.arrow && maia.best) setArrowFromUci(maia.best.uci);
+    else if (S.settings.arrow && data.eng && data.eng.best) setArrowFromUci(data.eng.best);
+    else S.arrow = null;
+    var txt;
+    if (S.arrow) {
+      txt = '<b>' + S.arrow.san + '</b> <em>· ' + Math.round(ep * 100) + '% · ' +
+        (maia.cands ? maia.cands.length : 0) + ' вар · ' + Math.round(maia.ms || 0) + ' мс</em>';
     } else {
-      S.arrow = null;
-      $('enginetext').textContent = 'нет доступных ходов';
+      txt = '<em>оценка ' + Math.round(ep * 100) + '% для ходящего</em>';
     }
+    $('enginetext').innerHTML = txt;
     renderBoard();
     renderStatus();
+    renderCheck();
+    classifyLastMove({ ep: ep, epBest: maia.epBest, cands: maia.cands,
+      cp: data.eng ? data.eng.cp : undefined });
+  }
+
+  // ---------- сравнение с проверочным движком ----------
+  function renderCheck() {
+    var tag = $('evtag');
+    var e = S.engCheck;
+    if (!e || e.cp === undefined || !S.settings.marks) { tag.style.display = 'none'; return; }
+    var p = pos();
+    var cpWhite = e.cp * p.turn;                  // в сантипешках от белых
+    var txt = (cpWhite >= 0 ? '+' : '') + (cpWhite / 100).toFixed(1);
+    var best = S.arrow ? S.arrow.uci : null;
+    var diff = !!(e.best && best && e.best !== best);
+    tag.style.display = 'inline-block';
+    tag.style.background = diff ? '#8a5a2b' : '#33512a';
+    tag.style.color = '#f0efed';
+    tag.textContent = (diff ? '≠ ' : '⚖ ') + txt;
+    tag.title = 'Проверка вторым движком (глубина ' + (e.depth || '?') + '): ' + txt +
+      (diff ? ', совет: ' + e.best : '');
+  }
+
+  // ---------- классификация последнего хода ----------
+  var SEVERITY = { brilliant: 0, great: 1, best: 2, book: 3, excellent: 4, good: 5,
+    interesting: 6, inaccuracy: 7, mistake: 8, miss: 9, blunder: 10, forced: 2 };
+
+  function classifyLastMove(afterData) {
+    if (!S.settings.marks || !S.moves.length || !afterData) return;
+    var idx = S.moves.length - 1;
+    var before = S.analysis[S.fens[idx]];
+    if (!before || !before.maia) return;
+    if (afterData.ep === null || afterData.ep === undefined) return;
+    var mv = S.moves[idx];
+    var posBefore = C.parseFen(S.fens[idx]);
+    var posAfter = C.parseFen(S.fens[idx + 1]);
+    var move = C.uciToMove(posBefore, mv.uci);
+    if (!move) return;
+    var verify = null;
+    if (S.engCheck && S.engCheck.fen === fenKey() && S.engCheck.cp !== undefined) {
+      verify = { ep: 1 - SRCH.winProb(S.engCheck.cp) };
+    }
+    var key = AN.classify({
+      before: before.maia,
+      after: {
+        ep: afterData.ep, epBest: afterData.epBest, cands: afterData.cands,
+        threat: AN.threatGain(posAfter),
+        mate: afterData.cp !== undefined && afterData.cp >= SRCH.MATE - 1000
+      },
+      move: move,
+      moveUci: mv.uci,
+      ply: idx,
+      isCheck: C.inCheck(posAfter),
+      isCapture: !!posBefore.squares[move.to] || !!move.ep,
+      posBefore: posBefore,
+      posAfter: posAfter,
+      forced: legal(posBefore).length === 1,
+      verify: verify
+    });
+    if (!key) return;
+    var prev = S.marks[idx];
+    // предварительная оценка уточняется, только если ход оказался хуже
+    if (prev && !(SEVERITY[key] > SEVERITY[prev])) return;
+    S.marks[idx] = key;
+    S.badges[idx] = { sq: mv.to, key: key };
+    renderMoves();
+    renderBadges();
+    var lab = AN.LABELS[key];
+    if (lab && lab.big) showBanner(key, mv.san);
+    save();
+  }
+
+  function showBanner(key, san) {
+    var lab = AN.LABELS[key];
+    var banner = $('banner');
+    $('bannerPill').innerHTML = '<span class="sym" style="color:' + lab.color + '">' + lab.sym + '</span>' +
+      '<span>' + lab.name + (san ? ' · ' + san : '') + '</span>';
+    banner.classList.add('show');
+    clearTimeout(showBanner._t);
+    showBanner._t = setTimeout(function () { banner.classList.remove('show'); }, 1700);
   }
 
   // ---------- ходы ----------
@@ -433,26 +854,35 @@ button:disabled{opacity:.45}
     var p = pos();
     var san = C.moveNumber(p, m);
     var next = C.makeMove(p, m);
-    S.moves.push({ uci: C.moveToUci(m), san: san });
+    var uci = C.moveToUci(m);
+    S.moves.push({ uci: uci, san: san, from: m.from, to: m.to });
     S.fens.push(C.toFen(next));
     S.last = { from: m.from, to: m.to };
     S.sel = -1;
     S.arrow = null;
+    S.badges = {};
     save();
-    var st = renderAll();
+    renderMoves();
+    renderBoard();
+    var st = renderStatus();
+    $('btnUndo').disabled = false;
+    animateMove(m.from, m.to, p.squares[m.from]);
+    if (m.castle === 1) animateMove(m.to + 1, m.to - 1, p.squares[m.to + 1]);
+    else if (m.castle === 2) animateMove(m.to - 2, m.to + 1, p.squares[m.to - 2]);
     if (st.over) {
       $('endTitle').textContent = st.title;
       $('endText').textContent = 'Ходов: ' + S.moves.length + '. Нажмите «Новая партия», чтобы начать заново.';
-      setTimeout(function () { $('endOverlay').classList.add('show'); }, 300);
+      setTimeout(function () { $('endOverlay').classList.add('show'); }, 320);
       $('enginetext').textContent = st.title;
       return;
     }
-    askMaia();
+    requestAnalysis();
   }
 
   function tryMove(from, to) {
-    var legal = C.legalMoves(pos());
-    var cands = legal.filter(function (m) { return m.from === from && m.to === to; });
+    var ms = legal();
+    var cands = [];
+    for (var i = 0; i < ms.length; i++) if (ms[i].from === from && ms[i].to === to) cands.push(ms[i]);
     if (!cands.length) return false;
     if (cands.length > 1) { openPromo(cands); return true; }
     pushMove(cands[0]);
@@ -460,8 +890,6 @@ button:disabled{opacity:.45}
   }
 
   function openPromo(cands) {
-    var S_ = S;
-    void S_;
     var box = $('promoBtns');
     box.innerHTML = '';
     var order = [5, 4, 3, 2];
@@ -483,21 +911,24 @@ button:disabled{opacity:.45}
     $('promoOverlay').classList.add('show');
   }
 
-  // ---------- ввод: тап и перетаскивание ----------
+  // ---------- ввод ----------
   var HAS_POINTER = typeof window.PointerEvent === 'function';
-  var press = null;
+  var pressed = null, needRender = false;
+  var boardRect = null;
+
+  function measure() {
+    boardRect = $('board').getBoundingClientRect();
+  }
 
   function ptOf(e) {
     if (e.touches && e.touches.length) return { x: e.touches[0].clientX, y: e.touches[0].clientY };
-    if (e.changedTouches && e.changedTouches.length) {
-      return { x: e.changedTouches[0].clientX, y: e.changedTouches[0].clientY };
-    }
+    if (e.changedTouches && e.changedTouches.length) return { x: e.changedTouches[0].clientX, y: e.changedTouches[0].clientY };
     return { x: e.clientX || 0, y: e.clientY || 0 };
   }
 
   function sqAt(x, y) {
-    var r = $('board').getBoundingClientRect();
-    if (!r.width || !r.height) return -1;
+    var r = boardRect || $('board').getBoundingClientRect();
+    if (!r.width) return -1;
     var col = Math.floor((x - r.left) / (r.width / 8));
     var row = Math.floor((y - r.top) / (r.height / 8));
     if (col < 0 || col > 7 || row < 0 || row > 7) return -1;
@@ -514,76 +945,69 @@ button:disabled{opacity:.45}
     if (sq < 0) return;
     if (e.cancelable !== false && e.preventDefault) e.preventDefault();
     var p = pos(), pc = p.squares[sq];
-
-    // 1) есть выбранная фигура и мы тапнули по клетке-цели
     if (S.sel >= 0 && S.sel !== sq && tryMove(S.sel, sq)) return;
-
-    // 2) своя фигура — выбираем и готовим перетаскивание
     if (pc && (pc > 0) === (p.turn > 0)) {
       S.sel = sq;
       renderBoard();
-      press = { sq: sq, pc: pc, x0: pt.x, y0: pt.y, moved: false, ghost: null, over: sq };
+      pressed = { sq: sq, pc: pc, x0: pt.x, y0: pt.y, moved: false, ghost: null, over: sq };
       addDocListeners();
       return;
     }
-
-    // 3) мимо — снимаем выбор
     if (S.sel >= 0) { S.sel = -1; renderBoard(); }
   }
 
   function onMove(e) {
-    if (!press) return;
+    if (!pressed) return;
     var pt = ptOf(e);
-    if (!press.moved && (Math.abs(pt.x - press.x0) > 5 || Math.abs(pt.y - press.y0) > 5)) {
-      press.moved = true;
-      var size = $('board').getBoundingClientRect().width / 8;
+    if (!pressed.moved && (Math.abs(pt.x - pressed.x0) > 4 || Math.abs(pt.y - pressed.y0) > 4)) {
+      pressed.moved = true;
+      var size = cellSize();
       var g = document.createElement('div');
       g.className = 'drag';
       g.style.width = g.style.height = size + 'px';
-      g.innerHTML = pieceSvg(press.pc);
+      g.innerHTML = pieceSvg(pressed.pc);
+      g.style.transform = 'translate3d(' + (pt.x - size / 2) + 'px,' + (pt.y - size / 2) + 'px,0)';
       document.body.appendChild(g);
-      press.ghost = g;
-      cells[domIndex(press.sq)].classList.add('lift');
+      pressed.ghost = g;
+      cells[domIndex(pressed.sq)].pc.classList.add('off');
     }
-    if (press.moved) {
+    if (pressed.moved) {
       if (e.cancelable !== false && e.preventDefault) e.preventDefault();
-      press.ghost.style.left = pt.x + 'px';
-      press.ghost.style.top = pt.y + 'px';
+      var gsz = pressed.ghost.offsetWidth || cellSize();
+      pressed.ghost.style.transform = 'translate3d(' + (pt.x - gsz / 2) + 'px,' + (pt.y - gsz / 2) + 'px,0)';
       var over = sqAt(pt.x, pt.y);
-      if (over !== press.over) {
-        if (press.over >= 0) cells[domIndex(press.over)].classList.remove('hover');
-        if (over >= 0) cells[domIndex(over)].classList.add('hover');
-        press.over = over;
+      if (over !== pressed.over) {
+        if (pressed.over >= 0) cells[domIndex(pressed.over)].el.classList.remove('hover');
+        if (over >= 0) cells[domIndex(over)].el.classList.add('hover');
+        pressed.over = over;
       }
     }
   }
 
-  function onUp(e) {
-    if (!press) return;
-    var pt = ptOf(e);
-    var moved = press.moved, from = press.sq, ghost = press.ghost, over = press.over;
+  function endPress(commit) {
+    if (!pressed) return;
+    var st = pressed;
     removeDocListeners();
-    if (ghost) ghost.remove();
-    if (over >= 0) cells[domIndex(over)].classList.remove('hover');
-    cells[domIndex(from)].classList.remove('lift');
-    press = null;
-    if (moved) {
-      var to = sqAt(pt.x, pt.y);
-      if (to >= 0 && to !== from && tryMove(from, to)) return;
-      renderBoard();          // вернуть фигуру на место
-    }
-    // обычный тап: фигура осталась выбранной, ждём второй тап
-  }
-
-  function onCancel() {
-    if (!press) return;
-    removeDocListeners();
-    if (press.ghost) press.ghost.remove();
-    if (press.over >= 0) cells[domIndex(press.over)].classList.remove('hover');
-    cells[domIndex(press.sq)].classList.remove('lift');
-    press = null;
+    if (st.ghost) st.ghost.remove();
+    if (st.over >= 0) cells[domIndex(st.over)].el.classList.remove('hover');
+    cells[domIndex(st.sq)].pc.classList.remove('off');
+    pressed = null;
+    needRender = false;
+    if (!commit) { renderBoard(); return; }
+    var to = st.pt ? sqAt(st.pt.x, st.pt.y) : -1;
+    if (to >= 0 && to !== st.sq && tryMove(st.sq, to)) return;
     renderBoard();
   }
+
+  function onUp(e) {
+    if (!pressed) return;
+    var pt = ptOf(e);
+    var moved = pressed.moved;
+    pressed.pt = pt;
+    endPress(moved);
+  }
+
+  function onCancel() { endPress(false); }
 
   var docBound = false;
   function addDocListeners() {
@@ -617,136 +1041,187 @@ button:disabled{opacity:.45}
     }
   }
 
+  // ---------- сохранение ----------
+  function save() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify({
+        fens: S.fens, moves: S.moves, flipped: S.flipped, marks: S.marks
+      }));
+    } catch (e) { /* ignore */ }
+  }
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY) || localStorage.getItem('maia1900chess.v2') || localStorage.getItem('maia1900chess.v1');
+      if (!raw) return;
+      var d = JSON.parse(raw);
+      if (!d || !Array.isArray(d.fens) || !d.fens.length) return;
+      for (var i = 0; i < d.fens.length; i++) C.parseFen(d.fens[i]);
+      S.fens = d.fens;
+      S.moves = Array.isArray(d.moves) ? d.moves : [];
+      S.flipped = !!d.flipped;
+      S.marks = d.marks || {};
+    } catch (e) {
+      S.fens = [START]; S.moves = []; S.flipped = false; S.marks = {};
+    }
+  }
+
   // ---------- кнопки ----------
   function newGame() {
+    analysisToken++;
     S.fens = [START];
     S.moves = [];
+    S.marks = {};
+    S.badges = {};
     S.sel = -1;
     S.last = null;
     S.arrow = null;
     S.ended = false;
     S.evalWhite = 0.5;
-    evalToken++;
+    legalCache.fen = null;
+    statusCache.fen = null;
     $('endOverlay').classList.remove('show');
+    $('evtag').style.display = 'none';
     save();
     renderAll();
-    askMaia();
+    requestAnalysis();
   }
 
   function undo() {
     if (!S.moves.length) return;
+    analysisToken++;
     S.moves.pop();
     S.fens.pop();
     S.sel = -1;
     S.ended = false;
     S.arrow = null;
+    S.badges = {};
     S.last = null;
+    delete S.marks[S.moves.length];
     if (S.moves.length) {
       var prev = C.parseFen(S.fens[S.fens.length - 2]);
       var lm = C.uciToMove(prev, S.moves[S.moves.length - 1].uci);
       if (lm) S.last = { from: lm.from, to: lm.to };
     }
-    evalToken++;
     save();
     renderAll();
-    askMaia();
+    var st = S.analysis[fenKey()];
+    if (st) applyAnalysis(st); else requestAnalysis();
   }
 
   function flip() {
     S.flipped = !S.flipped;
     save();
+    measure();
     renderBoard();
   }
 
   function toggleArrow() {
-    S.arrowOn = !S.arrowOn;
-    save();
+    S.settings.arrow = S.settings.arrow ? 0 : 1;
+    saveSettings();
     renderBoard();
-    $('btnArrow').classList.toggle('on', S.arrowOn);
   }
 
-  // ---------- размер доски ----------
+  // ---------- размеры ----------
   function fitBoard() {
     var zone = document.querySelector('.boardzone');
     if (!zone) return;
     var r = zone.getBoundingClientRect();
     var w = r.width || window.innerWidth - 16;
-    var h = r.height || window.innerHeight * 0.55;
+    var h = r.height || window.innerHeight * 0.5;
     var sq = Math.max(24, Math.floor(Math.min(w, h) / 8));
     document.documentElement.style.setProperty('--sq', sq + 'px');
+    measure();
   }
 
   // ---------- запуск ----------
   function boot() {
     load();
+    loadSettings();
     buildBoard();
-    $('board').addEventListener(HAS_POINTER ? 'pointerdown' : 'touchstart', onDown, { passive: false });
+    var downEvt = HAS_POINTER ? 'pointerdown' : 'touchstart';
+    $('board').addEventListener(downEvt, onDown, { passive: false });
     if (!HAS_POINTER) $('board').addEventListener('mousedown', onDown);
     $('btnNew').onclick = newGame;
     $('btnFlip').onclick = flip;
     $('btnUndo').onclick = undo;
     $('btnArrow').onclick = toggleArrow;
+    $('btnSettings').onclick = function () { $('settingsOverlay').classList.add('show'); };
+    $('settingsClose').onclick = function () { $('settingsOverlay').classList.remove('show'); };
     $('endNew').onclick = newGame;
     $('endClose').onclick = function () { $('endOverlay').classList.remove('show'); };
 
+    [['setAnim', 'anim'], ['setSpeed', 'speed'], ['setBudget', 'budget'], ['setMarks', 'marks'], ['setArrow', 'arrow']].forEach(function (pair) {
+      var box = $(pair[0]);
+      box.addEventListener('click', function (ev) {
+        var b = ev.target.closest('button');
+        if (!b) return;
+        S.settings[pair[1]] = Number(b.dataset.v);
+        saveSettings();
+        if (pair[1] === 'marks' || pair[1] === 'arrow') { renderBoard(); renderMoves(); renderCheck(); }
+        if (pair[1] === 'budget') { analysisToken++; S.analysis = {}; requestAnalysis(); }
+      });
+    });
+
     window.onAndroidBack = function () {
       if (promoOpen()) { $('promoOverlay').classList.remove('show'); return true; }
+      if ($('settingsOverlay').classList.contains('show')) { $('settingsOverlay').classList.remove('show'); return true; }
       if ($('endOverlay').classList.contains('show')) { $('endOverlay').classList.remove('show'); return true; }
       if (S.moves.length) { undo(); return true; }
       return false;
     };
 
     if (S.fens.length > 1 && S.moves.length) {
-      var prev = C.parseFen(S.fens[S.fens.length - 2]);
-      var lastUci = S.moves[S.moves.length - 1].uci;
-      var lm = C.uciToMove(prev, lastUci);
+      var prevF = C.parseFen(S.fens[S.fens.length - 2]);
+      var lm = C.uciToMove(prevF, S.moves[S.moves.length - 1].uci);
       if (lm) S.last = { from: lm.from, to: lm.to };
     }
 
     fitBoard();
-    window.addEventListener('resize', fitBoard);
-    window.addEventListener('orientationchange', function () { setTimeout(fitBoard, 120); });
+    window.addEventListener('resize', function () { fitBoard(); });
+    window.addEventListener('orientationchange', function () { setTimeout(fitBoard, 150); });
     if (window.visualViewport) window.visualViewport.addEventListener('resize', fitBoard);
 
     renderAll();
-    // если сохранённая партия уже закончилась — начинаем новую
     if (S.ended) {
-      S.fens = [START]; S.moves = []; S.last = null; S.sel = -1; S.ended = false;
+      S.fens = [START]; S.moves = []; S.marks = {}; S.last = null; S.sel = -1; S.ended = false;
+      legalCache.fen = null; statusCache.fen = null;
       renderAll();
     }
 
-    // подсказка про управление — один раз
     try {
-      if (!localStorage.getItem('maia1900chess.hint')) {
-        localStorage.setItem('maia1900chess.hint', '1');
-        var toast = $('toast');
-        toast.classList.add('show');
-        setTimeout(function () { toast.classList.remove('show'); }, 5200);
+      if (!localStorage.getItem(KEY + '.hint')) {
+        localStorage.setItem(KEY + '.hint', '1');
+        $('toast').classList.add('show');
+        setTimeout(function () { $('toast').classList.remove('show'); }, 5200);
       }
-    } catch (e) { /* нет localStorage — не страшно */ }
+    } catch (e) { /* ignore */ }
 
     $('enginetext').textContent = 'Загрузка весов Maia 1900…';
+    initWorker();
     setTimeout(function () {
-      try {
-        K.init();
-      } catch (e) {
-        $('enginetext').textContent = 'Ошибка движка: ' + e.message;
-        return;
+      // если анализ идёт в воркере, главный поток не тратит время на распаковку весов
+      if (!worker) {
+        try { K.init(); } catch (e) {
+          $('enginetext').textContent = 'Ошибка движка: ' + ((e && e.message) || e);
+          return;
+        }
       }
       var st = renderStatus();
       if (st.over) { $('enginetext').textContent = st.title; return; }
-      askMaia();
+      requestAnalysis();
     }, 30);
   }
 
-  // хуки для тестов и отладки
+  // ---------- хуки для тестов ----------
   window.__app = {
     state: S,
-    engine: { Chess: C, Maia: K },
+    engine: { Chess: C, Maia: K, Search: SRCH, Analysis: AN },
+    classify: function (data) { classifyLastMove(data); },
     fen: fenKey,
     sqAt: sqAt,
     sqOfDom: sqOfDom,
     domIndex: domIndex,
+    hasWorker: function () { return !!worker; },
     moveUci: function (uci) {
       var m = C.uciToMove(pos(), uci);
       if (!m) throw new Error('нелегальный ход ' + uci);
@@ -759,8 +1234,9 @@ button:disabled{opacity:.45}
     toggleArrow: toggleArrow,
     fitBoard: fitBoard,
     status: function () { return gameStatus(); },
-    tapSquare: function (sq) {           // программный «тап» по полю
-      var r = $('board').getBoundingClientRect();
+    tapSquare: function (sq) {
+      measure();
+      var r = boardRect;
       var dom = domIndex(sq);
       var x = r.left + ((dom & 7) + 0.5) * (r.width / 8);
       var y = r.top + ((dom >> 3) + 0.5) * (r.height / 8);
@@ -768,6 +1244,24 @@ button:disabled{opacity:.45}
       onDown(ev);
       onUp(ev);
       return S.sel;
+    },
+    setBudget: function (ms) { S.settings.budget = ms; },
+    setSetting: function (k, v) { S.settings[k] = v; saveSettings(); renderBoard(); renderMoves(); },
+    marks: function () { return S.marks; },
+    badges: function () { return S.badges; },
+    arrow: function () { return S.arrow; },
+    engCheck: function () { return S.engCheck; },
+    workerBroken: function () { return workerBroken; },
+    workerSource: workerSource,
+    waitAnalysis: function (ms) {
+      var key = fenKey();
+      return new Promise(function (res) {
+        var t0 = Date.now();
+        (function poll() {
+          if (S.analysis[key] || Date.now() - t0 > (ms || 8000)) return res(S.analysis[key] || null);
+          setTimeout(poll, 15);
+        })();
+      });
     }
   };
 

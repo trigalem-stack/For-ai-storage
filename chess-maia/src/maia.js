@@ -325,11 +325,130 @@
     return { wdl: Array.from(out.wdl), priors: list, best: list[0] };
   }
 
+  // ---------- анализ позиции с бюджетом времени (поиск по кандидатам) ----------
+  var now = (typeof performance !== 'undefined' && performance.now)
+    ? function () { return performance.now(); }
+    : function () { return Date.now(); };
+
+  /*
+   * Пошаговый анализ: один шаг = один проход сети.
+   *   history — FEN по хронологии (последний = текущий), opts: {budgetMs, candidates}
+   * job.step() -> true, когда готово; job.result — итог.
+   */
+  function beginAnalysis(history, opts) {
+    init();
+    opts = opts || {};
+    var budgetMs = opts.budgetMs || 1000;
+    var maxCand = opts.candidates || 7;
+    var t0 = now();
+    var pos = root.Chess.parseFen(history[history.length - 1]);
+    var moves = root.Chess.legalMoves(pos);
+    var black = pos.turn < 0;
+    var st = {
+      phase: 0, i: 0, cands: [], priors: [], wdl: null, done: false, result: null, ms: 0
+    };
+
+    function finalize() {
+      st.done = true;
+      var best = null, bestScore = -Infinity;
+      for (var k = 0; k < st.cands.length; k++) {
+        var c = st.cands[k];
+        if (c.ep === undefined) continue;
+        var score = c.ep + 0.08 * c.prior;
+        if (score > bestScore) { bestScore = score; best = c; }
+      }
+      var epBest = -1;
+      for (var j = 0; j < st.cands.length; j++) if (st.cands[j].ep !== undefined && st.cands[j].ep > epBest) epBest = st.cands[j].ep;
+      if (epBest < 0 && st.priors.length) epBest = st.wdl ? st.wdl[0] + st.wdl[1] / 2 : 0.5;
+      st.ms = Math.round(now() - t0);
+      st.result = {
+        wdl: st.wdl,
+        ep: st.wdl ? st.wdl[0] + st.wdl[1] / 2 : 0.5,
+        epBest: epBest,
+        priors: st.priors,
+        cands: st.cands,
+        best: best,
+        ms: st.ms,
+        moves: moves.length
+      };
+    }
+
+    function step() {
+      if (st.done) return true;
+      var over = now() - t0 > budgetMs;
+      if (st.phase === 0) {
+        var out = forward(encode(history));
+        st.wdl = Array.from(out.wdl);
+        var flat = out.logits, mapping = MODEL.mapping, list = [], idx, i;
+        for (i = 0; i < moves.length; i++) {
+          idx = policyIndexOf(moves[i], black);
+          if (idx < 0) continue;
+          list.push({ move: moves[i], idx: idx, logit: flat[mapping[idx]] });
+        }
+        var max = -Infinity;
+        for (i = 0; i < list.length; i++) { list[i].x = list[i].logit / TEMP; if (list[i].x > max) max = list[i].x; }
+        var sum = 0;
+        for (i = 0; i < list.length; i++) { list[i].prior = Math.exp(list[i].x - max); sum += list[i].prior; }
+        for (i = 0; i < list.length; i++) { list[i].prior /= sum; delete list[i].x; }
+        list.sort(function (a, b) { return b.prior - a.prior; });
+        st.priors = list;
+        st.cands = list.slice(0, Math.min(maxCand, list.length)).map(function (m) {
+          return { move: m.move, uci: root.Chess.moveToUci(m.move), prior: m.prior, idx: m.idx };
+        });
+        st.phase = 1;
+        if (over || !st.cands.length) finalize();
+        return st.done;
+      }
+      if (st.phase === 1) {
+        if (st.i >= st.cands.length || over) { finalize(); return true; }
+        var c = st.cands[st.i++];
+        var next = root.Chess.makeMove(pos, c.move);
+        var hist = history.length >= 8 ? history.slice(-7) : history.slice();
+        hist.push(root.Chess.toFen(next));
+        var o = forward(encode(hist));
+        c.wdl = Array.from(o.wdl);
+        c.ep = 1 - (o.wdl[0] + o.wdl[1] / 2);
+        if (st.i >= st.cands.length) finalize();
+        return st.done;
+      }
+      finalize();
+      return true;
+    }
+
+    return {
+      step: step,
+      isDone: function () { return st.done; },
+      get result() { return st.result; },
+      // промежуточный снимок: нужен интерфейсу, чтобы показать оценку и значок
+      // хода сразу после первого прохода сети, не дожидаясь полного анализа
+      get partial() {
+        return {
+          wdl: st.wdl,
+          ep: st.wdl ? st.wdl[0] + st.wdl[1] / 2 : null,
+          cands: st.cands,
+          priors: st.priors,
+          i: st.i,
+          total: st.cands.length,
+          phase: st.phase,
+          moves: moves.length
+        };
+      }
+    };
+  }
+
+  function analyzeSync(history, opts) {
+    var job = beginAnalysis(history, opts);
+    while (!job.step()) { /* шаг за шагом */ }
+    return job.result;
+  }
+
   root.Maia = {
     init: init,
     encode: encode,
     forward: forward,
     evaluate: evaluate,
+    beginAnalysis: beginAnalysis,
+    analyzeSync: analyzeSync,
     policyIndexOf: policyIndexOf,
     POL: POL,
     TEMP: TEMP,
