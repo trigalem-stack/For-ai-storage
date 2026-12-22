@@ -288,6 +288,7 @@ button:disabled{opacity:.4}
 
   function renderStatus() {
     var st = gameStatus();
+    S.ended = !!st.over;
     var p = pos();
     var el = $('status');
     if (st.over) {
@@ -458,6 +459,7 @@ button:disabled{opacity:.4}
     // клик по подсвеченной цели
     if (S.sel >= 0 && tryMove(S.sel, sq)) { ev.preventDefault(); return; }
     if (!pc || (pc > 0) !== (p.turn > 0)) { S.sel = -1; renderBoard(); return; }
+    if (S.sel === sq) { S.sel = -1; renderBoard(); return; }
     S.sel = sq;
     renderBoard();
     // перетаскивание
@@ -516,10 +518,13 @@ button:disabled{opacity:.4}
     S.sel = -1;
     S.ended = false;
     S.arrow = null;
-    var prevFen = S.fens[S.fens.length - 1];
-    var p = C.parseFen(prevFen);
-    void p;
     S.last = null;
+    // подсветить ход, который привёл к этой позиции
+    if (S.moves.length) {
+      var prev = C.parseFen(S.fens[S.fens.length - 2]);
+      var lm = C.uciToMove(prev, S.moves[S.moves.length - 1].uci);
+      if (lm) S.last = { from: lm.from, to: lm.to };
+    }
     evalToken++;
     save();
     renderAll();

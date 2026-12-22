@@ -48,8 +48,9 @@ APK собирается и публикуется автоматически в
 ## Проверки
 
 ```bash
-node tools/perft.js                          # правила шахмат
-node tools/test_maia.js /путь/к/evidence      # сеть против эталона lc0
+node tools/perft.js                       # правила шахмат (perft)
+node tools/test_maia.js /путь/к/evidence   # сеть против эталона lc0
+npm i jsdom && node tools/test_ui.js      # интерфейс: ходы, стрелка, отмена, мат
 ```
 
 ## Лицензии
