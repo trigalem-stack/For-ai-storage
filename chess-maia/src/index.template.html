@@ -1077,6 +1077,10 @@ button:disabled{opacity:.45}
     S.arrow = null;
     S.ended = false;
     S.evalWhite = 0.5;
+    S.engCheck = null;
+    S.thinking = false;
+    $('dot').classList.remove('think');
+    $('evtag').style.display = 'none';
     legalCache.fen = null;
     statusCache.fen = null;
     $('endOverlay').classList.remove('show');
@@ -1096,6 +1100,7 @@ button:disabled{opacity:.45}
     S.arrow = null;
     S.badges = {};
     S.last = null;
+    S.engCheck = null;
     delete S.marks[S.moves.length];
     if (S.moves.length) {
       var prev = C.parseFen(S.fens[S.fens.length - 2]);

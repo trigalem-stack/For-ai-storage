@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
-<meta name="app-build" content="2026-12-22-948ed63">
+<meta name="app-build" content="2026-12-22-143cc9e">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Шахматы · Maia 1900</title>
 <style>
@@ -146,7 +146,7 @@ button:disabled{opacity:.45}
 <body>
 <div id="app">
   <header>
-    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-22-948ed63</span></small></div>
+    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-22-143cc9e</span></small></div>
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
@@ -2255,6 +2255,10 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     S.arrow = null;
     S.ended = false;
     S.evalWhite = 0.5;
+    S.engCheck = null;
+    S.thinking = false;
+    $('dot').classList.remove('think');
+    $('evtag').style.display = 'none';
     legalCache.fen = null;
     statusCache.fen = null;
     $('endOverlay').classList.remove('show');
@@ -2274,6 +2278,7 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     S.arrow = null;
     S.badges = {};
     S.last = null;
+    S.engCheck = null;
     delete S.marks[S.moves.length];
     if (S.moves.length) {
       var prev = C.parseFen(S.fens[S.fens.length - 2]);
