@@ -22,7 +22,16 @@ jobs:
 
       - name: Тесты ядра (правила, perft, оценка)
         working-directory: chess-maia/rust
-        run: cargo test --release -- --test-threads=4
+        run: |
+          set +e
+          cargo test --release -- --test-threads=4 > /tmp/test.log 2>&1
+          code=$?
+          # вывод складываем в сводку, чтобы ошибки было видно из API
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          tail -c 15000 /tmp/test.log >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          cat /tmp/test.log
+          exit $code
 
       - name: Сборка под Android (проверка, что код компилируется под arm64)
         working-directory: chess-maia/rust
