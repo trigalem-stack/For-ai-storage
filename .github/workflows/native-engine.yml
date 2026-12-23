@@ -52,15 +52,19 @@ jobs:
           export CXX="$TC/aarch64-linux-android21-clang++"
           export AR="$TC/llvm-ar"
           export STRIP="$TC/llvm-strip"
-          "$CC" --version | head -2
+          ls "$NDK/toolchains/llvm/prebuilt" || true
+          ls "$TC" | grep -E 'aarch64.*clang\+\+$' | head -3
+          "$CXX" --version | head -2
+          echo 'int main(){return 0;}' > /tmp/t.cpp
+          "$CXX" /tmp/t.cpp -o /tmp/t.out && echo "компилятор работает" || echo "компилятор НЕ работает"
           cd /tmp/sf/src
           # обычная сборка без встроенных инструкций, потоки включены
           make -j"$(nproc)" build ARCH=armv8 COMP=gcc CXX="$CXX" CC="$CC" > /tmp/build.log 2>&1 || {
             echo "сборка упала"
-            grep -E 'error|Error|No such|undefined reference' /tmp/build.log | head -25 | while IFS= read -r l; do
+            grep -E 'error|Error|No such|undefined|Config|compiler|bits|ARCH' /tmp/build.log | head -25 | while IFS= read -r l; do
               echo "::error title=make::$l"
             done
-            tail -40 /tmp/build.log
+            tail -40 /tmp/build.log | while IFS= read -r l; do echo "::error title=лог::$l"; done
             exit 1; }
           ls -l stockfish
           "$STRIP" --strip-all stockfish -o /tmp/stockfish-arm64
