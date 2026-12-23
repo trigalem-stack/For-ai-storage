@@ -249,6 +249,11 @@ button:disabled{opacity:.45}
 .editbar .pal{display:flex;flex-direction:column;gap:3px;width:100%;align-items:center}
 .editbar .prow{display:flex;gap:3px;align-items:center;justify-content:center;width:100%}
 .editbar .plabel{font-size:10px;color:var(--dim);width:44px;text-align:right}
+.editbar .pbtn{width:38px;height:38px;min-width:0;padding:3px;display:flex;  align-items:center;justify-content:center}
+.editbar .pbtn svg{width:26px;height:26px;display:block}
+.editbar .pbtn.on{background:var(--green);box-shadow:0 0 0 2px #ffffff55 inset}
+.editbar .ehint{font-size:11px;color:var(--dim);line-height:1.3;padding:0 6px;text-align:center}
+.editbar .ehint b{color:var(--text)}
 .editbar button{min-height:34px;padding:3px 7px;font-size:16px;line-height:1;flex-direction:row;
   border-radius:7px;min-width:32px}
 .editbar button.on{background:var(--green);color:#1d1b19}
@@ -302,6 +307,7 @@ button:disabled{opacity:.45}
     <div class="evalwrap"><i id="evalwhite" style="width:50%"></i><span></span></div></div>
   <div class="boardzone">
     <div class="editbar" id="editbar">
+      <div class="ehint" id="editHint">Выберите фигуру и тапните клетку</div>
       <div class="pal" id="editPal"></div>
       <div class="acts">
         <button id="editTurn">Ход белых</button>
@@ -1089,6 +1095,8 @@ button:disabled{opacity:.45}
   var GLYPH_W = { 1: '♙', 2: '♘', 3: '♗', 4: '♖', 5: '♕', 6: '♔' };
   var GLYPH_B = { 1: '♟', 2: '♞', 3: '♝', 4: '♜', 5: '♛', 6: '♚' };
 
+  var ROLE_NAME = { 1: 'пешка', 2: 'конь', 3: 'слон', 4: 'ладья', 5: 'ферзь', 6: 'король' };
+
   function renderPalette() {
     var box = $('editPal');
     if (!box) return;
@@ -1098,14 +1106,29 @@ button:disabled{opacity:.45}
       html += '<div class="prow"><span class="plabel">' + row[1] + '</span>';
       for (var role = 6; role >= 1; role--) {
         var pc = role * col;
-        html += '<button data-pc="' + pc + '"' + (edit.piece === pc ? ' class="on"' : '') + '>' +
-          (col > 0 ? GLYPH_W[role] : GLYPH_B[role]) + '</button>';
+        html += '<button class="pbtn' + (edit.piece === pc ? ' on' : '') + '" data-pc="' + pc + '"' +
+          ' title="' + (col > 0 ? 'белый ' : 'чёрный ') + ROLE_NAME[role] + '">' +
+          pieceSvg(pc) + '</button>';
       }
       html += '</div>';
     });
-    html += '<div class="prow"><span class="plabel">стереть</span>' +
-      '<button data-pc="99"' + (edit.piece === 99 ? ' class="on"' : '') + '>⌫</button></div>';
+    html += '<div class="prow"><span class="plabel">убрать</span>' +
+      '<button class="pbtn' + (edit.piece === 99 ? ' on' : '') + '" data-pc="99">⌫</button></div>';
     box.innerHTML = html;
+
+    // Подсказка: что выбрано и что делать дальше — раньше было непонятно
+    var hint = $('editHint');
+    if (hint) {
+      if (edit.piece === 99) {
+        hint.innerHTML = 'Выбрано: <b>убрать фигуру</b> — тапните клетку, чтобы очистить её.';
+      } else {
+        var role = Math.abs(edit.piece);
+        var fem = (role === 1 || role === 4);       // пешка и ладья — женского рода
+        var side = (edit.piece > 0 ? 'бел' : 'чёрн') + (fem ? 'ая' : 'ый');
+        hint.innerHTML = 'Выбрано: <b>' + side + ' ' + ROLE_NAME[role] +
+          '</b> — тапните клетку доски, чтобы поставить.';
+      }
+    }
     $('editTurn').textContent = edit.turn > 0 ? 'Ход белых' : 'Ход чёрных';
   }
 
@@ -1121,7 +1144,6 @@ button:disabled{opacity:.45}
     cellSizeReset();
     if (typeof fitBoard === 'function') fitBoard();
     renderBoard();
-    showToast('Тапните фигуру сверху, затем клетку. ⌫ — стереть');
   }
 
   function exitEdit() {
@@ -1132,23 +1154,50 @@ button:disabled{opacity:.45}
     renderBoard();
   }
 
+  // Собрать FEN из массива клеток сами: движок к этому моменту может ругаться
+  // на «нелегальную» позицию (нет короля, чужой король под шахом), и раньше
+  // фигура из-за этого не ставилась.
+  var FEN_CH = { 1: 'p', 2: 'n', 3: 'b', 4: 'r', 5: 'q', 6: 'k' };
+  function fenOfSquares(sqs, turn) {
+    var out = [];
+    for (var r = 7; r >= 0; r--) {
+      var empty = 0, row = '';
+      for (var f = 0; f < 8; f++) {
+        var pc = sqs[f + r * 8];
+        if (!pc) { empty++; continue; }
+        if (empty) { row += empty; empty = 0; }
+        var ch = FEN_CH[Math.abs(pc)] || 'p';
+        row += pc > 0 ? ch.toUpperCase() : ch;
+      }
+      if (empty) row += empty;
+      out.push(row);
+    }
+    return out.join('/') + ' ' + (turn > 0 ? 'w' : 'b') + ' - - 0 1';
+  }
+
   // поставить/стереть фигуру на клетке
   function editPlace(sq) {
-    var p;
-    try { p = C.parseFen(fenKey()); } catch (e) { return; }
-    var sqs = (p.squares || []).slice();
+    if (!edit.on || sq < 0 || sq > 63) return;
+    var p, sqs;
+    try {
+      p = C.parseFen(fenKey());
+      sqs = (p.squares || []).slice();
+    } catch (e) { return; }
     if (sqs.length !== 64) return;
-    sqs[sq] = (edit.piece === 99) ? 0 : edit.piece;
-    var np = { squares: sqs, turn: p.turn, castling: p.castling, ep: p.ep,
-               halfmove: p.halfmove, fullmove: p.fullmove };
-    var fen;
-    try { fen = C.toFen(np); } catch (e) { return; }
+    var pc = (edit.piece === 99) ? 0 : edit.piece;
+    if (sqs[sq] === pc) return;                   // уже стоит — ничего не делаем
+    sqs[sq] = pc;
+    var fen = fenOfSquares(sqs, edit.turn);
     S.fens = [fen];
     S.moves = []; S.marks = {}; S.badges = {}; S.pending = {}; S.locked = {};
     S.last = null; S.arrow = null; S.sel = -1;
     legalCache.fen = null; statusCache.fen = null;
-    renderBoard();
-    renderStatus();
+    // если с прошлого касания остался «зажатый» перетаскиваемый элемент,
+    // доска не перерисовывалась — снимаем его
+    pressed = null;
+    needRender = false;
+    try { renderBoard(); } catch (e) { /* позиция может быть нестандартной */ }
+    try { renderStatus(); } catch (e) { /* ignore */ }
   }
 
   function setEditTurn(turn) {
@@ -1166,6 +1215,18 @@ button:disabled{opacity:.45}
   }
 
   function hideEnd() { $('endOverlay').classList.remove('show'); }
+
+  // Для анализа нужны оба короля — иначе движок считает ерунду
+  function editKingsOk() {
+    var p;
+    try { p = C.parseFen(fenKey()); } catch (e) { return false; }
+    var wk = false, bk = false, sq = p.squares || [];
+    for (var i = 0; i < 64; i++) {
+      if (sq[i] === 6) wk = true;
+      else if (sq[i] === -6) bk = true;
+    }
+    return wk && bk;
+  }
 
   // ---------- FEN в буфер обмена ----------
   function copyText(text) {
@@ -2593,7 +2654,7 @@ button:disabled{opacity:.45}
     if (sq < 0) return;
     if (e.cancelable !== false && e.preventDefault) e.preventDefault();
     // режим редактора: тап ставит/стирает фигуру, ходы не делаются
-    if (edit.on) { editPlace(sq); return; }
+    if (edit.on) { measure(); editPlace(sqAt(pt.x, pt.y)); return; }
     var p = pos(), pc = p.squares[sq];
     if (S.sel >= 0 && S.sel !== sq && tryMove(S.sel, sq)) return;
     if (pc && (pc > 0) === (p.turn > 0)) {
@@ -2987,6 +3048,21 @@ button:disabled{opacity:.45}
     };
 
     // редактор позиции
+    // Запасной путь: некоторые WebView не присылают pointerdown на доску при
+    // касании после палитры. Постановка идемпотентна, поэтому повторный тап
+    // по той же клетке ничего не испортит.
+    ['touchend', 'pointerup'].forEach(function (type) {
+      $('board').addEventListener(type, function (ev) {
+        if (!edit.on) return;
+        var pt = (ev.changedTouches && ev.changedTouches.length)
+          ? { x: ev.changedTouches[0].clientX, y: ev.changedTouches[0].clientY }
+          : { x: ev.clientX || 0, y: ev.clientY || 0 };
+        measure();
+        var sq = sqAt(pt.x, pt.y);
+        if (sq >= 0) editPlace(sq);
+      }, { passive: true });
+    });
+
     $('editPal').onclick = function (ev) {
       var b = ev.target.closest('button');
       if (!b) return;
@@ -2995,12 +3071,13 @@ button:disabled{opacity:.45}
     };
     $('editTurn').onclick = function () { setEditTurn(edit.turn > 0 ? -1 : 1); };
     $('editAnalyze').onclick = function () {
+      if (!editKingsOk()) { showToast('Поставьте на доску обоих королей'); return; }
       exitEdit();
-      requestAnalysis();
-      quickEval();
+      try { requestAnalysis(); quickEval(); } catch (e) { showToast('не удалось посчитать позицию'); }
       showToast('Анализ позиции — стрелка и оценка');
     };
     $('editPlay').onclick = function () {
+      if (!editKingsOk()) { showToast('Поставьте на доску обоих королей'); return; }
       exitEdit();
       S.moves = []; S.marks = {}; S.badges = {}; S.pending = {}; S.locked = {};
       S.tc = null; S.timeOut = null; S.histSaved = 0;

@@ -117,17 +117,33 @@ function ok(cond, name, extra) {
   // ставим чёрную ладью на a8 (клетка 56), потом стираем её
   var palBtns = d.getElementById('editPal').querySelectorAll('button');
   var rookBlack = null;
-  for (var pi = 0; pi < palBtns.length; pi++) if (palBtns[pi].textContent === '♜') rookBlack = palBtns[pi];
+  for (var pi = 0; pi < palBtns.length; pi++) if (palBtns[pi].getAttribute('data-pc') === '-4') rookBlack = palBtns[pi];
   rookBlack.click();
+  ok(/Выбрано:/.test(d.getElementById('editHint').textContent) &&
+     /чёрная ладья/.test(d.getElementById('editHint').textContent),
+    'подсказка говорит, что выбрано', d.getElementById('editHint').textContent);
   tapSq(28);                                 // e4 — пустая клетка
   ok(app.fen().split('/')[4] === '4r3', 'чёрная ладья поставлена на e4', app.fen());
   // палитра перерисовалась — берём кнопки заново
   var palNow = d.getElementById('editPal').querySelectorAll('button');
   var erase = null;
-  for (var ei = 0; ei < palNow.length; ei++) if (palNow[ei].textContent === '⌫') erase = palNow[ei];
+  for (var ei = 0; ei < palNow.length; ei++) if (palNow[ei].getAttribute('data-pc') === '99') erase = palNow[ei];
   erase.click();
   tapSq(28);
   ok(app.fen().split('/')[4] === '8', 'фигура стёрта с e4', app.fen());
+  // белый ферзь — проверяем и обычный тап, и запасной путь touchend
+  var palNow2 = d.getElementById('editPal').querySelectorAll('button');
+  var qWhite = null;
+  for (var qi = 0; qi < palNow2.length; qi++) if (palNow2[qi].getAttribute('data-pc') === '5') qWhite = palNow2[qi];
+  qWhite.click();
+  tapSq(27);                                  // d4
+  ok(app.fen().split('/')[4] === '3Q4', 'белый ферзь поставлен на d4', app.fen());
+  var te = new w.Event('touchend', { bubbles: true });
+  Object.defineProperty(te, 'changedTouches', { value: [{ clientX: ((app.domIndex(26) & 7) + 0.5) * CELL,
+    clientY: ((app.domIndex(26) >> 3) + 0.5) * CELL }] });
+  d.getElementById('board').dispatchEvent(te);   // c4
+  ok(app.fen().split('/')[4] === '2QQ4', 'постановка работает и по touchend', app.fen());
+
   // «Играть отсюда» — стартуем партию с этой позиции
   d.getElementById('editPlay').click();
   ok(!d.getElementById('editbar').classList.contains('on'), 'режим редактора выключился');
