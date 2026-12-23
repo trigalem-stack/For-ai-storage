@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
-<meta name="app-build" content="2026-12-23-0d1450d">
+<meta name="app-build" content="2026-12-23-021da32">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="portrait">
 <meta name="x5-orientation" content="portrait">
@@ -214,7 +214,7 @@ button:disabled{opacity:.45}
 <body>
 <div id="app">
   <header>
-    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-23-0d1450d</span></small></div>
+    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-23-021da32</span></small></div>
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
@@ -1144,120 +1144,160 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     return false;                                              // ферзь, ладья, король — не теория
   }
 
+  /*
+   * Правила категорий. Пороги и порядок проверок взяты из открытой
+   * реализации разбора партий в стиле chess.com
+   * (corentinjc/chess-game-review, src/lib/analysis/classify.ts, который
+   * опирается на support.chess.com) — то есть «позаимствованы», а не выдуманы:
+   *
+   *   forced  — единственный законный ход
+   *   book    — настоящая линия дебютной книги (только она, никаких «похоже на дебют»)
+   *   best    — ход №1 движка (или потеря < 0.001 — ничья оценок)
+   *   brilliant — потеря ≤ 0.02, жертва ≥ 2 пешек, второй вариант < 0.70,
+   *               после хода ≥ 0.50, до хода < 0.90
+   *   great   — ход №1, отрыв от второго ≥ 0.15, смена «полосы» (30/70),
+   *             не отыгрыш и не размен
+   *   miss    — не наказал ошибку соперника: его ход был ошибкой/зевком,
+   *             позиция была выигрышной (≥ 0.70), а после нашего хода — уже нет
+   *   иначе   — по потере ожидаемых очков: <0.02 отличный, <0.05 хороший,
+   *             <0.10 неточность, <0.20 ошибка, дальше зевок
+   */
+  var CFG = {
+    winning: 0.70,          // полоса «выигрыш»
+    losing: 0.30,           // полоса «проигрыш»
+    excellent: 0.02, good: 0.05, inaccuracy: 0.10, mistake: 0.20,
+    bestTie: 0.001,         // потеря, которая считается нулём
+    greatGap: 0.15,         // отрыв хода №1 от второго для «замечательного»
+    brill: { maxLoss: 0.02, minSacrifice: 2, minWinAfter: 0.50, maxWinBefore: 0.90 }
+  };
+
+  function bandOf(ep) { return ep >= CFG.winning ? 2 : (ep <= CFG.losing ? 0 : 1); }
+
+  function baseCategory(loss) {
+    if (loss < CFG.excellent) return 'excellent';
+    if (loss < CFG.good) return 'good';
+    if (loss < CFG.inaccuracy) return 'inaccuracy';
+    if (loss < CFG.mistake) return 'mistake';
+    return 'blunder';
+  }
+
   function classify(input) {
     var before = input.before, after = input.after;
     if (!before || !after) return null;
     if (input.forced || before.moves === 1) return 'forced';
 
-    // deep=false — данные из статической оценки: сложные категории не выдаём
-    var deep = !!input.deep;
+    var deep = !!input.deep;                 // без глубоких данных — только оценка
     var afterEp = (after.ep === null || after.ep === undefined) ? 0.5 : after.ep;
-    var played = 1 - afterEp;                                  // очки ходящего после его хода
+    var played = 1 - afterEp;                // ожидаемые очки ходящего после его хода
     var bestEp = (before.epBest === undefined || before.epBest === null) ? before.ep : before.epBest;
     if (bestEp === undefined || bestEp === null) return null;
     var loss = Math.max(0, bestEp - played);
 
     var bestUci = before.best ? before.best.uci : null;
-    // «лучший» = ход №1 движка; ход, который ровно ничего не теряет (потеря
-    // округляется до 0.00), тоже лучший — так у chess.com/lichess
-    var isBest = !!(bestUci && bestUci === input.moveUci) || loss <= 0.003;
+    var isFirstLine = !!(bestUci && bestUci === input.moveUci);
+    var isBest = isFirstLine || loss < CFG.bestTie;
 
-    // отрыв лучшего хода от второго по оценке — основа «замечательного»
-    var second = -1;
+    // второй по силе вариант — для «бриллианта» и «замечательного»
+    var second = null;
     if (before.cands) {
       for (var i = 0; i < before.cands.length; i++) {
         var c = before.cands[i];
         if (!c || c.uci === bestUci || c.ep === undefined || c.ep === null) continue;
-        if (c.ep > second) second = c.ep;
+        if (second === null || c.ep > second) second = c.ep;
       }
     }
-    var gap = second >= 0 ? Math.max(0, bestEp - second) : 0;
+
+    // 1. мат: матующий ход всегда «лучший»
+    if (input.isMate) return 'best';
+    // 2. теория: только настоящая линия книги этой позиции
+    if (isBook(input.posBefore, input.moveUci)) return 'book';
+    // страховка: после нашего хода у соперника мат в один — это зевок, что бы
+    // ни говорила оценка (статика её не видит, у Маи WDL бывает оптимистичнее)
+    if (after.mate1 && !input.isMate) return 'blunder';
+    // 3. промах: соперник ошибся, а мы его ошибку не наказали
+    if (deep && input.prevCategory && (input.prevCategory === 'mistake' || input.prevCategory === 'blunder') &&
+        bestEp >= CFG.winning && played < CFG.winning && !isBest) return 'miss';
 
     var sacrifice = 0;
     if (input.move && input.posBefore && input.posAfter) {
       sacrifice = materialGiven(input.posBefore, input.move, input.posAfter);
     }
-    var ctx = { sharp: sacrifice >= 1 || !!input.isCheck || !!input.isCapture, bestEp: bestEp, played: played };
+    // 4. бриллиант: жертва, которая осталась лучшим ходом
+    if (deep && loss <= CFG.brill.maxLoss && sacrifice >= CFG.brill.minSacrifice &&
+        second !== null && second < CFG.winning && played >= CFG.brill.minWinAfter &&
+        bestEp < CFG.brill.maxWinBefore) return 'brilliant';
+    // 5. замечательный: единственный ход, который меняет исход
+    if (deep && isBest && second !== null && (bestEp - second) >= CFG.greatGap &&
+        bandOf(bestEp) > bandOf(second) && !input.isRecapture &&
+        !(input.isCapture && (input.seeMove || 0) >= 0)) return 'great';
 
-    // 1. теория: ход из известной линии этой позиции и без раздачи материала,
-    //    плюс первые ходы партии, где потерь ещё нет (у chess.com дебютная
-    //    книга огромна, поэтому «дебют = теория»)
-    var opener = (input.ply === undefined || input.ply === null) ? 99 : input.ply;
-    if (sacrifice < 1 && (isBook(input.posBefore, input.moveUci) ||
-        (opener < 8 && loss <= 0.02 && !input.isMate && input.posBefore &&
-          looksLikeOpening(input.posBefore, input.move)))) return 'book';
-    // 2. мат: матующий ход всегда «лучший» — бриллиант тут невозможен
-    if (input.isMate) return 'best';
-    // 3. бриллиант: жертва, которая всё равно остаётся лучшим ходом
-    // бриллиант — только если жертва И осталась лучшим ходом без потери
-    if (deep && sacrifice >= 1 && played >= 0.45 && isBest && loss <= 0.02 &&
-        bestEp <= 0.95) return 'brilliant';
-    // 4. замечательный: единственный ход, который держит позицию
-    if (deep && isBest && gap >= 0.35 && played >= 0.35) return 'great';
-    // 5. лучший — ровно первый ход движка без потери
-    if (isBest && loss <= 0.02) return 'best';
-
-    // «промах» — как у chess.com: была выигрышная позиция (или мат), а ход её упустил
-    var missedWin = bestEp >= 0.75 && played <= 0.58 && !input.isMate;
-    var key = missedWin ? 'miss' : byLoss(loss, ctx);
-    // материальный приговор: ход отдаёт фигуру, которую соперник просто забирает
-    if (deep && bestEp >= 0.35 && !input.isMate && input.posAfter) {
-      var give = threatGain(posAfterOr(input));
-      if (give >= 4 && loss >= 0.22 && SEVERITY.blunder > SEVERITY[key]) key = 'blunder';
-      else if (give >= 2 && loss >= 0.12 && SEVERITY.mistake > SEVERITY[key]) key = 'mistake';
-      else if (give >= 1.5 && loss >= 0.06 && SEVERITY.inaccuracy > SEVERITY[key]) key = 'inaccuracy';
-    }
-
-    // тактическая перепроверка по второму движку (только по глубоким данным)
-    if (deep && after.epBest !== null && after.epBest !== undefined &&
-        after.cands && after.cands.length > 1) {
-      var tacticalLoss = Math.max(0, bestEp - (1 - after.epBest) - REPLY_BIAS);
-      var keyT = byLoss(tacticalLoss, ctx);
-      if (SEVERITY[keyT] > SEVERITY[key]) key = keyT;
-    }
-    if (deep) {
-      var threat = after.threat || 0;
-      var keyT2 = null;
-      // «после моего хода у соперника мат в один» — всегда зевок, что бы ни
-      // говорила оценка (у Маи она оптимистичнее Stockfish)
-      if (after.mate1 && !input.isMate) keyT2 = 'blunder';
-      else if (after.mate && bestEp >= 0.30 && loss >= 0.10) keyT2 = 'blunder';
-      else if (threat >= 3 && bestEp >= 0.35 && loss >= 0.10) keyT2 = 'blunder';
-      else if (threat >= 2 && bestEp >= 0.45 && loss >= 0.06) keyT2 = 'mistake';
-      else if (threat >= 1.2 && bestEp >= 0.55 && loss >= 0.04) keyT2 = 'inaccuracy';
-      if (keyT2 && SEVERITY[keyT2] > SEVERITY[key]) key = keyT2;
-    }
-    return key;
+    // 6. лучший — ровно ход №1 движка
+    if (isFirstLine) return 'best';
+    // 7. остальное — по потере ожидаемых очков
+    return baseCategory(loss);
   }
 
 
   /*
-   * Ход выбирает ТОЛЬКО нейросеть Маи: тянем из её распределения вероятностей
-   * (prior по кандидатам). Никакого перебора и никакого Stockfish — он отвечает
-   * только за оценку и разметку. Слегка заостряем распределение (prior^1.1),
-   * чтобы 1900-й уровень не отдавал ферзя на ровном месте.
+   * Ход выбирает нейросеть Маи. Раньше здесь был случайный сэмплинг из её
+   * распределения — из-за него подсказка иногда показывала рокировку вместо
+   * бесплатного взятия слона пешкой. Теперь:
+   *
+   *   1) берём самый вероятный ход сети (argmax политики, без рулетки);
+   *   2) Stockfish только НАКЛАДЫВАЕТ ВЕТО: если у Маи есть ход того же класса
+   *      (потеря ≤ 0.05 ожидаемых очков), берём её самый вероятный из таких —
+   *      то есть подсказка никогда не отдаёт фигуру бесплатно;
+   *   3) если оценок Stockfish нет, включается дешёвая защита: не упускай
+   *      бесплатное взятие и не подставляйся под мат в один ход.
    */
   function pickMaia(pos, maia, opts) {
     var C = root.Chess;
     opts = opts || {};
     var cands = (maia && maia.cands ? maia.cands : []).slice(0, opts.cands === undefined ? 6 : opts.cands);
-    var list = [], i, sum = 0;
+    var list = [], i;
     for (i = 0; i < cands.length; i++) {
       var c = cands[i];
       if (!c) continue;
       var mv = c.move || (c.uci && C ? C.uciToMove(pos, c.uci) : null);
       if (!mv || !c.uci) continue;
-      var w = Math.pow(Math.max(0, c.prior || 0), 1.1);
-      if (!(w > 0)) continue;
-      list.push({ uci: c.uci, move: mv, prior: c.prior || 0, w: w });
-      sum += w;
+      list.push({ uci: c.uci, move: mv, prior: c.prior || 0, ep: null });
     }
     if (!list.length) return null;
-    var r = Math.random() * sum, acc = 0, chosen = list[list.length - 1];
-    for (i = 0; i < list.length; i++) {
-      acc += list[i].w;
-      if (r <= acc) { chosen = list[i]; break; }
+    // порядок — по вероятности сети, как у Маи
+    list.sort(function (a, b) { return b.prior - a.prior; });
+
+    var evals = opts.evals || null;          // uci -> ожидаемые очки (Stockfish)
+    var bestEp = (opts.bestEp === undefined) ? null : opts.bestEp;
+    var fallback = opts.fallback || null;    // лучший ход Stockfish (для вето)
+    if (fallback && !list.some(function (x) { return x.uci === fallback; })) {
+      var fm = C && C.uciToMove(pos, fallback);
+      if (fm) list.push({ uci: fallback, move: fm, prior: 0, ep: null, fromEngine: true });
     }
+
+    var allowedLoss = (opts.allowedLoss === undefined) ? 0.05 : opts.allowedLoss;
+    var chosen = null;
+    if (evals && bestEp !== null) {
+      for (i = 0; i < list.length; i++) {
+        var e = (evals[list[i].uci] === undefined) ? null : evals[list[i].uci];
+        list[i].ep = e;
+        if (e === null) continue;
+        if (bestEp - e <= allowedLoss && !chosen) chosen = list[i];   // первый по вероятности
+      }
+      if (!chosen) {                    // у Маи всё плохо — берём её же лучший по оценке
+        for (i = 0; i < list.length; i++) {
+          if (list[i].ep === null) continue;
+          if (!chosen || list[i].ep > chosen.ep) chosen = list[i];
+        }
+      }
+    }
+    if (!chosen) chosen = list[0];      // нет оценок — самый вероятный ход сети
+
+    // дешёвая защита без движка: не упускай бесплатное взятие, не зевай мат в 1
+    if (!evals) {
+      var guarded = cheapGuard(pos, list, chosen);
+      if (guarded) chosen = guarded;
+    }
+
     return {
       move: { uci: chosen.uci, san: '' },
       eng: null,
@@ -1269,6 +1309,43 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     };
   }
 
+  // Страховка без движка: если в позиции есть бесплатное взятие фигуры, а выбор
+  // сети его не делает — берём взятие; ход, разрешающий мат в 1, отбрасываем.
+  function cheapGuard(pos, list, chosen) {
+    var C = root.Chess, EP = root.EP;
+    if (!C) return null;
+    try {
+      if (EP && EP.mateIn1) {
+        var safe = null;
+        for (var i = 0; i < list.length; i++) {
+          var after = C.makeMove(pos, list[i].move);
+          var m = EP.mateIn1(after);
+          if (!m) { safe = list[i]; break; }
+        }
+        if (safe && safe !== chosen) chosen = safe;
+      }
+      var gain = threatGain(pos);         // сколько можно взять прямо сейчас
+      if (gain >= 2) {                    // фигура и больше — забираем
+        var hits = [];
+        var ms = C.legalMoves(pos);
+        for (var k = 0; k < ms.length; k++) {
+          var victim = ms[k].ep ? 1 : Math.abs(pos.squares[ms[k].to] || 0);
+          if (!victim) continue;
+          var attacker = Math.abs(pos.squares[ms[k].from] || 0);
+          var defended = C.isAttacked(pos.squares, ms[k].to, -pos.turn);
+          if (VAL[victim] - (defended ? VAL[attacker] : 0) >= 2) hits.push(ms[k]);   // ≥ 2 пешек
+        }
+        if (hits.length && !hits.some(function (m2) { return C.moveToUci(m2) === chosen.uci; })) {
+          var uci = C.moveToUci(hits[0]);
+          for (var j = 0; j < list.length; j++) if (list[j].uci === uci) return list[j];
+          return { uci: uci, move: hits[0], prior: 0, ep: null, fromTactic: true };
+        }
+      }
+    } catch (e) { return null; }
+    return null;
+  }
+
+
   root.Analysis = {
     LABELS: LABELS,
     BOOK_LINES: BOOK_LINES,
@@ -1277,6 +1354,8 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     materialGiven: materialGiven,
     threatGain: threatGain,
     pickMaia: pickMaia,
+    CFG: CFG,
+    VAL: VAL,
     lossOf: function (before, after) {
       if (!before || !after) return null;
       var bestEp = (before.epBest === undefined || before.epBest === null) ? before.ep : before.epBest;
@@ -2319,14 +2398,113 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
   // ---------- Stockfish: настоящий движок вместо самодельного ----------
   var sf = null, sfFailed = false, sfQueue = [], sfBusy = false, sfJob = null, sfUciOk = false;
   var MATE_CP = 100000;
+  // Резервный режим: движок в главном потоке. Нужен там, где браузер запрещает
+  // Blob-воркеры — а он их запрещает на file:// (обычный HTML-файл, открытый с
+  // диска) и в WebView без нормального origin. Без этого Stockfish молча не
+  // запускался, и разметка считалась «на глазок» по статической оценке.
+  var sfMain = null, sfMainReady = false, sfMainDead = false, sfMainStarting = false, sfMainQueue = [], sfMainUciOk = false;
+  var sfMainJob = null;
 
   function sfSource() {
     var el = document.getElementById('sfsrc');
     return el ? (el.textContent || '') : '';
   }
 
+  // выполняем исходник движка как обычный <script>: тогда document.currentScript
+  // указывает на него, и движок отдаёт наружу фабрику (см. хвост сборки)
+  function sfFactoryFromSource() {
+    var src = sfSource();
+    if (!src || src.length < 5000) return null;
+    var el = document.createElement('script');
+    el.textContent = src;
+    document.head.appendChild(el);
+    return el._exports || null;
+  }
+
+  function sfInitMain() {
+    if (sfMain || sfMainDead || sfMainStarting) return !!(sfMain || sfMainStarting);
+    sfMainStarting = true;
+    try {
+      var factory = sfFactoryFromSource();
+      if (typeof factory !== 'function') { sfMainDead = true; sfMainStarting = false; return false; }
+      var cfg = { listener: function (line) { sfLineMain(String(line)); } };
+      var started = factory(cfg);
+      if (!started || !started.then) { sfMainDead = true; sfMainStarting = false; return false; }
+      // init асинхронный: ждём, пока движок выставит ccall, и только потом
+      // здороваемся по UCI (так же работает и воркер, только там всё проще)
+      var tries = 0;
+      function waitReady() {
+        if (typeof cfg.ccall === 'function') {
+          sfMain = cfg; sfMainReady = true; sfMainDead = false; sfMainStarting = false;
+          sfMainSend('uci');
+          return;
+        }
+        if (++tries > 400) { sfMainDead = true; sfMainStarting = false; return; }
+        setTimeout(waitReady, 30);
+      }
+      started.then(waitReady).catch(function () { sfMainDead = true; sfMainStarting = false; });
+      return true;
+    } catch (e) { sfMainDead = true; sfMainStarting = false; return false; }
+  }
+
+  // в главном потоке команды подаются напрямую в движок через ccall('command')
+  function sfMainSend(cmd) {
+    if (!sfMain) return;
+    try { sfMain.ccall('command', null, ['string'], [cmd]); } catch (e) { sfMainDead = true; }
+  }
+
+  // разбор вывода движка, работающего в главном потоке
+  function sfLineMain(line) {
+    if (!line) return;
+    if (line === 'uciok') {
+      sfUciOk = true; sfMainUciOk = true;
+      var q0 = sfMainQueue.splice(0);
+      for (var qi = 0; qi < q0.length; qi++) sfMainSend(q0[qi]);
+      drainQueue();
+      return;
+    }
+    var job = sfMainJob;
+    if (!job) return;
+    if (line.indexOf('info ') === 0) {
+      if (line.indexOf(' score ') < 0 || line.indexOf(' pv ') < 0) return;
+      var md = line.match(/ depth (\d+)/), sc = line.match(/ score (cp|mate) (-?\d+)/);
+      var mp = line.match(/ multipv (\d+)/), pv = line.match(/ pv (.+)$/);
+      if (!sc || !pv) return;
+      var idx = mp ? (+mp[1] - 1) : 0;
+      job.lines[idx] = {
+        depth: md ? +md[1] : 0,
+        cp: sc[1] === 'cp' ? +sc[2] : (sc[2] > 0 ? MATE_CP - Math.abs(+sc[2]) * 2 : -MATE_CP + Math.abs(+sc[2]) * 2),
+        mate: sc[1] === 'mate' ? +sc[2] : null,
+        uci: pv[1].trim().split(/\s+/)[0]
+      };
+      return;
+    }
+    if (line.indexOf('bestmove') === 0) {
+      var best = line.split(/\s+/)[1];
+      var lines = [];
+      for (var i = 0; i < job.lines.length; i++) if (job.lines[i]) lines.push(job.lines[i]);
+      lines.sort(function (a, b) { return b.cp - a.cp; });
+      var top = lines[0] || { cp: 0, depth: 0, uci: best };
+      var j = job; sfMainJob = null; sfBusy = false;
+      clearTimeout(j.timer);
+      j.resolve({
+        cp: top.cp, mate: top.mate, best: best && best !== '(none)' ? best : top.uci,
+        depth: top.depth, lines: lines, ms: Date.now() - j.t0
+      });
+      drainQueue();
+    }
+  }
+
+  function sfDiag() {
+    return {
+      worker: !!sf, failed: sfFailed, uciOk: !!sfUciOk,
+      main: !!sfMain, mainReady: sfMainReady, mainStarting: sfMainStarting,
+      mainDead: sfMainDead, mainUciOk: sfMainUciOk, queue: sfQueue.length, busy: sfBusy
+    };
+  }
+
   function sfInit() {
-    if (sf || sfFailed) return;
+    if (sf || sfFailed || sfMain || sfMainStarting) return;
     try {
       var src = sfSource();
       if (!src || src.length < 5000) { sfFailed = true; return; }
@@ -2340,6 +2518,7 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
         sfLine(String(line));
       };
       sf.onerror = function () {
+        if (sfInitMain()) { sfUciOk = true; if (sf) { try { sf.terminate(); } catch (e) { } } sf = null; return; }
         sfFailed = true;
         var j = sfJob; sfJob = null; sfBusy = false;
         if (j) j.reject(new Error('sf error'));
@@ -2353,14 +2532,16 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
       sf.postMessage('uci');
       setTimeout(function () {
         if (sf && !sfUciOk) {
-          sfFailed = true;
           try { sf.terminate(); } catch (e) { }
           sf = null;
+          if (sfInitMain()) { sfUciOk = true; return; }   // воркер молчит — считаем в странице
+          sfFailed = true;
         }
       }, 4000);
     } catch (e) {
-      sfFailed = true;
+      // воркеры запрещены (file:// и т.п.) — запускаем движок в самой странице
       sf = null;
+      if (!sfInitMain()) { sfFailed = true; }
     }
   }
 
@@ -2403,7 +2584,31 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
 
   function drainQueue() {
     if (sfBusy || !sfQueue.length) return;
-    if (!sf) { sfInit(); if (!sf) { var dead = sfQueue.splice(0); for (var i = 0; i < dead.length; i++) dead[i].reject(new Error('sf')); } return; }
+    // режим «движок в главном потоке»
+    if (!sf && sfMain) {
+      var mjob = sfQueue.shift();
+      if (!sfMainUciOk) { sfQueue.unshift(mjob); setTimeout(drainQueue, 120); return; }
+      sfBusy = true; sfMainJob = mjob; mjob.t0 = Date.now();
+      sfMainSend('setoption name MultiPV value ' + mjob.multipv);
+      sfMainSend('position fen ' + mjob.fen);
+      // считаем коротко: этот вызов блокирует интерфейс, пока идёт поиск
+      // поиск идёт своим циклом движка, ответ придёт в sfLineMain
+      sfMainSend('go movetime ' + Math.min(mjob.movetime, 3000));
+      mjob.timer = setTimeout(function () {
+        if (sfMainJob === mjob) {
+          sfMainJob = null; sfBusy = false;
+          mjob.reject(new Error('sf main timeout'));
+          drainQueue();
+        }
+      }, 6000);
+      return;
+    }
+    if (!sf) {
+      sfInit();
+      if (!sf && !sfMain && !sfMainDead) { setTimeout(drainQueue, 150); return; }   // движок ещё поднимается
+      if (!sf) { var dead = sfQueue.splice(0); for (var i = 0; i < dead.length; i++) dead[i].reject(new Error('sf')); }
+      return;
+    }
     var job = sfQueue.shift();
     if (!sfUciOk) { sfQueue.unshift(job); setTimeout(drainQueue, 120); return; }
     sfBusy = true;
@@ -2525,7 +2730,7 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     S.engineMs = engineMs;
     if (!useMaia && !sfFailed) {
       sfInit();
-      if (sf) { sfAnalyze(token, key); return; }
+      if (sf || sfMain || sfMainStarting) { sfAnalyze(token, key); return; }
     }
     if (worker) {
       $('enginetext').innerHTML = useMaia ? '<em>Maia 1900 думает…</em>' : '<em>Stockfish считает…</em>';
@@ -2571,6 +2776,12 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
       onPartial({ ep: part.ep, wdl: part.wdl, total: part.total, moves: part.moves, eng: null });
     }
     if (done) {
+      // сеть закончила — ход всё равно выбирается через Stockfish-вето, если он
+      // есть; без него maiaPick сам отдаёт argmax сети (с тактической страховкой)
+      if (fenKey() === st.fen && !sfFailed && (sf || sfMain || sfMainStarting)) {
+        maiaPick(st.job.result, token);
+        return;
+      }
       var pick = null;
       try { pick = AN.pickMaia(pos(), st.job.result, { cands: 6 }); } catch (e) { pick = null; }
       var doneData = { maia: st.job.result, pick: pick };
@@ -2610,15 +2821,22 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
   function maiaPick(maia, id) {
     var key = fenKey();
     var ms = Math.max(200, Math.round(S.settings.budget * 0.9));
-    $('enginetext').innerHTML = '<em>Maia 1900 выбрала ход · Stockfish считает</em>';
-    var chosen = null;
-    try { chosen = AN.pickMaia(pos(), maia, { cands: 6 }); } catch (e) { chosen = null; }
-    var moveUci = (chosen && chosen.move && chosen.move.uci) ||
-      (maia && maia.best && maia.best.uci) || null;
+    $('enginetext').innerHTML = '<em>Maia 1900 думает…</em>';
     sfSearch(key, ms, MPV).then(function (res) {
       if (id !== undefined && id !== analysisToken) return;
       var ep = EP.winProb(res.cp);
       var cands = res.lines.map(function (l) { return { uci: l.uci, ep: EP.winProb(l.cp) }; });
+      // Мая ранжирует ходы, Stockfish только накладывает вето на грубые потери
+      var evals = {};
+      for (var i = 0; i < res.lines.length; i++) evals[res.lines[i].uci] = EP.winProb(res.lines[i].cp);
+      var chosen = null;
+      try {
+        chosen = AN.pickMaia(pos(), maia, {
+          cands: 6, evals: evals, bestEp: ep, fallback: res.best
+        });
+      } catch (e) { chosen = null; }
+      var moveUci = (chosen && chosen.move && chosen.move.uci) ||
+        (maia && maia.best && maia.best.uci) || res.best || null;
       var data = {
         maia: {
           ep: ep, epBest: ep, ms: (maia && maia.ms) || 0, moves: res.lines.length,
@@ -2629,14 +2847,16 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
           eng: { cp: res.cp, best: res.best, depth: res.depth, mateIn: EP.mateInfo(res.cp) },
           move: moveUci ? { uci: moveUci, ev: res.cp } : null,
           ms: res.ms, checked: (chosen && chosen.checked) || 1,
-          human: !!(chosen && res.best && moveUci !== res.best)
+          human: !!(res.best && moveUci !== res.best)
         }
       };
       S.sfMode = true;
       onAnalysis(data);
     }).catch(function () {
       if (id !== undefined && id !== analysisToken) return;
-      // Stockfish не ответил — стрелка Маи всё равно должна быть
+      // Stockfish не ответил: стрелка Маи всё равно должна быть
+      var chosen = null;
+      try { chosen = AN.pickMaia(pos(), maia, { cands: 6 }); } catch (e) { chosen = null; }
       onAnalysis({ maia: maia, pick: chosen, noEval: true });
     });
   }
@@ -2675,7 +2895,7 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
       var msTotal = Math.round((maia.ms || 0) + (pick.ms || 0));
       txt = '<b>' + S.arrow.san + '</b> <em>· ' +
         (S.settings.maia
-          ? 'Maia' + (S.sfMode ? ' + Stockfish' : '') + ' · ' + (pick.checked || 0) + ' ' +
+          ? 'Maia' + (S.sfMode ? ' (вето Stockfish)' : '') + ' · ' + (pick.checked || 0) + ' ' +
             plural(pick.checked || 0, 'ход', 'хода', 'ходов')
           : ('Stockfish' + (eng.depth ? ', глубина ' + eng.depth : ''))) +
         (msTotal ? ' · ' + msTotal + ' мс' : '') + '</em>';
@@ -2867,6 +3087,11 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     renderBadges(true);
   }
 
+  function prevCategoryOf(ply) {
+    if (ply === undefined || ply === null || ply < 1) return null;
+    return S.marks[ply - 1] || null;
+  }
+
   function classifyDirect(ply, lock) {
     try {
       var mv = S.moves[ply];
@@ -2886,14 +3111,17 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
       var epA = matedA !== null ? 0 : (EP.mateIn1(posAfter) ? 0.97 : EP.winProb(cpA));
       var key = AN.classify({
         before: { ep: epB, epBest: epB, moves: msBefore.length, cands: null },
-        after: { ep: epA, cands: null, threat: AN.threatGain(posAfter), mate: matedA !== null },
+        after: { ep: epA, cands: null, threat: AN.threatGain(posAfter), mate: matedA !== null,
+                 mate1: EP.mateIn1(posAfter) !== null },
         move: move,
         moveUci: mv.uci,
         ply: ply,
         isCheck: C.inCheck(posAfter),
         isCapture: !!posBefore.squares[move.to] || !!move.ep,
+        seeMove: move.to && posBefore.squares[move.to] ? Math.round(AN.VAL[Math.abs(posBefore.squares[move.to])] * 100) : 0,
         posBefore: posBefore,
         posAfter: posAfter,
+        prevCategory: prevCategoryOf(ply),
         forced: msBefore.length === 1,
         verify: null,
         deep: false,
@@ -2954,8 +3182,10 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
       ply: idx,
       isCheck: C.inCheck(posAfter),
       isCapture: !!posBefore.squares[move.to] || !!move.ep,
+      seeMove: move.to && posBefore.squares[move.to] ? Math.round(AN.VAL[Math.abs(posBefore.squares[move.to])] * 100) : 0,
       posBefore: posBefore,
       posAfter: posAfter,
+      prevCategory: prevCategoryOf(idx),
       forced: legal(posBefore).length === 1,
       verify: verify,
       deep: true,
@@ -3010,14 +3240,14 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     // сторож: если значка или стрелки почему-то нет — дорисуем и посчитаем сами
     setTimeout(function () {
       if (S.moves.length - 1 !== madePly) return;
-      if (!S.locked[madePly]) classifyDirect(madePly, true);
+      if (!S.locked[madePly]) classifyDirect(madePly, false);   // без закрепления
       if (S.evalWait && S.moves.length - 1 === madePly) quickEval();
       if (S.settings.marks && !$('board').querySelector('.sq .mk')) renderBadges(true);
       if (!S.arrow && !S.thinking && !S.ended) requestAnalysis();
     }, 2500);
     if (st.over) {
       // последний ход (часто мат) тоже должен получить категорию — сразу и окончательно
-      if (!S.locked[madePly]) classifyDirect(madePly, true);
+      if (!S.locked[madePly]) classifyDirect(madePly, false);
       quickEval();                      // мат/пат видно на шкале немедленно
       $('endTitle').textContent = st.title;
       $('endText').textContent = 'Ходов: ' + S.moves.length + '. Нажмите «Новая партия», чтобы начать заново.';
@@ -3455,6 +3685,8 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     sqOfDom: sqOfDom,
     domIndex: domIndex,
     hasWorker: function () { return !!worker; },
+    sfDiag: sfDiag,
+    sfSearch: sfSearch,
     moveUci: function (uci) {
       var m = C.uciToMove(pos(), uci);
       if (!m) throw new Error('нелегальный ход ' + uci);

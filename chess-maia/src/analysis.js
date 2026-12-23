@@ -213,120 +213,160 @@
     return false;                                              // ферзь, ладья, король — не теория
   }
 
+  /*
+   * Правила категорий. Пороги и порядок проверок взяты из открытой
+   * реализации разбора партий в стиле chess.com
+   * (corentinjc/chess-game-review, src/lib/analysis/classify.ts, который
+   * опирается на support.chess.com) — то есть «позаимствованы», а не выдуманы:
+   *
+   *   forced  — единственный законный ход
+   *   book    — настоящая линия дебютной книги (только она, никаких «похоже на дебют»)
+   *   best    — ход №1 движка (или потеря < 0.001 — ничья оценок)
+   *   brilliant — потеря ≤ 0.02, жертва ≥ 2 пешек, второй вариант < 0.70,
+   *               после хода ≥ 0.50, до хода < 0.90
+   *   great   — ход №1, отрыв от второго ≥ 0.15, смена «полосы» (30/70),
+   *             не отыгрыш и не размен
+   *   miss    — не наказал ошибку соперника: его ход был ошибкой/зевком,
+   *             позиция была выигрышной (≥ 0.70), а после нашего хода — уже нет
+   *   иначе   — по потере ожидаемых очков: <0.02 отличный, <0.05 хороший,
+   *             <0.10 неточность, <0.20 ошибка, дальше зевок
+   */
+  var CFG = {
+    winning: 0.70,          // полоса «выигрыш»
+    losing: 0.30,           // полоса «проигрыш»
+    excellent: 0.02, good: 0.05, inaccuracy: 0.10, mistake: 0.20,
+    bestTie: 0.001,         // потеря, которая считается нулём
+    greatGap: 0.15,         // отрыв хода №1 от второго для «замечательного»
+    brill: { maxLoss: 0.02, minSacrifice: 2, minWinAfter: 0.50, maxWinBefore: 0.90 }
+  };
+
+  function bandOf(ep) { return ep >= CFG.winning ? 2 : (ep <= CFG.losing ? 0 : 1); }
+
+  function baseCategory(loss) {
+    if (loss < CFG.excellent) return 'excellent';
+    if (loss < CFG.good) return 'good';
+    if (loss < CFG.inaccuracy) return 'inaccuracy';
+    if (loss < CFG.mistake) return 'mistake';
+    return 'blunder';
+  }
+
   function classify(input) {
     var before = input.before, after = input.after;
     if (!before || !after) return null;
     if (input.forced || before.moves === 1) return 'forced';
 
-    // deep=false — данные из статической оценки: сложные категории не выдаём
-    var deep = !!input.deep;
+    var deep = !!input.deep;                 // без глубоких данных — только оценка
     var afterEp = (after.ep === null || after.ep === undefined) ? 0.5 : after.ep;
-    var played = 1 - afterEp;                                  // очки ходящего после его хода
+    var played = 1 - afterEp;                // ожидаемые очки ходящего после его хода
     var bestEp = (before.epBest === undefined || before.epBest === null) ? before.ep : before.epBest;
     if (bestEp === undefined || bestEp === null) return null;
     var loss = Math.max(0, bestEp - played);
 
     var bestUci = before.best ? before.best.uci : null;
-    // «лучший» = ход №1 движка; ход, который ровно ничего не теряет (потеря
-    // округляется до 0.00), тоже лучший — так у chess.com/lichess
-    var isBest = !!(bestUci && bestUci === input.moveUci) || loss <= 0.003;
+    var isFirstLine = !!(bestUci && bestUci === input.moveUci);
+    var isBest = isFirstLine || loss < CFG.bestTie;
 
-    // отрыв лучшего хода от второго по оценке — основа «замечательного»
-    var second = -1;
+    // второй по силе вариант — для «бриллианта» и «замечательного»
+    var second = null;
     if (before.cands) {
       for (var i = 0; i < before.cands.length; i++) {
         var c = before.cands[i];
         if (!c || c.uci === bestUci || c.ep === undefined || c.ep === null) continue;
-        if (c.ep > second) second = c.ep;
+        if (second === null || c.ep > second) second = c.ep;
       }
     }
-    var gap = second >= 0 ? Math.max(0, bestEp - second) : 0;
+
+    // 1. мат: матующий ход всегда «лучший»
+    if (input.isMate) return 'best';
+    // 2. теория: только настоящая линия книги этой позиции
+    if (isBook(input.posBefore, input.moveUci)) return 'book';
+    // страховка: после нашего хода у соперника мат в один — это зевок, что бы
+    // ни говорила оценка (статика её не видит, у Маи WDL бывает оптимистичнее)
+    if (after.mate1 && !input.isMate) return 'blunder';
+    // 3. промах: соперник ошибся, а мы его ошибку не наказали
+    if (deep && input.prevCategory && (input.prevCategory === 'mistake' || input.prevCategory === 'blunder') &&
+        bestEp >= CFG.winning && played < CFG.winning && !isBest) return 'miss';
 
     var sacrifice = 0;
     if (input.move && input.posBefore && input.posAfter) {
       sacrifice = materialGiven(input.posBefore, input.move, input.posAfter);
     }
-    var ctx = { sharp: sacrifice >= 1 || !!input.isCheck || !!input.isCapture, bestEp: bestEp, played: played };
+    // 4. бриллиант: жертва, которая осталась лучшим ходом
+    if (deep && loss <= CFG.brill.maxLoss && sacrifice >= CFG.brill.minSacrifice &&
+        second !== null && second < CFG.winning && played >= CFG.brill.minWinAfter &&
+        bestEp < CFG.brill.maxWinBefore) return 'brilliant';
+    // 5. замечательный: единственный ход, который меняет исход
+    if (deep && isBest && second !== null && (bestEp - second) >= CFG.greatGap &&
+        bandOf(bestEp) > bandOf(second) && !input.isRecapture &&
+        !(input.isCapture && (input.seeMove || 0) >= 0)) return 'great';
 
-    // 1. теория: ход из известной линии этой позиции и без раздачи материала,
-    //    плюс первые ходы партии, где потерь ещё нет (у chess.com дебютная
-    //    книга огромна, поэтому «дебют = теория»)
-    var opener = (input.ply === undefined || input.ply === null) ? 99 : input.ply;
-    if (sacrifice < 1 && (isBook(input.posBefore, input.moveUci) ||
-        (opener < 8 && loss <= 0.02 && !input.isMate && input.posBefore &&
-          looksLikeOpening(input.posBefore, input.move)))) return 'book';
-    // 2. мат: матующий ход всегда «лучший» — бриллиант тут невозможен
-    if (input.isMate) return 'best';
-    // 3. бриллиант: жертва, которая всё равно остаётся лучшим ходом
-    // бриллиант — только если жертва И осталась лучшим ходом без потери
-    if (deep && sacrifice >= 1 && played >= 0.45 && isBest && loss <= 0.02 &&
-        bestEp <= 0.95) return 'brilliant';
-    // 4. замечательный: единственный ход, который держит позицию
-    if (deep && isBest && gap >= 0.35 && played >= 0.35) return 'great';
-    // 5. лучший — ровно первый ход движка без потери
-    if (isBest && loss <= 0.02) return 'best';
-
-    // «промах» — как у chess.com: была выигрышная позиция (или мат), а ход её упустил
-    var missedWin = bestEp >= 0.75 && played <= 0.58 && !input.isMate;
-    var key = missedWin ? 'miss' : byLoss(loss, ctx);
-    // материальный приговор: ход отдаёт фигуру, которую соперник просто забирает
-    if (deep && bestEp >= 0.35 && !input.isMate && input.posAfter) {
-      var give = threatGain(posAfterOr(input));
-      if (give >= 4 && loss >= 0.22 && SEVERITY.blunder > SEVERITY[key]) key = 'blunder';
-      else if (give >= 2 && loss >= 0.12 && SEVERITY.mistake > SEVERITY[key]) key = 'mistake';
-      else if (give >= 1.5 && loss >= 0.06 && SEVERITY.inaccuracy > SEVERITY[key]) key = 'inaccuracy';
-    }
-
-    // тактическая перепроверка по второму движку (только по глубоким данным)
-    if (deep && after.epBest !== null && after.epBest !== undefined &&
-        after.cands && after.cands.length > 1) {
-      var tacticalLoss = Math.max(0, bestEp - (1 - after.epBest) - REPLY_BIAS);
-      var keyT = byLoss(tacticalLoss, ctx);
-      if (SEVERITY[keyT] > SEVERITY[key]) key = keyT;
-    }
-    if (deep) {
-      var threat = after.threat || 0;
-      var keyT2 = null;
-      // «после моего хода у соперника мат в один» — всегда зевок, что бы ни
-      // говорила оценка (у Маи она оптимистичнее Stockfish)
-      if (after.mate1 && !input.isMate) keyT2 = 'blunder';
-      else if (after.mate && bestEp >= 0.30 && loss >= 0.10) keyT2 = 'blunder';
-      else if (threat >= 3 && bestEp >= 0.35 && loss >= 0.10) keyT2 = 'blunder';
-      else if (threat >= 2 && bestEp >= 0.45 && loss >= 0.06) keyT2 = 'mistake';
-      else if (threat >= 1.2 && bestEp >= 0.55 && loss >= 0.04) keyT2 = 'inaccuracy';
-      if (keyT2 && SEVERITY[keyT2] > SEVERITY[key]) key = keyT2;
-    }
-    return key;
+    // 6. лучший — ровно ход №1 движка
+    if (isFirstLine) return 'best';
+    // 7. остальное — по потере ожидаемых очков
+    return baseCategory(loss);
   }
 
 
   /*
-   * Ход выбирает ТОЛЬКО нейросеть Маи: тянем из её распределения вероятностей
-   * (prior по кандидатам). Никакого перебора и никакого Stockfish — он отвечает
-   * только за оценку и разметку. Слегка заостряем распределение (prior^1.1),
-   * чтобы 1900-й уровень не отдавал ферзя на ровном месте.
+   * Ход выбирает нейросеть Маи. Раньше здесь был случайный сэмплинг из её
+   * распределения — из-за него подсказка иногда показывала рокировку вместо
+   * бесплатного взятия слона пешкой. Теперь:
+   *
+   *   1) берём самый вероятный ход сети (argmax политики, без рулетки);
+   *   2) Stockfish только НАКЛАДЫВАЕТ ВЕТО: если у Маи есть ход того же класса
+   *      (потеря ≤ 0.05 ожидаемых очков), берём её самый вероятный из таких —
+   *      то есть подсказка никогда не отдаёт фигуру бесплатно;
+   *   3) если оценок Stockfish нет, включается дешёвая защита: не упускай
+   *      бесплатное взятие и не подставляйся под мат в один ход.
    */
   function pickMaia(pos, maia, opts) {
     var C = root.Chess;
     opts = opts || {};
     var cands = (maia && maia.cands ? maia.cands : []).slice(0, opts.cands === undefined ? 6 : opts.cands);
-    var list = [], i, sum = 0;
+    var list = [], i;
     for (i = 0; i < cands.length; i++) {
       var c = cands[i];
       if (!c) continue;
       var mv = c.move || (c.uci && C ? C.uciToMove(pos, c.uci) : null);
       if (!mv || !c.uci) continue;
-      var w = Math.pow(Math.max(0, c.prior || 0), 1.1);
-      if (!(w > 0)) continue;
-      list.push({ uci: c.uci, move: mv, prior: c.prior || 0, w: w });
-      sum += w;
+      list.push({ uci: c.uci, move: mv, prior: c.prior || 0, ep: null });
     }
     if (!list.length) return null;
-    var r = Math.random() * sum, acc = 0, chosen = list[list.length - 1];
-    for (i = 0; i < list.length; i++) {
-      acc += list[i].w;
-      if (r <= acc) { chosen = list[i]; break; }
+    // порядок — по вероятности сети, как у Маи
+    list.sort(function (a, b) { return b.prior - a.prior; });
+
+    var evals = opts.evals || null;          // uci -> ожидаемые очки (Stockfish)
+    var bestEp = (opts.bestEp === undefined) ? null : opts.bestEp;
+    var fallback = opts.fallback || null;    // лучший ход Stockfish (для вето)
+    if (fallback && !list.some(function (x) { return x.uci === fallback; })) {
+      var fm = C && C.uciToMove(pos, fallback);
+      if (fm) list.push({ uci: fallback, move: fm, prior: 0, ep: null, fromEngine: true });
     }
+
+    var allowedLoss = (opts.allowedLoss === undefined) ? 0.05 : opts.allowedLoss;
+    var chosen = null;
+    if (evals && bestEp !== null) {
+      for (i = 0; i < list.length; i++) {
+        var e = (evals[list[i].uci] === undefined) ? null : evals[list[i].uci];
+        list[i].ep = e;
+        if (e === null) continue;
+        if (bestEp - e <= allowedLoss && !chosen) chosen = list[i];   // первый по вероятности
+      }
+      if (!chosen) {                    // у Маи всё плохо — берём её же лучший по оценке
+        for (i = 0; i < list.length; i++) {
+          if (list[i].ep === null) continue;
+          if (!chosen || list[i].ep > chosen.ep) chosen = list[i];
+        }
+      }
+    }
+    if (!chosen) chosen = list[0];      // нет оценок — самый вероятный ход сети
+
+    // дешёвая защита без движка: не упускай бесплатное взятие, не зевай мат в 1
+    if (!evals) {
+      var guarded = cheapGuard(pos, list, chosen);
+      if (guarded) chosen = guarded;
+    }
+
     return {
       move: { uci: chosen.uci, san: '' },
       eng: null,
@@ -338,6 +378,43 @@
     };
   }
 
+  // Страховка без движка: если в позиции есть бесплатное взятие фигуры, а выбор
+  // сети его не делает — берём взятие; ход, разрешающий мат в 1, отбрасываем.
+  function cheapGuard(pos, list, chosen) {
+    var C = root.Chess, EP = root.EP;
+    if (!C) return null;
+    try {
+      if (EP && EP.mateIn1) {
+        var safe = null;
+        for (var i = 0; i < list.length; i++) {
+          var after = C.makeMove(pos, list[i].move);
+          var m = EP.mateIn1(after);
+          if (!m) { safe = list[i]; break; }
+        }
+        if (safe && safe !== chosen) chosen = safe;
+      }
+      var gain = threatGain(pos);         // сколько можно взять прямо сейчас
+      if (gain >= 2) {                    // фигура и больше — забираем
+        var hits = [];
+        var ms = C.legalMoves(pos);
+        for (var k = 0; k < ms.length; k++) {
+          var victim = ms[k].ep ? 1 : Math.abs(pos.squares[ms[k].to] || 0);
+          if (!victim) continue;
+          var attacker = Math.abs(pos.squares[ms[k].from] || 0);
+          var defended = C.isAttacked(pos.squares, ms[k].to, -pos.turn);
+          if (VAL[victim] - (defended ? VAL[attacker] : 0) >= 2) hits.push(ms[k]);   // ≥ 2 пешек
+        }
+        if (hits.length && !hits.some(function (m2) { return C.moveToUci(m2) === chosen.uci; })) {
+          var uci = C.moveToUci(hits[0]);
+          for (var j = 0; j < list.length; j++) if (list[j].uci === uci) return list[j];
+          return { uci: uci, move: hits[0], prior: 0, ep: null, fromTactic: true };
+        }
+      }
+    } catch (e) { return null; }
+    return null;
+  }
+
+
   root.Analysis = {
     LABELS: LABELS,
     BOOK_LINES: BOOK_LINES,
@@ -346,6 +423,8 @@
     materialGiven: materialGiven,
     threatGain: threatGain,
     pickMaia: pickMaia,
+    CFG: CFG,
+    VAL: VAL,
     lossOf: function (before, after) {
       if (!before || !after) return null;
       var bestEp = (before.epBest === undefined || before.epBest === null) ? before.ep : before.epBest;

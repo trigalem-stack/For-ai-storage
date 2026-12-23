@@ -345,7 +345,13 @@ async function workerScenario(app) {
     check('зевок', mk(base, 0.80) === 'blunder', mk(base, 0.80));
     // «промах»: позиция была выигрышной (0.92), а после хода — уже нет (0.58)
     const win = { ep: 0.9, epBest: 0.92, moves: 30, cands: [{ uci: 'f1c4', ep: 0.92 }], best: { uci: 'f1c4' } };
-    check('промах: выигрыш упущен', mk(win, 0.42) === 'miss', mk(win, 0.42));
+    const mkPrev = (before, afterEp, prev) => AN.classify({
+      before, after: { ep: afterEp }, move: C.uciToMove(pb, 'g2g3'), moveUci: 'g2g3',
+      ply: 20, posBefore: pb, posAfter: pb, prevCategory: prev, forced: false, deep: true
+    });
+    check('промах: соперник ошибся, а мы не наказали', mkPrev(win, 0.42, 'blunder') === 'miss',
+      mkPrev(win, 0.42, 'blunder'));
+    check('без ошибки соперника промаха нет', mkPrev(win, 0.42, 'good') !== 'miss', mkPrev(win, 0.42, 'good'));
     check('промах при равной игре не ставится', mk({ ep: 0.5, epBest: 0.52, moves: 30, cands: [], best: { uci: 'f1c4' } }, 0.30) !== 'miss',
       mk({ ep: 0.5, epBest: 0.52, moves: 30, cands: [], best: { uci: 'f1c4' } }, 0.30));
     check('у «промаха» свой значок и цвет', AN.LABELS.miss.sym === '×' && AN.LABELS.miss.color === '#ff7769' &&
@@ -521,6 +527,28 @@ async function workerScenario(app) {
     check('в сборке нет самописного движка', typeof w.Search === 'undefined' && !/root\.Search\s*=/.test(html) &&
       /id="sfsrc"/.test(html), 'Search=' + typeof w.Search + ', Stockfish в HTML=' + /id="sfsrc"/.test(html));
     check('скрипт оценки — отдельный маленький модуль', /root\.EP\s*=/.test(html), 'EP найден');
+  }
+
+  // --- подсказка: ход Маи + вето Stockfish на грубые потери ---
+  {
+    const AN = app.engine.Analysis, EV = app.engine.Eval;
+    const st = C.parseFen(C.START_FEN);
+    const p1 = AN.pickMaia(st, { cands: [{ uci: 'e2e4', prior: 0.6 }, { uci: 'd2d4', prior: 0.4 }] }, { cands: 6 });
+    check('ход Маи — самый вероятный по сети (без рулетки)',
+      p1 && p1.move.uci === 'e2e4', p1 ? p1.move.uci : 'нет');
+    // сеть «хочет» рокировку, но по Stockfish это потеря — берём её вариант без потери
+    const p2 = AN.pickMaia(st, { cands: [{ uci: 'e1g1', prior: 0.6 }, { uci: 'e2e4', prior: 0.25 }] },
+      { cands: 6, evals: { e1g1: 0.40, e2e4: 0.71 }, bestEp: 0.71 });
+    check('вето Stockfish: не отдаём фигуру за Маю', p2 && p2.move.uci === 'e2e4', p2 ? p2.move.uci : 'нет');
+    // без движка: бесплатное взятие не упускаем (пешка бьёт слона)
+    const freeBishop = C.parseFen('4k3/8/8/3b4/4P3/8/8/4K3 w - - 0 1');
+    const p3 = AN.pickMaia(freeBishop, { cands: [{ uci: 'e1f2', prior: 0.9 }, { uci: 'e4d5', prior: 0.1 }] }, { cands: 6 });
+    check('подсказка берёт бесплатного слона пешкой, а не рокировку/короля',
+      p3 && p3.move.uci === 'e4d5', p3 ? p3.move.uci : 'нет');
+    // и не разрешает мат в один
+    const mateZone = C.parseFen('rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq g3 0 2');
+    check('защита видит, что у соперника мат в один', !!EV.mateIn1(mateZone) && EV.mateIn1(mateZone).uci === 'd8h4',
+      EV.mateIn1(mateZone) ? EV.mateIn1(mateZone).uci : 'нет');
   }
 
   // --- числовая оценка сверху: +1.4 / 0.0 / -3.0 / #4 ---

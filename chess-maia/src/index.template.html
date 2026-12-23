@@ -838,14 +838,113 @@ button:disabled{opacity:.45}
   // ---------- Stockfish: настоящий движок вместо самодельного ----------
   var sf = null, sfFailed = false, sfQueue = [], sfBusy = false, sfJob = null, sfUciOk = false;
   var MATE_CP = 100000;
+  // Резервный режим: движок в главном потоке. Нужен там, где браузер запрещает
+  // Blob-воркеры — а он их запрещает на file:// (обычный HTML-файл, открытый с
+  // диска) и в WebView без нормального origin. Без этого Stockfish молча не
+  // запускался, и разметка считалась «на глазок» по статической оценке.
+  var sfMain = null, sfMainReady = false, sfMainDead = false, sfMainStarting = false, sfMainQueue = [], sfMainUciOk = false;
+  var sfMainJob = null;
 
   function sfSource() {
     var el = document.getElementById('sfsrc');
     return el ? (el.textContent || '') : '';
   }
 
+  // выполняем исходник движка как обычный <script>: тогда document.currentScript
+  // указывает на него, и движок отдаёт наружу фабрику (см. хвост сборки)
+  function sfFactoryFromSource() {
+    var src = sfSource();
+    if (!src || src.length < 5000) return null;
+    var el = document.createElement('script');
+    el.textContent = src;
+    document.head.appendChild(el);
+    return el._exports || null;
+  }
+
+  function sfInitMain() {
+    if (sfMain || sfMainDead || sfMainStarting) return !!(sfMain || sfMainStarting);
+    sfMainStarting = true;
+    try {
+      var factory = sfFactoryFromSource();
+      if (typeof factory !== 'function') { sfMainDead = true; sfMainStarting = false; return false; }
+      var cfg = { listener: function (line) { sfLineMain(String(line)); } };
+      var started = factory(cfg);
+      if (!started || !started.then) { sfMainDead = true; sfMainStarting = false; return false; }
+      // init асинхронный: ждём, пока движок выставит ccall, и только потом
+      // здороваемся по UCI (так же работает и воркер, только там всё проще)
+      var tries = 0;
+      function waitReady() {
+        if (typeof cfg.ccall === 'function') {
+          sfMain = cfg; sfMainReady = true; sfMainDead = false; sfMainStarting = false;
+          sfMainSend('uci');
+          return;
+        }
+        if (++tries > 400) { sfMainDead = true; sfMainStarting = false; return; }
+        setTimeout(waitReady, 30);
+      }
+      started.then(waitReady).catch(function () { sfMainDead = true; sfMainStarting = false; });
+      return true;
+    } catch (e) { sfMainDead = true; sfMainStarting = false; return false; }
+  }
+
+  // в главном потоке команды подаются напрямую в движок через ccall('command')
+  function sfMainSend(cmd) {
+    if (!sfMain) return;
+    try { sfMain.ccall('command', null, ['string'], [cmd]); } catch (e) { sfMainDead = true; }
+  }
+
+  // разбор вывода движка, работающего в главном потоке
+  function sfLineMain(line) {
+    if (!line) return;
+    if (line === 'uciok') {
+      sfUciOk = true; sfMainUciOk = true;
+      var q0 = sfMainQueue.splice(0);
+      for (var qi = 0; qi < q0.length; qi++) sfMainSend(q0[qi]);
+      drainQueue();
+      return;
+    }
+    var job = sfMainJob;
+    if (!job) return;
+    if (line.indexOf('info ') === 0) {
+      if (line.indexOf(' score ') < 0 || line.indexOf(' pv ') < 0) return;
+      var md = line.match(/ depth (\d+)/), sc = line.match(/ score (cp|mate) (-?\d+)/);
+      var mp = line.match(/ multipv (\d+)/), pv = line.match(/ pv (.+)$/);
+      if (!sc || !pv) return;
+      var idx = mp ? (+mp[1] - 1) : 0;
+      job.lines[idx] = {
+        depth: md ? +md[1] : 0,
+        cp: sc[1] === 'cp' ? +sc[2] : (sc[2] > 0 ? MATE_CP - Math.abs(+sc[2]) * 2 : -MATE_CP + Math.abs(+sc[2]) * 2),
+        mate: sc[1] === 'mate' ? +sc[2] : null,
+        uci: pv[1].trim().split(/\s+/)[0]
+      };
+      return;
+    }
+    if (line.indexOf('bestmove') === 0) {
+      var best = line.split(/\s+/)[1];
+      var lines = [];
+      for (var i = 0; i < job.lines.length; i++) if (job.lines[i]) lines.push(job.lines[i]);
+      lines.sort(function (a, b) { return b.cp - a.cp; });
+      var top = lines[0] || { cp: 0, depth: 0, uci: best };
+      var j = job; sfMainJob = null; sfBusy = false;
+      clearTimeout(j.timer);
+      j.resolve({
+        cp: top.cp, mate: top.mate, best: best && best !== '(none)' ? best : top.uci,
+        depth: top.depth, lines: lines, ms: Date.now() - j.t0
+      });
+      drainQueue();
+    }
+  }
+
+  function sfDiag() {
+    return {
+      worker: !!sf, failed: sfFailed, uciOk: !!sfUciOk,
+      main: !!sfMain, mainReady: sfMainReady, mainStarting: sfMainStarting,
+      mainDead: sfMainDead, mainUciOk: sfMainUciOk, queue: sfQueue.length, busy: sfBusy
+    };
+  }
+
   function sfInit() {
-    if (sf || sfFailed) return;
+    if (sf || sfFailed || sfMain || sfMainStarting) return;
     try {
       var src = sfSource();
       if (!src || src.length < 5000) { sfFailed = true; return; }
@@ -859,6 +958,7 @@ button:disabled{opacity:.45}
         sfLine(String(line));
       };
       sf.onerror = function () {
+        if (sfInitMain()) { sfUciOk = true; if (sf) { try { sf.terminate(); } catch (e) { } } sf = null; return; }
         sfFailed = true;
         var j = sfJob; sfJob = null; sfBusy = false;
         if (j) j.reject(new Error('sf error'));
@@ -872,14 +972,16 @@ button:disabled{opacity:.45}
       sf.postMessage('uci');
       setTimeout(function () {
         if (sf && !sfUciOk) {
-          sfFailed = true;
           try { sf.terminate(); } catch (e) { }
           sf = null;
+          if (sfInitMain()) { sfUciOk = true; return; }   // воркер молчит — считаем в странице
+          sfFailed = true;
         }
       }, 4000);
     } catch (e) {
-      sfFailed = true;
+      // воркеры запрещены (file:// и т.п.) — запускаем движок в самой странице
       sf = null;
+      if (!sfInitMain()) { sfFailed = true; }
     }
   }
 
@@ -922,7 +1024,31 @@ button:disabled{opacity:.45}
 
   function drainQueue() {
     if (sfBusy || !sfQueue.length) return;
-    if (!sf) { sfInit(); if (!sf) { var dead = sfQueue.splice(0); for (var i = 0; i < dead.length; i++) dead[i].reject(new Error('sf')); } return; }
+    // режим «движок в главном потоке»
+    if (!sf && sfMain) {
+      var mjob = sfQueue.shift();
+      if (!sfMainUciOk) { sfQueue.unshift(mjob); setTimeout(drainQueue, 120); return; }
+      sfBusy = true; sfMainJob = mjob; mjob.t0 = Date.now();
+      sfMainSend('setoption name MultiPV value ' + mjob.multipv);
+      sfMainSend('position fen ' + mjob.fen);
+      // считаем коротко: этот вызов блокирует интерфейс, пока идёт поиск
+      // поиск идёт своим циклом движка, ответ придёт в sfLineMain
+      sfMainSend('go movetime ' + Math.min(mjob.movetime, 3000));
+      mjob.timer = setTimeout(function () {
+        if (sfMainJob === mjob) {
+          sfMainJob = null; sfBusy = false;
+          mjob.reject(new Error('sf main timeout'));
+          drainQueue();
+        }
+      }, 6000);
+      return;
+    }
+    if (!sf) {
+      sfInit();
+      if (!sf && !sfMain && !sfMainDead) { setTimeout(drainQueue, 150); return; }   // движок ещё поднимается
+      if (!sf) { var dead = sfQueue.splice(0); for (var i = 0; i < dead.length; i++) dead[i].reject(new Error('sf')); }
+      return;
+    }
     var job = sfQueue.shift();
     if (!sfUciOk) { sfQueue.unshift(job); setTimeout(drainQueue, 120); return; }
     sfBusy = true;
@@ -1044,7 +1170,7 @@ button:disabled{opacity:.45}
     S.engineMs = engineMs;
     if (!useMaia && !sfFailed) {
       sfInit();
-      if (sf) { sfAnalyze(token, key); return; }
+      if (sf || sfMain || sfMainStarting) { sfAnalyze(token, key); return; }
     }
     if (worker) {
       $('enginetext').innerHTML = useMaia ? '<em>Maia 1900 думает…</em>' : '<em>Stockfish считает…</em>';
@@ -1090,6 +1216,12 @@ button:disabled{opacity:.45}
       onPartial({ ep: part.ep, wdl: part.wdl, total: part.total, moves: part.moves, eng: null });
     }
     if (done) {
+      // сеть закончила — ход всё равно выбирается через Stockfish-вето, если он
+      // есть; без него maiaPick сам отдаёт argmax сети (с тактической страховкой)
+      if (fenKey() === st.fen && !sfFailed && (sf || sfMain || sfMainStarting)) {
+        maiaPick(st.job.result, token);
+        return;
+      }
       var pick = null;
       try { pick = AN.pickMaia(pos(), st.job.result, { cands: 6 }); } catch (e) { pick = null; }
       var doneData = { maia: st.job.result, pick: pick };
@@ -1129,15 +1261,22 @@ button:disabled{opacity:.45}
   function maiaPick(maia, id) {
     var key = fenKey();
     var ms = Math.max(200, Math.round(S.settings.budget * 0.9));
-    $('enginetext').innerHTML = '<em>Maia 1900 выбрала ход · Stockfish считает</em>';
-    var chosen = null;
-    try { chosen = AN.pickMaia(pos(), maia, { cands: 6 }); } catch (e) { chosen = null; }
-    var moveUci = (chosen && chosen.move && chosen.move.uci) ||
-      (maia && maia.best && maia.best.uci) || null;
+    $('enginetext').innerHTML = '<em>Maia 1900 думает…</em>';
     sfSearch(key, ms, MPV).then(function (res) {
       if (id !== undefined && id !== analysisToken) return;
       var ep = EP.winProb(res.cp);
       var cands = res.lines.map(function (l) { return { uci: l.uci, ep: EP.winProb(l.cp) }; });
+      // Мая ранжирует ходы, Stockfish только накладывает вето на грубые потери
+      var evals = {};
+      for (var i = 0; i < res.lines.length; i++) evals[res.lines[i].uci] = EP.winProb(res.lines[i].cp);
+      var chosen = null;
+      try {
+        chosen = AN.pickMaia(pos(), maia, {
+          cands: 6, evals: evals, bestEp: ep, fallback: res.best
+        });
+      } catch (e) { chosen = null; }
+      var moveUci = (chosen && chosen.move && chosen.move.uci) ||
+        (maia && maia.best && maia.best.uci) || res.best || null;
       var data = {
         maia: {
           ep: ep, epBest: ep, ms: (maia && maia.ms) || 0, moves: res.lines.length,
@@ -1148,14 +1287,16 @@ button:disabled{opacity:.45}
           eng: { cp: res.cp, best: res.best, depth: res.depth, mateIn: EP.mateInfo(res.cp) },
           move: moveUci ? { uci: moveUci, ev: res.cp } : null,
           ms: res.ms, checked: (chosen && chosen.checked) || 1,
-          human: !!(chosen && res.best && moveUci !== res.best)
+          human: !!(res.best && moveUci !== res.best)
         }
       };
       S.sfMode = true;
       onAnalysis(data);
     }).catch(function () {
       if (id !== undefined && id !== analysisToken) return;
-      // Stockfish не ответил — стрелка Маи всё равно должна быть
+      // Stockfish не ответил: стрелка Маи всё равно должна быть
+      var chosen = null;
+      try { chosen = AN.pickMaia(pos(), maia, { cands: 6 }); } catch (e) { chosen = null; }
       onAnalysis({ maia: maia, pick: chosen, noEval: true });
     });
   }
@@ -1194,7 +1335,7 @@ button:disabled{opacity:.45}
       var msTotal = Math.round((maia.ms || 0) + (pick.ms || 0));
       txt = '<b>' + S.arrow.san + '</b> <em>· ' +
         (S.settings.maia
-          ? 'Maia' + (S.sfMode ? ' + Stockfish' : '') + ' · ' + (pick.checked || 0) + ' ' +
+          ? 'Maia' + (S.sfMode ? ' (вето Stockfish)' : '') + ' · ' + (pick.checked || 0) + ' ' +
             plural(pick.checked || 0, 'ход', 'хода', 'ходов')
           : ('Stockfish' + (eng.depth ? ', глубина ' + eng.depth : ''))) +
         (msTotal ? ' · ' + msTotal + ' мс' : '') + '</em>';
@@ -1386,6 +1527,11 @@ button:disabled{opacity:.45}
     renderBadges(true);
   }
 
+  function prevCategoryOf(ply) {
+    if (ply === undefined || ply === null || ply < 1) return null;
+    return S.marks[ply - 1] || null;
+  }
+
   function classifyDirect(ply, lock) {
     try {
       var mv = S.moves[ply];
@@ -1405,14 +1551,17 @@ button:disabled{opacity:.45}
       var epA = matedA !== null ? 0 : (EP.mateIn1(posAfter) ? 0.97 : EP.winProb(cpA));
       var key = AN.classify({
         before: { ep: epB, epBest: epB, moves: msBefore.length, cands: null },
-        after: { ep: epA, cands: null, threat: AN.threatGain(posAfter), mate: matedA !== null },
+        after: { ep: epA, cands: null, threat: AN.threatGain(posAfter), mate: matedA !== null,
+                 mate1: EP.mateIn1(posAfter) !== null },
         move: move,
         moveUci: mv.uci,
         ply: ply,
         isCheck: C.inCheck(posAfter),
         isCapture: !!posBefore.squares[move.to] || !!move.ep,
+        seeMove: move.to && posBefore.squares[move.to] ? Math.round(AN.VAL[Math.abs(posBefore.squares[move.to])] * 100) : 0,
         posBefore: posBefore,
         posAfter: posAfter,
+        prevCategory: prevCategoryOf(ply),
         forced: msBefore.length === 1,
         verify: null,
         deep: false,
@@ -1473,8 +1622,10 @@ button:disabled{opacity:.45}
       ply: idx,
       isCheck: C.inCheck(posAfter),
       isCapture: !!posBefore.squares[move.to] || !!move.ep,
+      seeMove: move.to && posBefore.squares[move.to] ? Math.round(AN.VAL[Math.abs(posBefore.squares[move.to])] * 100) : 0,
       posBefore: posBefore,
       posAfter: posAfter,
+      prevCategory: prevCategoryOf(idx),
       forced: legal(posBefore).length === 1,
       verify: verify,
       deep: true,
@@ -1529,14 +1680,14 @@ button:disabled{opacity:.45}
     // сторож: если значка или стрелки почему-то нет — дорисуем и посчитаем сами
     setTimeout(function () {
       if (S.moves.length - 1 !== madePly) return;
-      if (!S.locked[madePly]) classifyDirect(madePly, true);
+      if (!S.locked[madePly]) classifyDirect(madePly, false);   // без закрепления
       if (S.evalWait && S.moves.length - 1 === madePly) quickEval();
       if (S.settings.marks && !$('board').querySelector('.sq .mk')) renderBadges(true);
       if (!S.arrow && !S.thinking && !S.ended) requestAnalysis();
     }, 2500);
     if (st.over) {
       // последний ход (часто мат) тоже должен получить категорию — сразу и окончательно
-      if (!S.locked[madePly]) classifyDirect(madePly, true);
+      if (!S.locked[madePly]) classifyDirect(madePly, false);
       quickEval();                      // мат/пат видно на шкале немедленно
       $('endTitle').textContent = st.title;
       $('endText').textContent = 'Ходов: ' + S.moves.length + '. Нажмите «Новая партия», чтобы начать заново.';
@@ -1974,6 +2125,8 @@ button:disabled{opacity:.45}
     sqOfDom: sqOfDom,
     domIndex: domIndex,
     hasWorker: function () { return !!worker; },
+    sfDiag: sfDiag,
+    sfSearch: sfSearch,
     moveUci: function (uci) {
       var m = C.uciToMove(pos(), uci);
       if (!m) throw new Error('нелегальный ход ' + uci);

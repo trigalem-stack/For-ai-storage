@@ -88,15 +88,19 @@ function startEngine() {
   return { send, wait, search, selfPlay, stop: () => { try { send('quit'); } catch (e) { } proc.kill(); } };
 }
 
-// эталон: таблица chess.com/lichess по ожидаемым очкам
-function refLabel(bestEp, playedEp, isBest) {
+// эталон: таблица chess.com/lichess по ожидаемым очкам + «промах» по
+// документированному правилу (соперник ошибся, а мы не наказали)
+function refLabel(bestEp, playedEp, isBest, prevRef, forced) {
+  if (forced) return 'forced';
   const loss = Math.max(0, bestEp - playedEp);
-  if (loss <= 0.003) return 'best';                 // 0.00 потери — всегда лучший
-  if (loss <= 0.02) return 'excellent';
-  if (loss <= 0.05) return 'good';
-  if (loss <= 0.10) return 'inaccuracy';
-  if (bestEp >= 0.75 && playedEp <= 0.58) return 'miss';
-  if (loss <= 0.20) return 'mistake';
+  const missedChance = prevRef && (prevRef === 'mistake' || prevRef === 'blunder') &&
+    bestEp >= 0.70 && playedEp < 0.70 && !isBest;
+  if (missedChance) return 'miss';
+  if (isBest) return 'best';
+  if (loss < 0.02) return 'excellent';
+  if (loss < 0.05) return 'good';
+  if (loss < 0.10) return 'inaccuracy';
+  if (loss < 0.20) return 'mistake';
   return 'blunder';
 }
 const CLEAN = (k) => ['best', 'excellent', 'good', 'book', 'brilliant', 'great', 'forced'].includes(k);
@@ -122,7 +126,7 @@ async function run(games, opts) {
   eng.send('uci');
   await new Promise((r) => setTimeout(r, 1200));
 
-  let all = 0, good = 0, near = 0, bin = 0;
+  let all = 0, good = 0, near = 0, bin = 0, prevRefMemo = null;
   const dist = {};
   const rows = [];
   for (const g of games) {
@@ -157,7 +161,18 @@ async function run(games, opts) {
         if (cd.uci === moves[i].uci) { refPlayedEp = E.winProb(cd.cp); break; }
       }
       if (refPlayedEp === null) refPlayedEp = E.winProb(-ref[i + 1].cp);
-      const refKey = refLabel(E.winProb(ref[i].cp), refPlayedEp, refBestUci === moves[i].uci);
+      let prevRefLbl = null;
+      if (i > 0) {
+        const rb = (ref[i - 1].cands[0] && ref[i - 1].cands[0].uci) || ref[i - 1].best;
+        let rp = null;
+        for (const cd of ref[i - 1].cands) if (cd.uci === moves[i - 1].uci) { rp = E.winProb(cd.cp); break; }
+        if (rp === null) rp = E.winProb(-ref[i].cp);
+        prevRefLbl = refLabel(E.winProb(ref[i - 1].cp), rp, rb === moves[i - 1].uci,
+          i > 1 ? prevRefMemo : null, C.legalMoves(C.parseFen(fens[i - 1])).length === 1);
+        prevRefMemo = prevRefLbl;
+      }
+      const refKey = refLabel(E.winProb(ref[i].cp), refPlayedEp, refBestUci === moves[i].uci,
+        prevRefLbl, C.legalMoves(C.parseFen(fens[i])).length === 1);
 
       let mine = 'excellent';
       try {
@@ -172,11 +187,14 @@ async function run(games, opts) {
           move: moves[i].move, moveUci: moves[i].uci, ply: i,
           isCheck: C.inCheck(posAfter),
           isCapture: !!posBefore.squares[moves[i].move.to] || !!moves[i].move.ep,
+          seeMove: posBefore.squares[moves[i].move.to]
+            ? Math.round(AN.VAL[Math.abs(posBefore.squares[moves[i].move.to])] * 100) : 0,
+          prevCategory: prevRefLbl,
           posBefore: posBefore, posAfter: posAfter,
           forced: C.legalMoves(posBefore).length === 1,
           deep: true, isMate: false
         }) || 'excellent';
-      } catch (e) { mine = 'excellent'; }
+      } catch (e) { mine = 'excellent'; if (opts.verbose) log('    !! classify упал: ' + (e && e.message || e)); }
 
       all++;
       dist[mine] = (dist[mine] || 0) + 1;

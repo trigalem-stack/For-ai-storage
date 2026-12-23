@@ -7,7 +7,7 @@
  * Каждую позицию считает Stockfish (MultiPV 3, 800 мс), ярлыки — правила
  * src/analysis.js; эталон — таблица ожидаемых очков chess.com/lichess.
  *
- * Требование: точное совпадение ≥ 82%, «хороший/проблемный» ≥ 95%.
+ * Требование: точное совпадение ≥ 90%, «хороший/проблемный» ≥ 95%.
  *
  *   node tools/test_classify_sf.js
  *   VERBOSE=1 node tools/test_classify_sf.js
@@ -39,7 +39,7 @@ const ONLY = process.env.ONLY || '';
     }
   }
   eng.stop();
-  const ok = res.exact >= 82 && res.binPct >= 95;
+  const ok = res.exact >= 90 && res.binPct >= 95;
   console.log(ok ? 'сверка на разных партиях пройдена' : 'ПРОБЛЕМЫ: точность ' + res.exact + '%, согласие ' + res.binPct + '%');
   process.exit(ok ? 0 : 1);
 })();
