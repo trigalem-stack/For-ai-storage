@@ -336,8 +336,13 @@
         return m.to === move.to && m.from !== move.from && pos.squares[m.from] === piece;
       });
       if (same.length && role !== 1) {
-        var lead = role === 1 ? 'abcdefgh'[move.from & 7] : (name || CHAR_OF_ROLE[role].toUpperCase());
-        san = lead + sqName(move.from) + (cap ? 'x' : '') + sqName(move.to);
+        // уточнение как в шахматной записи: Nbd7 / N1d2, а не Nb8d7
+        var fileCh = 'abcdefgh'[move.from & 7];
+        var rankCh = sqName(move.from).charAt(1);
+        var sameFile = false;
+        for (var si = 0; si < same.length; si++) if ((same[si].from & 7) === (move.from & 7)) sameFile = true;
+        san = CHAR_OF_ROLE[role].toUpperCase() + (sameFile ? rankCh : fileCh) +
+          (cap ? 'x' : '') + sqName(move.to);
         if (move.promo) san += '=' + CHAR_OF_ROLE[move.promo].toUpperCase();
       }
     }

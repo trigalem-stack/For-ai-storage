@@ -1,0 +1,32 @@
+[
+ {
+  "game": "Легаль (жертва ферзя)",
+  "ply": 12,
+  "san": "Nd5#",
+  "uci": "c3d5",
+  "key": "great",
+  "see": 0,
+  "fenBefore": "rn1q1bnr/ppp1kB1p/3p2p1/4N3/4P3/2N5/PPPP1PPP/R1BbK2R w KQkq - 1 7",
+  "fenAfter": "rn1q1bnr/ppp1kB1p/3p2p1/3NN3/4P3/8/PPPP1PPP/R1BbK2R b KQkq - 2 7"
+ },
+ {
+  "game": "Морфи, оперная (Qb8+)",
+  "ply": 26,
+  "san": "Rd1",
+  "uci": "h1d1",
+  "key": "great",
+  "see": 0,
+  "fenBefore": "4kb1r/p2rqppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/2K4R w kq - 0 14",
+  "fenAfter": "4kb1r/p2rqppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/2KR4 b kq - 1 14"
+ },
+ {
+  "game": "Морфи, оперная (Qb8+)",
+  "ply": 32,
+  "san": "Rd8#",
+  "uci": "d1d8",
+  "key": "great",
+  "see": 0,
+  "fenBefore": "1n2kb1r/p4ppp/4q3/4p1B1/4P3/8/PPP2PPP/2KR4 w kq - 0 17",
+  "fenAfter": "1n1Rkb1r/p4ppp/4q3/4p1B1/4P3/8/PPP2PPP/2K5 b kq - 1 17"
+ }
+]

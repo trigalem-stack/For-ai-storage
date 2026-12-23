@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
-<meta name="app-build" content="2026-12-23-e28346d">
+<meta name="app-build" content="2026-12-23-78d6782">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="portrait">
 <meta name="x5-orientation" content="portrait">
@@ -232,7 +232,7 @@ button:disabled{opacity:.45}
 <body>
 <div id="app">
   <header>
-    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-23-e28346d</span></small></div>
+    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-23-78d6782</span></small></div>
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
@@ -662,8 +662,13 @@ button:disabled{opacity:.45}
         return m.to === move.to && m.from !== move.from && pos.squares[m.from] === piece;
       });
       if (same.length && role !== 1) {
-        var lead = role === 1 ? 'abcdefgh'[move.from & 7] : (name || CHAR_OF_ROLE[role].toUpperCase());
-        san = lead + sqName(move.from) + (cap ? 'x' : '') + sqName(move.to);
+        // уточнение как в шахматной записи: Nbd7 / N1d2, а не Nb8d7
+        var fileCh = 'abcdefgh'[move.from & 7];
+        var rankCh = sqName(move.from).charAt(1);
+        var sameFile = false;
+        for (var si = 0; si < same.length; si++) if ((same[si].from & 7) === (move.from & 7)) sameFile = true;
+        san = CHAR_OF_ROLE[role].toUpperCase() + (sameFile ? rankCh : fileCh) +
+          (cap ? 'x' : '') + sqName(move.to);
         if (move.promo) san += '=' + CHAR_OF_ROLE[move.promo].toUpperCase();
       }
     }

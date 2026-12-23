@@ -58,5 +58,25 @@ check('теория после e4: e7e5', after('e2e4', 'e7e5'), true);
 check('теория после e4: c7c5', after('e2e4', 'c7c5'), true);
 check('не теория после e4: a7a5', after('e2e4', 'a7a5'), false);
 
+// ── эталонные позиции жертв (tools/brilliant-cases.json) ──
+const casesPath = path.join(__dirname, 'brilliant-cases.json');
+if (fs.existsSync(casesPath)) {
+  const cases = JSON.parse(fs.readFileSync(casesPath, 'utf8'));
+  for (const cs of cases) {
+    const posBefore = C.parseFen(cs.fenBefore);
+    const mv = C.uciToMove(posBefore, cs.uci);
+    check('жертва ' + cs.san + ': ход легален в позиции «до»', !!mv, true);
+    if (!mv) continue;
+    check('жертва ' + cs.san + ': FEN «после» совпадает',
+      C.toFen(C.makeMove(posBefore, mv)), cs.fenAfter);
+    if (cs.key === 'brilliant') {
+      check('бриллиант ' + cs.san + ': это реальная отдача материала (SEE < 0)',
+        AN.seeGain(posBefore, mv) < 0, true);
+    }
+  }
+} else {
+  console.log('… эталонных жертв нет, пропускаю (node tools/gen_brilliant_fixtures.js)');
+}
+
 console.log('\nитог: ' + ok + ' ок, ' + bad + ' провалов');
 process.exit(bad ? 1 : 0);
