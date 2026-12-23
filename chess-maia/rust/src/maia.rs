@@ -232,3 +232,68 @@ mod tests {
         assert!((sum - 1.0).abs() < 1e-3, "W/D/L не нормирован: {}", sum);
     }
 }
+
+/// Сверка нативного прохода с JS-эталоном (`tools/gen_maia_fixtures.js`).
+/// Сравниваем не «похоже», а числа: W/D/L с точностью 2e-3 и совпадение
+/// top-1 хода политики с тем, что выдала JS-сеть.
+#[cfg(test)]
+mod parity {
+    use super::*;
+
+    const FIX: &str = include_str!("../assets/maia_forward_fixtures.txt");
+
+    fn parse_f32(s: &str) -> Vec<f32> {
+        s.split(',').filter(|x| !x.is_empty()).filter_map(|x| x.trim().parse().ok()).collect()
+    }
+
+    #[test]
+    fn нативный_проход_совпадает_с_js() {
+        let w = load(include_bytes!("../assets/maia1900.bin")).expect("веса");
+        let m = Model::from_weights(&w).expect("слои");
+        let mut blocks: Vec<Vec<&str>> = Vec::new();
+        let mut cur: Vec<&str> = Vec::new();
+        for line in FIX.lines() {
+            if line.trim() == "---" {
+                if !cur.is_empty() {
+                    blocks.push(std::mem::take(&mut cur));
+                }
+            } else {
+                cur.push(line);
+            }
+        }
+        assert!(!blocks.is_empty(), "нет эталонов");
+        for b in blocks {
+            assert!(b.len() >= 5, "битый блок эталона");
+            let name = b[0];
+            let planes = parse_f32(b[2]);
+            let top: Vec<usize> = b[3].split(',').filter_map(|x| x.trim().parse().ok()).collect();
+            let want = parse_f32(b[4]);
+            assert_eq!(planes.len(), m.planes * 64, "{}: не то число плоскостей", name);
+
+            let (policy, wdl) = crate::conv::forward(&m, &planes);
+            for i in 0..3 {
+                assert!(
+                    (wdl[i] - want[i]).abs() < 2e-3,
+                    "{}: W/D/L расходится: rust {:?} против js {:?}",
+                    name,
+                    wdl,
+                    want
+                );
+            }
+            let mut best = 0usize;
+            for (i, v) in policy.iter().enumerate() {
+                if *v > policy[best] {
+                    best = i;
+                }
+            }
+            assert!(
+                top.contains(&best),
+                "{}: rust выбрал {}, js top-5 = {:?}",
+                name,
+                best,
+                top
+            );
+            println!("{}: совпало (wdl {:?}, ход {})", name, wdl, best);
+        }
+    }
+}
