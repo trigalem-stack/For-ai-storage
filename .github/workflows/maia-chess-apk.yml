@@ -37,7 +37,7 @@ jobs:
           node chess-maia/tools/test_classify.js | tail -4
           node chess-maia/tools/test_badges.js | tail -2
 
-      - name: Проверить интерфейс (jsdom: меню, часы, FEN, значки)
+      - name: Проверить интерфейс — меню, часы, FEN, значки (jsdom)
         run: |
           cd chess-maia
           npm i jsdom --no-audit --no-fund --silent
