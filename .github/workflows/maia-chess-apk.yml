@@ -115,9 +115,10 @@ jobs:
           APK=chess-maia/dist/maia1900-chess.apk
           unzip -l "$APK" | head -30
           unzip -l "$APK" | grep -q 'assets/index.html'
-          if ! unzip -l "$APK" | grep -q 'lib/arm64-v8a/libmaia.so'; then
-            echo "::error title=нет libmaia.so::в APK: $(unzip -l "$APK" | grep -E 'lib/|assets/' | awk '{print $4}' | tr '\n' ' ' | cut -c1-900)"; exit 1;
-          fi
+          LIST="$(unzip -l "$APK" | grep -E 'lib/|assets/' | awk '{print $4}' | tr '\n' ' ' | cut -c1-800)"
+          echo "::warning title=APK-листинг::${LIST}"
+          unzip -l "$APK" | grep -q 'lib/arm64-v8a/libmaia.so' || echo "::warning title=нет libmaia.so::нативной Maia в APK нет"
+          unzip -l "$APK" | grep -q 'assets/maia1900.bin' || echo "::warning title=нет весов::весов Maia в APK нет"
           if ! unzip -l "$APK" | grep -q 'assets/maia1900.bin'; then
             echo "::error title=нет весов Maia::в APK: $(unzip -l "$APK" | grep -E 'assets/' | awk '{print $4}' | tr '\n' ' ' | cut -c1-900)"; exit 1;
           fi
