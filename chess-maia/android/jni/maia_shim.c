@@ -14,6 +14,8 @@
 extern int maia_load(const unsigned char *ptr, size_t len);
 extern int maia_planes(void);
 extern int maia_forward(const float *planes, float *policy_out, float *wdl_out);
+extern int maia_forward_batch(const float *planes, size_t count, size_t threads,
+                              float *policy_out, float *wdl_out);
 
 JNIEXPORT jint JNICALL
 Java_com_trigalem_maia1900chess_MainActivity_maiaLoad(JNIEnv *env, jclass cls, jbyteArray arr)
@@ -84,4 +86,76 @@ Java_com_trigalem_maia1900chess_MainActivity_maiaEval(JNIEnv *env, jclass cls, j
   jstring res = (*env)->NewStringUTF(env, out);
   free(out);
   return res;
+}
+
+/*
+ * Пакетная оценка: строки плоскостей разделены '\n' (по одной на позицию).
+ * Внутри Rust считает их в 4 потока. Возвращает результат по строке на позицию:
+ * "w;d;l|idx:logit,..." — как и одиночный eval.
+ */
+JNIEXPORT jobjectArray JNICALL
+Java_com_trigalem_maia1900chess_MainActivity_maiaEvalBatch(JNIEnv *env, jclass cls, jstring joined, jint topK)
+{
+  if (!joined) return NULL;
+  int planes = maia_planes();
+  if (planes <= 0) return NULL;
+  const char *s = (*env)->GetStringUTFChars(env, joined, NULL);
+  if (!s) return NULL;
+
+  /* считаем число строк */
+  int count = 1;
+  for (const char *q = s; *q; q++) if (*q == '\n') count++;
+  size_t per = (size_t)planes * 64;
+  float *all = (float *)malloc(per * count * sizeof(float));
+  float *pol = (float *)malloc((size_t)5120 * count * sizeof(float));
+  float *wdls = (float *)malloc((size_t)3 * count * sizeof(float));
+  if (!all || !pol || !wdls) { (*env)->ReleaseStringUTFChars(env, joined, s); return NULL; }
+
+  int idx = 0; size_t k = 0;
+  for (const char *q = s; ; q++) {
+    char c = *q;
+    if (c == '0' || c == '1') {
+      if (idx < count) all[(size_t)idx * per + k] = (c == '1') ? 1.0f : 0.0f;
+      k++;
+      if (k >= per) { k = 0; idx++; }
+    }
+    if (c == '\n' || c == '\0') {
+      if (k != 0) { idx++; k = 0; }   /* строка неполная — считаем как есть */
+      if (c == '\0') break;
+    }
+  }
+  (*env)->ReleaseStringUTFChars(env, joined, s);
+
+  if (!maia_forward_batch(all, (size_t)count, 4, pol, wdls)) {
+    free(all); free(pol); free(wdls); return NULL;
+  }
+
+  jclass strCls = (*env)->FindClass(env, "java/lang/String");
+  jobjectArray out = (*env)->NewObjectArray(env, count, strCls, NULL);
+  int K = topK > 0 ? topK : 64;
+  for (int i = 0; i < count; i++) {
+    char *buf = (char *)malloc(32 * 1024);
+    if (!buf) continue;
+    int off = snprintf(buf, 32 * 1024, "%.5f;%.5f;%.5f|", wdls[i*3], wdls[i*3+1], wdls[i*3+2]);
+    const float *p = pol + (size_t)i * 5120;
+    unsigned char *used = (unsigned char *)calloc(5120, 1);
+    for (int t = 0; t < K; t++) {
+      int bi = -1; float bv = -1e30f;
+      for (int j = 0; j < 5120; j++) {
+        if (used[j]) continue;
+        if (p[j] > bv) { bv = p[j]; bi = j; }
+      }
+      if (bi < 0) break;
+      used[bi] = 1;
+      off += snprintf(buf + off, 32 * 1024 - off, "%d:%.5f,", bi, bv);
+      if (off > 32 * 1024 - 64) break;
+    }
+    free(used);
+    jstring js = (*env)->NewStringUTF(env, buf);
+    (*env)->SetObjectArrayElement(env, out, i, js);
+    (*env)->DeleteLocalRef(env, js);
+    free(buf);
+  }
+  free(all); free(pol); free(wdls);
+  return out;
 }

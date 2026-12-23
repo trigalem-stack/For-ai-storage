@@ -291,6 +291,37 @@
     } catch (e) { return null; }
   }
 
+  // Пакетная нативная оценка: несколько позиций за один вызов, внутри 4 потока.
+  // Возвращает массив {logits, wdl} или null, если нативной части нет.
+  function nativeBatch(planesList) {
+    try {
+      var N = root.NativeMaia;
+      if (!N || !N.evalBatch || !N.ready || !N.ready()) return null;
+      var blocks = [];
+      for (var b = 0; b < planesList.length; b++) {
+        var pl = planesList[b], s = '';
+        for (var i = 0; i < pl.length; i++) s += pl[i] > 0.5 ? '1' : '0';
+        blocks.push(s);
+      }
+      var arr = N.evalBatch(blocks.join('\n'));
+      if (!arr || !arr.length) return null;
+      var out = [];
+      for (var a = 0; a < arr.length; a++) {
+        var parts = String(arr[a]).split('|');
+        var w = parts[0].split(';');
+        var logits = new Float32Array(5120);
+        for (var q = 0; q < logits.length; q++) logits[q] = -1e9;
+        var seg = parts[1] ? parts[1].split(',') : [];
+        for (var j = 0; j < seg.length; j++) {
+          var kv = seg[j].split(':');
+          if (kv.length === 2) logits[+kv[0]] = +kv[1];
+        }
+        out.push({ logits: logits, wdl: new Float32Array([+w[0], +w[1], +w[2]]), native: true });
+      }
+      return out;
+    } catch (e) { return null; }
+  }
+
   function forward(planes, trace) {
     var nat = nativeForward(planes);
     if (nat) return nat;
@@ -492,6 +523,7 @@
     init: init,
     encode: encode,
     forward: forward,
+    nativeBatch: nativeBatch,
     evaluate: evaluate,
     beginAnalysis: beginAnalysis,
     analyzeSync: analyzeSync,
