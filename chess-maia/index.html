@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
-<meta name="app-build" content="2026-12-23-3c903dd">
+<meta name="app-build" content="2026-12-23-748b932">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="portrait">
 <meta name="x5-orientation" content="portrait">
@@ -214,7 +214,7 @@ button:disabled{opacity:.45}
 <body>
 <div id="app">
   <header>
-    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-23-3c903dd</span></small></div>
+    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-23-748b932</span></small></div>
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
@@ -2310,10 +2310,13 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     var p = pos();
     var el = $('status');
     var who = p.turn > 0 ? 'белых' : 'чёрных';
+    // считаем как в шахматах: ход — это ход белых вместе с ответом чёрных,
+    // а не полуход. После 1.e4 e5 это «1 ход», а не «2 хода».
+    var fullMoves = Math.ceil(S.moves.length / 2);
     var html = st.over
       ? '<b>' + st.title + '</b>'
       : (st.check ? '<b class="chk">Шах!</b> <b>ход ' : '<b>Ход ') +
-        who + '</b><br>' + S.moves.length + ' ' + plural(S.moves.length, 'ход', 'хода', 'ходов');
+        who + '</b><br>' + fullMoves + ' ' + plural(fullMoves, 'ход', 'хода', 'ходов');
     if (el._html !== html) { el.innerHTML = html; el._html = html; }
     return st;
   }
@@ -2656,7 +2659,7 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
   function sfAnalyze(token, key) {
     var ms = Math.max(200, Math.round(S.settings.budget * 0.9));
     $('enginetext').innerHTML = '<em>Stockfish считает…</em>';
-    sfPrefetch(key, ms, 5).then(function (res) {
+    sfPrefetch(key, Math.min(ms, 800), 3).then(function (res) {
       if (token !== analysisToken) return;
       var ep = EP.winProb(res.cp);
       var cands = res.lines.map(function (l) { return { uci: l.uci, ep: EP.winProb(l.cp) }; });
@@ -2741,7 +2744,10 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     S.thinking = true;
     $('dot').classList.add('think');
     var useMaia = !!S.settings.maia;
-    var maiaBudget = Math.max(150, Math.round(S.settings.budget * 0.55));
+    // Подсказка нужна быстро: 60% бюджета (не больше 0,7 с) хватает, чтобы
+    // увидеть лучшие ходы и не отдать фигуру. Глубина для значка добирается
+    // отдельным проходом, когда стрелка уже нарисована.
+    var maiaBudget = Math.max(140, Math.round(S.settings.budget * 0.45));
     var engineMs = useMaia ? Math.max(60, Math.min(200, Math.round(S.settings.budget * 0.25)))
       : Math.max(250, Math.round(S.settings.budget * 0.9));
     S.maiaBudget = maiaBudget;
@@ -2860,7 +2866,8 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
 
   function maiaPick(maia, id) {
     var key = fenKey();
-    var ms = Math.max(200, Math.round(S.settings.budget * 0.9));
+    var ms = Math.max(180, Math.round(S.settings.budget * 0.6));
+    ms = Math.min(ms, 600);            // стрелка важнее глубины
     $('enginetext').innerHTML = '<em>Maia 1900 думает…</em>';
     sfPrefetch(key, ms, MPV).then(function (res) {
       if (id !== undefined && id !== analysisToken) return;
@@ -2906,6 +2913,20 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     data.full = true;
     S.analysis[key] = data;
     applyAnalysis(data);
+    classifyReady();
+  }
+
+  // Ставит значки всем ходам, у которых уже есть НАСТОЯЩИЙ расчёт и до, и
+  // после хода. Ничего не выдумывает: нет расчёта — ход остаётся с точкой.
+  function classifyReady() {
+    for (var i = 0; i < S.moves.length; i++) {
+      if (S.locked[i]) continue;
+      var before = S.analysis[S.fens[i]];
+      var after = S.analysis[S.fens[i + 1]];
+      if (!before || before.quick || !before.maia) continue;
+      if (!after || after.quick || !after.maia) continue;
+      tryClassifyPly(i);
+    }
   }
 
   function applyAnalysis(data) {
@@ -2949,12 +2970,7 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     renderBoard();
     renderStatus();
     renderMarkTag(S.marks[S.moves.length - 1]);
-    classifyLastMove({
-      ep: (maia.ep === null || maia.ep === undefined) ? 0.5 : maia.ep,
-      epBest: maia.epBest, cands: maia.cands,
-      cp: eng.cp,
-      verify: eng.cp === undefined ? null : { ep: 1 - EP.winProb(eng.cp) }
-    });
+    classifyReady();
   }
 
   // ---------- шкала оценки сверху: +1.4 / 0.0 / -3.0 / #4 ----------
@@ -3181,10 +3197,11 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     // считается всегда, чтобы включение галочки сразу показывало значки
     if (!S.moves.length || !afterData) return;
     var idx = (ply === undefined || ply === null) ? S.moves.length - 1 : ply;
+    // Считаем категорию только по настоящему расчёту движка. Если расчёта
+    // позиции ДО хода ещё нет, статическая оценка его не заменит: из неё
+    // получается «отличный ход» почти для чего угодно. Ждём точку ожидания.
     var before = S.analysis[S.fens[idx]];
-    if (before && before.quick) before = null;
-    if (!before) before = ensureBefore(S.fens[idx]);
-    if (!before || !before.maia) return;
+    if (!before || before.quick || !before.maia) return;
     if (afterData.ep === null || afterData.ep === undefined) return;
     var mv = S.moves[idx];
     var posBefore = C.parseFen(S.fens[idx]);
@@ -3283,10 +3300,12 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
       renderBadges(true);
       renderMarkTag(S.marks[madePly]);
     }, S.settings.anim ? S.settings.speed + 30 : 0);
-    // сторож: если значка или стрелки почему-то нет — дорисуем и посчитаем сами
+    // Сторож: если значка или стрелки почему-то нет — дорисуем и перезапустим
+    // анализ. Значок здесь НЕ ставим: раньше тут категория считалась по
+    // статической оценке, и ход сначала был «отличным», а через секунду
+    // становился настоящим. Лучше точка ожидания, чем неверный значок.
     setTimeout(function () {
       if (S.moves.length - 1 !== madePly) return;
-      if (!S.locked[madePly]) classifyDirect(madePly, false);   // без закрепления
       if (S.evalWait && S.moves.length - 1 === madePly) quickEval();
       if (S.settings.marks && !$('board').querySelector('.sq .mk')) renderBadges(true);
       if (!S.arrow && !S.thinking && !S.ended) requestAnalysis();
@@ -3296,7 +3315,7 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
       if (!S.locked[madePly]) classifyDirect(madePly, false);
       quickEval();                      // мат/пат видно на шкале немедленно
       $('endTitle').textContent = st.title;
-      $('endText').textContent = 'Ходов: ' + S.moves.length + '. Нажмите «Новая партия», чтобы начать заново.';
+      $('endText').textContent = 'Ходов: ' + Math.ceil(S.moves.length / 2) + '. Нажмите «Новая партия», чтобы начать заново.';
       setTimeout(function () { $('endOverlay').classList.add('show'); },
         (S.settings.anim ? S.settings.speed : 120) + 120);
       $('enginetext').textContent = st.title;
