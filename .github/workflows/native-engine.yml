@@ -55,9 +55,9 @@ jobs:
           # Собираем напрямую, минуя проверки Makefile (они рассчитаны на сборку
           # под саму машину и на кросс-компиляцию ругаются). Флаги — как в
           # релизной сборке: -O3, без исключений, с потоками.
-          echo "файлов: $(ls *.cpp | wc -l)"
+          echo "файлов: $(ls *.cpp syzygy/*.cpp | wc -l)"
           "$CXX" -std=c++11 -O3 -pthread -DNDEBUG -fno-exceptions -fno-rtti \
-            -o stockfish $(ls *.cpp) > /tmp/build.log 2>&1 || {
+            -o stockfish $(ls *.cpp syzygy/*.cpp) > /tmp/build.log 2>&1 || {
             echo "сборка упала"
             grep -E 'error|Error' /tmp/build.log | head -20 | while IFS= read -r l; do
               echo "::error title=clang::$l"; done
