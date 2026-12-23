@@ -1,0 +1,85 @@
+# Нативный Stockfish для Android (arm64) — тот, у которого настоящие потоки.
+#
+# Проверяем в CI, что бинарник собирается и что он действительно
+# многопоточный: под qemu запускаем его и читаем ответ UCI
+# («option name Threads ... max N»). Пока это отдельная сборка; дальше
+# бинарник кладётся в APK и приложение говорит с ним вместо asm.js версии.
+name: Native engine
+
+on:
+  push:
+    paths:
+      - '.github/workflows/native-engine.yml'
+      - 'chess-maia/android/**'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Найти Android NDK
+        run: |
+          set -e
+          NDK="${ANDROID_NDK_LATEST_HOME:-}"
+          if [ -z "$NDK" ] || [ ! -d "$NDK" ]; then
+            NDK=$(ls -d "$ANDROID_HOME/ndk"/* 2>/dev/null | sort -V | tail -1)
+          fi
+          if [ -z "$NDK" ] || [ ! -d "$NDK" ]; then
+            echo "NDK не найден, ставим"
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.0.12077973" >/dev/null 2>&1 || true
+            NDK=$(ls -d "$ANDROID_HOME/ndk"/* 2>/dev/null | sort -V | tail -1)
+          fi
+          echo "NDK=$NDK" >> "$GITHUB_ENV"
+          ls "$NDK/toolchains/llvm/prebuilt" || true
+          du -sh "$NDK" 2>/dev/null || true
+
+      - name: Скачать исходники Stockfish
+        run: |
+          set -e
+          # Stockfish 11: классическая оценка без внешней нейросети — бинарник
+          # меньше мегабайта, а по силе (≈3300) он всё равно в разы выше Maia 1900.
+          curl -sSL -o sf.tar.gz https://github.com/official-stockfish/Stockfish/archive/refs/tags/sf_11.tar.gz
+          mkdir -p /tmp/sf && tar xzf sf.tar.gz -C /tmp/sf --strip-components=1
+          ls /tmp/sf/src | head
+
+      - name: Собрать под arm64
+        run: |
+          set -e
+          TC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export CC="$TC/aarch64-linux-android21-clang"
+          export CXX="$TC/aarch64-linux-android21-clang++"
+          export AR="$TC/llvm-ar"
+          export STRIP="$TC/llvm-strip"
+          "$CC" --version | head -2
+          cd /tmp/sf/src
+          # обычная сборка без встроенных инструкций, потоки включены
+          make -j"$(nproc)" build ARCH=armv8 COMP=gcc CXX="$CXX" CC="$CC" > /tmp/build.log 2>&1 || {
+            echo "сборка упала"; tail -60 /tmp/build.log; exit 1; }
+          ls -l stockfish
+          "$STRIP" --strip-all stockfish -o /tmp/stockfish-arm64
+          ls -l /tmp/stockfish-arm64
+          file /tmp/stockfish-arm64 || true
+
+      - name: Проверить, что потоки настоящие (qemu)
+        run: |
+          set -e
+          sudo apt-get update -qq >/dev/null
+          sudo apt-get install -y -qq qemu-user-static >/dev/null
+          printf 'uci\nisready\nquit\n' > /tmp/uci.txt
+          timeout 120 qemu-aarch64-static /tmp/stockfish-arm64 < /tmp/uci.txt > /tmp/out.txt 2>&1 || true
+          echo "--- ответ движка ---"
+          grep -E '^(id name|option name Threads|option name Hash|uciok)' /tmp/out.txt
+          TH=$(grep 'option name Threads' /tmp/out.txt | sed 's/.*max //')
+          echo "максимум потоков: $TH"
+          if [ -z "$TH" ] || [ "$TH" -lt 4 ]; then
+            echo "движок собран без потоков — так не годится"; exit 1
+          fi
+          head -3 /tmp/out.txt
+
+      - name: Сохранить бинарник
+        uses: actions/upload-artifact@v4
+        with:
+          name: stockfish-arm64
+          path: /tmp/stockfish-arm64
