@@ -89,18 +89,31 @@
   var WPAWNS = [0, 0, 0, 0, 0, 0, 0, 0];
   var BPAWNS = [0, 0, 0, 0, 0, 0, 0, 0];
   var nodes = 0;
+  var WMIN = new Int32Array(8), WMAX = new Int32Array(8), BMIN = new Int32Array(8), BMAX = new Int32Array(8);
 
   // Оценка в сантипешках с точки зрения ходящего.
   function evaluate(pos) {
     var squares = pos.squares, i, p;
     var score = 0, wB = 0, bB = 0, phase = 0;
     var wPawns = WPAWNS, bPawns = BPAWNS;
-    for (i = 0; i < 8; i++) { wPawns[i] = 0; bPawns[i] = 0; }
+    var wMin = WMIN, wMax = WMAX, bMin = BMIN, bMax = BMAX;
+    for (i = 0; i < 8; i++) { wPawns[i] = 0; bPawns[i] = 0; wMin[i] = 8; wMax[i] = -1; bMin[i] = 8; bMax[i] = -1; }
     for (i = 0; i < 64; i++) {
       p = squares[i];
       if (!p) continue;
       var role = p > 0 ? p : -p;
-      if (role === 1) { if (p > 0) wPawns[i & 7]++; else bPawns[i & 7]++; }
+      if (role === 1) {
+        var pf = i & 7, pr = i >> 3;
+        if (p > 0) {
+          wPawns[pf]++;
+          if (pr < wMin[pf]) wMin[pf] = pr;
+          if (pr > wMax[pf]) wMax[pf] = pr;
+        } else {
+          bPawns[pf]++;
+          if (pr < bMin[pf]) bMin[pf] = pr;
+          if (pr > bMax[pf]) bMax[pf] = pr;
+        }
+      }
       if (role === 3) { if (p > 0) wB++; else bB++; }
       if (role === 2 || role === 3 || role === 4 || role === 5) phase += 1;
     }
@@ -125,6 +138,44 @@
       var bNb = (f > 0 ? bPawns[f - 1] : 0) + (f < 7 ? bPawns[f + 1] : 0);
       if (wPawns[f] && !wNb) score -= 14;
       if (bPawns[f] && !bNb) score += 14;
+    }
+    // проходные пешки: нет пешек соперника впереди на своей и соседних линиях
+    for (i = 0; i < 64; i++) {
+      p = squares[i];
+      if (!p || (p !== 1 && p !== -1)) continue;
+      var f2 = i & 7, r2 = i >> 3, passed = true;
+      for (var df = -1; df <= 1; df++) {
+        var ff = f2 + df;
+        if (ff < 0 || ff > 7) continue;
+        if (p > 0 ? (bMax[ff] > r2) : (wMin[ff] < r2)) { passed = false; break; }
+      }
+      if (passed) {
+        var adv = p > 0 ? r2 : 7 - r2;               // 0..7 — насколько пешка продвинута
+        var bonus = 8 + adv * 7;
+        score += p > 0 ? bonus : -bonus;
+      }
+    }
+    // прикрытие короля собственными пешками
+    var wK = -1, bK = -1;
+    for (i = 0; i < 64; i++) {
+      if (squares[i] === 6) wK = i;
+      else if (squares[i] === -6) bK = i;
+    }
+    if (wK >= 0) {
+      var kf = wK & 7, kr = wK >> 3;
+      for (var sf = kf - 1; sf <= kf + 1; sf++) {
+        if (sf < 0 || sf > 7) continue;
+        if (wMin[sf] === kr + 1 || wMin[sf] === kr + 2) score += 10;
+        else if (wMin[sf] > kr + 2) score -= 12;      // король вскрыт
+      }
+    }
+    if (bK >= 0) {
+      var bkf = bK & 7, bkr = bK >> 3;
+      for (var sf2 = bkf - 1; sf2 <= bkf + 1; sf2++) {
+        if (sf2 < 0 || sf2 > 7) continue;
+        if (bMax[sf2] === bkr - 1 || bMax[sf2] === bkr - 2) score -= 10;
+        else if (bMax[sf2] < bkr - 2) score += 12;
+      }
     }
     // ладьи на открытых и полуоткрытых линиях
     for (i = 0; i < 64; i++) {

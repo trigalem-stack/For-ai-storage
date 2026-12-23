@@ -305,9 +305,12 @@ async function workerScenario(app) {
     app.state.badges = {};
     w.document.getElementById('banner').classList.remove('show');
     app.classify({ ep: 0.50 });
-    const big = w.document.querySelector('#board .sq .mk.big');
+    const tint = w.document.querySelector('#board .sq .qmark.strong');
+    const mkEl = w.document.querySelector('#board .sq .mk');
     check('«Бриллиант» помечает ход', app.marks()[0] === 'brilliant', String(app.marks()[0]));
-    check('особый значок на всю фигуру', !!big, big ? 'класс ' + big.className : 'нет');
+    check('клетка залита цветом категории', !!tint, tint ? 'класс ' + tint.className : 'нет');
+    check('значок категории в клетке', !!mkEl && mkEl.textContent === '!!',
+      mkEl ? mkEl.textContent : 'нет');
     check('плашка выехала сверху', w.document.getElementById('banner').classList.contains('show'),
       w.document.getElementById('bannerPill').textContent);
     app.newGame();
@@ -665,6 +668,20 @@ async function workerScenario(app) {
     app.toggleArrow();
     check('включение возвращает стрелку сразу', !!w.document.getElementById('arrows').querySelector('line'),
       w.document.getElementById('enginetext').textContent);
+  }
+
+  // --- дистанция мата: движок говорит «мат в N ходов» ---
+  {
+    const S2 = app.engine.Search;
+    const C2 = app.engine.Chess;
+    const mate1 = C2.parseFen('6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1');   // Ra8#
+    const r1 = S2.search(mate1, { depth: 4, timeMs: 800, qdepth: 2 });
+    check('мат в один ход — «#1»', !!r1.mateIn && r1.mateIn.moves === 1,
+      r1.mateIn ? '#' + r1.mateIn.moves : 'cp=' + r1.cp);
+    const canMate = C2.parseFen('7k/8/5K2/8/8/8/8/7R w - - 0 1');         // Rh8#? -> мат в 1
+    const r2 = S2.search(canMate, { depth: 4, timeMs: 800, qdepth: 2 });
+    check('мат считается в ходах, а не в полуходах', !!r2.mateIn && r2.mateIn.moves <= 2,
+      r2.mateIn ? '#' + r2.mateIn.moves : 'cp=' + r2.cp);
   }
 
   // --- книжная ориентация ---

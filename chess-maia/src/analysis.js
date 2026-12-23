@@ -57,7 +57,28 @@
     'd2d4 g8f6 c2c4 c7c5 d4d5 e7e6 b1c3 e6d5 c4d5 d7d6',
     'd2d4 g8f6 g1f3 d7d5 c1f4 c7c5 e2e3 b8c6 c2c3 e7e6',
     'c2c4 e7e5 b1c3 g8f6 g2g3 d7d5 c4d5 f6d5 f1g2 d5b6 g1f3 b8c6',
-    'c2c4 c7c5 g1f3 g8f6 b1c3 b8c6 g2g3 g7g6 f1g2 f8g7'
+    'c2c4 c7c5 g1f3 g8f6 b1c3 b8c6 g2g3 g7g6 f1g2 f8g7',
+    'g1f3 g8f6 c2c4 e7e6 b1c3 d7d5 d2d4 f8e7',
+    'g1f3 d7d5 g2g3 g8f6 f1g2 e7e6 e1g1 f8e7 d2d4',
+    'g1f3 c7c5 c2c4 g8f6 b1c3 b8c6 g2g3 g7g6',
+    'e2e3 e7e5 d2d4 e5d4 e3d4 d7d5',
+    'b1c3 e7e5 d2d4 e5d4 d1d4 b8c6',
+    'b2b3 e7e5 c1b2 g8f6 e2e3 f8e7',
+    'g2g3 e7e5 f1g2 d7d5 g1f3 b8c6',
+    'f2f4 d7d5 g1f3 g8f6 e2e3 c7c5',
+    'd2d3 e7e5 g1f3 b8c6 g2g3 g8f6',
+    'b2b4 e7e5 c1b2 f8b4',
+    'e2e4 g8f6 e4e5 f6d5 d2d4 d7d6 g1f3',
+    'e2e4 b8c6 d2d4 d7d5 b1c3',
+    'e2e4 e7e5 g1f3 b8c6 f1c4 g8f6 d2d3 f8c5',
+    'e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 d2d3 g8f6',
+    'e2e4 e7e5 g1f3 b8c6 f1c4 b8c6',
+    'e2e4 e7e5 g1f3 b8c6 d2d4 e5d4 f3d4 f8c5',
+    'e2e4 e7e5 g1f3 b8c6 b1c3 g8f6 d2d4 e5d4',
+    'd2d4 d7d5 c2c4 e7e6 b1c3 f8b4 e2e3 g8f6',
+    'd2d4 d7d5 c2c4 c7c6 b1c3 g8f6 g1f3 e7e6',
+    'd2d4 g8f6 c2c4 g7g6 b1c3 f8g7 e2e4 e8g8',
+    'd2d4 g8f6 g1f3 e7e6 c2c4 d7d5 b1c3'
   ];
   var BOOK = null;   // строится один раз: ключ позиции -> разрешённые ходы
   function bookKey(pos) {
@@ -151,6 +172,8 @@
     if (!before || !after) return null;
     if (input.forced || before.moves === 1) return 'forced';
 
+    // deep=false — данные из статической оценки: сложные категории не выдаём
+    var deep = !!input.deep;
     var afterEp = (after.ep === null || after.ep === undefined) ? 0.5 : after.ep;
     var played = 1 - afterEp;                                  // очки ходящего после его хода
     var bestEp = (before.epBest === undefined || before.epBest === null) ? before.ep : before.epBest;
@@ -160,12 +183,12 @@
     var bestUci = before.best ? before.best.uci : null;
     var isBest = (bestUci && bestUci === input.moveUci) || loss <= 0.02;
 
-    // насколько лучший ход отрывается от второго по оценке
+    // отрыв лучшего хода от второго по оценке — основа «замечательного»
     var second = -1;
     if (before.cands) {
       for (var i = 0; i < before.cands.length; i++) {
         var c = before.cands[i];
-        if (c.uci === bestUci || c.ep === undefined) continue;
+        if (!c || c.uci === bestUci || c.ep === undefined || c.ep === null) continue;
         if (c.ep > second) second = c.ep;
       }
     }
@@ -177,40 +200,32 @@
     }
     var ctx = { sharp: sacrifice >= 1 || !!input.isCheck || !!input.isCapture, bestEp: bestEp, played: played };
 
-    var key;
-    // теория: ход есть в известной линии ИЗ ЭТОЙ позиции и не раздаёт материал
-    if (sacrifice < 1 && isBook(input.posBefore, input.moveUci)) key = 'book';
-    // бриллиант: лучший ход с жертвой материала, позиция остаётся хорошей
-    else if (isBest && sacrifice >= 1.2 && played >= 0.5) key = 'brilliant';
-    // замечательный: единственный хороший ход
-    else if (isBest && gap >= 0.12 && played >= 0.35) key = 'great';
-    else key = byLoss(loss, ctx);
+    // 1. теория: ход из известной линии этой позиции и без раздачи материала
+    if (sacrifice < 1 && isBook(input.posBefore, input.moveUci)) return 'book';
+    // 2. мат
+    if (input.isMate) return sacrifice >= 1 ? 'brilliant' : 'best';
+    // 3. бриллиант: жертва, которая всё равно остаётся лучшим ходом
+    if (deep && isBest && sacrifice >= 1 && played >= 0.45) return 'brilliant';
+    // 4. замечательный: единственный ход, который держит позицию
+    if (deep && isBest && gap >= 0.12 && played >= 0.35) return 'great';
 
-    // вторая проверка: не получил ли соперник сильный ответ (тактика в один ход)
-    if (after.epBest !== null && after.epBest !== undefined &&
-        after.cands && after.cands.length > 1 &&
-        key !== 'brilliant' && key !== 'great' && key !== 'book') {
+    var key = byLoss(loss, ctx);
+
+    // тактическая перепроверка по второму движку (только по глубоким данным)
+    if (deep && after.epBest !== null && after.epBest !== undefined &&
+        after.cands && after.cands.length > 1) {
       var tacticalLoss = Math.max(0, bestEp - (1 - after.epBest) - REPLY_BIAS);
       var keyT = byLoss(tacticalLoss, ctx);
       if (SEVERITY[keyT] > SEVERITY[key]) key = keyT;
     }
-
-    // проверка вторым движком: что соперник получает после хода (мат в один ход / материал)
-    if (key !== 'brilliant' && key !== 'great') {
+    if (deep) {
       var threat = after.threat || 0;
-      if (key === 'book') threat = 0;      // теорию проверяем только на мат
       var keyT2 = null;
       if (after.mate && bestEp >= 0.30) keyT2 = 'blunder';
       else if (threat >= 3 && bestEp >= 0.35) keyT2 = 'blunder';
       else if (threat >= 2 && bestEp >= 0.45) keyT2 = 'mistake';
       else if (threat >= 1.2 && bestEp >= 0.55) keyT2 = 'inaccuracy';
       if (keyT2 && SEVERITY[keyT2] > SEVERITY[key]) key = keyT2;
-    }
-
-    // перепроверка вторым движком: если он сильно расходится, снимаем «бриллиант»/«замечательный»
-    if ((key === 'brilliant' || key === 'great') && input.verify && input.verify.ep !== null &&
-        input.verify.ep !== undefined && input.verify.ep < played - 0.22) {
-      key = 'best';
     }
     return key;
   }

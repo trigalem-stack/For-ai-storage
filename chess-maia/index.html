@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
-<meta name="app-build" content="2026-12-23-8a3de3b">
+<meta name="app-build" content="2026-12-23-d7fc1f8">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="portrait">
 <meta name="x5-orientation" content="portrait">
@@ -116,22 +116,19 @@ html[data-style="arcade"] .cap{animation:capPop var(--anim) ease-out both}
   animation:capOut var(--anim) ease-in both}
 .cap svg{width:100%;height:100%;display:block}
 @keyframes capOut{from{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(.55)}}
-.sq .mk{position:absolute;top:0;right:0;width:54%;height:54%;border-radius:50%;
-  display:flex;align-items:center;justify-content:center;z-index:5;
-  font-size:calc(var(--sq)*.29);font-weight:800;line-height:1;color:#fff;
-  border:2px solid rgba(255,255,255,.55);
-  box-shadow:0 1px 4px rgba(0,0,0,.6);
-  pointer-events:none;animation:mkPop .3s cubic-bezier(.2,1.5,.4,1) both}
-@keyframes mkPop{0%{opacity:0;transform:scale(.35)}100%{opacity:1;transform:scale(1)}}
-.sq .mk.big{top:-2%;right:-2%;width:100%;height:100%;border:0;background:transparent;
-  font-size:calc(var(--sq)*.85);text-shadow:0 2px 10px rgba(0,0,0,.75);
-  box-shadow:none;animation:mkBig 1.1s cubic-bezier(.2,1.3,.35,1) both}
-@keyframes mkBig{
-  0%{opacity:0;transform:scale(.3) rotate(-14deg)}
-  35%{opacity:1;transform:scale(1.15) rotate(3deg)}
-  70%{opacity:1;transform:scale(1)}
-  100%{opacity:0;transform:scale(1.05)}
-}
+/* цвет клетки = цвет категории (как подсветка на chess.com) */
+.sq .qmark{position:absolute;inset:0;z-index:1;pointer-events:none;background:var(--qc);
+  opacity:.26;animation:qfade .25s ease-out both}
+.sq .qmark.strong{opacity:.55}
+@keyframes qfade{0%{opacity:0}100%{opacity:.26}}
+.sq .mk{position:absolute;top:4%;right:4%;width:46%;height:46%;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;z-index:6;
+  font-size:calc(var(--sq)*.27);font-weight:800;line-height:1;color:#fff;
+  background:var(--qc);border:1.5px solid rgba(0,0,0,.45);
+  text-shadow:0 1px 2px rgba(0,0,0,.45);
+  box-shadow:0 1px 4px rgba(0,0,0,.55);
+  pointer-events:none;animation:mkPop .28s cubic-bezier(.2,1.5,.4,1) both}
+@keyframes mkPop{0%{opacity:0;transform:scale(.4)}100%{opacity:1;transform:scale(1)}}
 @keyframes evBig{
   0%{opacity:0;transform:scale(.25) rotate(-16deg)}
   35%{opacity:1;transform:scale(1.22) rotate(3deg)}
@@ -213,7 +210,7 @@ button:disabled{opacity:.45}
 <body>
 <div id="app">
   <header>
-    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-23-8a3de3b</span></small></div>
+    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-23-d7fc1f8</span></small></div>
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
@@ -759,18 +756,31 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
   var WPAWNS = [0, 0, 0, 0, 0, 0, 0, 0];
   var BPAWNS = [0, 0, 0, 0, 0, 0, 0, 0];
   var nodes = 0;
+  var WMIN = new Int32Array(8), WMAX = new Int32Array(8), BMIN = new Int32Array(8), BMAX = new Int32Array(8);
 
   // Оценка в сантипешках с точки зрения ходящего.
   function evaluate(pos) {
     var squares = pos.squares, i, p;
     var score = 0, wB = 0, bB = 0, phase = 0;
     var wPawns = WPAWNS, bPawns = BPAWNS;
-    for (i = 0; i < 8; i++) { wPawns[i] = 0; bPawns[i] = 0; }
+    var wMin = WMIN, wMax = WMAX, bMin = BMIN, bMax = BMAX;
+    for (i = 0; i < 8; i++) { wPawns[i] = 0; bPawns[i] = 0; wMin[i] = 8; wMax[i] = -1; bMin[i] = 8; bMax[i] = -1; }
     for (i = 0; i < 64; i++) {
       p = squares[i];
       if (!p) continue;
       var role = p > 0 ? p : -p;
-      if (role === 1) { if (p > 0) wPawns[i & 7]++; else bPawns[i & 7]++; }
+      if (role === 1) {
+        var pf = i & 7, pr = i >> 3;
+        if (p > 0) {
+          wPawns[pf]++;
+          if (pr < wMin[pf]) wMin[pf] = pr;
+          if (pr > wMax[pf]) wMax[pf] = pr;
+        } else {
+          bPawns[pf]++;
+          if (pr < bMin[pf]) bMin[pf] = pr;
+          if (pr > bMax[pf]) bMax[pf] = pr;
+        }
+      }
       if (role === 3) { if (p > 0) wB++; else bB++; }
       if (role === 2 || role === 3 || role === 4 || role === 5) phase += 1;
     }
@@ -795,6 +805,44 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
       var bNb = (f > 0 ? bPawns[f - 1] : 0) + (f < 7 ? bPawns[f + 1] : 0);
       if (wPawns[f] && !wNb) score -= 14;
       if (bPawns[f] && !bNb) score += 14;
+    }
+    // проходные пешки: нет пешек соперника впереди на своей и соседних линиях
+    for (i = 0; i < 64; i++) {
+      p = squares[i];
+      if (!p || (p !== 1 && p !== -1)) continue;
+      var f2 = i & 7, r2 = i >> 3, passed = true;
+      for (var df = -1; df <= 1; df++) {
+        var ff = f2 + df;
+        if (ff < 0 || ff > 7) continue;
+        if (p > 0 ? (bMax[ff] > r2) : (wMin[ff] < r2)) { passed = false; break; }
+      }
+      if (passed) {
+        var adv = p > 0 ? r2 : 7 - r2;               // 0..7 — насколько пешка продвинута
+        var bonus = 8 + adv * 7;
+        score += p > 0 ? bonus : -bonus;
+      }
+    }
+    // прикрытие короля собственными пешками
+    var wK = -1, bK = -1;
+    for (i = 0; i < 64; i++) {
+      if (squares[i] === 6) wK = i;
+      else if (squares[i] === -6) bK = i;
+    }
+    if (wK >= 0) {
+      var kf = wK & 7, kr = wK >> 3;
+      for (var sf = kf - 1; sf <= kf + 1; sf++) {
+        if (sf < 0 || sf > 7) continue;
+        if (wMin[sf] === kr + 1 || wMin[sf] === kr + 2) score += 10;
+        else if (wMin[sf] > kr + 2) score -= 12;      // король вскрыт
+      }
+    }
+    if (bK >= 0) {
+      var bkf = bK & 7, bkr = bK >> 3;
+      for (var sf2 = bkf - 1; sf2 <= bkf + 1; sf2++) {
+        if (sf2 < 0 || sf2 > 7) continue;
+        if (bMax[sf2] === bkr - 1 || bMax[sf2] === bkr - 2) score -= 10;
+        else if (bMax[sf2] < bkr - 2) score += 12;
+      }
     }
     // ладьи на открытых и полуоткрытых линиях
     for (i = 0; i < 64; i++) {
@@ -1019,7 +1067,28 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     'd2d4 g8f6 c2c4 c7c5 d4d5 e7e6 b1c3 e6d5 c4d5 d7d6',
     'd2d4 g8f6 g1f3 d7d5 c1f4 c7c5 e2e3 b8c6 c2c3 e7e6',
     'c2c4 e7e5 b1c3 g8f6 g2g3 d7d5 c4d5 f6d5 f1g2 d5b6 g1f3 b8c6',
-    'c2c4 c7c5 g1f3 g8f6 b1c3 b8c6 g2g3 g7g6 f1g2 f8g7'
+    'c2c4 c7c5 g1f3 g8f6 b1c3 b8c6 g2g3 g7g6 f1g2 f8g7',
+    'g1f3 g8f6 c2c4 e7e6 b1c3 d7d5 d2d4 f8e7',
+    'g1f3 d7d5 g2g3 g8f6 f1g2 e7e6 e1g1 f8e7 d2d4',
+    'g1f3 c7c5 c2c4 g8f6 b1c3 b8c6 g2g3 g7g6',
+    'e2e3 e7e5 d2d4 e5d4 e3d4 d7d5',
+    'b1c3 e7e5 d2d4 e5d4 d1d4 b8c6',
+    'b2b3 e7e5 c1b2 g8f6 e2e3 f8e7',
+    'g2g3 e7e5 f1g2 d7d5 g1f3 b8c6',
+    'f2f4 d7d5 g1f3 g8f6 e2e3 c7c5',
+    'd2d3 e7e5 g1f3 b8c6 g2g3 g8f6',
+    'b2b4 e7e5 c1b2 f8b4',
+    'e2e4 g8f6 e4e5 f6d5 d2d4 d7d6 g1f3',
+    'e2e4 b8c6 d2d4 d7d5 b1c3',
+    'e2e4 e7e5 g1f3 b8c6 f1c4 g8f6 d2d3 f8c5',
+    'e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 d2d3 g8f6',
+    'e2e4 e7e5 g1f3 b8c6 f1c4 b8c6',
+    'e2e4 e7e5 g1f3 b8c6 d2d4 e5d4 f3d4 f8c5',
+    'e2e4 e7e5 g1f3 b8c6 b1c3 g8f6 d2d4 e5d4',
+    'd2d4 d7d5 c2c4 e7e6 b1c3 f8b4 e2e3 g8f6',
+    'd2d4 d7d5 c2c4 c7c6 b1c3 g8f6 g1f3 e7e6',
+    'd2d4 g8f6 c2c4 g7g6 b1c3 f8g7 e2e4 e8g8',
+    'd2d4 g8f6 g1f3 e7e6 c2c4 d7d5 b1c3'
   ];
   var BOOK = null;   // строится один раз: ключ позиции -> разрешённые ходы
   function bookKey(pos) {
@@ -1113,6 +1182,8 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     if (!before || !after) return null;
     if (input.forced || before.moves === 1) return 'forced';
 
+    // deep=false — данные из статической оценки: сложные категории не выдаём
+    var deep = !!input.deep;
     var afterEp = (after.ep === null || after.ep === undefined) ? 0.5 : after.ep;
     var played = 1 - afterEp;                                  // очки ходящего после его хода
     var bestEp = (before.epBest === undefined || before.epBest === null) ? before.ep : before.epBest;
@@ -1122,12 +1193,12 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     var bestUci = before.best ? before.best.uci : null;
     var isBest = (bestUci && bestUci === input.moveUci) || loss <= 0.02;
 
-    // насколько лучший ход отрывается от второго по оценке
+    // отрыв лучшего хода от второго по оценке — основа «замечательного»
     var second = -1;
     if (before.cands) {
       for (var i = 0; i < before.cands.length; i++) {
         var c = before.cands[i];
-        if (c.uci === bestUci || c.ep === undefined) continue;
+        if (!c || c.uci === bestUci || c.ep === undefined || c.ep === null) continue;
         if (c.ep > second) second = c.ep;
       }
     }
@@ -1139,40 +1210,32 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     }
     var ctx = { sharp: sacrifice >= 1 || !!input.isCheck || !!input.isCapture, bestEp: bestEp, played: played };
 
-    var key;
-    // теория: ход есть в известной линии ИЗ ЭТОЙ позиции и не раздаёт материал
-    if (sacrifice < 1 && isBook(input.posBefore, input.moveUci)) key = 'book';
-    // бриллиант: лучший ход с жертвой материала, позиция остаётся хорошей
-    else if (isBest && sacrifice >= 1.2 && played >= 0.5) key = 'brilliant';
-    // замечательный: единственный хороший ход
-    else if (isBest && gap >= 0.12 && played >= 0.35) key = 'great';
-    else key = byLoss(loss, ctx);
+    // 1. теория: ход из известной линии этой позиции и без раздачи материала
+    if (sacrifice < 1 && isBook(input.posBefore, input.moveUci)) return 'book';
+    // 2. мат
+    if (input.isMate) return sacrifice >= 1 ? 'brilliant' : 'best';
+    // 3. бриллиант: жертва, которая всё равно остаётся лучшим ходом
+    if (deep && isBest && sacrifice >= 1 && played >= 0.45) return 'brilliant';
+    // 4. замечательный: единственный ход, который держит позицию
+    if (deep && isBest && gap >= 0.12 && played >= 0.35) return 'great';
 
-    // вторая проверка: не получил ли соперник сильный ответ (тактика в один ход)
-    if (after.epBest !== null && after.epBest !== undefined &&
-        after.cands && after.cands.length > 1 &&
-        key !== 'brilliant' && key !== 'great' && key !== 'book') {
+    var key = byLoss(loss, ctx);
+
+    // тактическая перепроверка по второму движку (только по глубоким данным)
+    if (deep && after.epBest !== null && after.epBest !== undefined &&
+        after.cands && after.cands.length > 1) {
       var tacticalLoss = Math.max(0, bestEp - (1 - after.epBest) - REPLY_BIAS);
       var keyT = byLoss(tacticalLoss, ctx);
       if (SEVERITY[keyT] > SEVERITY[key]) key = keyT;
     }
-
-    // проверка вторым движком: что соперник получает после хода (мат в один ход / материал)
-    if (key !== 'brilliant' && key !== 'great') {
+    if (deep) {
       var threat = after.threat || 0;
-      if (key === 'book') threat = 0;      // теорию проверяем только на мат
       var keyT2 = null;
       if (after.mate && bestEp >= 0.30) keyT2 = 'blunder';
       else if (threat >= 3 && bestEp >= 0.35) keyT2 = 'blunder';
       else if (threat >= 2 && bestEp >= 0.45) keyT2 = 'mistake';
       else if (threat >= 1.2 && bestEp >= 0.55) keyT2 = 'inaccuracy';
       if (keyT2 && SEVERITY[keyT2] > SEVERITY[key]) key = keyT2;
-    }
-
-    // перепроверка вторым движком: если он сильно расходится, снимаем «бриллиант»/«замечательный»
-    if ((key === 'brilliant' || key === 'great') && input.verify && input.verify.ep !== null &&
-        input.verify.ep !== undefined && input.verify.ep < played - 0.22) {
-      key = 'best';
     }
     return key;
   }
@@ -2007,8 +2070,10 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
   // Значок рисуется прямо в клетке доски (а не в отдельном слое): он не зависит
   // от размера слоя, кэша вёрстки и уборки анимаций — значит не может «потеряться».
   function clearBadges() {
-    var old = $('board').querySelectorAll('.sq .mk');
+    var old = $('board').querySelectorAll('.sq .mk, .sq .qmark');
     for (var i = 0; i < old.length; i++) old[i].remove();
+    var cellsAll = $('board').querySelectorAll('.sq');
+    for (var j = 0; j < cellsAll.length; j++) cellsAll[j].style.removeProperty('--qc');
   }
   function renderBadges(force) {
     var keys = Object.keys(S.badges).sort();
@@ -2029,12 +2094,14 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
       if (!lab) continue;
       var cell = cells[domIndex(b.sq)];
       if (!cell) continue;
+      cell.el.style.setProperty('--qc', lab.color);
+      var tint = document.createElement('div');
+      tint.className = 'qmark' + (lab.big ? ' strong' : '');
+      cell.el.appendChild(tint);
       var el = document.createElement('span');
-      el.className = 'mk' + (lab.big ? ' big' : '');
+      el.className = 'mk';
       el.textContent = lab.sym;
-      el.style.background = lab.big ? 'transparent' : lab.color;
-      if (lab.big) el.style.color = lab.color;
-      el.title = lab.name;
+      el.title = lab.name + (lab.short ? ' · ' + lab.short : '');
       cell.el.appendChild(el);
     }
   }
@@ -2213,8 +2280,20 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     '    var rr = Search.search(pe, { depth: 14, timeMs: m.engineMs, qdepth: 2 });',
     '    var epv = Search.winProb(rr.cp);',
     '    var bestUci = rr.best ? Chess.moveToUci(rr.best) : null;',
+    '    // альтернативы (быстро, глубина 2) — чтобы понимать, единственный ли ход',
+    '    var shallow = [], mvList = Chess.legalMoves(pe);',
+    '    for (var k = 0; k < mvList.length; k++) {',
+    '      var u = Chess.moveToUci(mvList[k]);',
+    '      if (u === bestUci) continue;',
+    '      var rk = Search.searchMove(pe, mvList[k], { depth: 2, qdepth: 1, timeMs: 12 });',
+    '      shallow.push({ uci: u, ep: Search.winProb(rk.cp) });',
+    '    }',
+    '    shallow.sort(function (a, b) { return b.ep - a.ep; });',
+    '    var candsOut = shallow.slice(0, 4);',
+    '    if (bestUci) candsOut.unshift({ uci: bestUci, ep: epv });',
     '    post({ kind: "final",',
-    '      maia: { ep: epv, epBest: epv, ms: rr.ms || 0, moves: 0, cands: [], engineOnly: true },',
+    '      maia: { ep: epv, epBest: epv, ms: rr.ms || 0, moves: mvList.length, cands: candsOut,',
+    '        best: bestUci ? { uci: bestUci, ep: epv } : null, engineOnly: true },',
     '      pick: { eng: { cp: rr.cp, best: bestUci, depth: rr.depth, mateIn: rr.mateIn },',
     '        move: bestUci ? { uci: bestUci, san: "" } : null, checked: 1, ms: 0 } });',
     '    return;',
@@ -2335,8 +2414,19 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     if (token !== analysisToken) return;
     var ep = r ? SRCH.winProb(r.cp) : 0.5;
     var bestUci = r && r.best ? C.moveToUci(r.best) : null;
+    var shallow = [], mvList = legal(p2);
+    for (var k = 0; k < mvList.length; k++) {
+      var u = C.moveToUci(mvList[k]);
+      if (u === bestUci) continue;
+      var rk = SRCH.searchMove(p2, mvList[k], { depth: 2, qdepth: 1, timeMs: 12 });
+      shallow.push({ uci: u, ep: SRCH.winProb(rk.cp) });
+    }
+    shallow.sort(function (a, b) { return b.ep - a.ep; });
+    var candsOut = shallow.slice(0, 4);
+    if (bestUci) candsOut.unshift({ uci: bestUci, ep: ep });
     var data = {
-      maia: { ep: ep, epBest: ep, ms: (r && r.ms) || 0, moves: 0, cands: [], engineOnly: true },
+      maia: { ep: ep, epBest: ep, ms: (r && r.ms) || 0, moves: mvList.length,
+        cands: candsOut, best: bestUci ? { uci: bestUci, ep: ep } : null, engineOnly: true },
       pick: r ? { eng: { cp: r.cp, best: bestUci, depth: r.depth, mateIn: r.mateIn },
         move: bestUci ? { uci: bestUci, san: '' } : null, checked: 1, ms: 0 } : null,
       full: true
@@ -2627,7 +2717,9 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
         posBefore: posBefore,
         posAfter: posAfter,
         forced: msBefore.length === 1,
-        verify: null
+        verify: null,
+        deep: false,
+        isMate: matedA !== null
       });
       if (!key) return;
       S.marks[ply] = key;
@@ -2671,7 +2763,9 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
       posBefore: posBefore,
       posAfter: posAfter,
       forced: legal(posBefore).length === 1,
-      verify: verify
+      verify: verify,
+      deep: true,
+      isMate: matedScore(posAfter) !== null
     }); } catch (e) { key = null; }
     if (!key) return;
     var prev = S.marks[idx];
