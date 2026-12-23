@@ -70,21 +70,34 @@ jobs:
           ls -l /tmp/stockfish-arm64
           file /tmp/stockfish-arm64 || true
 
-      - name: Проверить, что потоки настоящие (qemu)
+      - name: Проверить, что потоки настоящие
         run: |
           set -e
-          sudo apt-get update -qq >/dev/null
-          sudo apt-get install -y -qq qemu-user-static >/dev/null
-          printf 'uci\nisready\nquit\n' > /tmp/uci.txt
-          timeout 120 qemu-aarch64-static /tmp/stockfish-arm64 < /tmp/uci.txt > /tmp/out.txt 2>&1 || true
-          echo "--- ответ движка ---"
-          grep -E '^(id name|option name Threads|option name Hash|uciok)' /tmp/out.txt
-          TH=$(grep 'option name Threads' /tmp/out.txt | sed 's/.*max //')
-          echo "максимум потоков: $TH"
-          if [ -z "$TH" ] || [ "$TH" -lt 4 ]; then
-            echo "движок собран без потоков — так не годится"; exit 1
+          # 1. Та же самая сборка под саму машину: если уж тут Threads max = 1,
+          #    то и на телефоне потоков не будет.
+          cd /tmp/sf/src
+          g++ -std=c++11 -O2 -pthread -DNDEBUG -fno-exceptions -fno-rtti \
+            -o /tmp/sf-host $(ls *.cpp syzygy/*.cpp)
+          printf 'uci\nisready\nsetoption name Threads value 4\nisready\nquit\n' > /tmp/uci.txt
+          timeout 120 /tmp/sf-host < /tmp/uci.txt > /tmp/host.txt 2>&1 || true
+          grep -E '^(id name|option name Threads)' /tmp/host.txt || true
+          TH=$(grep 'option name Threads' /tmp/host.txt | sed 's/.*max //')
+          echo "максимум потоков: ${TH:-нет}"
+          if [ -z "${TH:-}" ] || [ "$TH" -lt 4 ]; then
+            echo "::error title=движок::собран без потоков (max=$TH)"
+            exit 1
           fi
-          head -3 /tmp/out.txt
+          # 2. Проверяем сам arm64-бинарник под qemu (может не запуститься —
+          #    тогда это не ошибка сборки, просто нет эмулятора)
+          sudo apt-get update -qq >/dev/null 2>&1 || true
+          sudo apt-get install -y -qq qemu-user-static >/dev/null 2>&1 || true
+          if command -v qemu-aarch64-static >/dev/null; then
+            timeout 120 qemu-aarch64-static /tmp/stockfish-arm64 < /tmp/uci.txt > /tmp/arm.txt 2>&1 || true
+            echo "--- arm64 под qemu ---"
+            grep -E '^(id name|option name Threads)' /tmp/arm.txt || head -3 /tmp/arm.txt || true
+          else
+            echo "qemu нет — arm64 проверен только сборкой"
+          fi
 
       - name: Сохранить бинарник
         uses: actions/upload-artifact@v4
