@@ -1915,6 +1915,9 @@ button:disabled{opacity:.45}
       posBefore: posBefore,
       posAfter: posAfter,
       prevCategory: prevCategoryOf(idx),
+      // лучший ответ соперника — по нему видно, принимает ли он жертву
+      replyTo: (afterData.maia && afterData.maia.best && afterData.maia.best.uci) ||
+               (afterData.pick && afterData.pick.eng && afterData.pick.eng.best) || null,
       forced: legal(posBefore).length === 1,
       verify: verify,
       deep: true,

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
-<meta name="app-build" content="2026-12-23-f83d55a">
+<meta name="app-build" content="2026-12-23-4676870">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="portrait">
 <meta name="x5-orientation" content="portrait">
@@ -232,7 +232,7 @@ button:disabled{opacity:.45}
 <body>
 <div id="app">
   <header>
-    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-23-f83d55a</span></small></div>
+    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-23-4676870</span></small></div>
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
@@ -1317,6 +1317,8 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     var accepts = false;
     if (input.replyTo && input.move && root.Chess && root.Chess.sqName) {
       accepts = String(input.replyTo).slice(2, 4) === root.Chess.sqName(input.move.to);
+    } else if (seeSac <= -300) {
+      accepts = true;   // ответ движка неизвестен, но отдано много — считаем жертвой
     }
     if (deep && isFirstLine && loss <= 0.02 && seeSac <= -150 && accepts &&
         played >= CFG.brill.minWinAfter && bestEp < CFG.brill.maxWinBefore) {
@@ -3588,6 +3590,9 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
       posBefore: posBefore,
       posAfter: posAfter,
       prevCategory: prevCategoryOf(idx),
+      // лучший ответ соперника — по нему видно, принимает ли он жертву
+      replyTo: (afterData.maia && afterData.maia.best && afterData.maia.best.uci) ||
+               (afterData.pick && afterData.pick.eng && afterData.pick.eng.best) || null,
       forced: legal(posBefore).length === 1,
       verify: verify,
       deep: true,

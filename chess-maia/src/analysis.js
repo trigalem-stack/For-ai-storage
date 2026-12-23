@@ -351,6 +351,8 @@
     var accepts = false;
     if (input.replyTo && input.move && root.Chess && root.Chess.sqName) {
       accepts = String(input.replyTo).slice(2, 4) === root.Chess.sqName(input.move.to);
+    } else if (seeSac <= -300) {
+      accepts = true;   // ответ движка неизвестен, но отдано много — считаем жертвой
     }
     if (deep && isFirstLine && loss <= 0.02 && seeSac <= -150 && accepts &&
         played >= CFG.brill.minWinAfter && bestEp < CFG.brill.maxWinBefore) {
