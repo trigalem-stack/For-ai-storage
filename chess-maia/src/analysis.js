@@ -17,13 +17,15 @@
     best: { name: 'Лучший ход', short: 'Лучший', sym: '★', color: '#81b64c', big: false },
     excellent: { name: 'Отличный ход', short: 'Отличный', sym: '✓', color: '#81b64c', big: false },
     good: { name: 'Хороший ход', short: 'Хороший', sym: '✓', color: '#95bb4a', big: false },
-    book: { name: 'Теоретический ход', short: 'Теория', sym: '≣', color: '#a88865', big: false },
+    book: { name: 'Теоретический ход', short: 'Теория', color: '#a88865', big: false,
+      svg: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.6A2.6 2.6 0 0 1 6.6 3H19v14.4H6.6A2.6 2.6 0 0 0 4 20z"/><path d="M4 20a2.6 2.6 0 0 1 2.6-2.6H19V21H6.6"/></svg>' },
     interesting: { name: 'Интересный ход', short: 'Интересный', sym: '!?', color: '#a06cc4', big: false },
     inaccuracy: { name: 'Неточность', short: 'Неточность', sym: '?!', color: '#f7c631', big: false },
     mistake: { name: 'Ошибка', short: 'Ошибка', sym: '?', color: '#ffa459', big: false },
     miss: { name: 'Промах', short: 'Промах', sym: '×', color: '#ff7769', big: false },
     blunder: { name: 'Зевок', short: 'Зевок', sym: '??', color: '#fa412d', big: false },
-    forced: { name: 'Вынужденный ход', short: 'Вынужденный', sym: '→', color: '#9c9a97', big: false }
+    forced: { name: 'Вынужденный ход', short: 'Вынужденный', color: '#9c9a97', big: false,
+      svg: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h13"/><path d="M12 5.5l6.5 6.5L12 18.5"/></svg>' }
   };
 
   // Дебютный справочник ПО ПОЗИЦИЯМ: «теория» только там, где действительно
@@ -72,13 +74,22 @@
     'e2e4 b8c6 d2d4 d7d5 b1c3',
     'e2e4 e7e5 g1f3 b8c6 f1c4 g8f6 d2d3 f8c5',
     'e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 d2d3 g8f6',
-    'e2e4 e7e5 g1f3 b8c6 f1c4 b8c6',
     'e2e4 e7e5 g1f3 b8c6 d2d4 e5d4 f3d4 f8c5',
     'e2e4 e7e5 g1f3 b8c6 b1c3 g8f6 d2d4 e5d4',
     'd2d4 d7d5 c2c4 e7e6 b1c3 f8b4 e2e3 g8f6',
     'd2d4 d7d5 c2c4 c7c6 b1c3 g8f6 g1f3 e7e6',
     'd2d4 g8f6 c2c4 g7g6 b1c3 f8g7 e2e4 e8g8',
-    'd2d4 g8f6 g1f3 e7e6 c2c4 d7d5 b1c3'
+    'd2d4 g8f6 g1f3 e7e6 c2c4 d7d5 b1c3',
+    'e2e4 e7e5 g1f3 b8c6 f1b5 g8f6 e1g1 f8e7 f1e1 d7d6 c2c3 e8g8',
+    'e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 e1g1 f8e7 f1e1 b7b5 a4b3 d7d6 c2c3 e8g8',
+    'e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 b5c6 d7c6 e1g1 f7f6 d2d4 e5d4',
+    'e2e4 e7e5 g1f3 b8c6 f1b5 g8f6 d2d3 f8c5 c2c3 d7d6 e1g1 e8g8',
+    'e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 a7a6 c1e3 e7e5',
+    'e2e4 c7c5 g1f3 b8c6 d2d4 c5d4 f3d4 g8f6 b1c3 e7e5 d4b5 d7d6',
+    'e2e4 e7e6 d2d4 d7d5 b1c3 g8f6 c1g5 f8e7 e4e5 f6d7 g5e7 d8e7',
+    'e2e4 c7c6 d2d4 d7d5 b1c3 d5e4 c3e4 c8f5 e4g3 f5g6 h2h4 h7h6',
+    'd2d4 d7d5 c2c4 c7c6 g1f3 g8f6 b1c3 d5c4 a2a4 c8f5',
+    'd2d4 g8f6 c2c4 e7e6 g1f3 b7b6 g2g3 c8b7 f1g2 f8e7'
   ];
   var BOOK = null;   // строится один раз: ключ позиции -> разрешённые ходы
   function bookKey(pos) {
@@ -132,11 +143,9 @@
   var REPLY_BIAS = 0.05;   // поправка: у соперника всегда есть «лучший ответ»
 
   function byLoss(loss, ctx) {
-    if (loss <= 0.02) return 'best';
-    if (loss <= 0.05) return 'excellent';
-    if (loss <= 0.10) return 'good';
-    if (loss <= 0.14 && ctx.sharp) return 'interesting';
-    if (loss <= 0.14) return 'inaccuracy';
+    if (loss <= 0.02) return 'excellent';
+    if (loss <= 0.05) return 'good';
+    if (loss <= 0.10) return 'inaccuracy';
     if (loss <= 0.20) return 'mistake';
     if (ctx.bestEp >= 0.72 && ctx.played >= 0.42) return 'miss';
     return 'blunder';
@@ -181,7 +190,8 @@
     var loss = Math.max(0, bestEp - played);
 
     var bestUci = before.best ? before.best.uci : null;
-    var isBest = (bestUci && bestUci === input.moveUci) || loss <= 0.02;
+    // «лучший» — строго ход №1 движка; потеря ≤2% без первого места — «отличный»
+    var isBest = !!(bestUci && bestUci === input.moveUci);
 
     // отрыв лучшего хода от второго по оценке — основа «замечательного»
     var second = -1;
@@ -208,6 +218,8 @@
     if (deep && isBest && sacrifice >= 1 && played >= 0.45) return 'brilliant';
     // 4. замечательный: единственный ход, который держит позицию
     if (deep && isBest && gap >= 0.12 && played >= 0.35) return 'great';
+    // 5. лучший — ровно первый ход движка без потери
+    if (isBest && loss <= 0.02) return 'best';
 
     var key = byLoss(loss, ctx);
 
@@ -278,6 +290,7 @@
 
   root.Analysis = {
     LABELS: LABELS,
+    BOOK_LINES: BOOK_LINES,
     isBook: isBook,
     classify: classify,
     materialGiven: materialGiven,

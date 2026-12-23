@@ -117,6 +117,10 @@ html[data-style="arcade"] .cap{animation:capPop var(--anim) ease-out both}
 .cap svg{width:100%;height:100%;display:block}
 @keyframes capOut{from{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(.55)}}
 /* цвет клетки = цвет категории (как подсветка на chess.com) */
+.sq .mk svg{width:76%;height:76%;display:block}
+.sq .mk.wait{width:16%;height:16%;top:8%;right:8%;background:rgba(255,255,255,.75);
+  border:0;box-shadow:0 0 6px rgba(0,0,0,.45);animation:mkWait .9s ease-in-out infinite}
+@keyframes mkWait{0%,100%{opacity:.25;transform:scale(.8)}50%{opacity:.9;transform:scale(1)}}
 .sq .qmark{position:absolute;inset:0;z-index:1;pointer-events:none;background:var(--qc);
   opacity:.26;animation:qfade .25s ease-out both}
 .sq .qmark.strong{opacity:.55}
@@ -321,6 +325,8 @@ button:disabled{opacity:.45}
     engCheck: null,       // проверка вторым движком: {cp, best, fen, depth}
     marks: {},            // ply -> {key, label}
     badges: {},           // ply (номер полухода) -> {sq, key}
+    pending: {},          // ply -> true, пока ход считается движком
+    locked: {},           // ply -> true, категория окончательная и больше не меняется
     settings: { anim: 1, speed: 150, budget: 1000, marks: 1, arrow: 1, style: 'arcade', maia: 0 }
   };
   var KEY = 'maia1900chess.v3';
@@ -610,9 +616,20 @@ button:disabled{opacity:.45}
       cell.el.appendChild(tint);
       var el = document.createElement('span');
       el.className = 'mk';
-      el.textContent = lab.sym;
+      if (lab.svg) el.innerHTML = lab.svg; else el.textContent = lab.sym;
       el.title = lab.name + (lab.short ? ' · ' + lab.short : '');
       cell.el.appendChild(el);
+    }
+    // ожидание расчёта: тихая точка, которая не врёт про категорию
+    var lastPly = S.moves.length - 1;
+    if (lastPly >= 0 && S.pending[lastPly] && !S.marks[lastPly] && S.settings.marks) {
+      var mvP = S.moves[lastPly];
+      var cellP = mvP && cells[domIndex(mvP.to)];
+      if (cellP) {
+        var dot = document.createElement('span');
+        dot.className = 'mk wait';
+        cellP.el.appendChild(dot);
+      }
     }
   }
 
@@ -1005,9 +1022,7 @@ button:disabled{opacity:.45}
 
   // первый проход сети готов: ставим только значок хода, стрелка ждёт итогового перебора
   function onPartial(d) {
-    var ep = (d.ep === null || d.ep === undefined) ? 0.5 : d.ep;
-    classifyLastMove({ ep: ep, cp: d.eng ? d.eng.cp : undefined });
-    renderBoard();
+    S.partial = { ep: (d.ep === null || d.ep === undefined) ? 0.5 : d.ep };
     $('enginetext').innerHTML = '<em>перебираю ходы… 0/' + (d.total || 0) + '</em>';
   }
 
@@ -1040,6 +1055,7 @@ button:disabled{opacity:.45}
     if (eng.cp !== undefined) {
       S.engCheck = { cp: eng.cp, best: eng.best, fen: fenKey(), depth: eng.depth, mateIn: eng.mateIn };
       S.evalCpWhite = eng.cp * p.turn;     // всегда за белых: так шкала работает и при ходе чёрных
+      S.evalWait = false;
     }
     // стрелка: ровно один готовый ход, выбранный перебором (Мая + движок)
     var uci = (pick.move && pick.move.uci) || (maia.best && maia.best.uci) || eng.best || null;
@@ -1106,6 +1122,7 @@ button:disabled{opacity:.45}
     return p.turn > 0 ? -SRCH.MATE : SRCH.MATE;
   }
   function quickEval() {
+    S.evalWait = false;
     var p = pos();
     try {
       var mate = matedScore(p);
@@ -1128,6 +1145,7 @@ button:disabled{opacity:.45}
     el.textContent = txt;
     el.style.color = txt.charAt(0) === '#' ? '#ffd166'
       : (txt.charAt(0) === '-' ? '#e08a7c' : (txt === '0.0' ? 'var(--dim)' : '#8ad07f'));
+    el.style.opacity = S.evalWait ? '.5' : '1';   // пока считаем — число приглушено
     if (cpw !== undefined && cpw !== null && !isNaN(cpw)) S.evalWhite = SRCH.winProb(cpw);
     $('evalwhite').style.width = (Math.max(0.02, Math.min(0.98, S.evalWhite)) * 100).toFixed(1) + '%';
   }
@@ -1177,8 +1195,7 @@ button:disabled{opacity:.45}
         maia: { ep: ep, epBest: ep, cands: null, ms: 0, quick: true },
         pick: { eng: { cp: cp, depth: 0 } }
       };
-      S.analysis[fen] = a;
-      return a;
+      return a;                       // НЕ кэшируем: настоящий анализ важнее быстрой оценки
     } catch (e) { return null; }
   }
   function ensureBefore(fen) { return ensureEval(fen); }
@@ -1187,8 +1204,8 @@ button:disabled{opacity:.45}
   function tryClassifyPly(ply) {
     if (ply === undefined || ply === null) ply = S.moves.length - 1;
     if (ply < 0 || ply >= S.moves.length) return;
-    var after = S.analysis[S.fens[ply + 1]] || ensureEval(S.fens[ply + 1]);
-    if (!after || !after.maia) return;
+    var after = S.analysis[S.fens[ply + 1]];
+    if (!after || !after.maia || after.quick) return;   // ждём готовый расчёт
     var pick = after.pick || {}, eng = pick.eng || {};
     var cp = eng.cp !== undefined ? eng.cp : after.maia.cp;
     classifyLastMove({
@@ -1201,7 +1218,44 @@ button:disabled{opacity:.45}
 
   // Категория хода «здесь и сейчас»: только статическая оценка и дебютный
   // справочник — ни кешей, ни воркера, ни ожидания анализа. Срабатывает всегда.
-  function classifyDirect(ply) {
+  // поставить категорию хода; lock=true — окончательно, больше не меняется
+  function setMark(ply, key, lock) {
+    if (ply < 0 || !S.moves[ply] || !AN.LABELS[key]) return;
+    if (S.locked[ply] && S.marks[ply] !== key) return;
+    S.marks[ply] = key;
+    delete S.pending[ply];
+    if (lock) S.locked[ply] = true;
+    if (ply === S.moves.length - 1) {
+      S.badges[ply] = { sq: S.moves[ply].to, key: key };
+      renderBadges(true);
+      renderMarkTag(key);
+    }
+    renderMoves();
+    var lab = AN.LABELS[key];
+    if (lab && lab.big) showBanner(key, S.moves[ply].san);
+    save();
+  }
+
+  // сразу после хода: окончательны только «теория» и «вынужденный»,
+  // остальное считается движком и ставится один раз в конце
+  function quickMark(ply) {
+    var mv = S.moves[ply];
+    if (!mv || !S.fens[ply] || !S.fens[ply + 1]) return;
+    var posBefore, move;
+    try {
+      posBefore = C.parseFen(S.fens[ply]);
+      move = C.uciToMove(posBefore, mv.uci);
+    } catch (e) { return; }
+    if (!move) return;
+    var n = legal(posBefore).length;
+    if (n === 1) { setMark(ply, 'forced', true); return; }
+    if (AN.isBook(posBefore, mv.uci)) { setMark(ply, 'book', true); return; }
+    S.pending[ply] = true;
+    delete S.badges[ply];
+    renderBadges(true);
+  }
+
+  function classifyDirect(ply, lock) {
     try {
       var mv = S.moves[ply];
       if (!mv || !S.fens[ply + 1]) return;
@@ -1232,14 +1286,7 @@ button:disabled{opacity:.45}
         isMate: matedA !== null
       });
       if (!key) return;
-      S.marks[ply] = key;
-      if (ply === S.moves.length - 1) {
-        S.badges[ply] = { sq: move.to, key: key };
-        renderBadges(true);
-        renderMarkTag(key);
-      }
-      renderMoves();
-      save();
+      setMark(ply, key, !!lock);
     } catch (e) { /* классификация не должна ломать игру */ }
   }
 
@@ -1248,7 +1295,9 @@ button:disabled{opacity:.45}
     // считается всегда, чтобы включение галочки сразу показывало значки
     if (!S.moves.length || !afterData) return;
     var idx = (ply === undefined || ply === null) ? S.moves.length - 1 : ply;
-    var before = S.analysis[S.fens[idx]] || ensureBefore(S.fens[idx]);
+    var before = S.analysis[S.fens[idx]];
+    if (before && before.quick) before = null;
+    if (!before) before = ensureBefore(S.fens[idx]);
     if (!before || !before.maia) return;
     if (afterData.ep === null || afterData.ep === undefined) return;
     var mv = S.moves[idx];
@@ -1257,6 +1306,7 @@ button:disabled{opacity:.45}
     var move = C.uciToMove(posBefore, mv.uci);
     if (!move) return;
     var verify = afterData.verify || null;
+    if (S.locked[idx]) return;        // категория уже окончательная
     var key = null;
     try { key = AN.classify({
       before: before.maia,
@@ -1278,19 +1328,7 @@ button:disabled{opacity:.45}
       isMate: matedScore(posAfter) !== null
     }); } catch (e) { key = null; }
     if (!key) return;
-    var prev = S.marks[idx];
-    if (prev === key) return;        // ничего не изменилось
-    S.marks[idx] = key;
-    var isLast = idx === S.moves.length - 1;
-    if (isLast) S.badges[idx] = { sq: mv.to, key: key };
-    renderMoves();
-    if (isLast) {
-      renderBadges(true);            // без кэша: значок точно появится
-      renderMarkTag(key);
-    }
-    var lab = AN.LABELS[key];
-    if (lab && lab.big) showBanner(key, mv.san);
-    save();
+    setMark(idx, key, true);         // окончательная оценка хода
   }
 
   function showBanner(key, san) {
@@ -1320,9 +1358,10 @@ button:disabled{opacity:.45}
     renderBoard();
     var st = renderStatus();
     $('btnUndo').disabled = false;
-    quickEval();                       // шкала сверху обновляется мгновенно для любого цвета
+    S.evalWait = true;                 // шкала: ждём готовый расчёт, а не «перебираем»
+    renderEval();
     var madePly = S.moves.length - 1;
-    classifyDirect(madePly);           // категория хода — сразу, без анализа и воркера
+    quickMark(madePly);                // теория/вынужденный — сразу, остальное после расчёта
     var capSq = m.ep ? (m.to + (p.turn > 0 ? -8 : 8)) : m.to;
     var capPc = m.ep ? p.squares[capSq] : (p.squares[m.to] || 0);
     animateMove(m.from, m.to, p.squares[m.from], capSq, capPc);
@@ -1337,7 +1376,8 @@ button:disabled{opacity:.45}
     // сторож: если значка или стрелки почему-то нет — дорисуем и посчитаем сами
     setTimeout(function () {
       if (S.moves.length - 1 !== madePly) return;
-      if (!S.marks[madePly]) classifyDirect(madePly);
+      if (!S.locked[madePly]) classifyDirect(madePly, true);
+      if (S.evalWait && S.moves.length - 1 === madePly) quickEval();
       if (S.settings.marks && !$('board').querySelector('.sq .mk')) renderBadges(true);
       if (!S.arrow && !S.thinking && !S.ended) {
         try {
@@ -1345,7 +1385,7 @@ button:disabled{opacity:.45}
           if (fb && fb.best) { setArrowFromUci(C.moveToUci(fb.best)); drawArrow(); }
         } catch (e) { /* ignore */ }
       }
-    }, 1200);
+    }, 2500);
     if (st.over) {
       $('endTitle').textContent = st.title;
       $('endText').textContent = 'Ходов: ' + S.moves.length + '. Нажмите «Новая партия», чтобы начать заново.';
@@ -1564,6 +1604,7 @@ button:disabled{opacity:.45}
       S.marks = d.marks || {};
     } catch (e) {
       S.fens = [START]; S.moves = []; S.flipped = false; S.marks = {};
+      S.pending = {}; S.locked = {};
     }
   }
 
@@ -1574,6 +1615,8 @@ button:disabled{opacity:.45}
     S.moves = [];
     S.marks = {};
     S.badges = {};
+    S.pending = {};
+    S.locked = {};
     S.sel = -1;
     S.last = null;
     S.arrow = null;
@@ -1610,6 +1653,8 @@ button:disabled{opacity:.45}
     S.engCheck = null;
     S.evalWhite = 0.5;
     delete S.marks[S.moves.length];
+    delete S.locked[S.moves.length];
+    delete S.pending[S.moves.length];
     if (S.moves.length) {
       var prev = C.parseFen(S.fens[S.fens.length - 2]);
       var lm = C.uciToMove(prev, S.moves[S.moves.length - 1].uci);
@@ -1736,7 +1781,8 @@ button:disabled{opacity:.45}
 
     renderAll();
     if (S.ended) {
-      S.fens = [START]; S.moves = []; S.marks = {}; S.last = null; S.sel = -1; S.ended = false;
+      S.fens = [START]; S.moves = []; S.marks = {}; S.pending = {}; S.locked = {};
+      S.last = null; S.sel = -1; S.ended = false;
       legalCache.fen = null; statusCache.fen = null;
       renderAll();
     }

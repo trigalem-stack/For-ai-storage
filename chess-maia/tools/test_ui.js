@@ -284,7 +284,8 @@ async function workerScenario(app) {
   const evs = w.document.querySelectorAll('#board .sq .mk');
   check('после хода появился значок оценки', evs.length === 1, 'значков=' + evs.length);
   check('значок стоит на клетке сыгранного хода',
-    evs.length === 1 && evs[0].textContent.length > 0, evs.length ? 'символ «' + evs[0].textContent + '»' : '');
+    evs.length === 1 && (evs[0].textContent.length > 0 || !!evs[0].querySelector('svg')),
+    evs.length ? 'символ «' + (evs[0].textContent || evs[0].innerHTML.slice(0, 12)) + '»' : '');
   check('категория хода записана (1-й или 2-й ход)', !!marks[0] || !!marks[1], JSON.stringify(marks));
   check('в списке ходов есть пометка', w.document.querySelectorAll('#movelist .mark').length > 0,
     'пометок=' + w.document.querySelectorAll('#movelist .mark').length);
@@ -303,6 +304,8 @@ async function workerScenario(app) {
     } };
     app.state.marks = {};
     app.state.badges = {};
+    app.state.locked = {};
+    app.state.pending = {};
     w.document.getElementById('banner').classList.remove('show');
     app.classify({ ep: 0.50 });
     const tint = w.document.querySelector('#board .sq .qmark.strong');
@@ -326,9 +329,11 @@ async function workerScenario(app) {
       posBefore: posB || pb, posAfter: pb, forced: false
     });
     const base = { ep: 0.6, epBest: 0.62, moves: 30, cands: [{ uci: 'f1c4', ep: 0.62 }, { uci: 'g2g3', ep: 0.61 }], best: { uci: 'f1c4' } };
-    check('лучший ход', mk(base, 0.38) === 'best', mk(base, 0.38));
-    check('хороший ход', mk(base, 0.45) === 'good', mk(base, 0.45));
-    check('неточность', mk(base, 0.50) === 'inaccuracy', mk(base, 0.50));
+    const bestMove = { ep: 0.6, epBest: 0.62, moves: 30, cands: [{ uci: 'g2g3', ep: 0.62 }], best: { uci: 'g2g3' } };
+    check('лучший ход — только ход №1 движка', mk(bestMove, 0.38) === 'best', mk(bestMove, 0.38));
+    check('не первый ход движка без потери — отличный', mk(base, 0.38) === 'excellent', mk(base, 0.38));
+    check('хороший ход', mk(base, 0.42) === 'good', mk(base, 0.42));
+    check('неточность', mk(base, 0.48) === 'inaccuracy', mk(base, 0.48));
     check('ошибка', mk(base, 0.55) === 'mistake', mk(base, 0.55));
     check('зевок', mk(base, 0.80) === 'blunder', mk(base, 0.80));
     const startPos = C.parseFen(C.START_FEN);
@@ -337,6 +342,22 @@ async function workerScenario(app) {
     check('не всякий ход — теория', mk(base, 0.38, 'a2a3', 2, startPos) !== 'book',
       mk(base, 0.38, 'a2a3', 2, startPos));
     check('вынужденный ход', AN.classify({ before: { ep: 0.3, epBest: 0.3, moves: 1 }, after: { ep: 0.2 }, ply: 3 }) === 'forced');
+    // все линии книги должны быть легальны — иначе «теория» будет врать
+    {
+      let broken = 0;
+      for (const ln of AN.BOOK_LINES) {
+        let pp = C.parseFen(C.START_FEN);
+        for (const u of ln.split(' ').filter(Boolean)) {
+          const mm = C.uciToMove(pp, u);
+          if (!mm) { broken++; break; }
+          pp = C.makeMove(pp, mm);
+        }
+      }
+      check('все линии книги легальны', broken === 0, 'битых линий: ' + broken + ' из ' + AN.BOOK_LINES.length);
+      check('книга покрывает дебюты (1.Nf3, 1.e4, 1.d4, 1.c4)',
+        ['g1f3', 'e2e4', 'd2d4', 'c2c4'].every((u) => AN.isBook(C.parseFen(C.START_FEN), u)),
+        ['g1f3', 'e2e4', 'd2d4', 'c2c4'].filter((u) => !AN.isBook(C.parseFen(C.START_FEN), u)).join(',') || 'все');
+    }
     check('12 категорий с русскими названиями', Object.keys(AN.LABELS).length === 12 &&
       AN.LABELS.brilliant.name === 'Бриллиант' && AN.LABELS.interesting.sym === '!?' &&
       AN.LABELS.brilliant.big === true, Object.keys(AN.LABELS).join(','));
@@ -543,8 +564,10 @@ async function workerScenario(app) {
     app.state.analysis = {};                 // как будто анализа не было вовсе
     app.state.marks = {};
     app.state.badges = {};
+    app.state.locked = {};
+    app.state.pending = {};
     d.querySelectorAll('#board .sq .mk').forEach((el) => el.remove());
-    app.classifyDirect(0);
+    app.classifyDirect(0, true);
     check('категория ставится без анализа', !!app.state.marks[0], String(app.state.marks[0]));
     check('значок без анализа нарисован', d.querySelectorAll('#board .sq .mk').length === 1,
       'значков=' + d.querySelectorAll('#board .sq .mk').length);
@@ -682,6 +705,24 @@ async function workerScenario(app) {
     const r2 = S2.search(canMate, { depth: 4, timeMs: 800, qdepth: 2 });
     check('мат считается в ходах, а не в полуходах', !!r2.mateIn && r2.mateIn.moves <= 2,
       r2.mateIn ? '#' + r2.mateIn.moves : 'cp=' + r2.cp);
+  }
+
+  // --- категория ставится один раз и не меняется ---
+  {
+    app.newGame();
+    await wait();
+    app.moveUci('e2e4'); await wait();
+    app.moveUci('e7e5'); await wait();
+    app.moveUci('g1f3'); await wait();
+    app.moveUci('b8c6'); await wait();
+    app.moveUci('f1b5'); await wait();
+    await sleep(1500);
+    const first = app.state.marks[app.state.moves.length - 1];
+    const lockedFirst = !!app.state.locked[app.state.moves.length - 1];
+    await sleep(1800);
+    const second = app.state.marks[app.state.moves.length - 1];
+    check('категория окончательная и не пересчитывается', first === second && lockedFirst,
+      first + ' -> ' + second + ', locked=' + lockedFirst);
   }
 
   // --- книжная ориентация ---
