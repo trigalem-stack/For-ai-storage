@@ -146,3 +146,35 @@ pub fn forward(m: &crate::maia::Model, planes: &[f32]) -> (Vec<f32>, Vec<f32>) {
     }
     (policy, wdl)
 }
+
+/// Пакетный проход по нескольким позициям в 4 потока.
+///
+/// Сеть считает одну позицию за раз, поэтому распараллеливаем именно пакет:
+/// каждый поток берёт свою позицию из общего списка. Возвращает результаты в
+/// том же порядке, что и вход (важно: интерфейс сопоставляет их с ходами).
+pub fn forward_batch(
+    m: &crate::maia::Model,
+    batch: &[Vec<f32>],
+    threads: usize,
+) -> Vec<(Vec<f32>, Vec<f32>)> {
+    let n = batch.len();
+    if n == 0 {
+        return Vec::new();
+    }
+    let workers = threads.max(1).min(n);
+    if workers == 1 {
+        return batch.iter().map(|p| forward(m, p)).collect();
+    }
+    let chunk = (n + workers - 1) / workers;
+    let mut out: Vec<(Vec<f32>, Vec<f32>)> = Vec::with_capacity(n);
+    std::thread::scope(|s| {
+        let mut handles = Vec::new();
+        for part in batch.chunks(chunk) {
+            handles.push(s.spawn(move || part.iter().map(|p| forward(m, p)).collect::<Vec<_>>()));
+        }
+        for h in handles {
+            out.extend(h.join().expect("поток сети упал"));
+        }
+    });
+    out
+}

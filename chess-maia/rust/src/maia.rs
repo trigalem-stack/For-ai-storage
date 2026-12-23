@@ -297,3 +297,27 @@ mod parity {
         }
     }
 }
+
+/// Пакетная оценка и выбор хода: сеть считает позиции-кандидаты в несколько
+/// потоков, затем ход выбирается по политике с температурой (как Maia).
+/// Здесь только то, что не зависит от интерфейса: числа и порядок.
+#[cfg(test)]
+mod batch {
+    use super::*;
+
+    #[test]
+    fn пакет_в_4_потока_даёт_тот_же_результат() {
+        let w = load(include_bytes!("../assets/maia1900.bin")).expect("веса");
+        let m = Model::from_weights(&w).expect("слои");
+        let batch: Vec<Vec<f32>> = (0..4).map(|_| vec![0.0f32; m.planes * 64]).collect();
+        let seq: Vec<_> = batch.iter().map(|p| crate::conv::forward(&m, p)).collect();
+        let par = crate::conv::forward_batch(&m, &batch, 4);
+        assert_eq!(seq.len(), par.len());
+        for (a, b) in seq.iter().zip(par.iter()) {
+            for i in 0..3 {
+                assert!((a.1[i] - b.1[i]).abs() < 1e-6, "пакет разошёлся с последовательным счётом");
+            }
+            assert_eq!(a.0.len(), b.0.len());
+        }
+    }
+}
