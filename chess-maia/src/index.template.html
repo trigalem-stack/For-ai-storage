@@ -805,14 +805,15 @@ button:disabled{opacity:.45}
       }
       if (played === null || played === undefined) continue;
       var best = before.maia.epBest === undefined ? before.maia.ep : before.maia.epBest;
-      sum += Math.max(0, best - played); n++;
+      // потеря в процентных пунктах ожидаемых очков
+      var lossPct = Math.max(0, (best - played) * 100);
+      // кривая, которой пользуются шахматные разборы (подгонка под chess.com):
+      // ровный ход ≈ 100%, потеря 10 п.п. ≈ 66%, потеря 25 п.п. ≈ 35%
+      var accMove = 103.1668 * Math.exp(-0.04354 * lossPct) - 3.1669;
+      sum += Math.max(0, Math.min(100, accMove)); n++;
     }
     if (!n) return null;
-    var avg = sum / n;
-    // мягкая кривая: потеря 0.05 ожидаемых очков — это ещё ~97%,
-    // 0.25 — около 84%, 0.5 — около 66%
-    var acc = 100 * Math.pow(1 - Math.min(avg, 0.999), 0.32);
-    return Math.max(0, Math.min(100, Math.round(acc * 10) / 10));
+    return Math.max(0, Math.min(100, Math.round((sum / n) * 10) / 10));
   }
   function fmtAcc(v) {
     if (v === null) return '—';

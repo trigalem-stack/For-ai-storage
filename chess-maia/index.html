@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
-<meta name="app-build" content="2026-12-23-353c921">
+<meta name="app-build" content="2026-12-23-057a073">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="portrait">
 <meta name="x5-orientation" content="portrait">
@@ -230,7 +230,7 @@ button:disabled{opacity:.45}
 <body>
 <div id="app">
   <header>
-    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-23-353c921</span></small></div>
+    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-23-057a073</span></small></div>
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
@@ -993,6 +993,53 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
   // Дебютный справочник ПО ПОЗИЦИЯМ: «теория» только там, где действительно
   // известная линия, а не любой похожий ход. Ключ — расстановка + чей ход.
   var BOOK_LINES = [
+    'e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 c2c3 g8f6 d2d3 d7d6 e1g1',
+    'e2e4 e7e5 g1f3 b8c6 f1c4 g8f6 f3g5',
+    'e2e4 e7e5 g1f3 b8c6 f1c4 g8f6 d2d3',
+    'e2e4 e7e5 g1f3 g8f6 f3e5 d7d6 e5f3 f6e4',
+    'e2e4 e7e5 b1c3 g8f6 f2f4 d7d5 f4e5 f6e4',
+    'e2e4 e7e5 f2f4 e5f4 g1f3',
+    'e2e4 e7e5 g1f3 b8c6 f1b5 f8b4 b1c3 g8f6 e1g1 e8g8',
+    'e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 a7a6',
+    'e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 g7g6',
+    'e2e4 c7c5 g1f3 b8c6 d2d4 c5d4 f3d4 g8f6 b1c3 d7d6 c1g5',
+    'e2e4 c7c5 g1f3 e7e6 d2d4 c5d4 f3d4 g8f6 b1c3 d7d6',
+    'e2e4 c7c5 g1f3 b8c6 d2d4 c5d4 f3d4 g8f6 b1c3 e7e5',
+    'e2e4 c7c5 c2c3',
+    'e2e4 c7c5 g1f3 b8c6 f1b5',
+    'e2e4 c7c5 g1f3 e7e6 d2d4 c5d4 f3d4 a7a6',
+    'e2e4 e7e6 d2d4 d7d5 b1c3 g8f6',
+    'e2e4 e7e6 d2d4 d7d5 b1c3 f8b4',
+    'e2e4 e7e6 d2d4 d7d5 b1d2',
+    'e2e4 c7c6 d2d4 d7d5 b1c3 d5e4 c3e4 c8f5',
+    'e2e4 c7c6 d2d4 d7d5 e4e5',
+    'e2e4 c7c6 d2d4 d7d5 e4d5 c6d5 c2c4',
+    'e2e4 d7d5 e4d5 d8d5 b1c3 d5a5',
+    'e2e4 g8f6 e4e5 f6d5 d2d4 d7d6 g1f3',
+    'e2e4 d7d6 d2d4 g8f6 b1c3 g7g6',
+    'e2e4 g7g6 d2d4 f8g7',
+    'd2d4 d7d5 c2c4 e7e6 b1c3 g8f6',
+    'd2d4 d7d5 c2c4 e7e6 b1c3 g8f6 c4d5 e6d5',
+    'd2d4 d7d5 c2c4 c7c6 g1f3 g8f6',
+    'd2d4 d7d5 c2c4 d5c4 g1f3',
+    'd2d4 g8f6 c2c4 e7e6 b1c3 f8b4',
+    'd2d4 g8f6 c2c4 e7e6 g1f3 b7b6',
+    'd2d4 g8f6 c2c4 g7g6 b1c3 f8g7 e2e4 d7d6',
+    'd2d4 g8f6 c2c4 g7g6 b1c3 f8g7 e2e4 d7d6 f2f3',
+    'd2d4 g8f6 c2c4 g7g6 b1c3 d7d5',
+    'd2d4 g8f6 c2c4 c7c5 d4d5 e7e6',
+    'd2d4 g8f6 c2c4 c7c5 d4d5 b7b5',
+    'd2d4 g8f6 c2c4 e7e5',
+    'd2d4 f7f5',
+    'd2d4 f7f5 g2g3 g8f6 f1g2',
+    'd2d4 d7d5 c1f4 g8f6 e2e3 e7e6',
+    'd2d4 g8f6 c1g5',
+    'd2d4 g8f6 c2c4 e7e6 g2g3 d7d5',
+    'c2c4 e7e5 b1c3 g8f6',
+    'c2c4 c7c5 g1f3 g8f6',
+    'g1f3 d7d5 c2c4',
+    'g1f3 d7d5 g2g3 g8f6 f1g2',
+    'f2f4 d7d5',
     'e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 c2c3 g8f6 d2d4 e5d4 c3d4 c5b4 b1c3',
     'e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 e1g1 f8e7 f1e1 b7b5 a4b3 d7d6 c2c3 e8g8',
     'e2e4 e7e5 g1f3 b8c6 f1b5 g8f6 e1g1 f6e4 d2d4 e4d6 b5c6 d7c6 d4e5 d6f5',
@@ -2389,14 +2436,15 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
       }
       if (played === null || played === undefined) continue;
       var best = before.maia.epBest === undefined ? before.maia.ep : before.maia.epBest;
-      sum += Math.max(0, best - played); n++;
+      // потеря в процентных пунктах ожидаемых очков
+      var lossPct = Math.max(0, (best - played) * 100);
+      // кривая, которой пользуются шахматные разборы (подгонка под chess.com):
+      // ровный ход ≈ 100%, потеря 10 п.п. ≈ 66%, потеря 25 п.п. ≈ 35%
+      var accMove = 103.1668 * Math.exp(-0.04354 * lossPct) - 3.1669;
+      sum += Math.max(0, Math.min(100, accMove)); n++;
     }
     if (!n) return null;
-    var avg = sum / n;
-    // мягкая кривая: потеря 0.05 ожидаемых очков — это ещё ~97%,
-    // 0.25 — около 84%, 0.5 — около 66%
-    var acc = 100 * Math.pow(1 - Math.min(avg, 0.999), 0.32);
-    return Math.max(0, Math.min(100, Math.round(acc * 10) / 10));
+    return Math.max(0, Math.min(100, Math.round((sum / n) * 10) / 10));
   }
   function fmtAcc(v) {
     if (v === null) return '—';
