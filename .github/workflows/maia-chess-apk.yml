@@ -87,6 +87,10 @@ jobs:
           fi
           "$TC/llvm-strip" ../android/libs/arm64-v8a/libmaia.so || true
           ls -l ../android/libs/arm64-v8a/libmaia.so
+          # веса кладём прямо в android/assets: их подхватит aapt (-A assets),
+          # и не нужно ничего до-зиповывать после сборки APK
+          cp ../rust/assets/maia1900.bin ../android/assets/maia1900.bin
+          echo "::warning title=веса для APK::$(ls -l ../android/assets/maia1900.bin | awk '{print $5}') байт"
           echo "::warning title=libmaia.so собран::$(ls -l ../android/libs/arm64-v8a/libmaia.so | awk '{print $5}') байт"
           echo "MAIA_SO=$PWD/../android/libs/arm64-v8a/libmaia.so" >> "$GITHUB_ENV"
 
