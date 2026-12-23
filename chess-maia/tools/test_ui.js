@@ -172,7 +172,7 @@ async function workerPathScenario() {
   const line2 = w2.document.getElementById('arrows').querySelector('line');
   const ok = a.hasWorker() === true && !a.workerBroken() &&
     !!arrow1 && !!line1 && !!arrow2 && !!line2 &&
-    !/выключена/i.test(text1) && !/выключена/i.test(text2) && /перебрано/.test(text2);
+    !/выключена/i.test(text1) && !/выключена/i.test(text2) && /перебрано|движок, глубина/.test(text2);
   dom2.window.close();
   return { ok: ok, why: 'воркер=' + a.hasWorker() + ', ход1=' + (arrow1 && arrow1.uci) +
     ', ход2=' + (arrow2 && arrow2.uci) + ', строка="' + text2 + '"' };
@@ -281,7 +281,7 @@ async function workerScenario(app) {
   app.moveUci('e7e5');
   await wait();
   const marks = app.marks();
-  const evs = w.document.querySelectorAll('#fx .ev');
+  const evs = w.document.querySelectorAll('#board .sq .mk');
   check('после хода появился значок оценки', evs.length === 1, 'значков=' + evs.length);
   check('значок стоит на клетке сыгранного хода',
     evs.length === 1 && evs[0].textContent.length > 0, evs.length ? 'символ «' + evs[0].textContent + '»' : '');
@@ -305,7 +305,7 @@ async function workerScenario(app) {
     app.state.badges = {};
     w.document.getElementById('banner').classList.remove('show');
     app.classify({ ep: 0.50 });
-    const big = w.document.querySelector('#fx .ev.big');
+    const big = w.document.querySelector('#board .sq .mk.big');
     check('«Бриллиант» помечает ход', app.marks()[0] === 'brilliant', String(app.marks()[0]));
     check('особый значок на всю фигуру', !!big, big ? 'класс ' + big.className : 'нет');
     check('плашка выехала сверху', w.document.getElementById('banner').classList.contains('show'),
@@ -489,7 +489,7 @@ async function workerScenario(app) {
     for (const u of ['e2e4', 'e7e5', 'g1f3']) {
       app.moveUci(u);
       await sleep(160);                     // быстрее, чем считается анализ
-      const ev = w.document.querySelector('#fx .ev');
+      const ev = w.document.querySelector('#board .sq .mk');
       seen.push(ev ? ev.textContent : '—');
       if (!ev) okAll = false;
     }
@@ -567,13 +567,13 @@ async function workerScenario(app) {
     d.getElementById('fx').innerHTML = '';      // убираем остатки прошлых проверок
     app.moveUci('e2e4');
     await sleep(110);
-    const ghosts = d.querySelectorAll('#fx .ghost').length;
-    check('аркадный шлейф за фигурой', ghosts === 2, 'призраков=' + ghosts);
+    const streaks = d.querySelectorAll('#fx .streak').length;
+    check('аркадный след-молния за фигурой', streaks === 1, 'следов=' + streaks);
     await sleep(180);
     const sparks = d.querySelectorAll('#fx .sparks i').length;
     check('искры при приземлении', sparks === 7, 'искр=' + sparks);
     await sleep(500);
-    check('эффекты убираются за собой', d.querySelectorAll('#fx .ghost').length === 0 &&
+    check('эффекты убираются за собой', d.querySelectorAll('#fx .streak').length === 0 &&
       d.querySelectorAll('#fx .sparks').length === 0);
   }
 
@@ -582,6 +582,13 @@ async function workerScenario(app) {
     const d = w.document;
     d.getElementById('btnSettings').click();
     check('окно настроек открывается', d.getElementById('settingsOverlay').classList.contains('show'));
+    check('по умолчанию ходы считает движок (без нейросети)', app.state.settings.maia === 0,
+      'maia=' + app.state.settings.maia);
+    check('есть выбор «движок / движок + Maia»', d.querySelectorAll('#setMaia button').length === 2);
+    d.querySelector('#setMaia button[data-v="1"]').click();
+    check('режим с Maia включается', app.state.settings.maia === 1);
+    d.querySelector('#setMaia button[data-v="0"]').click();
+    check('режим «только движок» возвращается', app.state.settings.maia === 0);
     check('в настройках 4 скорости', d.querySelectorAll('#setSpeed button').length === 4,
       'кнопок=' + d.querySelectorAll('#setSpeed button').length);
     d.querySelector('#setSpeed button[data-v="100"]').click();
@@ -606,12 +613,12 @@ async function workerScenario(app) {
     check('настройки анимаций вернулись', app.state.settings.anim === 1 && app.state.settings.speed === 150);
     app.state.badges[0] = { sq: 28, key: 'best' };
     d.querySelector('#setMarks button[data-v="1"]').click();
-    check('значок оценки рисуется', d.querySelectorAll('#fx .ev').length > 0,
-      'значков=' + d.querySelectorAll('#fx .ev').length);
+    check('значок оценки рисуется', d.querySelectorAll('#board .sq .mk').length > 0,
+      'значков=' + d.querySelectorAll('#board .sq .mk').length);
     d.querySelector('#setMarks button[data-v="0"]').click();
-    check('значки оценки отключаются', d.querySelectorAll('#fx .ev').length === 0);
+    check('значки оценки отключаются', d.querySelectorAll('#board .sq .mk').length === 0);
     d.querySelector('#setMarks button[data-v="1"]').click();
-    check('значки оценки включаются', d.querySelectorAll('#fx .ev').length > 0);
+    check('значки оценки включаются', d.querySelectorAll('#board .sq .mk').length > 0);
     delete app.state.badges[0];
     check('время анализа по умолчанию — 1 секунда', /1000/.test(d.querySelector('#setBudget').innerHTML) &&
       [400, 1000, 2000].indexOf(app.state.settings.budget) >= 0);

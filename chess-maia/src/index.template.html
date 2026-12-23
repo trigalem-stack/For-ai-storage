@@ -78,12 +78,11 @@ svg.arrows circle{fill:#ffd166;opacity:.92}
    на приземлении бьют искры, а король под шахом трясётся */
 html[data-style="arcade"] .fly{transition-timing-function:cubic-bezier(.12,.86,.22,1)}
 html[data-style="arcade"] .fly .hop{filter:drop-shadow(0 0 7px rgba(120,220,255,.95))}
-.ghost{position:absolute;left:0;top:0;pointer-events:none;will-change:transform,opacity;
-  transition:transform var(--anim) cubic-bezier(.12,.86,.22,1);
-  filter:drop-shadow(0 0 6px rgba(120,220,255,.9)) saturate(1.6) hue-rotate(150deg)}
-.ghost svg{width:100%;height:100%;display:block}
-html[data-style="arcade"] .ghost{animation:ghostOut var(--anim) linear both}
-@keyframes ghostOut{0%{opacity:.55}60%{opacity:.3}100%{opacity:0}}
+/* шлейф-молния: один лёгкий элемент, без filter/blur — не грузит телефон */
+.streak{position:absolute;transform-origin:0 50%;pointer-events:none;border-radius:99px;
+  background:linear-gradient(90deg,rgba(120,220,255,0) 0%,rgba(160,235,255,.85) 45%,rgba(255,255,255,.95) 70%,rgba(120,220,255,0) 100%);
+  animation:streakOut var(--anim) cubic-bezier(.15,.8,.3,1) both}
+@keyframes streakOut{0%{opacity:0;transform:scaleX(.15)}25%{opacity:.95}100%{opacity:0;transform:scaleX(1)}}
 .sparks{position:absolute;pointer-events:none;animation:sparksFade .42s ease-out both}
 @keyframes sparksFade{0%{opacity:1}65%{opacity:.75}100%{opacity:0}}
 .sparks i{position:absolute;left:50%;top:50%;width:max(2px,calc(var(--sq)*.035));height:46%;
@@ -117,16 +116,22 @@ html[data-style="arcade"] .cap{animation:capPop var(--anim) ease-out both}
   animation:capOut var(--anim) ease-in both}
 .cap svg{width:100%;height:100%;display:block}
 @keyframes capOut{from{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(.55)}}
-.ev{position:absolute;display:flex;align-items:center;justify-content:center;
-  width:calc(var(--sq)*.56);height:calc(var(--sq)*.56);border-radius:50%;
-  font-size:calc(var(--sq)*.3);font-weight:800;color:#fff;opacity:1;z-index:2;
-  box-shadow:0 2px 8px rgba(0,0,0,.55),0 0 0 2px rgba(0,0,0,.25);
-  border:2px solid rgba(255,255,255,.35);
-  animation:evPop .42s cubic-bezier(.2,1.5,.4,1) both}
-@keyframes evPop{0%{opacity:0;transform:scale(.3)}60%{opacity:1;transform:scale(1.12)}100%{opacity:1;transform:scale(1)}}
-.ev.big{width:100%;height:100%;border-radius:6px;background:transparent!important;box-shadow:none;border:0;
-  font-size:calc(var(--sq)*.95);text-shadow:0 2px 12px rgba(0,0,0,.7);
-  animation:evBig 1.15s cubic-bezier(.2,1.3,.35,1) both}
+.sq .mk{position:absolute;top:0;right:0;width:54%;height:54%;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;z-index:5;
+  font-size:calc(var(--sq)*.29);font-weight:800;line-height:1;color:#fff;
+  border:2px solid rgba(255,255,255,.55);
+  box-shadow:0 1px 4px rgba(0,0,0,.6);
+  pointer-events:none;animation:mkPop .3s cubic-bezier(.2,1.5,.4,1) both}
+@keyframes mkPop{0%{opacity:0;transform:scale(.35)}100%{opacity:1;transform:scale(1)}}
+.sq .mk.big{top:-2%;right:-2%;width:100%;height:100%;border:0;background:transparent;
+  font-size:calc(var(--sq)*.85);text-shadow:0 2px 10px rgba(0,0,0,.75);
+  box-shadow:none;animation:mkBig 1.1s cubic-bezier(.2,1.3,.35,1) both}
+@keyframes mkBig{
+  0%{opacity:0;transform:scale(.3) rotate(-14deg)}
+  35%{opacity:1;transform:scale(1.15) rotate(3deg)}
+  70%{opacity:1;transform:scale(1)}
+  100%{opacity:0;transform:scale(1.05)}
+}
 @keyframes evBig{
   0%{opacity:0;transform:scale(.25) rotate(-16deg)}
   35%{opacity:1;transform:scale(1.22) rotate(3deg)}
@@ -269,6 +274,9 @@ button:disabled{opacity:.45}
     <div class="setting"><span>Длительность хода</span>
       <span class="chips" id="setSpeed"><button data-v="100">Быстро</button><button data-v="150">Обычно</button><button data-v="220">Плавно</button><button data-v="320">Очень плавно</button></span>
     </div>
+    <div class="setting"><span>Кто считает ходы</span>
+      <span class="chips" id="setMaia"><button data-v="0">Движок (быстро)</button><button data-v="1">Движок + Maia</button></span>
+    </div>
     <div class="setting"><span>Стиль хода</span>
       <span class="chips" id="setStyle"><button data-v="arcade">Аркада</button><button data-v="classic">Классика</button></span>
     </div>
@@ -316,7 +324,7 @@ button:disabled{opacity:.45}
     engCheck: null,       // проверка вторым движком: {cp, best, fen, depth}
     marks: {},            // ply -> {key, label}
     badges: {},           // ply (номер полухода) -> {sq, key}
-    settings: { anim: 1, speed: 150, budget: 1000, marks: 1, arrow: 1, style: 'arcade' }
+    settings: { anim: 1, speed: 150, budget: 1000, marks: 1, arrow: 1, style: 'arcade', maia: 0 }
   };
   var KEY = 'maia1900chess.v3';
 
@@ -372,7 +380,7 @@ button:disabled{opacity:.45}
   var SETTINGS_KEY = KEY + '.settings.v2';
 
   function settingsDefault() {
-    return { anim: 1, speed: 150, budget: 1000, marks: 1, arrow: 1, style: 'arcade' };
+    return { anim: 1, speed: 150, budget: 1000, marks: 1, arrow: 1, style: 'arcade', maia: 0 };
   }
   function coerceSetting(name, raw) {
     if (raw === undefined || raw === null) return null;
@@ -412,7 +420,7 @@ button:disabled{opacity:.45}
     document.documentElement.setAttribute('data-style', S.settings.style === 'classic' ? 'classic' : 'arcade');
     $('btnArrow').classList.toggle('on', !!S.settings.arrow);
     [['setAnim', 'anim'], ['setSpeed', 'speed'], ['setBudget', 'budget'], ['setMarks', 'marks'],
-     ['setArrow', 'arrow'], ['setStyle', 'style']].forEach(function (pair) {
+     ['setArrow', 'arrow'], ['setStyle', 'style'], ['setMaia', 'maia']].forEach(function (pair) {
       var box = $(pair[0]);
       if (!box) return;
       var btns = box.querySelectorAll('button');
@@ -572,44 +580,38 @@ button:disabled{opacity:.45}
 
   // ---------- значки оценки ходов ----------
   var badgeSig = '';
+  // Значок рисуется прямо в клетке доски (а не в отдельном слое): он не зависит
+  // от размера слоя, кэша вёрстки и уборки анимаций — значит не может «потеряться».
+  function clearBadges() {
+    var old = $('board').querySelectorAll('.sq .mk');
+    for (var i = 0; i < old.length; i++) old[i].remove();
+  }
   function renderBadges(force) {
-    var size0 = cellSize();
-    var sigParts = [S.settings.marks ? 1 : 0, size0.toFixed(1)];
-    if (S.settings.marks) {
-      var keys = Object.keys(S.badges).sort();
-      for (var k = 0; k < keys.length; k++) {
-        var bb = S.badges[keys[k]];
-        if (bb) sigParts.push(keys[k] + ':' + bb.key + ':' + bb.sq);
-      }
+    var keys = Object.keys(S.badges).sort();
+    var sigParts = [S.settings.marks ? 1 : 0, S.flipped ? 1 : 0];
+    for (var k = 0; k < keys.length; k++) {
+      var bb = S.badges[keys[k]];
+      if (bb) sigParts.push(keys[k] + ':' + bb.key + ':' + bb.sq);
     }
     var sig = sigParts.join('|');
     if (!force && sig === badgeSig) return;
     badgeSig = sig;
-    var fx = $('fx');
-    var old = fx.querySelectorAll('.ev');
-    for (var i = 0; i < old.length; i++) old[i].remove();
+    clearBadges();
     if (!S.settings.marks) return;
-    var size = size0;
     for (var ply in S.badges) {
       var b = S.badges[ply];
       if (!b) continue;
       var lab = AN.LABELS[b.key];
       if (!lab) continue;
-      var pos2 = squareCenter(b.sq);
-      var el = document.createElement('div');
-      el.className = 'ev' + (lab.big ? ' big' : '');
+      var cell = cells[domIndex(b.sq)];
+      if (!cell) continue;
+      var el = document.createElement('span');
+      el.className = 'mk' + (lab.big ? ' big' : '');
       el.textContent = lab.sym;
-      if (!lab.big) {
-        el.style.background = lab.color;
-        el.style.left = ((pos2.x - 0.5) * size + size * 0.58) + 'px';
-        el.style.top = ((pos2.y - 0.5) * size - size * 0.2) + 'px';
-      } else {
-        el.style.color = lab.color;
-        el.style.left = ((pos2.x - 0.5) * size) + 'px';
-        el.style.top = ((pos2.y - 0.5) * size) + 'px';
-        el.style.width = el.style.height = size + 'px';
-      }
-      fx.appendChild(el);
+      el.style.background = lab.big ? 'transparent' : lab.color;
+      if (lab.big) el.style.color = lab.color;
+      el.title = lab.name;
+      cell.el.appendChild(el);
     }
   }
 
@@ -658,8 +660,7 @@ button:disabled{opacity:.45}
     el.style.transform = 'translate3d(' + ((a.x - 0.5) * size) + 'px,' + ((a.y - 0.5) * size) + 'px,0)';
     $('fx').appendChild(el);
     if (arcade) {
-      // шлейф: два «призрака» фигуры тянутся за ведущей, как в режиме Arcade
-      for (var gi = 0; gi < 2; gi++) spawnGhost(pc, size, a, b, dur, gi);
+      spawnStreak(size, a, b);
       var land = document.createElement('div');
       land.className = 'land';
       land.style.width = land.style.height = (size * 1.1) + 'px';
@@ -687,19 +688,22 @@ button:disabled{opacity:.45}
     setTimeout(finish, dur + 30);
   }
 
-  function spawnGhost(pc, size, a, b, dur, i) {
-    var gh = document.createElement('div');
-    gh.className = 'ghost';
-    gh.style.width = gh.style.height = size + 'px';
-    gh.style.opacity = String(0.52 - i * 0.16);
-    gh.style.transitionDelay = (16 + i * 16) + 'ms';
-    gh.appendChild(pieceNode(pc));
-    gh.style.transform = 'translate3d(' + ((a.x - 0.5) * size) + 'px,' + ((a.y - 0.5) * size) + 'px,0)';
-    $('fx').appendChild(gh);
-    requestAnimationFrame(function () {
-      gh.style.transform = 'translate3d(' + ((b.x - 0.5) * size) + 'px,' + ((b.y - 0.5) * size) + 'px,0)';
-    });
-    setTimeout(function () { if (gh.parentNode) gh.remove(); }, dur + 220);
+  // след молнии от стартовой клетки к конечной
+  function spawnStreak(size, a, b) {
+    var x1 = (a.x - 0.5) * size + size / 2, y1 = (a.y - 0.5) * size + size / 2;
+    var x2 = (b.x - 0.5) * size + size / 2, y2 = (b.y - 0.5) * size + size / 2;
+    var dx = x2 - x1, dy = y2 - y1;
+    var len = Math.sqrt(dx * dx + dy * dy);
+    if (!len) return;
+    var el = document.createElement('div');
+    el.className = 'streak';
+    el.style.left = x1 + 'px';
+    el.style.top = (y1 - size * 0.12) + 'px';
+    el.style.width = len + 'px';
+    el.style.height = Math.max(3, size * 0.24) + 'px';
+    el.style.transform = 'rotate(' + (Math.atan2(dy, dx) * 180 / Math.PI) + 'deg)';
+    $('fx').appendChild(el);
+    setTimeout(function () { if (el.parentNode) el.remove(); }, S.settings.speed + 160);
   }
 
   // искры на клетке: как электрический разряд при приземлении
@@ -777,9 +781,20 @@ button:disabled{opacity:.45}
   var WORKER_MAIN = [
     'self.onmessage = function (ev) {',
     '  var m = ev.data || {};',
-    '  if (m.cmd !== "analyze") return;',
+    '  if (m.cmd !== "analyze" && m.cmd !== "engine") return;',
     '  var id = m.id, fens = m.fens;',
-    '  function post(o) { o.id = id; self.postMessage(o); }',
+    '  function post(o) { o.id = id; o.fen = m.fen; self.postMessage(o); }',
+    '  if (m.cmd === "engine") {',
+    '    var pe = Chess.parseFen(fens[fens.length - 1]);',
+    '    var rr = Search.search(pe, { depth: 6, timeMs: m.engineMs, qdepth: 2 });',
+    '    var epv = Search.winProb(rr.cp);',
+    '    var bestUci = rr.best ? Chess.moveToUci(rr.best) : null;',
+    '    post({ kind: "final",',
+    '      maia: { ep: epv, epBest: epv, ms: rr.ms || 0, moves: 0, cands: [], engineOnly: true },',
+    '      pick: { eng: { cp: rr.cp, best: bestUci, depth: rr.depth, mateIn: rr.mateIn },',
+    '        move: bestUci ? { uci: bestUci, san: "" } : null, checked: 1, ms: 0 } });',
+    '    return;',
+    '  }',
     '  try {',
     '    Maia.init();',
     '    var pos = Chess.parseFen(fens[fens.length - 1]);',
@@ -837,6 +852,7 @@ button:disabled{opacity:.45}
       // ход сделали раньше, чем нейросеть договорила: результат уже не для
       // текущей позиции, но он нужен для оценки хода — кладём в кэш по FEN
       if (d.kind === 'final' && d.fen && d.maia) {
+        if (d.pick) d.maia.pick = d.pick;
         d.maia.full = true;
         S.analysis[d.fen] = d.maia;
         var latePly = S.fens.indexOf(d.fen) - 1;
@@ -846,7 +862,10 @@ button:disabled{opacity:.45}
     }
     if (d.kind === 'partial') onPartial(d);
     else if (d.kind === 'progress') showProgress(d);
-    else if (d.kind === 'final') onAnalysis(d.maia, d.eng);
+    else if (d.kind === 'final') {
+      if (d.pick && d.maia) d.maia.pick = d.pick;
+      onAnalysis(d.maia);
+    }
     else if (d.kind === 'error') {
       workerBroken = true;
       worker = null;
@@ -863,18 +882,43 @@ button:disabled{opacity:.45}
     var token = ++analysisToken;
     S.thinking = true;
     $('dot').classList.add('think');
+    var useMaia = !!S.settings.maia;
     var maiaBudget = Math.max(150, Math.round(S.settings.budget * 0.55));
-    var engineMs = Math.max(50, Math.min(170, Math.round(S.settings.budget * 0.22)));
+    var engineMs = useMaia ? Math.max(50, Math.min(170, Math.round(S.settings.budget * 0.22)))
+      : Math.max(150, Math.round(S.settings.budget * 0.5));
     S.maiaBudget = maiaBudget;
     S.engineMs = engineMs;
     if (worker) {
-      $('enginetext').innerHTML = '<em>Maia 1900 думает…</em>';
-      worker.postMessage({ cmd: 'analyze', id: token, fen: key, fens: S.fens.slice(-8),
-        maiaBudget: maiaBudget, engineMs: engineMs });
-    } else {
+      $('enginetext').innerHTML = useMaia ? '<em>Maia 1900 думает…</em>' : '<em>движок считает…</em>';
+      worker.postMessage(useMaia
+        ? { cmd: 'analyze', id: token, fen: key, fens: S.fens.slice(-8),
+            maiaBudget: maiaBudget, engineMs: engineMs }
+        : { cmd: 'engine', id: token, fen: key, fens: S.fens.slice(-8), engineMs: engineMs });
+    } else if (useMaia) {
       $('enginetext').innerHTML = 'Maia 1900 думает…';
       setTimeout(function () { startLocalAnalysis(token); }, 20);
+    } else {
+      $('enginetext').innerHTML = 'движок считает…';
+      setTimeout(function () { engineHere(token, key); }, 20);
     }
+  }
+
+  // запасной путь без Worker: движок в главном потоке
+  function engineHere(token, key) {
+    if (token !== analysisToken) return;
+    var p2 = C.parseFen(key), r = null;
+    try { r = SRCH.search(p2, { depth: 5, timeMs: S.engineMs || 250, qdepth: 2 }); } catch (e) { r = null; }
+    if (token !== analysisToken) return;
+    var ep = r ? SRCH.winProb(r.cp) : 0.5;
+    var bestUci = r && r.best ? C.moveToUci(r.best) : null;
+    var data = {
+      maia: { ep: ep, epBest: ep, ms: (r && r.ms) || 0, moves: 0, cands: [], engineOnly: true },
+      pick: r ? { eng: { cp: r.cp, best: bestUci, depth: r.depth, mateIn: r.mateIn },
+        move: bestUci ? { uci: bestUci, san: '' } : null, checked: 1, ms: 0 } : null,
+      full: true
+    };
+    S.analysis[key] = data;
+    if (key === fenKey()) onAnalysis(data);
   }
 
   // запасной путь без Worker: шаг за шагом, отдавая управление интерфейсу
@@ -986,9 +1030,12 @@ button:disabled{opacity:.45}
     }
     var txt;
     if (S.arrow) {
-      txt = '<b>' + S.arrow.san + '</b> <em>· перебрано ' + (pick.checked || 0) + ' ' +
-        plural(pick.checked || 0, 'ход', 'хода', 'ходов') + ' · ' +
-        Math.round((maia.ms || 0) + (pick.ms || 0)) + ' мс</em>';
+      var msTotal = Math.round((maia.ms || 0) + (pick.ms || 0));
+      txt = '<b>' + S.arrow.san + '</b> <em>· ' +
+        (S.settings.maia
+          ? 'перебрано ' + (pick.checked || 0) + ' ' + plural(pick.checked || 0, 'ход', 'хода', 'ходов')
+          : 'движок, глубина ' + (eng.depth || '?')) +
+        (msTotal ? ' · ' + msTotal + ' мс' : '') + '</em>';
       if (!S.settings.arrow) txt += ' <em>· стрелка скрыта</em>';
       txt += '<em>' + checkNote() + '</em>';
     } else {
@@ -1026,11 +1073,26 @@ button:disabled{opacity:.45}
     return evalWhiteText(cp * turn);
   }
   // мгновенная оценка движком: шкала живёт даже без нейросети и без ожидания анализа
+  // мат на доске: возвращает оценку за белых или null
+  function matedScore(p) {
+    if (!p) return null;
+    var ms = C.legalMoves(p);
+    if (ms.length) return null;
+    if (!C.inCheck(p)) return null;                 // пат — не мат
+    return p.turn > 0 ? -SRCH.MATE : SRCH.MATE;
+  }
   function quickEval() {
     var p = pos();
     try {
-      var r = SRCH.search(p, { depth: 3, timeMs: 80, qdepth: 2 });
-      if (r && r.cp !== undefined && r.cp !== null && !isNaN(r.cp)) S.evalCpWhite = r.cp * p.turn;
+      var mate = matedScore(p);
+      if (mate !== null) {
+        S.evalCpWhite = mate;
+      } else {
+        // статическая оценка (материал + позиция) — доли миллисекунды,
+        // поэтому шкала обновляется мгновенно и ничего не подвешивает
+        var v = SRCH.evaluate(p);
+        if (typeof v === 'number' && !isNaN(v)) S.evalCpWhite = v * p.turn;
+      }
     } catch (e) { /* ignore */ }
     renderEval();
   }
@@ -1082,13 +1144,14 @@ button:disabled{opacity:.45}
     var a = S.analysis[fen];
     if (a && a.maia) return a;
     try {
-      var r = SRCH.search(C.parseFen(fen), { depth: 2, timeMs: 30 });
-      // winProb(cp) — ожидаемые очки того, чья это оценка (здесь — ходящего)
-      var ep = SRCH.winProb(r.cp);
+      var p2 = C.parseFen(fen);
+      var mated = matedScore(p2);
+      var cp = mated === null ? SRCH.evaluate(p2) : mated * p2.turn;
+      var ep = mated === null ? SRCH.winProb(cp) : 0;   // мат: у ходящего ноль очков
       a = {
         quick: true,
-        maia: { ep: ep, epBest: ep, cands: null, ms: r.ms || 30, quick: true },
-        pick: { eng: { cp: r.cp, depth: 2 } }
+        maia: { ep: ep, epBest: ep, cands: null, ms: 0, quick: true },
+        pick: { eng: { cp: cp, depth: 0 } }
       };
       S.analysis[fen] = a;
       return a;
@@ -1536,7 +1599,7 @@ button:disabled{opacity:.45}
     $('endClose').onclick = function () { $('endOverlay').classList.remove('show'); };
 
     [['setAnim', 'anim'], ['setSpeed', 'speed'], ['setBudget', 'budget'], ['setMarks', 'marks'],
-     ['setArrow', 'arrow'], ['setStyle', 'style']].forEach(function (pair) {
+     ['setArrow', 'arrow'], ['setStyle', 'style'], ['setMaia', 'maia']].forEach(function (pair) {
       var box = $(pair[0]);
       if (!box) return;
       box.addEventListener('click', function (ev) {
@@ -1552,7 +1615,7 @@ button:disabled{opacity:.45}
           renderBadges(true);
           renderMarkTag(S.marks[S.moves.length - 1]);
         }
-        if (pair[1] === 'budget') { analysisToken++; S.analysis = {}; requestAnalysis(); }
+        if (pair[1] === 'budget' || pair[1] === 'maia') { analysisToken++; S.analysis = {}; requestAnalysis(); }
       });
     });
 
