@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
-<meta name="app-build" content="2026-12-23-2bbfd4e">
+<meta name="app-build" content="2026-12-23-d6367ef">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="portrait">
 <meta name="x5-orientation" content="portrait">
@@ -232,7 +232,7 @@ button:disabled{opacity:.45}
 <body>
 <div id="app">
   <header>
-    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-23-2bbfd4e</span></small></div>
+    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-23-d6367ef</span></small></div>
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
@@ -3246,7 +3246,7 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     ms = Math.min(ms, 600);            // стрелка важнее глубины
     $('enginetext').innerHTML = '<em>Maia 1900 думает…</em>';
     sfPrefetch(key, ms, MPV).then(function (res) {
-      if (id !== undefined && id !== analysisToken) return;
+      if (id !== undefined && id !== analysisToken) { requestAnalysis(); return; }
       var ep = EP.winProb(res.cp);
       var cands = res.lines.map(function (l) { return { uci: l.uci, ep: EP.winProb(l.cp) }; });
       // Мая ранжирует ходы, Stockfish только накладывает вето на грубые потери
@@ -3329,7 +3329,7 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
       S.sfMode = true;
       onAnalysis(data);
     }).catch(function () {
-      if (id !== undefined && id !== analysisToken) return;
+      if (id !== undefined && id !== analysisToken) { requestAnalysis(); return; }
       // Stockfish не ответил: стрелка Маи всё равно должна быть
       var chosen = null;
       try { chosen = AN.pickMaia(pos(), maia, { cands: 6 }); } catch (e) { chosen = null; }
@@ -3392,7 +3392,8 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
       if (!S.settings.arrow) txt += ' <em>· стрелка скрыта</em>';
       txt += '<em>' + checkNote() + '</em>';
     } else {
-      txt = '<em>ход не найден</em>';
+      // не пугаем «ходом не найден»: это просто ожидание расчёта
+      txt = '<em>' + (S.thinking ? 'Maia 1900 думает…' : 'ждём расчёт') + '</em>';
     }
     $('enginetext').innerHTML = txt;
     renderEval();
