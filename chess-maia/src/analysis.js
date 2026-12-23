@@ -303,8 +303,18 @@
       hangVal = VAL[Math.abs(input.posAfter.squares[input.move.to])] || 0;
     } catch (e) { hangVal = 0; }
     var netSac = hangVal - (input.seeMove || 0) / 100;
+    // Жертва настоящая только если соперник её принимает: его лучший ответ —
+    // взятие именно на этой клетке. Иначе фигуру просто отведут, и никакой
+    // жертвы нет (как в случае fxe5, где можно спокойно уйти ферзём).
+    var sacAccepted = true;
+    try {
+      if (input.replyTo) {
+        var nm = root.Chess && root.Chess.sqName ? root.Chess.sqName(input.move.to) : null;
+        sacAccepted = !!(nm && String(input.replyTo).slice(2, 4) === nm);
+      }
+    } catch (e) { sacAccepted = true; }
     if (deep && loss <= CFG.brill.maxLoss && sacrifice >= CFG.brill.minSacrifice &&
-        netSac >= CFG.brill.minSacrifice &&
+        netSac >= CFG.brill.minSacrifice && sacAccepted &&
         second !== null && second < CFG.winning && played >= CFG.brill.minWinAfter &&
         bestEp < CFG.brill.maxWinBefore) {
       return 'brilliant';

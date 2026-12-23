@@ -35,6 +35,20 @@ header{display:flex;align-items:center;gap:6px;height:38px;flex:0 0 auto;overflo
 .gear{flex:0 0 auto;width:34px;height:34px;padding:0;border-radius:9px;font-size:16px;display:flex;
   align-items:center;justify-content:center}
 .evalrow{display:flex;align-items:center;gap:7px;flex:0 0 auto;height:16px}
+/* анимация значков: «!!» и «!» снова появляются с хлопком, как раньше */
+@keyframes badgePop{0%{transform:scale(.32);opacity:0}55%{transform:scale(1.28);opacity:1}100%{transform:scale(1);opacity:1}}
+@keyframes bannerIn{0%{transform:translateY(-16px) scale(.92);opacity:0}100%{transform:translateY(0) scale(1);opacity:1}}
+.mark{display:inline-block;animation:badgePop .42s cubic-bezier(.2,1.5,.4,1) both}
+.mark.big{font-weight:900;animation:badgePop .5s cubic-bezier(.2,1.6,.4,1) both}
+#banner.show{animation:bannerIn .42s ease both}
+.hist{position:fixed;inset:0;background:rgba(0,0,0,.65);display:none;align-items:center;justify-content:center;z-index:60;padding:16px}
+.hist.on{display:flex}
+.histbox{background:#1d1c19;border:1px solid #3a3830;border-radius:14px;max-width:520px;width:100%;max-height:80vh;display:flex;flex-direction:column;padding:14px;gap:10px}
+.histbox h3{margin:0;font-size:15px}
+.histlist{overflow:auto;display:flex;flex-direction:column;gap:6px}
+.histrow{display:flex;gap:8px;align-items:center;justify-content:space-between;background:#26241f;border-radius:9px;padding:7px 9px;font-size:12.5px}
+.histrow button{padding:5px 9px;font-size:12px}
+.histfoot{display:flex;gap:8px;justify-content:space-between}
 .evalline{font-size:11.5px;color:var(--dim);margin:0 0 3px 2px;font-weight:700;min-height:14px}
 .evalline b{color:var(--text)}
 .evalnum{font-size:11.5px;font-weight:800;min-width:36px;text-align:right;line-height:1;
@@ -240,9 +254,20 @@ button:disabled{opacity:.45}
     <button id="btnNew"><span class="ic">↺</span>Новая</button>
     <button id="btnFlip"><span class="ic">⇅</span>Перевернуть</button>
     <button id="btnUndo"><span class="ic">↶</span>Отменить</button>
+    <button id="btnRedo"><span class="ic">↷</span>Вернуть</button>
+    <button id="btnHist"><span class="ic">💾</span>Партии</button>
     <button id="btnArrow" class="on"><span class="ic">➤</span>Стрелка</button>
   </div>
 </div>
+
+<div class="hist" id="hist"><div class="histbox">
+  <h3>Сохранённые партии</h3>
+  <div id="histList" class="histlist"></div>
+  <div class="histfoot">
+    <button id="btnHistSave">Сохранить эту партию</button>
+    <button id="btnHistClose">Закрыть</button>
+  </div>
+</div></div>
 
 <div class="rotate" id="rotate">
   <span class="ic">📱</span>
@@ -841,6 +866,8 @@ button:disabled{opacity:.45}
     renderMarkTag(S.marks[S.moves.length - 1]);
     renderMoves();
     $('btnUndo').disabled = S.moves.length === 0;
+    var br = $('btnRedo');
+    if (br) br.disabled = !(S.redoStack && S.redoStack.length);
   }
 
   // ---------- анализ: Web Worker, чтобы интерфейс не подвисал ----------
@@ -1246,6 +1273,14 @@ button:disabled{opacity:.45}
       if (token !== analysisToken) return;
       var ep = EP.winProb(res.cp);
       var cands = res.lines.map(function (l) { return { uci: l.uci, ep: EP.winProb(l.cp) }; });
+      // Строгое вето: если ход Маи не входит в расчёт Stockfish, или он теряет
+      // заметно больше лучшего — играем лучший ход движка. Раньше неизвестный
+      // движку ход проходил без проверки, и Мая отдавала ферзя (Ka3 при -7.0).
+      var vetoed = false;
+      if (res.best && moveUci && moveUci !== res.best) {
+        var pickEp = evals[moveUci];
+        if (pickEp === undefined || (ep - pickEp) > 0.12) { moveUci = res.best; vetoed = true; }
+      }
       var data = {
         maia: {
           ep: ep, epBest: ep, ms: res.ms, moves: res.lines.length, cands: cands,
@@ -1468,6 +1503,14 @@ button:disabled{opacity:.45}
       } catch (e) { chosen = null; }
       var moveUci = (chosen && chosen.move && chosen.move.uci) ||
         (maia && maia.best && maia.best.uci) || res.best || null;
+      // Строгое вето: если ход Маи не входит в расчёт Stockfish, или он теряет
+      // заметно больше лучшего — играем лучший ход движка. Раньше неизвестный
+      // движку ход проходил без проверки, и Мая отдавала ферзя (Ka3 при -7.0).
+      var vetoed = false;
+      if (res.best && moveUci && moveUci !== res.best) {
+        var pickEp = evals[moveUci];
+        if (pickEp === undefined || (ep - pickEp) > 0.12) { moveUci = res.best; vetoed = true; }
+      }
       var data = {
         maia: {
           ep: ep, epBest: ep, ms: (maia && maia.ms) || 0, moves: res.lines.length,
@@ -1478,7 +1521,8 @@ button:disabled{opacity:.45}
           eng: { cp: res.cp, best: res.best, depth: res.depth, mateIn: EP.mateInfo(res.cp) },
           move: moveUci ? { uci: moveUci, ev: res.cp } : null,
           ms: res.ms, checked: (chosen && chosen.checked) || 1,
-          human: !!(res.best && moveUci !== res.best)
+          human: !!(res.best && moveUci !== res.best),
+          vetoed: vetoed
         }
       };
       S.sfMode = true;
@@ -1685,7 +1729,9 @@ button:disabled{opacity:.45}
     classifyLastMove({
       ep: after.maia.ep, epBest: after.maia.epBest, cands: after.maia.cands,
       cp: cp,
-      verify: (cp === undefined || after.quick) ? null : { ep: 1 - EP.winProb(cp) }
+      verify: (cp === undefined || after.quick) ? null : { ep: 1 - EP.winProb(cp) },
+      // лучший ответ соперника: жертва «настоящая» только если соперник её берёт
+      replyTo: (eng && eng.best) || null
     }, ply);
   }
   function tryClassifyLast() { tryClassifyPly(S.moves.length - 1); }
@@ -2093,6 +2139,71 @@ button:disabled{opacity:.45}
     }
   }
 
+  // ---------- сохранённые партии ----------
+  var HIST_KEY = 'maia1900chess.history';
+  function readHist() {
+    try { return JSON.parse(localStorage.getItem(HIST_KEY) || '[]') || []; } catch (e) { return []; }
+  }
+  function writeHist(list) {
+    try { localStorage.setItem(HIST_KEY, JSON.stringify(list.slice(0, 40))); } catch (e) { /* ignore */ }
+  }
+  function saveCurrentGame() {
+    if (!S.moves.length) return;
+    var list = readHist();
+    list.unshift({
+      t: Date.now(),
+      text: S.moves.map(function (m) { return m.san; }).join(' '),
+      moves: S.moves.map(function (m) { return { uci: m.uci, san: m.san }; }),
+      result: S.ended ? (S.resultText || '') : ''
+    });
+    writeHist(list);
+    showHistory();
+  }
+  function openGame(idx) {
+    var g = readHist()[idx];
+    if (!g || !g.moves) return;
+    var fens = [START], p = C.parseFen(START), moves = [];
+    for (var i = 0; i < g.moves.length; i++) {
+      var mv = C.uciToMove(p, g.moves[i].uci);
+      if (!mv) break;
+      p = C.makeMove(p, mv);
+      fens.push(C.toFen(p));
+      moves.push({ uci: g.moves[i].uci, san: g.moves[i].san || C.moveNumber(p, mv) });
+    }
+    S.fens = fens; S.moves = moves;
+    S.marks = {}; S.locked = {}; S.pending = {}; S.badges = {};
+    S.ended = false; S.redoStack = []; S.outOfBook = false;
+    S.last = moves.length ? { from: 0, to: 0 } : null;
+    $('hist').classList.remove('on');
+    save(); renderAll();
+    // разбор ходов подтянется заново — значки появятся по мере расчёта
+    requestAnalysis(); quickEval(); classifyReady();
+  }
+  function showHistory() {
+    var list = readHist(), box = $('histList');
+    if (!list.length) box.innerHTML = '<div class="histrow">Пока пусто — сохраните партию кнопкой ниже.</div>';
+    else {
+      box.innerHTML = list.map(function (g, i) {
+        var d = new Date(g.t);
+        var when = d.toLocaleDateString('ru-RU') + ' ' + d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+        return '<div class="histrow"><span>' + when + '<br><small>' + g.text.slice(0, 60) +
+          (g.text.length > 60 ? '…' : '') + '</small></span>' +
+          '<button data-i="' + i + '">Открыть</button></div>';
+      }).join('');
+      Array.prototype.forEach.call(box.querySelectorAll('button'), function (b) {
+        b.onclick = function () { openGame(+b.getAttribute('data-i')); };
+      });
+    }
+    $('hist').classList.add('on');
+  }
+  function openHistory() { showHistory(); }
+  function bindHistory() {
+    if (!$('hist') || !$('btnHistClose')) return;
+    $('btnHistClose').onclick = function () { $('hist').classList.remove('on'); };
+    $('btnHistSave').onclick = saveCurrentGame;
+    $('hist').onclick = function (e) { if (e.target === $('hist')) $('hist').classList.remove('on'); };
+  }
+
   // ---------- сохранение ----------
   var saveTimer = 0, savePending = false;
   function saveNow() {
@@ -2131,7 +2242,7 @@ button:disabled{opacity:.45}
       S.flipped = !!d.flipped;
       S.marks = d.marks || {};
     } catch (e) {
-      S.fens = [START]; S.moves = []; S.flipped = false; S.marks = {};
+      S.fens = [START]; S.moves = []; S.flipped = false; S.marks = {}; S.redoStack = [];
       S.pending = {}; S.locked = {};
     }
   }
@@ -2141,6 +2252,7 @@ button:disabled{opacity:.45}
     analysisToken++;
     S.fens = [START];
     S.moves = [];
+    S.redoStack = [];
     S.marks = {};
     S.badges = {};
     S.pending = {};
@@ -2168,9 +2280,30 @@ button:disabled{opacity:.45}
     requestAnalysis();
   }
 
+  // «Вернуть» — обратный ход в будущее после отмены
+  function redo() {
+    if (!S.redoStack || !S.redoStack.length) return;
+    var item = S.redoStack.pop();
+    var p = pos();
+    var mv = C.uciToMove(p, item.uci);
+    if (!mv) return;
+    analysisToken++;
+    var next = C.makeMove(p, mv);
+    S.moves.push({ uci: item.uci, san: item.san || C.moveNumber(p, mv) });
+    S.fens.push(C.toFen(next));
+    S.last = { from: mv.from, to: mv.to };
+    S.ended = false;
+    S.sel = -1;
+    save();
+    renderAll();
+    requestAnalysis();
+    quickEval();
+  }
+
   function undo() {
     if (!S.moves.length) return;
     analysisToken++;
+    S.redoStack.push({ uci: S.moves[S.moves.length - 1].uci, san: S.moves[S.moves.length - 1].san });
     S.moves.pop();
     S.fens.pop();
     S.sel = -1;
@@ -2182,7 +2315,14 @@ button:disabled{opacity:.45}
     S.evalWhite = 0.5;
     delete S.marks[S.moves.length];
     delete S.locked[S.moves.length];
+    for (var q = Math.max(0, S.moves.length - 3); q < S.moves.length; q++) delete S.locked[q];
     delete S.pending[S.moves.length];
+    // после отката значок последнего оставшегося хода снова показываем на доске,
+    // иначе разметка «пропадает» при просмотре назад
+    var lastPly = S.moves.length - 1;
+    if (lastPly >= 0 && S.marks[lastPly]) {
+      S.badges[lastPly] = { sq: S.moves[lastPly].to, key: S.marks[lastPly] };
+    }
     if (S.moves.length) {
       var prev = C.parseFen(S.fens[S.fens.length - 2]);
       var lm = C.uciToMove(prev, S.moves[S.moves.length - 1].uci);
@@ -2247,6 +2387,9 @@ button:disabled{opacity:.45}
     $('btnNew').onclick = newGame;
     $('btnFlip').onclick = flip;
     $('btnUndo').onclick = undo;
+    $('btnRedo').onclick = redo;
+    $('btnHist').onclick = openHistory;
+    bindHistory();
     $('btnArrow').onclick = toggleArrow;
     $('btnSettings').onclick = function () { $('settingsOverlay').classList.add('show'); };
     $('settingsClose').onclick = function () { $('settingsOverlay').classList.remove('show'); };
@@ -2310,6 +2453,7 @@ button:disabled{opacity:.45}
     renderAll();
     if (S.ended) {
       S.fens = [START]; S.moves = []; S.marks = {}; S.pending = {}; S.locked = {}; S.outOfBook = false;
+      S.redoStack = [];
       S.last = null; S.sel = -1; S.ended = false;
       legalCache.fen = null; statusCache.fen = null;
       renderAll();
