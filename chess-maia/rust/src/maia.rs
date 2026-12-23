@@ -129,6 +129,72 @@ pub fn load(bytes: &[u8]) -> Result<Weights, String> {
     Ok(Weights { blocks, channels, policy, layers, moves })
 }
 
+/// Собранная сеть: слои разложены по своим местам, чтобы проход был без
+/// поиска по строкам на каждом ходу.
+pub struct Model {
+    pub blocks: u32,
+    pub channels: u32,
+    /// Сколько плоскостей на входе (112 в CLASSICAL_112).
+    pub planes: usize,
+    pub inputconv: Layer,
+    pub block_conv1: Vec<Layer>,
+    pub block_conv2: Vec<Layer>,
+    pub block_se1: Vec<Layer>,
+    pub block_se2: Vec<Layer>,
+    pub policy_conv1: Layer,
+    pub policy_conv2: Layer,
+    pub value_conv: Layer,
+    pub value_fc1: Layer,
+    pub value_fc2: Layer,
+    pub moves: Vec<String>,
+}
+
+impl Model {
+    /// Раскладывает слои по именам. Если какого-то слоя нет — ошибка, а не
+    /// «сыграем как получится»: молча неверная сеть хуже, чем отказ.
+    pub fn from_weights(w: &Weights) -> Result<Model, String> {
+        let get = |name: &str| -> Result<Layer, String> {
+            w.layers
+                .iter()
+                .find(|l| l.name == name)
+                .cloned()
+                .ok_or_else(|| format!("в весах нет слоя {}", name))
+        };
+        let inputconv = get("inputconv")?;
+        let mut block_conv1 = Vec::new();
+        let mut block_conv2 = Vec::new();
+        let mut block_se1 = Vec::new();
+        let mut block_se2 = Vec::new();
+        for b in 0..w.blocks {
+            block_conv1.push(get(&format!("block{}/conv1", b))?);
+            block_conv2.push(get(&format!("block{}/conv2", b))?);
+            block_se1.push(get(&format!("block{}/se1", b))?);
+            block_se2.push(get(&format!("block{}/se2", b))?);
+        }
+        Ok(Model {
+            blocks: w.blocks,
+            channels: w.channels,
+            planes: inputconv.nin as usize,
+            block_conv1,
+            block_conv2,
+            block_se1,
+            block_se2,
+            policy_conv1: get("policy/conv1")?,
+            policy_conv2: get("policy/conv2")?,
+            value_conv: get("value/conv")?,
+            value_fc1: get("value/fc1")?,
+            value_fc2: get("value/fc2")?,
+            inputconv,
+            moves: w.moves.clone(),
+        })
+    }
+
+    /// SE-блок нужного остаточного блока.
+    pub fn se(&self, blk: usize, c: &[f32], chans: usize) -> (Vec<f32>, Vec<f32>) {
+        crate::conv::se_block(c, chans, &self.block_se1[blk], &self.block_se2[blk])
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -148,5 +214,21 @@ mod tests {
         for l in &w.layers {
             assert!(!l.w.is_empty(), "слой {} без весов", l.name);
         }
+    }
+
+    #[test]
+    fn сеть_собирается_и_считает() {
+        let w = load(BIN).expect("веса");
+        let m = Model::from_weights(&w).expect("все слои на месте");
+        assert_eq!(m.blocks, 6);
+        assert!(m.planes > 0);
+        // проход по пустой доске: главное — форма и конечные числа
+        let planes = vec![0.0f32; m.planes * 64];
+        let (policy, wdl) = crate::conv::forward(&m, &planes);
+        assert_eq!(policy.len(), m.policy_conv2.oc as usize * 64);
+        assert_eq!(wdl.len(), 3);
+        assert!(policy.iter().all(|v| v.is_finite()), "в политике NaN/бесконечность");
+        let sum: f32 = wdl.iter().sum();
+        assert!((sum - 1.0).abs() < 1e-3, "W/D/L не нормирован: {}", sum);
     }
 }
