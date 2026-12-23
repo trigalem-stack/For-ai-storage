@@ -1,0 +1,29 @@
+# Ядро нативного приложения на Rust: тесты правил (perft) и оценок.
+# Пока это библиотека; сборка самого APK появится следующим шагом
+# (см. chess-maia/rust/RUST.md).
+name: Rust core
+
+on:
+  push:
+    paths:
+      - 'chess-maia/rust/**'
+      - '.github/workflows/rust-core.yml'
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Тесты ядра (правила, perft, оценка)
+        working-directory: chess-maia/rust
+        run: cargo test --release -- --test-threads=4
+
+      - name: Сборка под Android (проверка, что код компилируется под arm64)
+        working-directory: chess-maia/rust
+        run: cargo check --release --target aarch64-linux-android

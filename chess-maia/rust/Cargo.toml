@@ -1,0 +1,19 @@
+[package]
+name = "maia-core"
+version = "0.1.0"
+edition = "2021"
+description = "Шахматное ядро нативного приложения: правила, оценка, разметка ходов"
+license = "GPL-3.0-or-later"
+
+# Никаких внешних зависимостей: ядро должно собираться офлайн и одинаково
+# работать в приложении и в тестах.
+[dependencies]
+
+[lib]
+name = "maia_core"
+crate-type = ["rlib", "cdylib"]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
