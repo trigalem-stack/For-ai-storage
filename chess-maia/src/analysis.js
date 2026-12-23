@@ -359,6 +359,16 @@
       return 'brilliant';
     }
 
+    // ── бриллиант за единственную защиту: взятие под шахом ──
+    // chess.com в таких позициях ставит «!!», хотя жертвы по SEE нет: шах,
+    // единственное взятие, и любой другой ход резко хуже. Условия жёсткие,
+    // чтобы значок не появлялся на обычном размене под шахом.
+    var inCheckBefore = false;
+    try { inCheckBefore = !!(input.posBefore && root.Chess && root.Chess.inCheck(input.posBefore)); } catch (e) { inCheckBefore = false; }
+    if (deep && isFirstLine && loss <= 0.02 && inCheckBefore && input.isCapture &&
+        played >= 0.45 && bestEp < CFG.brill.maxWinBefore &&
+        second !== null && (bestEp - second) >= 0.15) return 'brilliant';
+
     // ── замечательный: единственный ход, который держит игру ──
     // chess.com выдаёт его, когда ход резко лучше всех остальных. Раньше
     // дополнительно требовалась смена полосы 30/70 — из-за этого значок почти
