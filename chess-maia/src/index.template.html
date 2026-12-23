@@ -2098,6 +2098,13 @@ button:disabled{opacity:.45}
     } catch (e) { /* ignore */ }
 
     $('enginetext').textContent = 'Загрузка Stockfish…';
+    // сообщаем Android-обёртке, что страница поднялась: если сигнала не будет,
+    // приложение перезагрузит её запасным способом (см. MainActivity.loadApp)
+    try {
+      if (window.AndroidBridge && AndroidBridge.ready) {
+        setTimeout(function () { try { AndroidBridge.ready(); } catch (e) { } }, 0);
+      }
+    } catch (e) { /* не в APK — и не надо */ }
     warmUp();
     setTimeout(function () {
       // если анализ идёт в воркере, главный поток не тратит время на распаковку весов

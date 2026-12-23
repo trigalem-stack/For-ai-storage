@@ -9,9 +9,11 @@ import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebViewClient;
 
-import java.io.ByteArrayOutputStream;
+import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 
 /**
@@ -19,7 +21,16 @@ import java.io.InputStream;
  * в WebView, интернет не используется и разрешение INTERNET не запрашивается.
  */
 public class MainActivity extends Activity {
+    // Псевдо-домен приложения. Запрос к нему никогда не уходит в сеть:
+    // его перехватывает shouldInterceptRequest и отдаёт index.html из assets.
+    // Нужен нормальный origin (https), иначе WebView запрещает Blob-воркеры,
+    // а на них держится запуск Stockfish и сети Maia.
+    private static final String APP_ORIGIN = "https://maia.local/";
+    private static final String APP_URL = APP_ORIGIN + "index.html";
+
     private WebView web;
+    private volatile boolean pageReady = false;
+    private volatile boolean fallbackTried = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -44,7 +55,24 @@ public class MainActivity extends Activity {
         s.setAllowUniversalAccessFromFileURLs(false);
         WebView.setWebContentsDebuggingEnabled(false);
 
-        web.setWebViewClient(new WebViewClient());
+        try {
+            web.addJavascriptInterface(new Object() {
+                @JavascriptInterface
+                public void ready() { pageReady = true; }
+            }, "AndroidBridge");
+        } catch (Throwable ignored) { }
+
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, String url) {
+                return localResponse(url);
+            }
+
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, android.webkit.WebResourceRequest req) {
+                return localResponse(req.getUrl() != null ? req.getUrl().toString() : null);
+            }
+        });
         web.setWebChromeClient(new WebChromeClient());
         // долгое нажатие не должно вызывать выделение текста и мешать перетаскиванию фигур
         web.setLongClickable(false);
@@ -57,6 +85,31 @@ public class MainActivity extends Activity {
         });
         loadApp();
         setContentView(web);
+    }
+
+    /**
+     * Отдаём страницу приложения из assets по адресу https://maia.local/index.html.
+     * Всё содержимое лежит внутри index.html, поэтому других запросов нет;
+     * на всё остальное — пустой ответ 404 (в сеть ничего не уходит, разрешения
+     * INTERNET у приложения нет).
+     */
+    private WebResourceResponse localResponse(String url) {
+        if (url == null) return null;
+        if (!url.startsWith("https://maia.local/")) return null;
+        try {
+            String path = url.substring(APP_ORIGIN.length());
+            int q = path.indexOf('?');
+            if (q >= 0) path = path.substring(0, q);
+            if (path.isEmpty() || path.equals("index.html")) {
+                InputStream in = getAssets().open("index.html");
+                java.util.Map<String, String> h = new java.util.HashMap<String, String>();
+                h.put("Access-Control-Allow-Origin", APP_ORIGIN);
+                h.put("Cache-Control", "no-store");
+                return new WebResourceResponse("text/html", "utf-8", 200, "OK", h, in);
+            }
+        } catch (Throwable ignored) { }
+        return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found",
+            new java.util.HashMap<String, String>(), new ByteArrayInputStream(new byte[0]));
     }
 
     /**
@@ -73,29 +126,20 @@ public class MainActivity extends Activity {
      * localStorage тоже. Сети при этом нет — всё содержимое страницы внутри неё.
      */
     private void loadApp() {
-        try {
-            String html = readAsset("index.html");
-            if (html != null && html.length() > 1000) {
-                web.loadDataWithBaseURL("https://maia.local/", html, "text/html", "utf-8", null);
-                return;
+        pageReady = false;
+        web.loadUrl(APP_URL);
+        // страховка: если страница почему-то не поднялась (старый WebView,
+        // не сработал перехват), грузим обычный file:// — движок тогда
+        // считает прямо в странице, без воркеров, и всё равно работает
+        web.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (!pageReady && !fallbackTried) {
+                    fallbackTried = true;
+                    web.loadUrl("file:///android_asset/index.html");
+                }
             }
-        } catch (Throwable t) {
-            // ниже — резервный путь
-        }
-        web.loadUrl("file:///android_asset/index.html");
-    }
-
-    private String readAsset(String name) throws Exception {
-        InputStream in = getAssets().open(name);
-        try {
-            ByteArrayOutputStream out = new ByteArrayOutputStream(1 << 20);
-            byte[] buf = new byte[1 << 16];
-            int n;
-            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-            return out.toString("UTF-8");
-        } finally {
-            try { in.close(); } catch (Exception ignored) { }
-        }
+        }, 9000);
     }
 
     @Override

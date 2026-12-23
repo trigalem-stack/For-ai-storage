@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
-<meta name="app-build" content="2026-12-23-021da32">
+<meta name="app-build" content="2026-12-23-f69951d">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="portrait">
 <meta name="x5-orientation" content="portrait">
@@ -214,7 +214,7 @@ button:disabled{opacity:.45}
 <body>
 <div id="app">
   <header>
-    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-23-021da32</span></small></div>
+    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-23-f69951d</span></small></div>
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
@@ -3658,6 +3658,13 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     } catch (e) { /* ignore */ }
 
     $('enginetext').textContent = 'Загрузка Stockfish…';
+    // сообщаем Android-обёртке, что страница поднялась: если сигнала не будет,
+    // приложение перезагрузит её запасным способом (см. MainActivity.loadApp)
+    try {
+      if (window.AndroidBridge && AndroidBridge.ready) {
+        setTimeout(function () { try { AndroidBridge.ready(); } catch (e) { } }, 0);
+      }
+    } catch (e) { /* не в APK — и не надо */ }
     warmUp();
     setTimeout(function () {
       // если анализ идёт в воркере, главный поток не тратит время на распаковку весов
