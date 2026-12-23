@@ -74,15 +74,32 @@ svg.arrows circle{fill:#ffd166;opacity:.92}
   transition:transform var(--anim) cubic-bezier(.22,.61,.36,1)}
 .fly .hop{width:100%;height:100%;transform-origin:50% 78%}
 .fly svg{width:100%;height:100%;display:block}
-/* аркада: фигура подпрыгивает, летит и приземляется с отскоком */
-html[data-style="arcade"] .fly{transition-timing-function:cubic-bezier(.34,1.22,.64,1)}
-html[data-style="arcade"] .fly .hop{animation:hopArc var(--anim) cubic-bezier(.3,.62,.4,1) both}
-@keyframes hopArc{
-  0%{transform:scale(1.04) translateY(0) rotate(0)}
-  20%{transform:scale(1.22) translateY(-18%) rotate(-5deg)}
-  60%{transform:scale(1.16) translateY(-11%) rotate(4deg)}
-  84%{transform:scale(.93) translateY(4%) rotate(0)}
-  100%{transform:scale(1) translateY(0) rotate(0)}
+/* аркада как на chess.com: фигура летит быстро, за ней тянется шлейф,
+   на приземлении бьют искры, а король под шахом трясётся */
+html[data-style="arcade"] .fly{transition-timing-function:cubic-bezier(.12,.86,.22,1)}
+html[data-style="arcade"] .fly .hop{filter:drop-shadow(0 0 7px rgba(120,220,255,.95))}
+.ghost{position:absolute;left:0;top:0;pointer-events:none;will-change:transform,opacity;
+  transition:transform var(--anim) cubic-bezier(.12,.86,.22,1);
+  filter:drop-shadow(0 0 6px rgba(120,220,255,.9)) saturate(1.6) hue-rotate(150deg)}
+.ghost svg{width:100%;height:100%;display:block}
+html[data-style="arcade"] .ghost{animation:ghostOut var(--anim) linear both}
+@keyframes ghostOut{0%{opacity:.55}60%{opacity:.3}100%{opacity:0}}
+.sparks{position:absolute;pointer-events:none;animation:sparksFade .42s ease-out both}
+@keyframes sparksFade{0%{opacity:1}65%{opacity:.75}100%{opacity:0}}
+.sparks i{position:absolute;left:50%;top:50%;width:max(2px,calc(var(--sq)*.035));height:46%;
+  transform-origin:50% 0;border-radius:99px;
+  background:linear-gradient(to bottom,rgba(196,244,255,.95),rgba(120,200,255,0));
+  animation:sparkFly .42s cubic-bezier(.2,.7,.3,1) both}
+@keyframes sparkFly{0%{transform:rotate(var(--a)) scaleY(.25);opacity:1}
+  100%{transform:rotate(var(--a)) scaleY(1.15);opacity:0}}
+html[data-style="arcade"] .sq.chk::after{animation:chkGlow .75s ease-in-out infinite alternate}
+@keyframes chkGlow{0%{opacity:.6}100%{opacity:1}}
+html[data-style="arcade"] .sq.chk .pc{animation:kingShake .52s ease-in-out 2}
+@keyframes kingShake{
+  0%,100%{transform:translate(0,0) rotate(0)}
+  20%{transform:translate(-2px,1px) rotate(-3deg)}
+  45%{transform:translate(2px,-1px) rotate(3deg)}
+  70%{transform:translate(-1px,-2px) rotate(-2deg)}
 }
 /* вспышка на клетке приземления и брызги при взятии */
 .land{position:absolute;border-radius:50%;pointer-events:none;opacity:0;
@@ -292,6 +309,7 @@ button:disabled{opacity:.45}
     last: null,
     arrow: null,
     evalWhite: 0.5,
+    evalCpWhite: 0,        // оценка в сантипешках всегда за белых: не зависит от цвета хода
     ended: false,
     thinking: false,
     analysis: {},         // fen -> {maia, eng}
@@ -640,6 +658,8 @@ button:disabled{opacity:.45}
     el.style.transform = 'translate3d(' + ((a.x - 0.5) * size) + 'px,' + ((a.y - 0.5) * size) + 'px,0)';
     $('fx').appendChild(el);
     if (arcade) {
+      // шлейф: два «призрака» фигуры тянутся за ведущей, как в режиме Arcade
+      for (var gi = 0; gi < 2; gi++) spawnGhost(pc, size, a, b, dur, gi);
       var land = document.createElement('div');
       land.className = 'land';
       land.style.width = land.style.height = (size * 1.1) + 'px';
@@ -658,12 +678,46 @@ button:disabled{opacity:.45}
       if (el.parentNode) el.remove();
       var stale = $('fx').querySelectorAll('.land');
       for (var i2 = 0; i2 < stale.length; i2++) if (stale[i2] !== null) stale[i2].remove();
+      if (arcade) spawnSparks(to, size, capPc ? 10 : 7);
       if (cb) cb();
     }
     requestAnimationFrame(function () {
       el.style.transform = 'translate3d(' + ((b.x - 0.5) * size) + 'px,' + ((b.y - 0.5) * size) + 'px,0)';
     });
     setTimeout(finish, dur + 30);
+  }
+
+  function spawnGhost(pc, size, a, b, dur, i) {
+    var gh = document.createElement('div');
+    gh.className = 'ghost';
+    gh.style.width = gh.style.height = size + 'px';
+    gh.style.opacity = String(0.52 - i * 0.16);
+    gh.style.transitionDelay = (16 + i * 16) + 'ms';
+    gh.appendChild(pieceNode(pc));
+    gh.style.transform = 'translate3d(' + ((a.x - 0.5) * size) + 'px,' + ((a.y - 0.5) * size) + 'px,0)';
+    $('fx').appendChild(gh);
+    requestAnimationFrame(function () {
+      gh.style.transform = 'translate3d(' + ((b.x - 0.5) * size) + 'px,' + ((b.y - 0.5) * size) + 'px,0)';
+    });
+    setTimeout(function () { if (gh.parentNode) gh.remove(); }, dur + 220);
+  }
+
+  // искры на клетке: как электрический разряд при приземлении
+  function spawnSparks(sq, size, count) {
+    var pt = squareCenter(sq);
+    var box = document.createElement('div');
+    box.className = 'sparks';
+    box.style.width = box.style.height = size + 'px';
+    box.style.left = ((pt.x - 0.5) * size) + 'px';
+    box.style.top = ((pt.y - 0.5) * size) + 'px';
+    count = count || 8;
+    for (var i = 0; i < count; i++) {
+      var sp = document.createElement('i');
+      sp.style.setProperty('--a', Math.round(i * (360 / count)) + 'deg');
+      box.appendChild(sp);
+    }
+    $('fx').appendChild(box);
+    setTimeout(function () { if (box.parentNode) box.remove(); }, 460);
   }
 
   // ---------- статус/ходы ----------
@@ -917,6 +971,7 @@ button:disabled{opacity:.45}
     var eng = pick.eng || {};
     if (eng.cp !== undefined) {
       S.engCheck = { cp: eng.cp, best: eng.best, fen: fenKey(), depth: eng.depth, mateIn: eng.mateIn };
+      S.evalCpWhite = eng.cp * p.turn;     // всегда за белых: так шкала работает и при ходе чёрных
     }
     // стрелка: ровно один готовый ход, выбранный перебором (Мая + движок)
     var uci = (pick.move && pick.move.uci) || (maia.best && maia.best.uci) || eng.best || null;
@@ -953,28 +1008,41 @@ button:disabled{opacity:.45}
   }
 
   // ---------- шкала оценки сверху: +1.4 / 0.0 / -3.0 / #4 ----------
-  function evalText(cp, turn) {
-    if (cp === undefined || cp === null) return '0.0';
-    var white = cp * turn;
-    if (Math.abs(white) >= SRCH.MATE - 1000) {
-      var mm = SRCH.mateInfo(white);
-      return (white > 0 ? '#' : '#-') + (mm ? mm.moves : 0);
+  // одна величина — сантипешки за белых, поэтому цвет хода ни на что не влияет
+  function evalWhiteText(cpw) {
+    if (cpw === undefined || cpw === null || isNaN(cpw)) return '0.0';
+    if (Math.abs(cpw) >= SRCH.MATE - 1000) {
+      var mm = SRCH.mateInfo(cpw);
+      var mv = mm ? mm.moves : 0;
+      if (!mv) return '#';                 // мат уже на доске
+      return (cpw > 0 ? '#' : '#-') + mv;
     }
-    var v = white / 100;
+    var v = cpw / 100;
     if (Math.abs(v) < 0.05) return '0.0';
     return (v > 0 ? '+' : '') + v.toFixed(1);
   }
+  function evalText(cp, turn) {
+    if (cp === undefined || cp === null) return '0.0';
+    return evalWhiteText(cp * turn);
+  }
+  // мгновенная оценка движком: шкала живёт даже без нейросети и без ожидания анализа
+  function quickEval() {
+    var p = pos();
+    try {
+      var r = SRCH.search(p, { depth: 3, timeMs: 80, qdepth: 2 });
+      if (r && r.cp !== undefined && r.cp !== null && !isNaN(r.cp)) S.evalCpWhite = r.cp * p.turn;
+    } catch (e) { /* ignore */ }
+    renderEval();
+  }
 
   function renderEval() {
-    var p = pos();
-    var e = S.engCheck;
-    var cp = (e && e.fen === fenKey()) ? e.cp : undefined;
-    var txt = evalText(cp, p.turn);
+    var cpw = S.evalCpWhite;
+    var txt = evalWhiteText(cpw);
     var el = $('evalnum');
     el.textContent = txt;
     el.style.color = txt.charAt(0) === '#' ? '#ffd166'
       : (txt.charAt(0) === '-' ? '#e08a7c' : (txt === '0.0' ? 'var(--dim)' : '#8ad07f'));
-    if (cp !== undefined) S.evalWhite = SRCH.winProb(cp * p.turn);
+    if (cpw !== undefined && cpw !== null && !isNaN(cpw)) S.evalWhite = SRCH.winProb(cpw);
     $('evalwhite').style.width = (Math.max(0.02, Math.min(0.98, S.evalWhite)) * 100).toFixed(1) + '%';
   }
 
@@ -1015,7 +1083,8 @@ button:disabled{opacity:.45}
     if (a && a.maia) return a;
     try {
       var r = SRCH.search(C.parseFen(fen), { depth: 2, timeMs: 30 });
-      var ep = 1 - SRCH.winProb(r.cp);
+      // winProb(cp) — ожидаемые очки того, чья это оценка (здесь — ходящего)
+      var ep = SRCH.winProb(r.cp);
       a = {
         quick: true,
         maia: { ep: ep, epBest: ep, cands: null, ms: r.ms || 30, quick: true },
@@ -1118,11 +1187,20 @@ button:disabled{opacity:.45}
     renderBoard();
     var st = renderStatus();
     $('btnUndo').disabled = false;
+    quickEval();                       // шкала сверху обновляется мгновенно для любого цвета
+    var madePly = S.moves.length - 1;
+    tryClassifyPly(madePly);           // категория хода — сразу, без ожидания нейросети
     var capSq = m.ep ? (m.to + (p.turn > 0 ? -8 : 8)) : m.to;
     var capPc = m.ep ? p.squares[capSq] : (p.squares[m.to] || 0);
     animateMove(m.from, m.to, p.squares[m.from], capSq, capPc);
     if (m.castle === 1) animateMove(m.to + 1, m.to - 1, p.squares[m.to + 1]);
     else if (m.castle === 2) animateMove(m.to - 2, m.to + 1, p.squares[m.to - 2]);
+    // значок и подпись — ровно тогда, когда фигура встала на клетку
+    setTimeout(function () {
+      if (S.moves.length - 1 !== madePly) return;      // ход уже отменили или сыграли следующий
+      renderBadges(true);
+      renderMarkTag(S.marks[madePly]);
+    }, S.settings.anim ? S.settings.speed + 30 : 0);
     if (st.over) {
       $('endTitle').textContent = st.title;
       $('endText').textContent = 'Ходов: ' + S.moves.length + '. Нажмите «Новая партия», чтобы начать заново.';
@@ -1131,9 +1209,6 @@ button:disabled{opacity:.45}
       $('enginetext').textContent = st.title;
       return;
     }
-    var madePly = S.moves.length - 1;
-    // оценка хода — сразу после приземления фигуры
-    tryClassifyPly(madePly);
     // анализ стартует после анимации: иначе воркер грузит процессор ровно
     // в те кадры, когда фигура летит, и движение подёргивается
     var delay = S.settings.anim ? S.settings.speed + 50 : 20;
@@ -1364,6 +1439,7 @@ button:disabled{opacity:.45}
     S.evalWhite = 0.5;
     $('dot').classList.remove('think');
     $('evtag').style.display = 'none';
+    S.evalCpWhite = 0;
     $('evalnum').textContent = '0.0';
     $('evalnum').style.color = 'var(--dim)';
     $('evalwhite').style.width = '50%';
@@ -1396,6 +1472,7 @@ button:disabled{opacity:.45}
     }
     save();
     renderAll();
+    quickEval();                                                        // шкала после отмены хода
     var st = S.analysis[fenKey()];
     if (st && !st.quick) applyAnalysis(st); else requestAnalysis();   // быстрая оценка — не ответ
   }
@@ -1548,6 +1625,7 @@ button:disabled{opacity:.45}
     state: S,
     engine: { Chess: C, Maia: K, Search: SRCH, Analysis: AN },
     classify: function (data) { classifyLastMove(data); },
+    quickEval: quickEval,
     fen: fenKey,
     sqAt: sqAt,
     sqOfDom: sqOfDom,

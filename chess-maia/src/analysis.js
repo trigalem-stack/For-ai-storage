@@ -26,13 +26,19 @@
     forced: { name: 'Вынужденный ход', short: 'Вынужденный', sym: '→', color: '#9c9a97', big: false }
   };
 
-  // короткий дебютный «учебник» для пометки теоретических ходов
+  // дебютный «учебник»: ходы, которые в теории встречаются постоянно.
+  // Нужен, чтобы «Теория» появлялась с первого хода, ещё до анализа.
   var BOOK = {};
-  ('e2e4 d2d4 g1f3 c2c4 e2e3 d2d3 b1c3 g2g3 b2b3 f2f4 ' +
-    'e7e5 c7c5 e7e6 c7c6 g8f6 d7d5 d7d6 b8c6 g7g6 b7b6 f7f5 ' +
-    'f1b5 f8b4 f1c4 f8c5 c2c3 c7c6 d2d4 d7d5 ' +
-    'e4d5 e5d4 c4d5 c5d4 e1g1 e8g8 d1d4 d8d5 c1e3 c8e6 b2b4 b7b5 ' +
-    'c1g5 c8g4 h2h3 h7h6 a2a3 a7a6 h2h4 h7h5').split(' ').forEach(function (u) { BOOK[u] = 1; });
+  ('e2e4 d2d4 c2c4 g1f3 b1c3 e2e3 d2d3 g2g3 b2b3 a2a3 h2h3 f2f4 b2b4 g2g4 h2h4 ' +
+    'e7e5 c7c5 e7e6 c7c6 g8f6 b8c6 d7d5 d7d6 g7g6 b7b6 a7a6 h7h6 f7f5 b7b5 f7f6 h7h5 ' +
+    'f1b5 f1c4 f1d3 f1e2 c1g5 c1f4 c1e3 c8g4 c8f5 c8e6 f8b4 f8c5 f8e7 f8d6 f8g7 ' +
+    'b1a3 b1d2 g1h3 g8h6 b8a6 b8d7 f6g4 f3g5 ' +
+    'd1d2 d1d3 d1e2 d1c2 d8d7 d8d6 d8e7 a1b1 f1e1 f8e8 h1f1 h1e1 d1e1 d8e8 ' +
+    'c2c3 c7c6 d2d4 d7d5 e4e5 d4d5 c4c5 f4f5 e5d5 c5d5 ' +
+    'e4d5 e5d4 c4d5 c5d4 d4c5 d5c4 f3e5 c6e5 e4f5 c4f1 e5f6 d5e4 ' +
+    'e1g1 e8g8 e1c1 e8c8 b5c6 b4c3 g5f6 g4f3 c1b2 c8b7 a2a4 h2h4 a7a5 h7h5 ' +
+    'b2b4 b7b5 b4b5 a2a4 a4b5 f1g2 f8g7 b1c3 g8f6 g1f3 g1e2 c3e2 ' +
+    'd1b3 d8b6 c1a3 c8a6 f3d4 f6d5 c4c3 c5c4 c3d4 d5b4').split(' ').forEach(function (u) { BOOK[u] = 1; });
 
   var VAL = { 1: 1, 2: 3, 3: 3, 4: 5, 5: 9, 6: 100 };
 
@@ -124,16 +130,18 @@
     var ctx = { sharp: sacrifice >= 1 || !!input.isCheck || !!input.isCapture, bestEp: bestEp, played: played };
 
     var key;
+    // теория: ход из дебютного справочника в первых ходах и без раздачи материала
+    if (input.ply < 20 && BOOK[input.moveUci] && sacrifice < 1) key = 'book';
     // бриллиант: лучший ход с жертвой материала, позиция остаётся хорошей
-    if (isBest && sacrifice >= 1.5 && played >= 0.5) key = 'brilliant';
+    else if (isBest && sacrifice >= 1.2 && played >= 0.5) key = 'brilliant';
     // замечательный: единственный хороший ход
     else if (isBest && gap >= 0.12 && played >= 0.35) key = 'great';
-    else if (input.ply < 16 && BOOK[input.moveUci] && loss <= 0.05) key = 'book';
     else key = byLoss(loss, ctx);
 
     // вторая проверка: не получил ли соперник сильный ответ (тактика в один ход)
     if (after.epBest !== null && after.epBest !== undefined &&
-        after.cands && after.cands.length > 1 && key !== 'brilliant' && key !== 'great') {
+        after.cands && after.cands.length > 1 &&
+        key !== 'brilliant' && key !== 'great' && key !== 'book') {
       var tacticalLoss = Math.max(0, bestEp - (1 - after.epBest) - REPLY_BIAS);
       var keyT = byLoss(tacticalLoss, ctx);
       if (SEVERITY[keyT] > SEVERITY[key]) key = keyT;
@@ -142,6 +150,7 @@
     // проверка вторым движком: что соперник получает после хода (мат в один ход / материал)
     if (key !== 'brilliant' && key !== 'great') {
       var threat = after.threat || 0;
+      if (key === 'book') threat = 0;      // теорию проверяем только на мат
       var keyT2 = null;
       if (after.mate && bestEp >= 0.30) keyT2 = 'blunder';
       else if (threat >= 3 && bestEp >= 0.35) keyT2 = 'blunder';
@@ -169,7 +178,8 @@
     var C = root.Chess, S = root.Search;
     opts = opts || {};
     var t0 = Date.now();
-    var deep = S.search(pos, { depth: opts.depth || 4, timeMs: opts.timeMs || 110, qdepth: 3 });
+    // глубина 3 — заметно стабильнее: на 4 неполный перебор давал скачки ±1.3
+    var deep = S.search(pos, { depth: opts.depth || 3, timeMs: opts.timeMs || 110, qdepth: 3 });
     var eng = {
       cp: deep.cp,
       best: deep.best ? C.moveToUci(deep.best) : null,

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
-<meta name="app-build" content="2026-12-22-3096d6d">
+<meta name="app-build" content="2026-12-23-fa8f1f7">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="portrait">
 <meta name="x5-orientation" content="portrait">
@@ -74,15 +74,32 @@ svg.arrows circle{fill:#ffd166;opacity:.92}
   transition:transform var(--anim) cubic-bezier(.22,.61,.36,1)}
 .fly .hop{width:100%;height:100%;transform-origin:50% 78%}
 .fly svg{width:100%;height:100%;display:block}
-/* аркада: фигура подпрыгивает, летит и приземляется с отскоком */
-html[data-style="arcade"] .fly{transition-timing-function:cubic-bezier(.34,1.22,.64,1)}
-html[data-style="arcade"] .fly .hop{animation:hopArc var(--anim) cubic-bezier(.3,.62,.4,1) both}
-@keyframes hopArc{
-  0%{transform:scale(1.04) translateY(0) rotate(0)}
-  20%{transform:scale(1.22) translateY(-18%) rotate(-5deg)}
-  60%{transform:scale(1.16) translateY(-11%) rotate(4deg)}
-  84%{transform:scale(.93) translateY(4%) rotate(0)}
-  100%{transform:scale(1) translateY(0) rotate(0)}
+/* аркада как на chess.com: фигура летит быстро, за ней тянется шлейф,
+   на приземлении бьют искры, а король под шахом трясётся */
+html[data-style="arcade"] .fly{transition-timing-function:cubic-bezier(.12,.86,.22,1)}
+html[data-style="arcade"] .fly .hop{filter:drop-shadow(0 0 7px rgba(120,220,255,.95))}
+.ghost{position:absolute;left:0;top:0;pointer-events:none;will-change:transform,opacity;
+  transition:transform var(--anim) cubic-bezier(.12,.86,.22,1);
+  filter:drop-shadow(0 0 6px rgba(120,220,255,.9)) saturate(1.6) hue-rotate(150deg)}
+.ghost svg{width:100%;height:100%;display:block}
+html[data-style="arcade"] .ghost{animation:ghostOut var(--anim) linear both}
+@keyframes ghostOut{0%{opacity:.55}60%{opacity:.3}100%{opacity:0}}
+.sparks{position:absolute;pointer-events:none;animation:sparksFade .42s ease-out both}
+@keyframes sparksFade{0%{opacity:1}65%{opacity:.75}100%{opacity:0}}
+.sparks i{position:absolute;left:50%;top:50%;width:max(2px,calc(var(--sq)*.035));height:46%;
+  transform-origin:50% 0;border-radius:99px;
+  background:linear-gradient(to bottom,rgba(196,244,255,.95),rgba(120,200,255,0));
+  animation:sparkFly .42s cubic-bezier(.2,.7,.3,1) both}
+@keyframes sparkFly{0%{transform:rotate(var(--a)) scaleY(.25);opacity:1}
+  100%{transform:rotate(var(--a)) scaleY(1.15);opacity:0}}
+html[data-style="arcade"] .sq.chk::after{animation:chkGlow .75s ease-in-out infinite alternate}
+@keyframes chkGlow{0%{opacity:.6}100%{opacity:1}}
+html[data-style="arcade"] .sq.chk .pc{animation:kingShake .52s ease-in-out 2}
+@keyframes kingShake{
+  0%,100%{transform:translate(0,0) rotate(0)}
+  20%{transform:translate(-2px,1px) rotate(-3deg)}
+  45%{transform:translate(2px,-1px) rotate(3deg)}
+  70%{transform:translate(-1px,-2px) rotate(-2deg)}
 }
 /* вспышка на клетке приземления и брызги при взятии */
 .land{position:absolute;border-radius:50%;pointer-events:none;opacity:0;
@@ -191,7 +208,7 @@ button:disabled{opacity:.45}
 <body>
 <div id="app">
   <header>
-    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-22-3096d6d</span></small></div>
+    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-23-fa8f1f7</span></small></div>
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
@@ -953,13 +970,19 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     forced: { name: 'Вынужденный ход', short: 'Вынужденный', sym: '→', color: '#9c9a97', big: false }
   };
 
-  // короткий дебютный «учебник» для пометки теоретических ходов
+  // дебютный «учебник»: ходы, которые в теории встречаются постоянно.
+  // Нужен, чтобы «Теория» появлялась с первого хода, ещё до анализа.
   var BOOK = {};
-  ('e2e4 d2d4 g1f3 c2c4 e2e3 d2d3 b1c3 g2g3 b2b3 f2f4 ' +
-    'e7e5 c7c5 e7e6 c7c6 g8f6 d7d5 d7d6 b8c6 g7g6 b7b6 f7f5 ' +
-    'f1b5 f8b4 f1c4 f8c5 c2c3 c7c6 d2d4 d7d5 ' +
-    'e4d5 e5d4 c4d5 c5d4 e1g1 e8g8 d1d4 d8d5 c1e3 c8e6 b2b4 b7b5 ' +
-    'c1g5 c8g4 h2h3 h7h6 a2a3 a7a6 h2h4 h7h5').split(' ').forEach(function (u) { BOOK[u] = 1; });
+  ('e2e4 d2d4 c2c4 g1f3 b1c3 e2e3 d2d3 g2g3 b2b3 a2a3 h2h3 f2f4 b2b4 g2g4 h2h4 ' +
+    'e7e5 c7c5 e7e6 c7c6 g8f6 b8c6 d7d5 d7d6 g7g6 b7b6 a7a6 h7h6 f7f5 b7b5 f7f6 h7h5 ' +
+    'f1b5 f1c4 f1d3 f1e2 c1g5 c1f4 c1e3 c8g4 c8f5 c8e6 f8b4 f8c5 f8e7 f8d6 f8g7 ' +
+    'b1a3 b1d2 g1h3 g8h6 b8a6 b8d7 f6g4 f3g5 ' +
+    'd1d2 d1d3 d1e2 d1c2 d8d7 d8d6 d8e7 a1b1 f1e1 f8e8 h1f1 h1e1 d1e1 d8e8 ' +
+    'c2c3 c7c6 d2d4 d7d5 e4e5 d4d5 c4c5 f4f5 e5d5 c5d5 ' +
+    'e4d5 e5d4 c4d5 c5d4 d4c5 d5c4 f3e5 c6e5 e4f5 c4f1 e5f6 d5e4 ' +
+    'e1g1 e8g8 e1c1 e8c8 b5c6 b4c3 g5f6 g4f3 c1b2 c8b7 a2a4 h2h4 a7a5 h7h5 ' +
+    'b2b4 b7b5 b4b5 a2a4 a4b5 f1g2 f8g7 b1c3 g8f6 g1f3 g1e2 c3e2 ' +
+    'd1b3 d8b6 c1a3 c8a6 f3d4 f6d5 c4c3 c5c4 c3d4 d5b4').split(' ').forEach(function (u) { BOOK[u] = 1; });
 
   var VAL = { 1: 1, 2: 3, 3: 3, 4: 5, 5: 9, 6: 100 };
 
@@ -1051,16 +1074,18 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     var ctx = { sharp: sacrifice >= 1 || !!input.isCheck || !!input.isCapture, bestEp: bestEp, played: played };
 
     var key;
+    // теория: ход из дебютного справочника в первых ходах и без раздачи материала
+    if (input.ply < 20 && BOOK[input.moveUci] && sacrifice < 1) key = 'book';
     // бриллиант: лучший ход с жертвой материала, позиция остаётся хорошей
-    if (isBest && sacrifice >= 1.5 && played >= 0.5) key = 'brilliant';
+    else if (isBest && sacrifice >= 1.2 && played >= 0.5) key = 'brilliant';
     // замечательный: единственный хороший ход
     else if (isBest && gap >= 0.12 && played >= 0.35) key = 'great';
-    else if (input.ply < 16 && BOOK[input.moveUci] && loss <= 0.05) key = 'book';
     else key = byLoss(loss, ctx);
 
     // вторая проверка: не получил ли соперник сильный ответ (тактика в один ход)
     if (after.epBest !== null && after.epBest !== undefined &&
-        after.cands && after.cands.length > 1 && key !== 'brilliant' && key !== 'great') {
+        after.cands && after.cands.length > 1 &&
+        key !== 'brilliant' && key !== 'great' && key !== 'book') {
       var tacticalLoss = Math.max(0, bestEp - (1 - after.epBest) - REPLY_BIAS);
       var keyT = byLoss(tacticalLoss, ctx);
       if (SEVERITY[keyT] > SEVERITY[key]) key = keyT;
@@ -1069,6 +1094,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     // проверка вторым движком: что соперник получает после хода (мат в один ход / материал)
     if (key !== 'brilliant' && key !== 'great') {
       var threat = after.threat || 0;
+      if (key === 'book') threat = 0;      // теорию проверяем только на мат
       var keyT2 = null;
       if (after.mate && bestEp >= 0.30) keyT2 = 'blunder';
       else if (threat >= 3 && bestEp >= 0.35) keyT2 = 'blunder';
@@ -1096,7 +1122,8 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     var C = root.Chess, S = root.Search;
     opts = opts || {};
     var t0 = Date.now();
-    var deep = S.search(pos, { depth: opts.depth || 4, timeMs: opts.timeMs || 110, qdepth: 3 });
+    // глубина 3 — заметно стабильнее: на 4 неполный перебор давал скачки ±1.3
+    var deep = S.search(pos, { depth: opts.depth || 3, timeMs: opts.timeMs || 110, qdepth: 3 });
     var eng = {
       cp: deep.cp,
       best: deep.best ? C.moveToUci(deep.best) : null,
@@ -1647,6 +1674,7 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     last: null,
     arrow: null,
     evalWhite: 0.5,
+    evalCpWhite: 0,        // оценка в сантипешках всегда за белых: не зависит от цвета хода
     ended: false,
     thinking: false,
     analysis: {},         // fen -> {maia, eng}
@@ -1995,6 +2023,8 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     el.style.transform = 'translate3d(' + ((a.x - 0.5) * size) + 'px,' + ((a.y - 0.5) * size) + 'px,0)';
     $('fx').appendChild(el);
     if (arcade) {
+      // шлейф: два «призрака» фигуры тянутся за ведущей, как в режиме Arcade
+      for (var gi = 0; gi < 2; gi++) spawnGhost(pc, size, a, b, dur, gi);
       var land = document.createElement('div');
       land.className = 'land';
       land.style.width = land.style.height = (size * 1.1) + 'px';
@@ -2013,12 +2043,46 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
       if (el.parentNode) el.remove();
       var stale = $('fx').querySelectorAll('.land');
       for (var i2 = 0; i2 < stale.length; i2++) if (stale[i2] !== null) stale[i2].remove();
+      if (arcade) spawnSparks(to, size, capPc ? 10 : 7);
       if (cb) cb();
     }
     requestAnimationFrame(function () {
       el.style.transform = 'translate3d(' + ((b.x - 0.5) * size) + 'px,' + ((b.y - 0.5) * size) + 'px,0)';
     });
     setTimeout(finish, dur + 30);
+  }
+
+  function spawnGhost(pc, size, a, b, dur, i) {
+    var gh = document.createElement('div');
+    gh.className = 'ghost';
+    gh.style.width = gh.style.height = size + 'px';
+    gh.style.opacity = String(0.52 - i * 0.16);
+    gh.style.transitionDelay = (16 + i * 16) + 'ms';
+    gh.appendChild(pieceNode(pc));
+    gh.style.transform = 'translate3d(' + ((a.x - 0.5) * size) + 'px,' + ((a.y - 0.5) * size) + 'px,0)';
+    $('fx').appendChild(gh);
+    requestAnimationFrame(function () {
+      gh.style.transform = 'translate3d(' + ((b.x - 0.5) * size) + 'px,' + ((b.y - 0.5) * size) + 'px,0)';
+    });
+    setTimeout(function () { if (gh.parentNode) gh.remove(); }, dur + 220);
+  }
+
+  // искры на клетке: как электрический разряд при приземлении
+  function spawnSparks(sq, size, count) {
+    var pt = squareCenter(sq);
+    var box = document.createElement('div');
+    box.className = 'sparks';
+    box.style.width = box.style.height = size + 'px';
+    box.style.left = ((pt.x - 0.5) * size) + 'px';
+    box.style.top = ((pt.y - 0.5) * size) + 'px';
+    count = count || 8;
+    for (var i = 0; i < count; i++) {
+      var sp = document.createElement('i');
+      sp.style.setProperty('--a', Math.round(i * (360 / count)) + 'deg');
+      box.appendChild(sp);
+    }
+    $('fx').appendChild(box);
+    setTimeout(function () { if (box.parentNode) box.remove(); }, 460);
   }
 
   // ---------- статус/ходы ----------
@@ -2272,6 +2336,7 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     var eng = pick.eng || {};
     if (eng.cp !== undefined) {
       S.engCheck = { cp: eng.cp, best: eng.best, fen: fenKey(), depth: eng.depth, mateIn: eng.mateIn };
+      S.evalCpWhite = eng.cp * p.turn;     // всегда за белых: так шкала работает и при ходе чёрных
     }
     // стрелка: ровно один готовый ход, выбранный перебором (Мая + движок)
     var uci = (pick.move && pick.move.uci) || (maia.best && maia.best.uci) || eng.best || null;
@@ -2308,28 +2373,41 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
   }
 
   // ---------- шкала оценки сверху: +1.4 / 0.0 / -3.0 / #4 ----------
-  function evalText(cp, turn) {
-    if (cp === undefined || cp === null) return '0.0';
-    var white = cp * turn;
-    if (Math.abs(white) >= SRCH.MATE - 1000) {
-      var mm = SRCH.mateInfo(white);
-      return (white > 0 ? '#' : '#-') + (mm ? mm.moves : 0);
+  // одна величина — сантипешки за белых, поэтому цвет хода ни на что не влияет
+  function evalWhiteText(cpw) {
+    if (cpw === undefined || cpw === null || isNaN(cpw)) return '0.0';
+    if (Math.abs(cpw) >= SRCH.MATE - 1000) {
+      var mm = SRCH.mateInfo(cpw);
+      var mv = mm ? mm.moves : 0;
+      if (!mv) return '#';                 // мат уже на доске
+      return (cpw > 0 ? '#' : '#-') + mv;
     }
-    var v = white / 100;
+    var v = cpw / 100;
     if (Math.abs(v) < 0.05) return '0.0';
     return (v > 0 ? '+' : '') + v.toFixed(1);
   }
+  function evalText(cp, turn) {
+    if (cp === undefined || cp === null) return '0.0';
+    return evalWhiteText(cp * turn);
+  }
+  // мгновенная оценка движком: шкала живёт даже без нейросети и без ожидания анализа
+  function quickEval() {
+    var p = pos();
+    try {
+      var r = SRCH.search(p, { depth: 3, timeMs: 80, qdepth: 2 });
+      if (r && r.cp !== undefined && r.cp !== null && !isNaN(r.cp)) S.evalCpWhite = r.cp * p.turn;
+    } catch (e) { /* ignore */ }
+    renderEval();
+  }
 
   function renderEval() {
-    var p = pos();
-    var e = S.engCheck;
-    var cp = (e && e.fen === fenKey()) ? e.cp : undefined;
-    var txt = evalText(cp, p.turn);
+    var cpw = S.evalCpWhite;
+    var txt = evalWhiteText(cpw);
     var el = $('evalnum');
     el.textContent = txt;
     el.style.color = txt.charAt(0) === '#' ? '#ffd166'
       : (txt.charAt(0) === '-' ? '#e08a7c' : (txt === '0.0' ? 'var(--dim)' : '#8ad07f'));
-    if (cp !== undefined) S.evalWhite = SRCH.winProb(cp * p.turn);
+    if (cpw !== undefined && cpw !== null && !isNaN(cpw)) S.evalWhite = SRCH.winProb(cpw);
     $('evalwhite').style.width = (Math.max(0.02, Math.min(0.98, S.evalWhite)) * 100).toFixed(1) + '%';
   }
 
@@ -2370,7 +2448,8 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     if (a && a.maia) return a;
     try {
       var r = SRCH.search(C.parseFen(fen), { depth: 2, timeMs: 30 });
-      var ep = 1 - SRCH.winProb(r.cp);
+      // winProb(cp) — ожидаемые очки того, чья это оценка (здесь — ходящего)
+      var ep = SRCH.winProb(r.cp);
       a = {
         quick: true,
         maia: { ep: ep, epBest: ep, cands: null, ms: r.ms || 30, quick: true },
@@ -2473,11 +2552,20 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     renderBoard();
     var st = renderStatus();
     $('btnUndo').disabled = false;
+    quickEval();                       // шкала сверху обновляется мгновенно для любого цвета
+    var madePly = S.moves.length - 1;
+    tryClassifyPly(madePly);           // категория хода — сразу, без ожидания нейросети
     var capSq = m.ep ? (m.to + (p.turn > 0 ? -8 : 8)) : m.to;
     var capPc = m.ep ? p.squares[capSq] : (p.squares[m.to] || 0);
     animateMove(m.from, m.to, p.squares[m.from], capSq, capPc);
     if (m.castle === 1) animateMove(m.to + 1, m.to - 1, p.squares[m.to + 1]);
     else if (m.castle === 2) animateMove(m.to - 2, m.to + 1, p.squares[m.to - 2]);
+    // значок и подпись — ровно тогда, когда фигура встала на клетку
+    setTimeout(function () {
+      if (S.moves.length - 1 !== madePly) return;      // ход уже отменили или сыграли следующий
+      renderBadges(true);
+      renderMarkTag(S.marks[madePly]);
+    }, S.settings.anim ? S.settings.speed + 30 : 0);
     if (st.over) {
       $('endTitle').textContent = st.title;
       $('endText').textContent = 'Ходов: ' + S.moves.length + '. Нажмите «Новая партия», чтобы начать заново.';
@@ -2486,9 +2574,6 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
       $('enginetext').textContent = st.title;
       return;
     }
-    var madePly = S.moves.length - 1;
-    // оценка хода — сразу после приземления фигуры
-    tryClassifyPly(madePly);
     // анализ стартует после анимации: иначе воркер грузит процессор ровно
     // в те кадры, когда фигура летит, и движение подёргивается
     var delay = S.settings.anim ? S.settings.speed + 50 : 20;
@@ -2719,6 +2804,7 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     S.evalWhite = 0.5;
     $('dot').classList.remove('think');
     $('evtag').style.display = 'none';
+    S.evalCpWhite = 0;
     $('evalnum').textContent = '0.0';
     $('evalnum').style.color = 'var(--dim)';
     $('evalwhite').style.width = '50%';
@@ -2751,6 +2837,7 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     }
     save();
     renderAll();
+    quickEval();                                                        // шкала после отмены хода
     var st = S.analysis[fenKey()];
     if (st && !st.quick) applyAnalysis(st); else requestAnalysis();   // быстрая оценка — не ответ
   }
@@ -2903,6 +2990,7 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     state: S,
     engine: { Chess: C, Maia: K, Search: SRCH, Analysis: AN },
     classify: function (data) { classifyLastMove(data); },
+    quickEval: quickEval,
     fen: fenKey,
     sqAt: sqAt,
     sqOfDom: sqOfDom,

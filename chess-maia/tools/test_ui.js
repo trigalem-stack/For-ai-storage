@@ -525,6 +525,58 @@ async function workerScenario(app) {
       d.documentElement.style.getPropertyValue('--anim'));
   }
 
+  // --- шкала оценки: работает при ходе любого цвета ---
+  {
+    const d = w.document;
+    app.state.fens = ['4k3/8/8/8/8/8/8/QQ2K3 b - - 0 1'];
+    app.state.moves = [];
+    app.state.marks = {};
+    app.quickEval();
+    const cpw = app.state.evalCpWhite;
+    const txt = d.getElementById('evalnum').textContent;
+    check('оценка считается и при ходе чёрных', typeof cpw === 'number' && cpw > 500,
+      'cpw=' + cpw + ', текст=' + txt);
+    check('шкала показывает плюс за белых при ходе чёрных', txt.charAt(0) === '+', txt);
+    check('полоска оценки сдвинута к белым', parseFloat(d.getElementById('evalwhite').style.width) > 60,
+      d.getElementById('evalwhite').style.width);
+    app.newGame();
+    await wait();
+    await wait();
+  }
+
+  // --- шкала показывает мат ---
+  {
+    const d = w.document;
+    app.newGame();
+    await wait();
+    await wait();
+    ['f2f3', 'e7e5', 'g2g4', 'd8h4'].forEach((u) => app.moveUci(u));
+    await sleep(260);
+    const txt = d.getElementById('evalnum').textContent;
+    check('мат виден на шкале оценки', /^#(-?\d*)$/.test(txt), txt);
+    check('мат не помечается зевком', ['blunder', 'mistake', 'miss'].indexOf(app.marks()[3]) < 0,
+      String(app.marks()[3]));
+  }
+
+  // --- аркада: шлейф и искры ---
+  {
+    const d = w.document;
+    app.newGame();
+    await wait();
+    await sleep(500);
+    d.getElementById('fx').innerHTML = '';      // убираем остатки прошлых проверок
+    app.moveUci('e2e4');
+    await sleep(110);
+    const ghosts = d.querySelectorAll('#fx .ghost').length;
+    check('аркадный шлейф за фигурой', ghosts === 2, 'призраков=' + ghosts);
+    await sleep(180);
+    const sparks = d.querySelectorAll('#fx .sparks i').length;
+    check('искры при приземлении', sparks === 7, 'искр=' + sparks);
+    await sleep(500);
+    check('эффекты убираются за собой', d.querySelectorAll('#fx .ghost').length === 0 &&
+      d.querySelectorAll('#fx .sparks').length === 0);
+  }
+
   // --- настройки анимаций ---
   {
     const d = w.document;
