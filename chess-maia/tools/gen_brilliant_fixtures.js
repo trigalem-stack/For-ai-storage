@@ -32,6 +32,12 @@ function sanToMove(pos, san) {
   return null;
 }
 
+// отдельные позиции из базы разбора (FEN «до» + жертвенный ход)
+const POSITIONS = [
+  // Каспаров — Топалов, Вейк-ан-Зее 1999: 24.Rxd4!! (жертва ладьи)
+  { name: 'Каспаров — Топалов, Rxd4!!', fen: 'b2r3r/k4p1p/p2q1np1/NppP4/3p1Q2/P4PPB/1PP4P/1K1RR3 w - - 0 24', uci: 'd1d4' }
+];
+
 (async () => {
   const eng = harness.startEngine();
   eng.send('uci');
@@ -53,8 +59,8 @@ function sanToMove(pos, san) {
     if (!ok) continue;
 
     for (let i = 0; i < moves.length; i++) {
-      const before = await eng.search(fens[i], 500, 3);
-      const after = await eng.search(fens[i + 1], 500, 3);
+      const before = await eng.search(fens[i], 900, 3);
+      const after = await eng.search(fens[i + 1], 900, 3);
       const posBefore = C.parseFen(fens[i]), posAfter = C.parseFen(fens[i + 1]);
       const bestEp = E.winProb(before.cp);
       const playedEp = 1 - E.winProb(after.cp);
@@ -83,6 +89,40 @@ function sanToMove(pos, san) {
                      see: sac, fenBefore: fens[i], fenAfter: fens[i + 1] });
         console.log('★', g.name, moves[i].san, '→', key, '(SEE', sac + ')');
       }
+    }
+  }
+  // отдельные позиции: тот же разбор, что и для партий
+  for (const pc of POSITIONS) {
+    const posB = C.parseFen(pc.fen);
+    const mv = C.uciToMove(posB, pc.uci);
+    if (!mv) { console.log('!! нелегальный ход', pc.uci, 'в', pc.name); continue; }
+    const fenAfter = C.toFen(C.makeMove(posB, mv));
+    const before = await eng.search(pc.fen, 900, 3);
+    const after = await eng.search(fenAfter, 900, 3);
+    const bestEp = E.winProb(before.cp);
+    let key = null;
+    try {
+      key = AN.classify({
+        before: { ep: bestEp, epBest: bestEp, moves: C.legalMoves(posB).length,
+                  best: { uci: before.best }, cands: before.cands.map((c) => ({ uci: c.uci, ep: E.winProb(c.cp) })) },
+        after: { ep: E.winProb(after.cp), epBest: E.winProb(after.cp),
+                 cands: after.cands.map((c) => ({ uci: c.uci, ep: E.winProb(c.cp) })),
+                 threat: AN.threatGain(C.parseFen(fenAfter)), mate: false },
+        move: mv, moveUci: pc.uci, ply: 0,
+        isCheck: C.inCheck(C.parseFen(fenAfter)),
+        isCapture: !!posB.squares[mv.to] || !!mv.ep,
+        seeMove: posB.squares[mv.to] ? Math.round(AN.VAL[Math.abs(posB.squares[mv.to])] * 100) : 0,
+        replyTo: after.best,
+        posBefore: posB, posAfter: C.parseFen(fenAfter),
+        forced: C.legalMoves(posB).length === 1,
+        deep: true, isMate: false
+      });
+    } catch (e) { key = null; }
+    const sac = AN.seeGain(posB, mv);
+    console.log((key === 'brilliant' ? '★' : '·'), pc.name, '→', key, '(SEE ' + sac + ')');
+    if (key === 'brilliant' || key === 'great') {
+      cases.push({ game: pc.name, ply: 0, san: C.moveNumber(posB, mv), uci: pc.uci, key: key,
+                   see: sac, fenBefore: pc.fen, fenAfter: fenAfter });
     }
   }
   eng.stop();

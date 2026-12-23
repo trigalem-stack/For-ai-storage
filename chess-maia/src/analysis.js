@@ -304,10 +304,13 @@
 
     var deep = !!input.deep;                 // без глубоких данных — только оценка
     var afterEp = (after.ep === null || after.ep === undefined) ? 0.5 : after.ep;
-    var played = 1 - afterEp;                // ожидаемые очки ходящего после его хода
+    // округление ожидаемых очков до 0.02: одинаковые по сути позиции дают
+    // одинаковый значок, а не «мигают» от шума движка
+    var q = function (x) { return Math.round(x * 50) / 50; };
+    var played = q(1 - afterEp);             // ожидаемые очки ходящего после его хода
     var bestEp = (before.epBest === undefined || before.epBest === null) ? before.ep : before.epBest;
     if (bestEp === undefined || bestEp === null) return null;
-    var loss = Math.max(0, bestEp - played);
+    var loss = Math.max(0, q(bestEp) - played);
 
     var bestUci = before.best ? before.best.uci : null;
     var isFirstLine = !!(bestUci && bestUci === input.moveUci);
@@ -345,11 +348,11 @@
     // Настоящая жертва: мы оставляем под боем фигуру дороже той, которую взяли.
     // Без этого знача «бриллиант» получали обычные размены вроде exf6 (пешка
     // бьёт коня, а её тут же забирают — это не жертва, а размен).
-    var hangVal = 0;
-    try {
-      hangVal = VAL[Math.abs(input.posAfter.squares[input.move.to])] || 0;
-    } catch (e) { hangVal = 0; }
-    var netSac = hangVal - (input.seeMove || 0) / 100;
+    // Материальная отдача считается детерминированно (SEE), без участия оценки:
+    // поэтому «реальная жертва / не жертва» больше не зависит от глубины поиска.
+    var seeSac = 0;
+    try { seeSac = seeGain(input.posBefore, input.move); } catch (e) { seeSac = 0; }
+    var netSac = -seeSac / 100;
     // Жертва настоящая только если соперник её принимает: его лучший ответ —
     // взятие именно на этой клетке. Иначе фигуру просто отведут, и никакой
     // жертвы нет (как в случае fxe5, где можно спокойно уйти ферзём).
@@ -360,7 +363,7 @@
         sacAccepted = !!(nm && String(input.replyTo).slice(2, 4) === nm);
       }
     } catch (e) { sacAccepted = true; }
-    if (deep && loss <= CFG.brill.maxLoss && sacrifice >= CFG.brill.minSacrifice &&
+    if (deep && loss <= 0.03 && sacrifice >= CFG.brill.minSacrifice &&
         netSac >= CFG.brill.minSacrifice && sacAccepted &&
         second !== null && second < CFG.winning && played >= CFG.brill.minWinAfter &&
         bestEp < CFG.brill.maxWinBefore) {
