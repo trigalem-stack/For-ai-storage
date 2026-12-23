@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
-<meta name="app-build" content="2026-12-23-057a073">
+<meta name="app-build" content="2026-12-23-4ac1bb8">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="portrait">
 <meta name="x5-orientation" content="portrait">
@@ -179,10 +179,11 @@ html[data-style="arcade"] .cap{animation:capPop var(--anim) ease-out both}
 .movelist b{color:var(--text);font-weight:600}
 .movelist .num{color:#77736d}
 .movelist .mark{font-weight:800;font-size:11px;vertical-align:top}
-.controls{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;flex:0 0 auto;height:52px}
-button{font:inherit;font-size:12px;color:var(--text);background:var(--panel2);border:0;
+.controls{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;flex:0 0 auto}
+button{font:inherit;font-size:11.5px;color:var(--text);background:var(--panel2);border:0;
   border-bottom:2px solid #00000055;border-radius:8px;padding:6px 3px;display:flex;flex-direction:column;
-  align-items:center;justify-content:center;gap:2px;line-height:1.1;cursor:pointer;font-weight:600;
+  align-items:center;justify-content:center;gap:2px;line-height:1.05;cursor:pointer;font-weight:600;
+  min-height:42px;padding:5px 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   transition:transform .06s,filter .15s}
 button:active{transform:scale(.97);filter:brightness(1.15)}
 button .ic{font-size:14px;line-height:1;font-weight:400}
@@ -230,7 +231,7 @@ button:disabled{opacity:.45}
 <body>
 <div id="app">
   <header>
-    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-23-057a073</span></small></div>
+    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-23-4ac1bb8</span></small></div>
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
@@ -1330,6 +1331,17 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
         bandOf(bestEp) > bandOf(second) && !input.isRecapture &&
         !(input.isCapture && (input.seeMove || 0) >= 0)) return 'great';
 
+    // 5.5. промах: в позиции лежала бесплатная фигура (ферзь/ладья), а игрок
+    // взял что-то поменьше или вообще не взял. Именно случай «забрал коня
+    // вместо ферзя» — это промах, а не лучший ход.
+    var freeMove = null;
+    try { freeMove = freeTake(input.posBefore); } catch (e) { freeMove = null; }
+    if (deep && freeMove) {
+      var playedUci = null;
+      try { playedUci = root.Chess.moveToUci(input.move); } catch (e) { playedUci = null; }
+      if (playedUci !== freeMove) return 'miss';
+    }
+
     // 6. лучший — ровно ход №1 движка
     if (isFirstLine) return 'best';
     // 7. остальное — по потере ожидаемых очков
@@ -1391,11 +1403,10 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     }
     if (!chosen) chosen = list[0];      // нет оценок — самый вероятный ход сети
 
-    // дешёвая защита без движка: не упускай бесплатное взятие, не зевай мат в 1
-    if (!evals) {
-      var guarded = cheapGuard(pos, list, chosen);
-      if (guarded) chosen = guarded;
-    }
+    // Страховка работает всегда: бесплатное взятие не упускаем и мат в 1 не
+    // подставляем, даже если движок «уверен» в другом ходе.
+    var guarded = cheapGuard(pos, list, chosen);
+    if (guarded) chosen = guarded;
 
     return {
       move: { uci: chosen.uci, san: '' },
@@ -1410,6 +1421,28 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
 
   // Страховка без движка: если в позиции есть бесплатное взятие фигуры, а выбор
   // сети его не делает — берём взятие; ход, разрешающий мат в 1, отбрасываем.
+  // Есть ли в позиции взятие, которое прямо сейчас приносит ≥ 3 пешек чистыми
+  // (ферзь или ладья за так). Возвращает uci такого хода.
+  function freeTake(pos) {
+    var C = root.Chess;
+    if (!C) return null;
+    try {
+      var ms = C.legalMoves(pos), best = null, bestGain = 0;
+      for (var i = 0; i < ms.length; i++) {
+        var m = ms[i];
+        var victim = m.ep ? 1 : Math.abs(pos.squares[m.to] || 0);
+        if (!victim) continue;
+        var attacker = Math.abs(pos.squares[m.from] || 0);
+        var defended = C.isAttacked(pos.squares, m.to, -pos.turn);
+        var gain = VAL[victim] - (defended ? Math.min(VAL[attacker], VAL[victim]) : 0);
+        // «за так» — это когда фигура не защищена, либо защита дешевле добычи
+        if (!defended) gain = VAL[victim];
+        if (gain >= 3 && gain > bestGain) { bestGain = gain; best = m; }
+      }
+      return best ? C.moveToUci(best) : null;
+    } catch (e) { return null; }
+  }
+
   function cheapGuard(pos, list, chosen) {
     var C = root.Chess, EP = root.EP;
     if (!C) return null;
@@ -1453,6 +1486,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     materialGiven: materialGiven,
     threatGain: threatGain,
     pickMaia: pickMaia,
+    freeTake: freeTake,
     CFG: CFG,
     VAL: VAL,
     lossOf: function (before, after) {
@@ -2909,9 +2943,16 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
       // заметно больше лучшего — играем лучший ход движка. Раньше неизвестный
       // движку ход проходил без проверки, и Мая отдавала ферзя (Ka3 при -7.0).
       var vetoed = false;
+      // Жёсткая страховка: если прямо сейчас можно забрать фигуру за так —
+      // берём её, даже если и Мая, и движок предлагают что-то другое.
+      try {
+        var ft = AN.freeTake(pos());
+        if (ft && ft !== moveUci) { moveUci = ft; vetoed = true; }
+      } catch (e) { /* ignore */ }
       if (res.best && moveUci && moveUci !== res.best) {
         var pickEp = evals[moveUci];
-        if (pickEp === undefined || (ep - pickEp) > 0.12) { moveUci = res.best; vetoed = true; }
+        // вето жёстче: Мая может отклониться от движка максимум на 6 п.п. ожидаемых очков
+        if (pickEp === undefined || (ep - pickEp) > 0.06) { moveUci = res.best; vetoed = true; }
       }
       var data = {
         maia: {
@@ -3139,9 +3180,16 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
       // заметно больше лучшего — играем лучший ход движка. Раньше неизвестный
       // движку ход проходил без проверки, и Мая отдавала ферзя (Ka3 при -7.0).
       var vetoed = false;
+      // Жёсткая страховка: если прямо сейчас можно забрать фигуру за так —
+      // берём её, даже если и Мая, и движок предлагают что-то другое.
+      try {
+        var ft = AN.freeTake(pos());
+        if (ft && ft !== moveUci) { moveUci = ft; vetoed = true; }
+      } catch (e) { /* ignore */ }
       if (res.best && moveUci && moveUci !== res.best) {
         var pickEp = evals[moveUci];
-        if (pickEp === undefined || (ep - pickEp) > 0.12) { moveUci = res.best; vetoed = true; }
+        // вето жёстче: Мая может отклониться от движка максимум на 6 п.п. ожидаемых очков
+        if (pickEp === undefined || (ep - pickEp) > 0.06) { moveUci = res.best; vetoed = true; }
       }
       var data = {
         maia: {

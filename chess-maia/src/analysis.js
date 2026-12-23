@@ -371,6 +371,17 @@
         bandOf(bestEp) > bandOf(second) && !input.isRecapture &&
         !(input.isCapture && (input.seeMove || 0) >= 0)) return 'great';
 
+    // 5.5. промах: в позиции лежала бесплатная фигура (ферзь/ладья), а игрок
+    // взял что-то поменьше или вообще не взял. Именно случай «забрал коня
+    // вместо ферзя» — это промах, а не лучший ход.
+    var freeMove = null;
+    try { freeMove = freeTake(input.posBefore); } catch (e) { freeMove = null; }
+    if (deep && freeMove) {
+      var playedUci = null;
+      try { playedUci = root.Chess.moveToUci(input.move); } catch (e) { playedUci = null; }
+      if (playedUci !== freeMove) return 'miss';
+    }
+
     // 6. лучший — ровно ход №1 движка
     if (isFirstLine) return 'best';
     // 7. остальное — по потере ожидаемых очков
@@ -432,11 +443,10 @@
     }
     if (!chosen) chosen = list[0];      // нет оценок — самый вероятный ход сети
 
-    // дешёвая защита без движка: не упускай бесплатное взятие, не зевай мат в 1
-    if (!evals) {
-      var guarded = cheapGuard(pos, list, chosen);
-      if (guarded) chosen = guarded;
-    }
+    // Страховка работает всегда: бесплатное взятие не упускаем и мат в 1 не
+    // подставляем, даже если движок «уверен» в другом ходе.
+    var guarded = cheapGuard(pos, list, chosen);
+    if (guarded) chosen = guarded;
 
     return {
       move: { uci: chosen.uci, san: '' },
@@ -451,6 +461,28 @@
 
   // Страховка без движка: если в позиции есть бесплатное взятие фигуры, а выбор
   // сети его не делает — берём взятие; ход, разрешающий мат в 1, отбрасываем.
+  // Есть ли в позиции взятие, которое прямо сейчас приносит ≥ 3 пешек чистыми
+  // (ферзь или ладья за так). Возвращает uci такого хода.
+  function freeTake(pos) {
+    var C = root.Chess;
+    if (!C) return null;
+    try {
+      var ms = C.legalMoves(pos), best = null, bestGain = 0;
+      for (var i = 0; i < ms.length; i++) {
+        var m = ms[i];
+        var victim = m.ep ? 1 : Math.abs(pos.squares[m.to] || 0);
+        if (!victim) continue;
+        var attacker = Math.abs(pos.squares[m.from] || 0);
+        var defended = C.isAttacked(pos.squares, m.to, -pos.turn);
+        var gain = VAL[victim] - (defended ? Math.min(VAL[attacker], VAL[victim]) : 0);
+        // «за так» — это когда фигура не защищена, либо защита дешевле добычи
+        if (!defended) gain = VAL[victim];
+        if (gain >= 3 && gain > bestGain) { bestGain = gain; best = m; }
+      }
+      return best ? C.moveToUci(best) : null;
+    } catch (e) { return null; }
+  }
+
   function cheapGuard(pos, list, chosen) {
     var C = root.Chess, EP = root.EP;
     if (!C) return null;
@@ -494,6 +526,7 @@
     materialGiven: materialGiven,
     threatGain: threatGain,
     pickMaia: pickMaia,
+    freeTake: freeTake,
     CFG: CFG,
     VAL: VAL,
     lossOf: function (before, after) {

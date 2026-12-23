@@ -179,10 +179,11 @@ html[data-style="arcade"] .cap{animation:capPop var(--anim) ease-out both}
 .movelist b{color:var(--text);font-weight:600}
 .movelist .num{color:#77736d}
 .movelist .mark{font-weight:800;font-size:11px;vertical-align:top}
-.controls{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;flex:0 0 auto;height:52px}
-button{font:inherit;font-size:12px;color:var(--text);background:var(--panel2);border:0;
+.controls{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;flex:0 0 auto}
+button{font:inherit;font-size:11.5px;color:var(--text);background:var(--panel2);border:0;
   border-bottom:2px solid #00000055;border-radius:8px;padding:6px 3px;display:flex;flex-direction:column;
-  align-items:center;justify-content:center;gap:2px;line-height:1.1;cursor:pointer;font-weight:600;
+  align-items:center;justify-content:center;gap:2px;line-height:1.05;cursor:pointer;font-weight:600;
+  min-height:42px;padding:5px 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   transition:transform .06s,filter .15s}
 button:active{transform:scale(.97);filter:brightness(1.15)}
 button .ic{font-size:14px;line-height:1;font-weight:400}
@@ -1278,9 +1279,16 @@ button:disabled{opacity:.45}
       // заметно больше лучшего — играем лучший ход движка. Раньше неизвестный
       // движку ход проходил без проверки, и Мая отдавала ферзя (Ka3 при -7.0).
       var vetoed = false;
+      // Жёсткая страховка: если прямо сейчас можно забрать фигуру за так —
+      // берём её, даже если и Мая, и движок предлагают что-то другое.
+      try {
+        var ft = AN.freeTake(pos());
+        if (ft && ft !== moveUci) { moveUci = ft; vetoed = true; }
+      } catch (e) { /* ignore */ }
       if (res.best && moveUci && moveUci !== res.best) {
         var pickEp = evals[moveUci];
-        if (pickEp === undefined || (ep - pickEp) > 0.12) { moveUci = res.best; vetoed = true; }
+        // вето жёстче: Мая может отклониться от движка максимум на 6 п.п. ожидаемых очков
+        if (pickEp === undefined || (ep - pickEp) > 0.06) { moveUci = res.best; vetoed = true; }
       }
       var data = {
         maia: {
@@ -1508,9 +1516,16 @@ button:disabled{opacity:.45}
       // заметно больше лучшего — играем лучший ход движка. Раньше неизвестный
       // движку ход проходил без проверки, и Мая отдавала ферзя (Ka3 при -7.0).
       var vetoed = false;
+      // Жёсткая страховка: если прямо сейчас можно забрать фигуру за так —
+      // берём её, даже если и Мая, и движок предлагают что-то другое.
+      try {
+        var ft = AN.freeTake(pos());
+        if (ft && ft !== moveUci) { moveUci = ft; vetoed = true; }
+      } catch (e) { /* ignore */ }
       if (res.best && moveUci && moveUci !== res.best) {
         var pickEp = evals[moveUci];
-        if (pickEp === undefined || (ep - pickEp) > 0.12) { moveUci = res.best; vetoed = true; }
+        // вето жёстче: Мая может отклониться от движка максимум на 6 п.п. ожидаемых очков
+        if (pickEp === undefined || (ep - pickEp) > 0.06) { moveUci = res.best; vetoed = true; }
       }
       var data = {
         maia: {
