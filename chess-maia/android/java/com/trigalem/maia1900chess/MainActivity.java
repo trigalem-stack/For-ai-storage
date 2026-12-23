@@ -95,7 +95,6 @@ public class MainActivity extends Activity {
                 @android.webkit.JavascriptInterface
                 public int ready() { return ensureMaia() && maiaReady() > 0 ? 1 : 0; }
                 @android.webkit.JavascriptInterface
-                @android.webkit.JavascriptInterface
                 public String[] evalBatch(String joined) {
                     if (!ensureMaia()) return null;
                     try { return maiaEvalBatch(joined, 4); } catch (Throwable t) { return null; }

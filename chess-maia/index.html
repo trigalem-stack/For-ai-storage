@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
-<meta name="app-build" content="2026-12-23-356d615">
+<meta name="app-build" content="2026-12-23-5c1121f">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="portrait">
 <meta name="x5-orientation" content="portrait">
@@ -232,7 +232,7 @@ button:disabled{opacity:.45}
 <body>
 <div id="app">
   <header>
-    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-23-356d615</span></small></div>
+    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-23-5c1121f</span></small></div>
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
@@ -1989,6 +1989,23 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
         st.cands = list.slice(0, Math.min(maxCand, list.length)).map(function (m) {
           return { move: m.move, uci: root.Chess.moveToUci(m.move), prior: m.prior, idx: m.idx };
         });
+        // Все позиции-кандидаты считаем одним нативным вызовом: внутри Rust
+        // они делятся на 4 потока, и весь разбор идёт в разы быстрее.
+        st.batch = null;
+        if (!over && st.cands.length && st.cands.length <= 48) {
+          var planesList = [], batchOk = true;
+          for (i = 0; i < st.cands.length; i++) {
+            try {
+              var nn = root.Chess.makeMove(pos, st.cands[i].move);
+              var hh = history.length >= 8 ? history.slice(-7) : history.slice();
+              hh.push(root.Chess.toFen(nn));
+              planesList.push(encode(hh));
+            } catch (e) { batchOk = false; break; }
+          }
+          if (batchOk && planesList.length === st.cands.length) {
+            st.batch = nativeBatch(planesList);
+          }
+        }
         st.phase = 1;
         if (over || !st.cands.length) finalize();
         return st.done;
@@ -1996,12 +2013,19 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
       if (st.phase === 1) {
         if (st.i >= st.cands.length || over) { finalize(); return true; }
         var c = st.cands[st.i++];
-        var next = root.Chess.makeMove(pos, c.move);
-        var hist = history.length >= 8 ? history.slice(-7) : history.slice();
-        hist.push(root.Chess.toFen(next));
-        var o = forward(encode(hist));
-        c.wdl = Array.from(o.wdl);
-        c.ep = 1 - (o.wdl[0] + o.wdl[1] / 2);
+        var ob = st.batch ? st.batch[st.i - 1] : null;
+        if (ob && ob.wdl) {
+          // Готовый результат из пакетного прохода (4 потока в нативной части).
+          c.wdl = Array.from(ob.wdl);
+          c.ep = 1 - (ob.wdl[0] + ob.wdl[1] / 2);
+        } else {
+          var next = root.Chess.makeMove(pos, c.move);
+          var hist = history.length >= 8 ? history.slice(-7) : history.slice();
+          hist.push(root.Chess.toFen(next));
+          var o = forward(encode(hist));
+          c.wdl = Array.from(o.wdl);
+          c.ep = 1 - (o.wdl[0] + o.wdl[1] / 2);
+        }
         if (st.i >= st.cands.length) finalize();
         return st.done;
       }
