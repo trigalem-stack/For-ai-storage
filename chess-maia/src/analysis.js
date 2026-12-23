@@ -26,19 +26,67 @@
     forced: { name: 'Вынужденный ход', short: 'Вынужденный', sym: '→', color: '#9c9a97', big: false }
   };
 
-  // дебютный «учебник»: ходы, которые в теории встречаются постоянно.
-  // Нужен, чтобы «Теория» появлялась с первого хода, ещё до анализа.
-  var BOOK = {};
-  ('e2e4 d2d4 c2c4 g1f3 b1c3 e2e3 d2d3 g2g3 b2b3 a2a3 h2h3 f2f4 b2b4 g2g4 h2h4 ' +
-    'e7e5 c7c5 e7e6 c7c6 g8f6 b8c6 d7d5 d7d6 g7g6 b7b6 a7a6 h7h6 f7f5 b7b5 f7f6 h7h5 ' +
-    'f1b5 f1c4 f1d3 f1e2 c1g5 c1f4 c1e3 c8g4 c8f5 c8e6 f8b4 f8c5 f8e7 f8d6 f8g7 ' +
-    'b1a3 b1d2 g1h3 g8h6 b8a6 b8d7 f6g4 f3g5 ' +
-    'd1d2 d1d3 d1e2 d1c2 d8d7 d8d6 d8e7 a1b1 f1e1 f8e8 h1f1 h1e1 d1e1 d8e8 ' +
-    'c2c3 c7c6 d2d4 d7d5 e4e5 d4d5 c4c5 f4f5 e5d5 c5d5 ' +
-    'e4d5 e5d4 c4d5 c5d4 d4c5 d5c4 f3e5 c6e5 e4f5 c4f1 e5f6 d5e4 ' +
-    'e1g1 e8g8 e1c1 e8c8 b5c6 b4c3 g5f6 g4f3 c1b2 c8b7 a2a4 h2h4 a7a5 h7h5 ' +
-    'b2b4 b7b5 b4b5 a2a4 a4b5 f1g2 f8g7 b1c3 g8f6 g1f3 g1e2 c3e2 ' +
-    'd1b3 d8b6 c1a3 c8a6 f3d4 f6d5 c4c3 c5c4 c3d4 d5b4').split(' ').forEach(function (u) { BOOK[u] = 1; });
+  // Дебютный справочник ПО ПОЗИЦИЯМ: «теория» только там, где действительно
+  // известная линия, а не любой похожий ход. Ключ — расстановка + чей ход.
+  var BOOK_LINES = [
+    'e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 c2c3 g8f6 d2d4 e5d4 c3d4 c5b4 b1c3',
+    'e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 e1g1 f8e7 f1e1 b7b5 a4b3 d7d6 c2c3 e8g8',
+    'e2e4 e7e5 g1f3 b8c6 f1b5 g8f6 e1g1 f6e4 d2d4 e4d6 b5c6 d7c6 d4e5 d6f5',
+    'e2e4 e7e5 g1f3 b8c6 b1c3 g8f6 f1b5 f8b4 e1g1 e8g8 d2d3 d7d6',
+    'e2e4 e7e5 g1f3 b8c6 d2d4 e5d4 f3d4 g8f6 d4c6 b7c6 e4e5 d8e7',
+    'e2e4 e7e5 g1f3 g8f6 f3e5 d7d6 e5f3 f6e4 d2d4 d6d5 f1d3 f8e7',
+    'e2e4 e7e5 b1c3 g8f6 f2f4 d7d5 f4e5 f6e4 g1f3 f8e7',
+    'e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 a7a6 c1e3 e7e6 f2f4 f8e7',
+    'e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 g7g6 f1e2 f8g7 e1g1 e8g8',
+    'e2e4 c7c5 b1c3 b8c6 g2g3 g7g6 f1g2 f8g7 d2d3 d7d6',
+    'e2e4 c7c5 g1f3 b8c6 d2d4 c5d4 f3d4 g8f6 b1c3 e7e6',
+    'e2e4 e7e6 d2d4 d7d5 b1c3 g8f6 c1g5 f8e7 e4e5 f6d7 g5e7 d8e7',
+    'e2e4 e7e6 d2d4 d7d5 e4e5 c7c5 c2c3 b8c6 g1f3',
+    'e2e4 c7c6 d2d4 d7d5 b1c3 d5e4 c3e4 c8f5 e4g3 f5g6 h2h4 h7h6',
+    'e2e4 d7d5 e4d5 d8d5 b1c3 d5a5 d2d4 g8f6 g1f3 c8g4',
+    'e2e4 d7d6 d2d4 g8f6 b1c3 g7g6 f2f4 f8g7 g1f3 e8g8',
+    'e2e4 g7g6 d2d4 f8g7 b1c3 d7d6 f2f4 g8f6 g1f3 e8g8',
+    'd2d4 d7d5 c2c4 e7e6 b1c3 g8f6 c1g5 f8e7 e2e3 e8g8 g1f3 b8d7',
+    'd2d4 d7d5 c2c4 d5c4 g1f3 g8f6 e2e3 e7e6 f1c4 c7c5 e1g1 a7a6',
+    'd2d4 d7d5 c2c4 c7c6 g1f3 g8f6 b1c3 d5c4 a2a4 c8f5 e2e3 e7e6',
+    'd2d4 d7d5 c2c4 e7e5 d4e5 d5d4 g1f3 b8c6',
+    'd2d4 g8f6 c2c4 e7e6 b1c3 f8b4 e2e3 e8g8 f1d3 d7d5 g1f3 c7c5',
+    'd2d4 g8f6 c2c4 g7g6 b1c3 f8g7 e2e4 d7d6 g1f3 e8g8 f1e2 e7e5',
+    'd2d4 g8f6 c2c4 g7g6 b1c3 d7d5 g1f3 f8g7 c4d5 f6d5 e2e4 d5c3 b2c3',
+    'd2d4 g8f6 c2c4 e7e6 g1f3 d7d5 g2g3 f8e7 f1g2 e8g8 e1g1',
+    'd2d4 g8f6 c2c4 c7c5 d4d5 e7e6 b1c3 e6d5 c4d5 d7d6',
+    'd2d4 g8f6 g1f3 d7d5 c1f4 c7c5 e2e3 b8c6 c2c3 e7e6',
+    'c2c4 e7e5 b1c3 g8f6 g2g3 d7d5 c4d5 f6d5 f1g2 d5b6 g1f3 b8c6',
+    'c2c4 c7c5 g1f3 g8f6 b1c3 b8c6 g2g3 g7g6 f1g2 f8g7'
+  ];
+  var BOOK = null;   // строится один раз: ключ позиции -> разрешённые ходы
+  function bookKey(pos) {
+    var f = root.Chess.toFen(pos).split(' ');
+    return f[0] + ' ' + f[1];
+  }
+  function buildBook() {
+    BOOK = {};
+    var C = root.Chess;
+    for (var i = 0; i < BOOK_LINES.length; i++) {
+      var parts = BOOK_LINES[i].split(' ');
+      var pos = C.parseFen(C.START_FEN);
+      for (var j = 0; j < parts.length; j++) {
+        var mv = C.uciToMove(pos, parts[j]);
+        if (!mv) break;
+        var k = bookKey(pos);
+        if (!BOOK[k]) BOOK[k] = {};
+        BOOK[k][parts[j]] = 1;
+        pos = C.makeMove(pos, mv);
+      }
+    }
+  }
+  function isBook(posBefore, uci) {
+    if (!BOOK) { try { buildBook(); } catch (e) { BOOK = {}; } }
+    if (!posBefore || !uci) return false;
+    var b;
+    try { b = BOOK[bookKey(posBefore)]; } catch (e) { return false; }
+    return !!(b && b[uci]);
+  }
 
   var VAL = { 1: 1, 2: 3, 3: 3, 4: 5, 5: 9, 6: 100 };
 
@@ -130,8 +178,8 @@
     var ctx = { sharp: sacrifice >= 1 || !!input.isCheck || !!input.isCapture, bestEp: bestEp, played: played };
 
     var key;
-    // теория: ход из дебютного справочника в первых ходах и без раздачи материала
-    if (input.ply < 20 && BOOK[input.moveUci] && sacrifice < 1) key = 'book';
+    // теория: ход есть в известной линии ИЗ ЭТОЙ позиции и не раздаёт материал
+    if (sacrifice < 1 && isBook(input.posBefore, input.moveUci)) key = 'book';
     // бриллиант: лучший ход с жертвой материала, позиция остаётся хорошей
     else if (isBest && sacrifice >= 1.2 && played >= 0.5) key = 'brilliant';
     // замечательный: единственный хороший ход
@@ -201,7 +249,7 @@
     for (i = 0; i < list.length; i++) {
       var it = list[i], r;
       try {
-        r = S.searchMove(pos, it.move, { depth: opts.verifyDepth || 2, qdepth: 2, timeMs: 40 });
+        r = S.searchMove(pos, it.move, { depth: opts.verifyDepth || 3, qdepth: 2, timeMs: 60 });
       } catch (e) { continue; }
       // оценка хода ходящим + небольшой бонус за «человечность» хода по Мае
       // и приоритет ходу, который движок считает лучшим при более глубоком поиске
@@ -215,6 +263,7 @@
 
   root.Analysis = {
     LABELS: LABELS,
+    isBook: isBook,
     classify: classify,
     materialGiven: materialGiven,
     threatGain: threatGain,

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
-<meta name="app-build" content="2026-12-23-91ed6f0">
+<meta name="app-build" content="2026-12-23-8a3de3b">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="portrait">
 <meta name="x5-orientation" content="portrait">
@@ -213,7 +213,7 @@ button:disabled{opacity:.45}
 <body>
 <div id="app">
   <header>
-    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-23-91ed6f0</span></small></div>
+    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-23-8a3de3b</span></small></div>
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
@@ -852,10 +852,20 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     if (depth <= 0) return quiesce(pos, alpha, beta, ply, qdepth);
     if ((nodes & 1023) === 0 && Date.now() > deadline) return evaluate(pos);
     sortMoves(pos, moves);
+    var squares = pos.squares;
     var best = -Infinity;
     for (var i = 0; i < moves.length; i++) {
-      var next = root.Chess.makeMove(pos, moves[i]);
-      var sc = -negamax(next, depth - 1, -beta, -alpha, ply + 1, qdepth, deadline);
+      var m = moves[i];
+      var next = root.Chess.makeMove(pos, m);
+      var sc;
+      // сокращение поздних тихих ходов: глубже за то же время
+      var quiet = !squares[m.to] && !m.ep && !m.promo;
+      var red = (depth >= 3 && i >= 3 && quiet && !root.Chess.inCheck(pos)) ? (depth >= 6 && i >= 6 ? 2 : 1) : 0;
+      if (red) {
+        sc = -negamax(next, depth - 1 - red, -beta, -alpha, ply + 1, qdepth, deadline);
+        if (sc <= alpha) { if (sc > best) best = sc; continue; }   // не претендует — не пересчитываем
+      }
+      sc = -negamax(next, depth - 1, -beta, -alpha, ply + 1, qdepth, deadline);
       if (sc > best) best = sc;
       if (sc > alpha) alpha = sc;
       if (alpha >= beta) break;
@@ -978,19 +988,67 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     forced: { name: 'Вынужденный ход', short: 'Вынужденный', sym: '→', color: '#9c9a97', big: false }
   };
 
-  // дебютный «учебник»: ходы, которые в теории встречаются постоянно.
-  // Нужен, чтобы «Теория» появлялась с первого хода, ещё до анализа.
-  var BOOK = {};
-  ('e2e4 d2d4 c2c4 g1f3 b1c3 e2e3 d2d3 g2g3 b2b3 a2a3 h2h3 f2f4 b2b4 g2g4 h2h4 ' +
-    'e7e5 c7c5 e7e6 c7c6 g8f6 b8c6 d7d5 d7d6 g7g6 b7b6 a7a6 h7h6 f7f5 b7b5 f7f6 h7h5 ' +
-    'f1b5 f1c4 f1d3 f1e2 c1g5 c1f4 c1e3 c8g4 c8f5 c8e6 f8b4 f8c5 f8e7 f8d6 f8g7 ' +
-    'b1a3 b1d2 g1h3 g8h6 b8a6 b8d7 f6g4 f3g5 ' +
-    'd1d2 d1d3 d1e2 d1c2 d8d7 d8d6 d8e7 a1b1 f1e1 f8e8 h1f1 h1e1 d1e1 d8e8 ' +
-    'c2c3 c7c6 d2d4 d7d5 e4e5 d4d5 c4c5 f4f5 e5d5 c5d5 ' +
-    'e4d5 e5d4 c4d5 c5d4 d4c5 d5c4 f3e5 c6e5 e4f5 c4f1 e5f6 d5e4 ' +
-    'e1g1 e8g8 e1c1 e8c8 b5c6 b4c3 g5f6 g4f3 c1b2 c8b7 a2a4 h2h4 a7a5 h7h5 ' +
-    'b2b4 b7b5 b4b5 a2a4 a4b5 f1g2 f8g7 b1c3 g8f6 g1f3 g1e2 c3e2 ' +
-    'd1b3 d8b6 c1a3 c8a6 f3d4 f6d5 c4c3 c5c4 c3d4 d5b4').split(' ').forEach(function (u) { BOOK[u] = 1; });
+  // Дебютный справочник ПО ПОЗИЦИЯМ: «теория» только там, где действительно
+  // известная линия, а не любой похожий ход. Ключ — расстановка + чей ход.
+  var BOOK_LINES = [
+    'e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 c2c3 g8f6 d2d4 e5d4 c3d4 c5b4 b1c3',
+    'e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 e1g1 f8e7 f1e1 b7b5 a4b3 d7d6 c2c3 e8g8',
+    'e2e4 e7e5 g1f3 b8c6 f1b5 g8f6 e1g1 f6e4 d2d4 e4d6 b5c6 d7c6 d4e5 d6f5',
+    'e2e4 e7e5 g1f3 b8c6 b1c3 g8f6 f1b5 f8b4 e1g1 e8g8 d2d3 d7d6',
+    'e2e4 e7e5 g1f3 b8c6 d2d4 e5d4 f3d4 g8f6 d4c6 b7c6 e4e5 d8e7',
+    'e2e4 e7e5 g1f3 g8f6 f3e5 d7d6 e5f3 f6e4 d2d4 d6d5 f1d3 f8e7',
+    'e2e4 e7e5 b1c3 g8f6 f2f4 d7d5 f4e5 f6e4 g1f3 f8e7',
+    'e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 a7a6 c1e3 e7e6 f2f4 f8e7',
+    'e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 g7g6 f1e2 f8g7 e1g1 e8g8',
+    'e2e4 c7c5 b1c3 b8c6 g2g3 g7g6 f1g2 f8g7 d2d3 d7d6',
+    'e2e4 c7c5 g1f3 b8c6 d2d4 c5d4 f3d4 g8f6 b1c3 e7e6',
+    'e2e4 e7e6 d2d4 d7d5 b1c3 g8f6 c1g5 f8e7 e4e5 f6d7 g5e7 d8e7',
+    'e2e4 e7e6 d2d4 d7d5 e4e5 c7c5 c2c3 b8c6 g1f3',
+    'e2e4 c7c6 d2d4 d7d5 b1c3 d5e4 c3e4 c8f5 e4g3 f5g6 h2h4 h7h6',
+    'e2e4 d7d5 e4d5 d8d5 b1c3 d5a5 d2d4 g8f6 g1f3 c8g4',
+    'e2e4 d7d6 d2d4 g8f6 b1c3 g7g6 f2f4 f8g7 g1f3 e8g8',
+    'e2e4 g7g6 d2d4 f8g7 b1c3 d7d6 f2f4 g8f6 g1f3 e8g8',
+    'd2d4 d7d5 c2c4 e7e6 b1c3 g8f6 c1g5 f8e7 e2e3 e8g8 g1f3 b8d7',
+    'd2d4 d7d5 c2c4 d5c4 g1f3 g8f6 e2e3 e7e6 f1c4 c7c5 e1g1 a7a6',
+    'd2d4 d7d5 c2c4 c7c6 g1f3 g8f6 b1c3 d5c4 a2a4 c8f5 e2e3 e7e6',
+    'd2d4 d7d5 c2c4 e7e5 d4e5 d5d4 g1f3 b8c6',
+    'd2d4 g8f6 c2c4 e7e6 b1c3 f8b4 e2e3 e8g8 f1d3 d7d5 g1f3 c7c5',
+    'd2d4 g8f6 c2c4 g7g6 b1c3 f8g7 e2e4 d7d6 g1f3 e8g8 f1e2 e7e5',
+    'd2d4 g8f6 c2c4 g7g6 b1c3 d7d5 g1f3 f8g7 c4d5 f6d5 e2e4 d5c3 b2c3',
+    'd2d4 g8f6 c2c4 e7e6 g1f3 d7d5 g2g3 f8e7 f1g2 e8g8 e1g1',
+    'd2d4 g8f6 c2c4 c7c5 d4d5 e7e6 b1c3 e6d5 c4d5 d7d6',
+    'd2d4 g8f6 g1f3 d7d5 c1f4 c7c5 e2e3 b8c6 c2c3 e7e6',
+    'c2c4 e7e5 b1c3 g8f6 g2g3 d7d5 c4d5 f6d5 f1g2 d5b6 g1f3 b8c6',
+    'c2c4 c7c5 g1f3 g8f6 b1c3 b8c6 g2g3 g7g6 f1g2 f8g7'
+  ];
+  var BOOK = null;   // строится один раз: ключ позиции -> разрешённые ходы
+  function bookKey(pos) {
+    var f = root.Chess.toFen(pos).split(' ');
+    return f[0] + ' ' + f[1];
+  }
+  function buildBook() {
+    BOOK = {};
+    var C = root.Chess;
+    for (var i = 0; i < BOOK_LINES.length; i++) {
+      var parts = BOOK_LINES[i].split(' ');
+      var pos = C.parseFen(C.START_FEN);
+      for (var j = 0; j < parts.length; j++) {
+        var mv = C.uciToMove(pos, parts[j]);
+        if (!mv) break;
+        var k = bookKey(pos);
+        if (!BOOK[k]) BOOK[k] = {};
+        BOOK[k][parts[j]] = 1;
+        pos = C.makeMove(pos, mv);
+      }
+    }
+  }
+  function isBook(posBefore, uci) {
+    if (!BOOK) { try { buildBook(); } catch (e) { BOOK = {}; } }
+    if (!posBefore || !uci) return false;
+    var b;
+    try { b = BOOK[bookKey(posBefore)]; } catch (e) { return false; }
+    return !!(b && b[uci]);
+  }
 
   var VAL = { 1: 1, 2: 3, 3: 3, 4: 5, 5: 9, 6: 100 };
 
@@ -1082,8 +1140,8 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     var ctx = { sharp: sacrifice >= 1 || !!input.isCheck || !!input.isCapture, bestEp: bestEp, played: played };
 
     var key;
-    // теория: ход из дебютного справочника в первых ходах и без раздачи материала
-    if (input.ply < 20 && BOOK[input.moveUci] && sacrifice < 1) key = 'book';
+    // теория: ход есть в известной линии ИЗ ЭТОЙ позиции и не раздаёт материал
+    if (sacrifice < 1 && isBook(input.posBefore, input.moveUci)) key = 'book';
     // бриллиант: лучший ход с жертвой материала, позиция остаётся хорошей
     else if (isBest && sacrifice >= 1.2 && played >= 0.5) key = 'brilliant';
     // замечательный: единственный хороший ход
@@ -1153,7 +1211,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     for (i = 0; i < list.length; i++) {
       var it = list[i], r;
       try {
-        r = S.searchMove(pos, it.move, { depth: opts.verifyDepth || 2, qdepth: 2, timeMs: 40 });
+        r = S.searchMove(pos, it.move, { depth: opts.verifyDepth || 3, qdepth: 2, timeMs: 60 });
       } catch (e) { continue; }
       // оценка хода ходящим + небольшой бонус за «человечность» хода по Мае
       // и приоритет ходу, который движок считает лучшим при более глубоком поиске
@@ -1167,6 +1225,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
 
   root.Analysis = {
     LABELS: LABELS,
+    isBook: isBook,
     classify: classify,
     materialGiven: materialGiven,
     threatGain: threatGain,
@@ -2151,7 +2210,7 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     '  function post(o) { o.id = id; o.fen = m.fen; self.postMessage(o); }',
     '  if (m.cmd === "engine") {',
     '    var pe = Chess.parseFen(fens[fens.length - 1]);',
-    '    var rr = Search.search(pe, { depth: 6, timeMs: m.engineMs, qdepth: 2 });',
+    '    var rr = Search.search(pe, { depth: 14, timeMs: m.engineMs, qdepth: 2 });',
     '    var epv = Search.winProb(rr.cp);',
     '    var bestUci = rr.best ? Chess.moveToUci(rr.best) : null;',
     '    post({ kind: "final",',
@@ -2175,7 +2234,7 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     '      if (!done) { post({ kind: "progress", i: p2.i, total: p2.total, ep: p2.ep }); setTimeout(loop, 0); return; }',
     '      var full = job.result;',
     '      var pick = null;',
-    '      try { pick = Analysis.pickMove(pos, full, { timeMs: m.engineMs, depth: 4, cands: 5, verifyDepth: 2 }); }',
+    '      try { pick = Analysis.pickMove(pos, full, { timeMs: m.engineMs, depth: 4, cands: 6, verifyDepth: 4 }); }',
     '      catch (pe) { pick = null; }',
     '      post({ kind: "final", maia: full, pick: pick });',
     '    }',
@@ -2249,8 +2308,8 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     $('dot').classList.add('think');
     var useMaia = !!S.settings.maia;
     var maiaBudget = Math.max(150, Math.round(S.settings.budget * 0.55));
-    var engineMs = useMaia ? Math.max(50, Math.min(170, Math.round(S.settings.budget * 0.22)))
-      : Math.max(150, Math.round(S.settings.budget * 0.5));
+    var engineMs = useMaia ? Math.max(60, Math.min(200, Math.round(S.settings.budget * 0.25)))
+      : Math.max(250, Math.round(S.settings.budget * 0.9));
     S.maiaBudget = maiaBudget;
     S.engineMs = engineMs;
     if (worker) {
@@ -2272,7 +2331,7 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
   function engineHere(token, key) {
     if (token !== analysisToken) return;
     var p2 = C.parseFen(key), r = null;
-    try { r = SRCH.search(p2, { depth: 5, timeMs: S.engineMs || 250, qdepth: 2 }); } catch (e) { r = null; }
+    try { r = SRCH.search(p2, { depth: 8, timeMs: S.engineMs || 300, qdepth: 2 }); } catch (e) { r = null; }
     if (token !== analysisToken) return;
     var ep = r ? SRCH.winProb(r.cp) : 0.5;
     var bestUci = r && r.best ? C.moveToUci(r.best) : null;
@@ -2321,7 +2380,7 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
       var pick = null;
       try {
         pick = AN.pickMove(pos(), st.job.result, {
-          timeMs: S.engineMs || 120, depth: 4, cands: 5, verifyDepth: 2
+          timeMs: S.engineMs || 150, depth: 4, cands: 6, verifyDepth: 4
         });
       } catch (e) { pick = null; }
       var doneData = { maia: st.job.result, pick: pick };
@@ -2373,7 +2432,7 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     if (!data.pick && !data.pickTried) {
       data.pickTried = true;
       try {
-        data.pick = AN.pickMove(p, maia, { timeMs: 120, depth: 4, cands: 5, verifyDepth: 2 });
+        data.pick = AN.pickMove(p, maia, { timeMs: 150, depth: 4, cands: 6, verifyDepth: 4 });
       } catch (e) { data.pick = null; }
     }
     var pick = data.pick || {};
@@ -2540,6 +2599,48 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
   }
   function tryClassifyLast() { tryClassifyPly(S.moves.length - 1); }
 
+  // Категория хода «здесь и сейчас»: только статическая оценка и дебютный
+  // справочник — ни кешей, ни воркера, ни ожидания анализа. Срабатывает всегда.
+  function classifyDirect(ply) {
+    try {
+      var mv = S.moves[ply];
+      if (!mv || !S.fens[ply + 1]) return;
+      var posBefore = C.parseFen(S.fens[ply]);
+      var posAfter = C.parseFen(S.fens[ply + 1]);
+      var move = C.uciToMove(posBefore, mv.uci);
+      if (!move) return;
+      var msBefore = legal(posBefore);
+      var matedB = matedScore(posBefore);
+      var matedA = matedScore(posAfter);
+      var cpB = matedB !== null ? matedB * posBefore.turn : SRCH.evaluate(posBefore);
+      var cpA = matedA !== null ? matedA * posAfter.turn : SRCH.evaluate(posAfter);
+      var epB = matedB !== null ? 0 : SRCH.winProb(cpB);
+      var epA = matedA !== null ? 0 : SRCH.winProb(cpA);
+      var key = AN.classify({
+        before: { ep: epB, epBest: epB, moves: msBefore.length, cands: null },
+        after: { ep: epA, cands: null, threat: AN.threatGain(posAfter), mate: matedA !== null },
+        move: move,
+        moveUci: mv.uci,
+        ply: ply,
+        isCheck: C.inCheck(posAfter),
+        isCapture: !!posBefore.squares[move.to] || !!move.ep,
+        posBefore: posBefore,
+        posAfter: posAfter,
+        forced: msBefore.length === 1,
+        verify: null
+      });
+      if (!key) return;
+      S.marks[ply] = key;
+      if (ply === S.moves.length - 1) {
+        S.badges[ply] = { sq: move.to, key: key };
+        renderBadges(true);
+        renderMarkTag(key);
+      }
+      renderMoves();
+      save();
+    } catch (e) { /* классификация не должна ломать игру */ }
+  }
+
   function classifyLastMove(afterData, ply) {
     // настройка «Оценка ходов» управляет только показом: сама классификация
     // считается всегда, чтобы включение галочки сразу показывало значки
@@ -2617,7 +2718,7 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     $('btnUndo').disabled = false;
     quickEval();                       // шкала сверху обновляется мгновенно для любого цвета
     var madePly = S.moves.length - 1;
-    tryClassifyPly(madePly);           // категория хода — сразу, без ожидания нейросети
+    classifyDirect(madePly);           // категория хода — сразу, без анализа и воркера
     var capSq = m.ep ? (m.to + (p.turn > 0 ? -8 : 8)) : m.to;
     var capPc = m.ep ? p.squares[capSq] : (p.squares[m.to] || 0);
     animateMove(m.from, m.to, p.squares[m.from], capSq, capPc);
@@ -2629,6 +2730,18 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
       renderBadges(true);
       renderMarkTag(S.marks[madePly]);
     }, S.settings.anim ? S.settings.speed + 30 : 0);
+    // сторож: если значка или стрелки почему-то нет — дорисуем и посчитаем сами
+    setTimeout(function () {
+      if (S.moves.length - 1 !== madePly) return;
+      if (!S.marks[madePly]) classifyDirect(madePly);
+      if (S.settings.marks && !$('board').querySelector('.sq .mk')) renderBadges(true);
+      if (!S.arrow && !S.thinking && !S.ended) {
+        try {
+          var fb = SRCH.search(pos(), { depth: 4, timeMs: 150, qdepth: 2 });
+          if (fb && fb.best) { setArrowFromUci(C.moveToUci(fb.best)); drawArrow(); }
+        } catch (e) { /* ignore */ }
+      }
+    }, 1200);
     if (st.over) {
       $('endTitle').textContent = st.title;
       $('endText').textContent = 'Ходов: ' + S.moves.length + '. Нажмите «Новая партия», чтобы начать заново.';
@@ -3054,6 +3167,7 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     engine: { Chess: C, Maia: K, Search: SRCH, Analysis: AN },
     classify: function (data) { classifyLastMove(data); },
     quickEval: quickEval,
+    classifyDirect: classifyDirect,
     fen: fenKey,
     sqAt: sqAt,
     sqOfDom: sqOfDom,

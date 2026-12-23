@@ -318,9 +318,9 @@ async function workerScenario(app) {
   {
     const AN = app.engine.Analysis;
     const pb = C.parseFen('r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 1');
-    const mk = (before, afterEp, uci, ply) => AN.classify({
+    const mk = (before, afterEp, uci, ply, posB) => AN.classify({
       before, after: { ep: afterEp }, move: null, moveUci: uci || 'g2g3', ply: ply === undefined ? 20 : ply,
-      posBefore: pb, posAfter: pb, forced: false
+      posBefore: posB || pb, posAfter: pb, forced: false
     });
     const base = { ep: 0.6, epBest: 0.62, moves: 30, cands: [{ uci: 'f1c4', ep: 0.62 }, { uci: 'g2g3', ep: 0.61 }], best: { uci: 'f1c4' } };
     check('лучший ход', mk(base, 0.38) === 'best', mk(base, 0.38));
@@ -328,7 +328,11 @@ async function workerScenario(app) {
     check('неточность', mk(base, 0.50) === 'inaccuracy', mk(base, 0.50));
     check('ошибка', mk(base, 0.55) === 'mistake', mk(base, 0.55));
     check('зевок', mk(base, 0.80) === 'blunder', mk(base, 0.80));
-    check('теоретический ход (дебют)', mk(base, 0.38, 'e2e4', 2) === 'book', mk(base, 0.38, 'e2e4', 2));
+    const startPos = C.parseFen(C.START_FEN);
+    check('теоретический ход (дебют)', mk(base, 0.38, 'e2e4', 2, startPos) === 'book',
+      mk(base, 0.38, 'e2e4', 2, startPos));
+    check('не всякий ход — теория', mk(base, 0.38, 'a2a3', 2, startPos) !== 'book',
+      mk(base, 0.38, 'a2a3', 2, startPos));
     check('вынужденный ход', AN.classify({ before: { ep: 0.3, epBest: 0.3, moves: 1 }, after: { ep: 0.2 }, ply: 3 }) === 'forced');
     check('12 категорий с русскими названиями', Object.keys(AN.LABELS).length === 12 &&
       AN.LABELS.brilliant.name === 'Бриллиант' && AN.LABELS.interesting.sym === '!?' &&
@@ -523,6 +527,26 @@ async function workerScenario(app) {
     check('длительность анимации берётся из настроек',
       d.documentElement.style.getPropertyValue('--anim') === '220ms',
       d.documentElement.style.getPropertyValue('--anim'));
+  }
+
+  // --- категория хода без анализа: только статика и справочник ---
+  {
+    const d = w.document;
+    app.newGame();
+    await wait();
+    await wait();
+    app.moveUci('e2e4');
+    await sleep(200);
+    app.state.analysis = {};                 // как будто анализа не было вовсе
+    app.state.marks = {};
+    app.state.badges = {};
+    d.querySelectorAll('#board .sq .mk').forEach((el) => el.remove());
+    app.classifyDirect(0);
+    check('категория ставится без анализа', !!app.state.marks[0], String(app.state.marks[0]));
+    check('значок без анализа нарисован', d.querySelectorAll('#board .sq .mk').length === 1,
+      'значков=' + d.querySelectorAll('#board .sq .mk').length);
+    app.newGame();
+    await wait();
   }
 
   // --- шкала оценки: работает при ходе любого цвета ---

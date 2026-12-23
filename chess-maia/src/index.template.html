@@ -786,7 +786,7 @@ button:disabled{opacity:.45}
     '  function post(o) { o.id = id; o.fen = m.fen; self.postMessage(o); }',
     '  if (m.cmd === "engine") {',
     '    var pe = Chess.parseFen(fens[fens.length - 1]);',
-    '    var rr = Search.search(pe, { depth: 6, timeMs: m.engineMs, qdepth: 2 });',
+    '    var rr = Search.search(pe, { depth: 14, timeMs: m.engineMs, qdepth: 2 });',
     '    var epv = Search.winProb(rr.cp);',
     '    var bestUci = rr.best ? Chess.moveToUci(rr.best) : null;',
     '    post({ kind: "final",',
@@ -810,7 +810,7 @@ button:disabled{opacity:.45}
     '      if (!done) { post({ kind: "progress", i: p2.i, total: p2.total, ep: p2.ep }); setTimeout(loop, 0); return; }',
     '      var full = job.result;',
     '      var pick = null;',
-    '      try { pick = Analysis.pickMove(pos, full, { timeMs: m.engineMs, depth: 4, cands: 5, verifyDepth: 2 }); }',
+    '      try { pick = Analysis.pickMove(pos, full, { timeMs: m.engineMs, depth: 4, cands: 6, verifyDepth: 4 }); }',
     '      catch (pe) { pick = null; }',
     '      post({ kind: "final", maia: full, pick: pick });',
     '    }',
@@ -884,8 +884,8 @@ button:disabled{opacity:.45}
     $('dot').classList.add('think');
     var useMaia = !!S.settings.maia;
     var maiaBudget = Math.max(150, Math.round(S.settings.budget * 0.55));
-    var engineMs = useMaia ? Math.max(50, Math.min(170, Math.round(S.settings.budget * 0.22)))
-      : Math.max(150, Math.round(S.settings.budget * 0.5));
+    var engineMs = useMaia ? Math.max(60, Math.min(200, Math.round(S.settings.budget * 0.25)))
+      : Math.max(250, Math.round(S.settings.budget * 0.9));
     S.maiaBudget = maiaBudget;
     S.engineMs = engineMs;
     if (worker) {
@@ -907,7 +907,7 @@ button:disabled{opacity:.45}
   function engineHere(token, key) {
     if (token !== analysisToken) return;
     var p2 = C.parseFen(key), r = null;
-    try { r = SRCH.search(p2, { depth: 5, timeMs: S.engineMs || 250, qdepth: 2 }); } catch (e) { r = null; }
+    try { r = SRCH.search(p2, { depth: 8, timeMs: S.engineMs || 300, qdepth: 2 }); } catch (e) { r = null; }
     if (token !== analysisToken) return;
     var ep = r ? SRCH.winProb(r.cp) : 0.5;
     var bestUci = r && r.best ? C.moveToUci(r.best) : null;
@@ -956,7 +956,7 @@ button:disabled{opacity:.45}
       var pick = null;
       try {
         pick = AN.pickMove(pos(), st.job.result, {
-          timeMs: S.engineMs || 120, depth: 4, cands: 5, verifyDepth: 2
+          timeMs: S.engineMs || 150, depth: 4, cands: 6, verifyDepth: 4
         });
       } catch (e) { pick = null; }
       var doneData = { maia: st.job.result, pick: pick };
@@ -1008,7 +1008,7 @@ button:disabled{opacity:.45}
     if (!data.pick && !data.pickTried) {
       data.pickTried = true;
       try {
-        data.pick = AN.pickMove(p, maia, { timeMs: 120, depth: 4, cands: 5, verifyDepth: 2 });
+        data.pick = AN.pickMove(p, maia, { timeMs: 150, depth: 4, cands: 6, verifyDepth: 4 });
       } catch (e) { data.pick = null; }
     }
     var pick = data.pick || {};
@@ -1175,6 +1175,48 @@ button:disabled{opacity:.45}
   }
   function tryClassifyLast() { tryClassifyPly(S.moves.length - 1); }
 
+  // Категория хода «здесь и сейчас»: только статическая оценка и дебютный
+  // справочник — ни кешей, ни воркера, ни ожидания анализа. Срабатывает всегда.
+  function classifyDirect(ply) {
+    try {
+      var mv = S.moves[ply];
+      if (!mv || !S.fens[ply + 1]) return;
+      var posBefore = C.parseFen(S.fens[ply]);
+      var posAfter = C.parseFen(S.fens[ply + 1]);
+      var move = C.uciToMove(posBefore, mv.uci);
+      if (!move) return;
+      var msBefore = legal(posBefore);
+      var matedB = matedScore(posBefore);
+      var matedA = matedScore(posAfter);
+      var cpB = matedB !== null ? matedB * posBefore.turn : SRCH.evaluate(posBefore);
+      var cpA = matedA !== null ? matedA * posAfter.turn : SRCH.evaluate(posAfter);
+      var epB = matedB !== null ? 0 : SRCH.winProb(cpB);
+      var epA = matedA !== null ? 0 : SRCH.winProb(cpA);
+      var key = AN.classify({
+        before: { ep: epB, epBest: epB, moves: msBefore.length, cands: null },
+        after: { ep: epA, cands: null, threat: AN.threatGain(posAfter), mate: matedA !== null },
+        move: move,
+        moveUci: mv.uci,
+        ply: ply,
+        isCheck: C.inCheck(posAfter),
+        isCapture: !!posBefore.squares[move.to] || !!move.ep,
+        posBefore: posBefore,
+        posAfter: posAfter,
+        forced: msBefore.length === 1,
+        verify: null
+      });
+      if (!key) return;
+      S.marks[ply] = key;
+      if (ply === S.moves.length - 1) {
+        S.badges[ply] = { sq: move.to, key: key };
+        renderBadges(true);
+        renderMarkTag(key);
+      }
+      renderMoves();
+      save();
+    } catch (e) { /* классификация не должна ломать игру */ }
+  }
+
   function classifyLastMove(afterData, ply) {
     // настройка «Оценка ходов» управляет только показом: сама классификация
     // считается всегда, чтобы включение галочки сразу показывало значки
@@ -1252,7 +1294,7 @@ button:disabled{opacity:.45}
     $('btnUndo').disabled = false;
     quickEval();                       // шкала сверху обновляется мгновенно для любого цвета
     var madePly = S.moves.length - 1;
-    tryClassifyPly(madePly);           // категория хода — сразу, без ожидания нейросети
+    classifyDirect(madePly);           // категория хода — сразу, без анализа и воркера
     var capSq = m.ep ? (m.to + (p.turn > 0 ? -8 : 8)) : m.to;
     var capPc = m.ep ? p.squares[capSq] : (p.squares[m.to] || 0);
     animateMove(m.from, m.to, p.squares[m.from], capSq, capPc);
@@ -1264,6 +1306,18 @@ button:disabled{opacity:.45}
       renderBadges(true);
       renderMarkTag(S.marks[madePly]);
     }, S.settings.anim ? S.settings.speed + 30 : 0);
+    // сторож: если значка или стрелки почему-то нет — дорисуем и посчитаем сами
+    setTimeout(function () {
+      if (S.moves.length - 1 !== madePly) return;
+      if (!S.marks[madePly]) classifyDirect(madePly);
+      if (S.settings.marks && !$('board').querySelector('.sq .mk')) renderBadges(true);
+      if (!S.arrow && !S.thinking && !S.ended) {
+        try {
+          var fb = SRCH.search(pos(), { depth: 4, timeMs: 150, qdepth: 2 });
+          if (fb && fb.best) { setArrowFromUci(C.moveToUci(fb.best)); drawArrow(); }
+        } catch (e) { /* ignore */ }
+      }
+    }, 1200);
     if (st.over) {
       $('endTitle').textContent = st.title;
       $('endText').textContent = 'Ходов: ' + S.moves.length + '. Нажмите «Новая партия», чтобы начать заново.';
@@ -1689,6 +1743,7 @@ button:disabled{opacity:.45}
     engine: { Chess: C, Maia: K, Search: SRCH, Analysis: AN },
     classify: function (data) { classifyLastMove(data); },
     quickEval: quickEval,
+    classifyDirect: classifyDirect,
     fen: fenKey,
     sqAt: sqAt,
     sqOfDom: sqOfDom,

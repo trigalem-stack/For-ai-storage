@@ -182,10 +182,20 @@
     if (depth <= 0) return quiesce(pos, alpha, beta, ply, qdepth);
     if ((nodes & 1023) === 0 && Date.now() > deadline) return evaluate(pos);
     sortMoves(pos, moves);
+    var squares = pos.squares;
     var best = -Infinity;
     for (var i = 0; i < moves.length; i++) {
-      var next = root.Chess.makeMove(pos, moves[i]);
-      var sc = -negamax(next, depth - 1, -beta, -alpha, ply + 1, qdepth, deadline);
+      var m = moves[i];
+      var next = root.Chess.makeMove(pos, m);
+      var sc;
+      // сокращение поздних тихих ходов: глубже за то же время
+      var quiet = !squares[m.to] && !m.ep && !m.promo;
+      var red = (depth >= 3 && i >= 3 && quiet && !root.Chess.inCheck(pos)) ? (depth >= 6 && i >= 6 ? 2 : 1) : 0;
+      if (red) {
+        sc = -negamax(next, depth - 1 - red, -beta, -alpha, ply + 1, qdepth, deadline);
+        if (sc <= alpha) { if (sc > best) best = sc; continue; }   // не претендует — не пересчитываем
+      }
+      sc = -negamax(next, depth - 1, -beta, -alpha, ply + 1, qdepth, deadline);
       if (sc > best) best = sc;
       if (sc > alpha) alpha = sc;
       if (alpha >= beta) break;
