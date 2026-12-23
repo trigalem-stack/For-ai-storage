@@ -62,6 +62,12 @@ cp "$WORK/app-unsigned.apk" "$WORK/app.apk"
 
 # Нативный Stockfish (собран под arm64 в CI): кладём как нативную библиотеку,
 # чтобы система распаковала его с правом на запуск.
+if [ -n "${MAIA_SO:-}" ] && [ -f "$MAIA_SO" ]; then
+  mkdir -p "$WORK/lib/arm64-v8a"
+  cp "$MAIA_SO" "$WORK/lib/arm64-v8a/libmaia.so"
+  (cd "$WORK" && zip -q -X "app.apk" lib/arm64-v8a/libmaia.so)
+  echo "нативная Maia в APK: $(du -h "$MAIA_SO" | cut -f1)"
+fi
 if [ -n "${STOCKFISH_ARM64:-}" ] && [ -f "$STOCKFISH_ARM64" ]; then
   mkdir -p "$WORK/lib/arm64-v8a"
   cp "$STOCKFISH_ARM64" "$WORK/lib/arm64-v8a/libstockfish.so"

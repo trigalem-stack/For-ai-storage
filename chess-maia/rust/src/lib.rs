@@ -10,6 +10,7 @@
 //! 5 ферзь, 6 король; чёрные — со знаком минус.
 
 pub mod board;
+pub mod capi;
 pub mod conv;
 pub mod maia;
 pub mod ep;

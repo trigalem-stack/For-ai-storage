@@ -52,6 +52,27 @@ jobs:
             echo "ключа пока нет — будет создан при сборке и сохранён в релизе"
           fi
 
+      - name: Собрать нативную Maia 1900 (arm64, 4 потока)
+        timeout-minutes: 20
+        run: |
+          set -e
+          NDK="${ANDROID_NDK_LATEST_HOME:-}"
+          if [ -z "$NDK" ] || [ ! -d "$NDK" ]; then
+            NDK=$(ls -d "$ANDROID_HOME/ndk"/* 2>/dev/null | sort -V | tail -1)
+          fi
+          TC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          rustup target add aarch64-linux-android
+          export CC_aarch64_linux_android="$TC/aarch64-linux-android21-clang"
+          export AR_aarch64_linux_android="$TC/llvm-ar"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$TC/aarch64-linux-android21-clang"
+          cd chess-maia/rust
+          cargo build --release --target aarch64-linux-android
+          mkdir -p ../android/libs/arm64-v8a
+          cp "target/aarch64-linux-android/release/libmaia_core.so" ../android/libs/arm64-v8a/libmaia.so
+          "$TC/llvm-strip" ../android/libs/arm64-v8a/libmaia.so
+          ls -l ../android/libs/arm64-v8a/libmaia.so
+          echo "MAIA_SO=chess-maia/android/libs/arm64-v8a/libmaia.so" >> "$GITHUB_ENV"
+
       - name: Собрать нативный движок (arm64, настоящие потоки)
         timeout-minutes: 15
         run: |
