@@ -374,13 +374,19 @@
     // 5.5. промах: в позиции лежала бесплатная фигура (ферзь/ладья), а игрок
     // взял что-то поменьше или вообще не взял. Именно случай «забрал коня
     // вместо ферзя» — это промах, а не лучший ход.
-    var freeMove = null;
-    try { freeMove = freeTake(input.posBefore); } catch (e) { freeMove = null; }
-    if (deep && freeMove) {
-      var playedUci = null;
-      try { playedUci = root.Chess.moveToUci(input.move); } catch (e) { playedUci = null; }
-      if (playedUci !== freeMove) return 'miss';
-    }
+    // «Промах» = упущенная возможность: было взятие фигуры по SEE на ≥3 пешки,
+    // а сделанный ход принёс заметно меньше. Если игрок взял ферзём пешку, которая
+    // ему угрожала, и при этом ничего крупного не упустил — это не промах.
+    var freeGain = -1, playedGain = 0;
+    try {
+      var freeMove = freeTake(input.posBefore);
+      if (freeMove) {
+        var fm = root.Chess.uciToMove(input.posBefore, freeMove);
+        if (fm) freeGain = seeGain(input.posBefore, fm);
+      }
+      playedGain = seeGain(input.posBefore, input.move);
+    } catch (e) { freeGain = -1; }
+    if (deep && freeGain >= 300 && (freeGain - playedGain) >= 300) return 'miss';
 
     // 6. лучший — ровно ход №1 движка
     if (isFirstLine) return 'best';
