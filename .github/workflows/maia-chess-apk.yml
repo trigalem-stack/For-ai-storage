@@ -39,7 +39,23 @@ jobs:
           ls "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" || true
           ls "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platforms" || true
 
+      - name: Ключ подписи (один и тот же для всех версий)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          # Ключ хранится вложением релиза: если он есть, скачиваем и подписываем
+          # им — тогда Android обновляет приложение, а не требует переустановку.
+          if gh release download maia1900-chess-v1 -p maia-signing.jks -O chess-maia/android/keystore.jks 2>/dev/null; then
+            echo "ключ подписи получен из релиза"
+          else
+            echo "ключа пока нет — будет создан при сборке и сохранён в релизе"
+          fi
+
       - name: Собрать APK
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: 1.0.${{ github.run_number }}
         run: bash chess-maia/android/build_apk.sh
 
       - name: Проверить содержимое APK
@@ -52,6 +68,16 @@ jobs:
           echo "HTML: $(grep -o 'app-build. content=.\S*' chess-maia/index.html | head -1)"
           echo "APK : $(unzip -p "$APK" assets/index.html | grep -o 'app-build. content=.\S*' | head -1)"
           ls -la chess-maia/dist
+
+      - name: Сохранить ключ подписи в релизе
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -f chess-maia/android/keystore.jks ]; then
+            cp chess-maia/android/keystore.jks /tmp/maia-signing.jks
+            gh release upload maia1900-chess-v1 /tmp/maia-signing.jks --clobber || true
+          fi
 
       - name: Сохранить файлы как артефакты
         uses: actions/upload-artifact@v4

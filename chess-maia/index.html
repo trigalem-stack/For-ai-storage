@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
-<meta name="app-build" content="2026-12-23-f69951d">
+<meta name="app-build" content="2026-12-23-3c903dd">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="portrait">
 <meta name="x5-orientation" content="portrait">
@@ -214,7 +214,7 @@ button:disabled{opacity:.45}
 <body>
 <div id="app">
   <header>
-    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-23-f69951d</span></small></div>
+    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-23-3c903dd</span></small></div>
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
@@ -2495,6 +2495,24 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     }
   }
 
+  // Резервный режим опасен тем, что движок живёт в той же странице: его
+  // внутренняя ошибка прилетает не в наш try/catch, а в window.onerror.
+  // Ловим её, снимаем зависший заказ и честно переключаемся на «без движка».
+  if (typeof window !== 'undefined' && window.addEventListener) {
+    window.addEventListener('error', function (ev) {
+      if (!sfMainJob && !sfMain) return;
+      var msg = (ev && ev.message) || '';
+      if (!/wasm|\.js|engine|Stockfish/i.test(msg) && !sfMainJob) return;
+      sfMainDead = true;
+      if (sfMainJob) {
+        var j = sfMainJob; sfMainJob = null; sfBusy = false;
+        clearTimeout(j.timer);
+        try { j.reject(new Error('sf main error')); } catch (e) { }
+      }
+      try { $('enginetext').textContent = 'Stockfish недоступен — считаю без него'; } catch (e) { }
+    });
+  }
+
   function sfDiag() {
     return {
       worker: !!sf, failed: sfFailed, uciOk: !!sfUciOk,
@@ -2638,7 +2656,7 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
   function sfAnalyze(token, key) {
     var ms = Math.max(200, Math.round(S.settings.budget * 0.9));
     $('enginetext').innerHTML = '<em>Stockfish считает…</em>';
-    sfSearch(key, ms, 5).then(function (res) {
+    sfPrefetch(key, ms, 5).then(function (res) {
       if (token !== analysisToken) return;
       var ep = EP.winProb(res.cp);
       var cands = res.lines.map(function (l) { return { uci: l.uci, ep: EP.winProb(l.cp) }; });
@@ -2728,6 +2746,14 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
       : Math.max(250, Math.round(S.settings.budget * 0.9));
     S.maiaBudget = maiaBudget;
     S.engineMs = engineMs;
+    // Движок начинает считать одновременно с сетью — но только в режиме
+    // воркера. В резервном режиме (движок в самой странице) он один на всё,
+    // и два поиска подряд его ломают, поэтому там всё идёт по очереди.
+    if (useMaia && !sfFailed && sf) {
+      try {
+        sfPrefetch(key, Math.max(200, Math.round(S.settings.budget * 0.9)), MPV);
+      } catch (e) { }
+    }
     if (!useMaia && !sfFailed) {
       sfInit();
       if (sf || sfMain || sfMainStarting) { sfAnalyze(token, key); return; }
@@ -2817,12 +2843,26 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
   // Ход выбирает Мая (её распределение вероятностей), Stockfish считает только
   // оценку: MultiPV-5 даёт и лучший ход, и оценку сыгранного хода — из одного
   // расчёта, поэтому разметка не «плывёт».
-  var MPV = 5;
+  var MPV = 3;
+  // Поиск Stockfish запускается сразу, как только сделан ход, и идёт
+  // параллельно с сетью Маи: раньше они ждали друг друга, и ход занимал
+  // полторы секунды вместо одной.
+  var sfCache = { fen: null, ms: 0, mpv: 0, promise: null };
+  function sfPrefetch(fen, ms, mpv) {
+    if (sfCache.fen === fen && sfCache.ms >= ms && sfCache.mpv >= mpv && sfCache.promise) {
+      return sfCache.promise;
+    }
+    var pr = sfSearch(fen, ms, mpv);
+    sfCache = { fen: fen, ms: ms, mpv: mpv, promise: pr };
+    pr.catch(function () { });
+    return pr;
+  }
+
   function maiaPick(maia, id) {
     var key = fenKey();
     var ms = Math.max(200, Math.round(S.settings.budget * 0.9));
     $('enginetext').innerHTML = '<em>Maia 1900 думает…</em>';
-    sfSearch(key, ms, MPV).then(function (res) {
+    sfPrefetch(key, ms, MPV).then(function (res) {
       if (id !== undefined && id !== analysisToken) return;
       var ep = EP.winProb(res.cp);
       var cands = res.lines.map(function (l) { return { uci: l.uci, ep: EP.winProb(l.cp) }; });
@@ -3068,8 +3108,9 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     save();
   }
 
-  // сразу после хода: окончательны только «теория» и «вынужденный»,
-  // остальное считается движком и ставится один раз в конце
+  // сразу после хода ставим только то, что не требует движка: единственный
+  // допустимый ход. «Теория» и всё остальное — после расчёта Stockfish, иначе
+  // значок появляется «мгновенно» и врёт: это была главная жалоба
   function quickMark(ply) {
     var mv = S.moves[ply];
     if (!mv || !S.fens[ply] || !S.fens[ply + 1]) return;
@@ -3081,7 +3122,10 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     if (!move) return;
     var n = legal(posBefore).length;
     if (n === 1) { setMark(ply, 'forced', true); return; }
-    if (AN.isBook(posBefore, mv.uci)) { setMark(ply, 'book', true); return; }
+    // «теория» — это факт из книги, а не догадка, поэтому её можно ставить
+    // сразу. Но только первые пять ходов: раньше значок «теория» лепился
+    // почти на всю партию, и это выглядело как поломка.
+    if (ply < 10 && AN.isBook(posBefore, mv.uci)) { setMark(ply, 'book', true); return; }
     S.pending[ply] = true;
     delete S.badges[ply];
     renderBadges(true);
@@ -3169,6 +3213,8 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     if (playedEp === null) return;
     var key = null;
     try { key = AN.classify({
+      // после пятого хода «теория» как категория не выдаётся: партия ушла из книги
+      posBefore: idx < 10 ? posBefore : null,
       before: { ep: bestEpX, epBest: bestEpX, moves: beforeMaia.moves,
                 cands: beforeMaia.cands, best: beforeMaia.best },
       after: {

@@ -40,6 +40,8 @@ cd "$HERE"
   -o "$WORK/app-unsigned.apk" \
   -I "$PLAT/android.jar" \
   --manifest AndroidManifest.xml \
+  --version-code "${VERSION_CODE:-1}" \
+  --version-name "${VERSION_NAME:-1.0}" \
   -R "$WORK/res.zip" \
   -A assets \
   --java "$WORK/gen" \
@@ -61,7 +63,11 @@ cp "$WORK/app-unsigned.apk" "$WORK/app.apk"
 # 4. выравнивание и подпись
 "$BT/zipalign" -f -p 4 "$WORK/app.apk" "$WORK/app-aligned.apk"
 
-KS="${MAIA_KEYSTORE:-$WORK/maia-debug.jks}"
+# Ключ подписи живёт в репозитории (android/keystore.jks) и передаётся снаружи.
+# Раньше он создавался заново при каждой сборке: у каждой версии была своя
+# подпись, и Android отказывался обновлять приложение — приходилось удалять
+# старое и ставить заново. С постоянным ключом работает обычное «Обновить».
+KS="${MAIA_KEYSTORE:-$HERE/keystore.jks}"
 if [ ! -f "$KS" ]; then
   keytool -genkeypair -v -keystore "$KS" -storepass android -keypass android \
     -alias maia -keyalg RSA -keysize 2048 -validity 10000 \
