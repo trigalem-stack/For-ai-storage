@@ -4,7 +4,8 @@
 //! Формат little-endian:
 //!   "MAIA1900" | u32 версия | u32 blocks | u32 channels | u32 policy
 //!   u32 слоёв | слои: u32 len(name), name, u8 kind(0x63 conv / 0x66 fc),
-//!   u32 nin, u32 nout, u32 q, u32 len(w), w, u32 len(s), s, u32 len(b), b
+//!   u32 nin, u32 nout, u32 oc, u32 len(w), w(int16), u32 len(s), s(f32),
+//!   u32 len(b), b(f32)
 //!   u32 len(json), json со списком 1858 ходов политики
 //!
 //! Никаких внешних зависимостей: файл читается своим курсором, чтобы крейт
@@ -20,9 +21,11 @@ pub struct Layer {
     pub conv: bool,
     pub nin: u32,
     pub nout: u32,
-    /// Шаг квантизации: веса = q * step.
-    pub q: u32,
-    pub w: Vec<i8>,
+    /// Каналов на выходе (для свёрток) или нейронов (для fc).
+    pub oc: u32,
+    /// Веса в int16: настоящий вес = w[i] * s[канал].
+    pub w: Vec<i16>,
+    /// Шаг квантования на выходной канал.
     pub s: Vec<f32>,
     pub b: Vec<f32>,
 }
@@ -55,8 +58,11 @@ impl<'a> Cur<'a> {
         let s = self.take(4)?;
         Ok(u32::from_le_bytes([s[0], s[1], s[2], s[3]]))
     }
-    fn i8s(&mut self, n: usize) -> Result<Vec<i8>, String> {
-        Ok(self.take(n)?.iter().map(|&x| x as i8).collect())
+    fn i16s(&mut self, n: usize) -> Result<Vec<i16>, String> {
+        let s = self.take(n * 2)?;
+        Ok(s.chunks_exact(2)
+            .map(|c| i16::from_le_bytes([c[0], c[1]]))
+            .collect())
     }
     fn f32s(&mut self, n: usize) -> Result<Vec<f32>, String> {
         let s = self.take(n)?;
@@ -68,6 +74,20 @@ impl<'a> Cur<'a> {
 
 /// Читает бинарник весов. Проверки строгие: лучше упасть при загрузке,
 /// чем сыграть неверный ход из-за сдвига в данных.
+impl Layer {
+    /// Веса в float: int16 * шаг своего выходного канала.
+    pub fn weights_f32(&self) -> Vec<f32> {
+        let per = if self.s.is_empty() { self.w.len() } else { self.w.len() / self.s.len() };
+        let mut out = Vec::with_capacity(self.w.len());
+        for (i, &v) in self.w.iter().enumerate() {
+            let ch = if per == 0 { 0 } else { i / per };
+            let step = *self.s.get(ch).unwrap_or(&1.0);
+            out.push(v as f32 * step);
+        }
+        out
+    }
+}
+
 pub fn load(bytes: &[u8]) -> Result<Weights, String> {
     let mut c = Cur { b: bytes, i: 0 };
     if c.take(8)? != MAGIC {
@@ -88,14 +108,14 @@ pub fn load(bytes: &[u8]) -> Result<Weights, String> {
         let kind = c.take(1)?[0];
         let nin = c.u32()?;
         let nout = c.u32()?;
-        let q = c.u32()?;
+        let oc = c.u32()?;
         let wl = c.u32()? as usize;
-        let w = c.i8s(wl)?;
+        let w = c.i16s(wl)?;
         let sl = c.u32()? as usize;
         let s = c.f32s(sl)?;
         let bl = c.u32()? as usize;
         let b = c.f32s(bl)?;
-        layers.push(Layer { name, conv: kind == 0x63, nin, nout, q, w, s, b });
+        layers.push(Layer { name, conv: kind == 0x63, nin, nout, oc, w, s, b });
     }
     let jl = c.u32()? as usize;
     let json = String::from_utf8_lossy(c.take(jl)?).to_string();

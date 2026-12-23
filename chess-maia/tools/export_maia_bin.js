@@ -5,8 +5,11 @@
  * Формат (little-endian):
  *   магия "MAIA1900" | u32 версия=1 | u32 blocks | u32 channels | u32 policyDim
  *   u32 слоёв | для каждого слоя: u32 len(name), name, u8 kind ('c' conv / 'f' fc)
- *   u32 nin, u32 nout, u32 Q, u32 dataLen, dataLen байт весов (int8/int16 по Q)
- *   i32 dataLen байт смещений
+ *   u32 nin, u32 nout, u32 oc(каналов на выходе),
+ *   u32 len(w) (в int16), w, u32 len(scale) (в f32), scale, u32 len(b) (в f32), b
+ *
+ * Веса — int16, шаг квантования свой на каждый выходной канал (как в model.js:
+ * b64i16(q) * scale[канал]). Список ходов политики — JSON в конце.
  */
 const fs = require('fs');
 const path = require('path');
@@ -29,7 +32,7 @@ for (const L of M.layers) {
   const name = Buffer.from(L.name, 'utf8');
   parts.push(u32(name.length), name);
   parts.push(Buffer.from([L.kind === 'conv' ? 0x63 : 0x66]));
-  parts.push(u32(L.nin), u32(L.nout), u32(L.q || 0));
+  parts.push(u32(L.nin), u32(L.nout), u32(L.oc || L.nout));
   const w = b64(L.q || L.w), s = b64(L.s), b = b64(L.b);
   parts.push(u32(w.length), w, u32(s.length), s, u32(b.length), b);
 }
