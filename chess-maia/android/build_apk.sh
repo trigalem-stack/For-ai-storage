@@ -62,22 +62,13 @@ cp "$WORK/app-unsigned.apk" "$WORK/app.apk"
 
 # Нативный Stockfish (собран под arm64 в CI): кладём как нативную библиотеку,
 # чтобы система распаковала его с правом на запуск.
-HERE="$(cd "$(dirname "$0")" && pwd)"
-# ищем библиотеку по нескольким местам: переменная может быть относительной,
-# а сборка идёт из другой папки — раньше из-за этого .so молча не попадал в APK
-if [ -z "${MAIA_SO:-}" ] || [ ! -f "${MAIA_SO:-}" ]; then
-  for cand in "$HERE/libs/arm64-v8a/libmaia.so" \
-              "$HERE/../android/libs/arm64-v8a/libmaia.so" \
-              "$HERE/../rust/target/aarch64-linux-android/release/libmaia_core.so"; do
-    if [ -f "$cand" ]; then MAIA_SO="$cand"; break; fi
-  done
-fi
+[ -n "${MAIA_SO:-}" ] || MAIA_SO="$(dirname "$0")/libs/arm64-v8a/libmaia.so"
 if [ -n "${MAIA_SO:-}" ] && [ -f "$MAIA_SO" ]; then
   mkdir -p "$WORK/lib/arm64-v8a"
   cp "$MAIA_SO" "$WORK/lib/arm64-v8a/libmaia.so"
   (cd "$WORK" && zip -q -X "app.apk" lib/arm64-v8a/libmaia.so)
   echo "нативная Maia в APK: $(du -h "$MAIA_SO" | cut -f1)"
-  W_BIN="$HERE/../rust/assets/maia1900.bin"
+  W_BIN="$(dirname "$0")/../rust/assets/maia1900.bin"
   if [ -f "$W_BIN" ]; then
     mkdir -p "$WORK/assets"
     cp "$W_BIN" "$WORK/assets/maia1900.bin"
