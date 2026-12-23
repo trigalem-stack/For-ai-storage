@@ -66,5 +66,23 @@ check('та же ладья без ловушки (есть пешка h6-нет
 check('ловушка есть, но позиция была выигрышной — не бриллиант',
   AN.classify(trapInput(TRAP, 'b1b8', 0.85)), 'best');
 
+// ── жертва качества в выигрышной позиции (Rd6 с реального скрина) ──
+const SAC = '2k2bn1/2r4r/6p1/4B2p/P1B5/1PN4P/5P2/R2R2K1 w - - 0 1';
+function sacInput(playedEp, replyTo) {
+  const pb = C.parseFen(SAC);
+  const mv = C.uciToMove(pb, 'd1d6');
+  return {
+    posBefore: pb, posAfter: C.makeMove(pb, mv), move: mv, moveUci: 'd1d6',
+    isCapture: false, inBook: false, deep: true, replyTo: replyTo,
+    before: { ep: 0.97, epBest: 0.97, moves: 30, best: { uci: 'h2h4', ep: 0.97 },
+      cands: [{ uci: 'h2h4', ep: 0.97 }, { uci: 'd1d6', ep: playedEp }] },
+    after: { ep: 1 - playedEp, epBest: playedEp, cands: null, mate: false, mate1: false }
+  };
+}
+check('жертва качества в выигрышной позиции — бриллиант',
+  AN.classify(sacInput(0.94, 'f8d6')), 'brilliant');
+check('та же жертва, но позиция после — хуже равной, не бриллиант',
+  AN.classify(sacInput(0.40, 'f8d6')), 'blunder');
+
 console.log(fails ? 'ПРОВАЛОВ: ' + fails : 'правила бриллианта работают');
 process.exit(fails ? 1 : 0);

@@ -141,7 +141,7 @@ html[data-style="arcade"] .cap{animation:capPop var(--anim) ease-out both}
   opacity:.26;animation:qfade .25s ease-out both}
 .sq .qmark.strong{opacity:.55}
 @keyframes qfade{0%{opacity:0}100%{opacity:.26}}
-.sq .mk{position:absolute;top:4%;right:4%;width:46%;height:46%;border-radius:50%;
+.sq .mk{position:absolute;top:3%;right:3%;width:44%;height:44%;border-radius:24%;
   display:flex;align-items:center;justify-content:center;z-index:8;
   font-size:calc(var(--sq)*.27);font-weight:800;line-height:1;color:#fff;
   background:var(--qc);border:1.5px solid rgba(0,0,0,.45);
@@ -311,6 +311,12 @@ button:disabled{opacity:.45}
       <div class="pal" id="editPal"></div>
       <div class="acts">
         <button id="editTurn">Ход белых</button>
+        <button id="editMoves">Ходы</button>
+        <button id="editUndo">Отменить</button>
+        <button id="editFen">FEN</button>
+        <button id="editStop">Стоп</button>
+      </div>
+      <div class="acts">
         <button id="editAnalyze" class="primary">Анализ</button>
         <button id="editPlay">Играть отсюда</button>
         <button id="editClose">Выход</button>
@@ -1091,7 +1097,8 @@ button:disabled{opacity:.45}
   // ---------- редактор позиции (доска анализа) ----------
   // В этом режиме ходы не играются: тап по клетке ставит выбранную фигуру или
   // стирает её. Позиция живёт в S.fens[0], поэтому рисуется тем же кодом.
-  var edit = { on: false, piece: 5, turn: 1 };
+  var edit = { on: false, piece: 5, turn: 1, play: false };
+  var analysisOn = true;          // «Стоп» выключает автоматический разбор
   var GLYPH_W = { 1: '♙', 2: '♘', 3: '♗', 4: '♖', 5: '♕', 6: '♔' };
   var GLYPH_B = { 1: '♟', 2: '♞', 3: '♝', 4: '♜', 5: '♛', 6: '♚' };
 
@@ -1134,6 +1141,9 @@ button:disabled{opacity:.45}
 
   function enterEdit(fen) {
     hideStart();
+    analysisOn = true;
+    edit.play = false;
+    if ($('editMoves')) $('editMoves').classList.remove('on');
     hideEnd();
     edit.on = true;
     applyFen(fen || (S.moves.length ? fenKey() : START), { silent: true });
@@ -1141,6 +1151,15 @@ button:disabled{opacity:.45}
     renderPalette();
     $('editbar').classList.add('on');
     S.arrow = null;
+    cellSizeReset();
+    if (typeof fitBoard === 'function') fitBoard();
+    renderBoard();
+  }
+
+  // выход из панели, но с сохранением режима «ходы» (его использует «Анализ»)
+  function exitEditPreservePlay() {
+    edit.on = false;
+    $('editbar').classList.remove('on');
     cellSizeReset();
     if (typeof fitBoard === 'function') fitBoard();
     renderBoard();
@@ -1884,6 +1903,7 @@ button:disabled{opacity:.45}
   }
 
   function requestAnalysis() {
+    if (!analysisOn) return;        // нажали «Стоп» — не считаем, пока не включат
     var key = fenKey();
     var cachedA = S.analysis[key];
     if (cachedA && !cachedA.quick) { applyAnalysis(cachedA); return; }
@@ -2653,8 +2673,8 @@ button:disabled{opacity:.45}
     var sq = sqAt(pt.x, pt.y);
     if (sq < 0) return;
     if (e.cancelable !== false && e.preventDefault) e.preventDefault();
-    // режим редактора: тап ставит/стирает фигуру, ходы не делаются
-    if (edit.on) { measure(); editPlace(sqAt(pt.x, pt.y)); return; }
+    // редактор: либо ставим фигуры, либо (режим «Ходы») играем как обычно
+    if (edit.on && !edit.play) { measure(); editPlace(sqAt(pt.x, pt.y)); return; }
     var p = pos(), pc = p.squares[sq];
     if (S.sel >= 0 && S.sel !== sq && tryMove(S.sel, sq)) return;
     if (pc && (pc > 0) === (p.turn > 0)) {
@@ -3070,11 +3090,32 @@ button:disabled{opacity:.45}
       renderPalette();
     };
     $('editTurn').onclick = function () { setEditTurn(edit.turn > 0 ? -1 : 1); };
+    $('editMoves').onclick = function () {
+      edit.play = !edit.play;
+      $('editMoves').classList.toggle('on', edit.play);
+      $('editHint').innerHTML = edit.play
+        ? 'Режим <b>ходов</b>: тапните фигуру, затем клетку — как в партии.'
+        : 'Режим <b>расстановки</b>: выберите фигуру сверху и тапните клетку.';
+    };
+    $('editUndo').onclick = function () { try { undo(); } catch (e) { /* ignore */ } };
+    $('editStop').onclick = function () {
+      analysisOn = false;
+      analysisToken++;
+      S.arrow = null;
+      S.thinking = false;
+      $('dot').classList.remove('think');
+      $('enginetext').innerHTML = '<em>анализ остановлен — «Анализ», чтобы продолжить</em>';
+      renderBoard();
+    };
+    $('editFen').onclick = function () { openFen(); };
     $('editAnalyze').onclick = function () {
       if (!editKingsOk()) { showToast('Поставьте на доску обоих королей'); return; }
-      exitEdit();
+      analysisOn = true;
+      edit.play = true;
+      $('editMoves').classList.add('on');
+      exitEditPreservePlay();
       try { requestAnalysis(); quickEval(); } catch (e) { showToast('не удалось посчитать позицию'); }
-      showToast('Анализ позиции — стрелка и оценка');
+      showToast('Анализ включён — можно ходить и смотреть оценку');
     };
     $('editPlay').onclick = function () {
       if (!editKingsOk()) { showToast('Поставьте на доску обоих королей'); return; }

@@ -144,6 +144,16 @@ function ok(cond, name, extra) {
   d.getElementById('board').dispatchEvent(te);   // c4
   ok(app.fen().split('/')[4] === '2QQ4', 'постановка работает и по touchend', app.fen());
 
+  // в анализаторе можно ходить: режим «Ходы»
+  ok(!!d.getElementById('editMoves') && !!d.getElementById('editStop') && !!d.getElementById('editFen'),
+    'в панели есть «Ходы», «Стоп» и «FEN»');
+  d.getElementById('editMoves').click();
+  tapSq(12);                                  // e2
+  tapSq(28);                                  // e4
+  ok(S.moves.length === 1, 'в анализаторе можно играть ходы', 'ходов ' + S.moves.length);
+  d.getElementById('editUndo').click();
+  ok(S.moves.length === 0, 'кнопка «Отменить» в анализаторе отменяет ход');
+
   // «Играть отсюда» — стартуем партию с этой позиции
   d.getElementById('editPlay').click();
   ok(!d.getElementById('editbar').classList.contains('on'), 'режим редактора выключился');
