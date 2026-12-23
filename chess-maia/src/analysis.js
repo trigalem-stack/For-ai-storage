@@ -279,7 +279,7 @@
     // 1. мат: матующий ход всегда «лучший»
     if (input.isMate) return 'best';
     // 2. теория: только настоящая линия книги этой позиции
-    if (isBook(input.posBefore, input.moveUci)) return 'book';
+    if (input.inBook !== false && isBook(input.posBefore, input.moveUci)) return 'book';
     // страховка: после нашего хода у соперника мат в один — это зевок, что бы
     // ни говорила оценка (статика её не видит, у Маи WDL бывает оптимистичнее)
     if (after.mate1 && !input.isMate) return 'blunder';
@@ -292,9 +292,23 @@
       sacrifice = materialGiven(input.posBefore, input.move, input.posAfter);
     }
     // 4. бриллиант: жертва, которая осталась лучшим ходом
+    // Бриллиант — это жертва, которая оставляет хорошую позицию И не является
+    // простым разменом со взятием. Раньше хватало «отдал материал + не хуже»,
+    // и значок получали обычные взятия вроде exf6.
+    // Настоящая жертва: мы оставляем под боем фигуру дороже той, которую взяли.
+    // Без этого знача «бриллиант» получали обычные размены вроде exf6 (пешка
+    // бьёт коня, а её тут же забирают — это не жертва, а размен).
+    var hangVal = 0;
+    try {
+      hangVal = VAL[Math.abs(input.posAfter.squares[input.move.to])] || 0;
+    } catch (e) { hangVal = 0; }
+    var netSac = hangVal - (input.seeMove || 0) / 100;
     if (deep && loss <= CFG.brill.maxLoss && sacrifice >= CFG.brill.minSacrifice &&
+        netSac >= CFG.brill.minSacrifice &&
         second !== null && second < CFG.winning && played >= CFG.brill.minWinAfter &&
-        bestEp < CFG.brill.maxWinBefore) return 'brilliant';
+        bestEp < CFG.brill.maxWinBefore) {
+      return 'brilliant';
+    }
     // 5. замечательный: единственный ход, который меняет исход
     if (deep && isBest && second !== null && (bestEp - second) >= CFG.greatGap &&
         bandOf(bestEp) > bandOf(second) && !input.isRecapture &&

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
-<meta name="app-build" content="2026-12-23-b7eaffb">
+<meta name="app-build" content="2026-12-23-f3423d4">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="portrait">
 <meta name="x5-orientation" content="portrait">
@@ -35,6 +35,8 @@ header{display:flex;align-items:center;gap:6px;height:38px;flex:0 0 auto;overflo
 .gear{flex:0 0 auto;width:34px;height:34px;padding:0;border-radius:9px;font-size:16px;display:flex;
   align-items:center;justify-content:center}
 .evalrow{display:flex;align-items:center;gap:7px;flex:0 0 auto;height:16px}
+.evalline{font-size:11.5px;color:var(--dim);margin:0 0 3px 2px;font-weight:700;min-height:14px}
+.evalline b{color:var(--text)}
 .evalnum{font-size:11.5px;font-weight:800;min-width:36px;text-align:right;line-height:1;
   font-variant-numeric:tabular-nums;color:var(--dim);letter-spacing:.2px}
 .evalwrap{height:7px;border-radius:4px;background:#1d1b19;overflow:hidden;display:flex;flex:1 1 auto}
@@ -214,10 +216,11 @@ button:disabled{opacity:.45}
 <body>
 <div id="app">
   <header>
-    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-23-b7eaffb</span></small></div>
+    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-23-f3423d4</span></small></div>
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
+  <div class="evalline" id="evalline">—</div>
   <div class="evalrow"><span class="evalnum" id="evalnum">0.0</span>
     <div class="evalwrap"><i id="evalwhite" style="width:50%"></i><span></span></div></div>
   <div class="boardzone">
@@ -1210,7 +1213,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     // 1. мат: матующий ход всегда «лучший»
     if (input.isMate) return 'best';
     // 2. теория: только настоящая линия книги этой позиции
-    if (isBook(input.posBefore, input.moveUci)) return 'book';
+    if (input.inBook !== false && isBook(input.posBefore, input.moveUci)) return 'book';
     // страховка: после нашего хода у соперника мат в один — это зевок, что бы
     // ни говорила оценка (статика её не видит, у Маи WDL бывает оптимистичнее)
     if (after.mate1 && !input.isMate) return 'blunder';
@@ -1223,9 +1226,23 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
       sacrifice = materialGiven(input.posBefore, input.move, input.posAfter);
     }
     // 4. бриллиант: жертва, которая осталась лучшим ходом
+    // Бриллиант — это жертва, которая оставляет хорошую позицию И не является
+    // простым разменом со взятием. Раньше хватало «отдал материал + не хуже»,
+    // и значок получали обычные взятия вроде exf6.
+    // Настоящая жертва: мы оставляем под боем фигуру дороже той, которую взяли.
+    // Без этого знача «бриллиант» получали обычные размены вроде exf6 (пешка
+    // бьёт коня, а её тут же забирают — это не жертва, а размен).
+    var hangVal = 0;
+    try {
+      hangVal = VAL[Math.abs(input.posAfter.squares[input.move.to])] || 0;
+    } catch (e) { hangVal = 0; }
+    var netSac = hangVal - (input.seeMove || 0) / 100;
     if (deep && loss <= CFG.brill.maxLoss && sacrifice >= CFG.brill.minSacrifice &&
+        netSac >= CFG.brill.minSacrifice &&
         second !== null && second < CFG.winning && played >= CFG.brill.minWinAfter &&
-        bestEp < CFG.brill.maxWinBefore) return 'brilliant';
+        bestEp < CFG.brill.maxWinBefore) {
+      return 'brilliant';
+    }
     // 5. замечательный: единственный ход, который меняет исход
     if (deep && isBest && second !== null && (bestEp - second) >= CFG.greatGap &&
         bandOf(bestEp) > bandOf(second) && !input.isRecapture &&
@@ -2320,6 +2337,43 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     if (el._html !== html) { el.innerHTML = html; el._html = html; }
     return st;
   }
+  // Точность стороны: средняя потеря ожидаемых очков по ходам, для которых
+  // есть настоящий расчёт движка. Это честная оценка «насколько точно играли»,
+  // а не выдуманное число: без расчёта ход просто не учитывается.
+  function accuracyOf(color) {
+    var sum = 0, n = 0;
+    for (var i = 0; i < S.moves.length; i++) {
+      var before = S.analysis[S.fens[i]];
+      if (!before || before.quick || !before.maia || !before.maia.cands) continue;
+      var p;
+      try { p = C.parseFen(S.fens[i]); } catch (e) { continue; }
+      if (p.turn !== color) continue;
+      var played = null;
+      for (var k = 0; k < before.maia.cands.length; k++) {
+        if (before.maia.cands[k].uci === S.moves[i].uci) { played = before.maia.cands[k].ep; break; }
+      }
+      if (played === null || played === undefined) continue;
+      var best = before.maia.epBest === undefined ? before.maia.ep : before.maia.epBest;
+      sum += Math.max(0, best - played); n++;
+    }
+    if (!n) return null;
+    var avg = sum / n;
+    // мягкая кривая: потеря 0.05 ожидаемых очков — это ещё ~97%,
+    // 0.25 — около 84%, 0.5 — около 66%
+    var acc = 100 * Math.pow(1 - Math.min(avg, 0.999), 0.32);
+    return Math.max(0, Math.min(100, Math.round(acc * 10) / 10));
+  }
+  function fmtAcc(v) {
+    if (v === null) return '—';
+    var s = v.toFixed(1).replace('.', ',');
+    return s === '100,0' ? '100,0' : s;
+  }
+  function accuracyHtml() {
+    var w = accuracyOf(1), b = accuracyOf(-1);
+    if (w === null && b === null) return '';
+    return 'Точность: <b>белые ' + fmtAcc(w) + '%</b> · <b>чёрные ' + fmtAcc(b) + '%</b>';
+  }
+
   function plural(n, a, b, c) {
     var m10 = n % 10, m100 = n % 100;
     if (m10 === 1 && m100 !== 11) return a;
@@ -2343,7 +2397,13 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     var out = '<b>' + m.san + '</b>';
     if (mk && S.settings.marks) {
       var lab = AN.LABELS[mk];
-      if (lab) out += '<span class="mark" style="color:' + lab.color + '">' + lab.sym + '</span>';
+      // у части значков вместо символа картинка (svg) — раньше здесь печаталось
+      // слово «undefined» прямо в списке ходов
+      var badge = lab ? (lab.svg || lab.sym || '') : '';
+      if (lab && badge) {
+        out += '<span class="mark' + (lab.big ? ' big' : '') + '" style="color:' + lab.color + '">' +
+          badge + '</span>';
+      }
     }
     return out;
   }
@@ -3124,6 +3184,17 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
       : (txt.charAt(0) === '-' ? '#e08a7c' : (txt === '0.0' ? 'var(--dim)' : '#8ad07f'));
     el.style.opacity = S.evalWait ? '.5' : '1';   // пока считаем — число приглушено
     if (cpw !== undefined && cpw !== null && !isNaN(cpw)) S.evalWhite = EP.winProb(cpw);
+    // над шкалой: чей это был ход и с какой оценкой партия пришла к этой позиции
+    var line = $('evalline');
+    if (line) {
+      var last = S.moves.length - 1;
+      if (last < 0) line.textContent = 'начальная позиция';
+      else {
+        var mover = C.parseFen(S.fens[last]).turn > 0 ? 'белые' : 'чёрные';
+        line.innerHTML = '<b>' + S.moves[last].san + '</b> · ходили ' + mover + ' · оценка <b>' +
+          txt + '</b>';
+      }
+    }
     $('evalwhite').style.width = (Math.max(0.02, Math.min(0.98, S.evalWhite)) * 100).toFixed(1) + '%';
   }
 
@@ -3135,7 +3206,7 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     tag.style.display = 'inline-block';
     tag.style.background = lab.color;
     tag.style.color = '#14130f';
-    tag.textContent = lab.sym + ' ' + lab.short;
+    tag.textContent = (lab.sym ? lab.sym + ' ' : '') + lab.short;
     tag.title = lab.name;
   }
 
@@ -3239,7 +3310,11 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     // «теория» — это факт из книги, а не догадка, поэтому её можно ставить
     // сразу. Но только первые пять ходов: раньше значок «теория» лепился
     // почти на всю партию, и это выглядело как поломка.
-    if (ply < 10 && AN.isBook(posBefore, mv.uci)) { setMark(ply, 'book', true); return; }
+    // Теория — строго по базе дебютов, без «первые N ходов»: как только ход
+    // не нашёлся в книге, партия вышла из теории, и дальше значок книги не
+    // ставится даже при перестановке ходов.
+    if (!S.outOfBook && AN.isBook(posBefore, mv.uci)) { setMark(ply, 'book', true); return; }
+    S.outOfBook = true;
     S.pending[ply] = true;
     delete S.badges[ply];
     renderBadges(true);
@@ -3329,7 +3404,8 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     var key = null;
     try { key = AN.classify({
       // после пятого хода «теория» как категория не выдаётся: партия ушла из книги
-      posBefore: idx < 10 ? posBefore : null,
+      posBefore: posBefore,
+      inBook: !S.outOfBook,
       before: { ep: bestEpX, epBest: bestEpX, moves: beforeMaia.moves,
                 cands: beforeMaia.cands, best: beforeMaia.best },
       after: {
@@ -3413,7 +3489,8 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
       if (!S.locked[madePly]) classifyDirect(madePly, false);
       quickEval();                      // мат/пат видно на шкале немедленно
       $('endTitle').textContent = st.title;
-      $('endText').textContent = 'Ходов: ' + Math.ceil(S.moves.length / 2) + '. Нажмите «Новая партия», чтобы начать заново.';
+      $('endText').innerHTML = accuracyHtml() +
+        '<br>Ходов: ' + Math.ceil(S.moves.length / 2) + '. Нажмите «Новая партия», чтобы начать заново.';
       setTimeout(function () { $('endOverlay').classList.add('show'); },
         (S.settings.anim ? S.settings.speed : 120) + 120);
       $('enginetext').textContent = st.title;
@@ -3806,7 +3883,7 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
 
     renderAll();
     if (S.ended) {
-      S.fens = [START]; S.moves = []; S.marks = {}; S.pending = {}; S.locked = {};
+      S.fens = [START]; S.moves = []; S.marks = {}; S.pending = {}; S.locked = {}; S.outOfBook = false;
       S.last = null; S.sel = -1; S.ended = false;
       legalCache.fen = null; statusCache.fen = null;
       renderAll();
