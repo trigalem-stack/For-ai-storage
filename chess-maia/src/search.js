@@ -18,6 +18,7 @@
   var VALUE = { 1: 100, 2: 320, 3: 330, 4: 500, 5: 900, 6: 0 };
   var PHASE = { 1: 0, 2: 1, 3: 1, 4: 2, 5: 4, 6: 0 };
   var MATE = 100000;
+  var INF = 100001;        // конечная граница вместо Infinity: -Inf+1 = -Inf ломает окна
 
   // Позиционные таблицы PeSTO (Ronald Friederich, свободно публикуемая
   // оценочная функция, используется во многих движках): отдельные наборы для
@@ -216,6 +217,69 @@
     return pos.turn > 0 ? score : -score;
   }
 
+  // ---------- Zobrist-хеши и таблица транспозиций ----------
+  var ZP = null, ZSIDE = 0, ZCAST = null, ZEP = null;
+  var TT_BITS = 17, TT_SIZE = 1 << TT_BITS, TT_MASK = TT_SIZE - 1;
+  var T_KEY = new Int32Array(TT_SIZE), T_VAL = new Int32Array(TT_SIZE);
+  var T_META = new Int32Array(TT_SIZE), T_MOVE = new Int32Array(TT_SIZE);
+  var T_GEN = new Int16Array(TT_SIZE), GEN = 1;
+  var KILL1 = new Int32Array(64), KILL2 = new Int32Array(64), HIST = new Int32Array(4096);
+
+  function zinit() {
+    if (ZP) return;
+    var s0 = 0x1f2e3d4c;
+    function rnd() { s0 ^= s0 << 13; s0 ^= s0 >>> 17; s0 ^= s0 << 5; return s0 | 0; }
+    ZP = {};
+    for (var pc = -6; pc <= 6; pc++) {
+      if (!pc) continue;
+      var arr = ZP[pc] = new Int32Array(64);
+      for (var i = 0; i < 64; i++) arr[i] = rnd();
+    }
+    ZSIDE = rnd();
+    ZCAST = new Int32Array(16);
+    for (i = 0; i < 16; i++) ZCAST[i] = rnd();
+    ZEP = new Int32Array(9);
+    for (i = 0; i < 9; i++) ZEP[i] = rnd();
+  }
+  function castIdx(pos) {
+    return (pos.castling.K ? 1 : 0) | (pos.castling.Q ? 2 : 0) |
+      (pos.castling.k ? 4 : 0) | (pos.castling.q ? 8 : 0);
+  }
+  function epIdx(pos) { return pos.ep >= 0 ? (pos.ep & 7) + 1 : 0; }
+  function hashPos(pos) {
+    zinit();
+    var h = 0, sq = pos.squares;
+    for (var i = 0; i < 64; i++) if (sq[i]) h ^= ZP[sq[i]][i];
+    if (pos.turn < 0) h ^= ZSIDE;
+    h ^= ZCAST[castIdx(pos)];
+    h ^= ZEP[epIdx(pos)];
+    return h | 0;
+  }
+  function childHash(pos, m, next) {
+    var h = pos.hash ^ ZSIDE ^ ZCAST[castIdx(pos)] ^ ZCAST[castIdx(next)] ^ ZEP[epIdx(pos)] ^ ZEP[epIdx(next)];
+    var pc = pos.squares[m.from];
+    h ^= ZP[pc][m.from] ^ ZP[pc][m.to];
+    var capSq = m.ep ? (m.to - 8 * pos.turn) : m.to;
+    var cap = pos.squares[capSq];
+    if (cap) h ^= ZP[cap][capSq];
+    if (m.promo) h ^= ZP[pc][m.to] ^ ZP[m.promo * pos.turn][m.to];
+    if (m.castle === 1) { h ^= ZP[4][m.from + 3] ^ ZP[4][m.from + 1]; }
+    else if (m.castle === 2) { h ^= ZP[4][m.from - 4] ^ ZP[4][m.from - 1]; }
+    return h | 0;
+  }
+  function encMove(m) { return (m.from & 63) | ((m.to & 63) << 6) | (((m.promo || 0) & 7) << 12); }
+  function decMove(e) { return { from: e & 63, to: (e >> 6) & 63, promo: (e >> 12) & 7 }; }
+  function hasNonPawn(pos) {
+    var sq = pos.squares, side = pos.turn;
+    for (var i = 0; i < 64; i++) {
+      var p = sq[i];
+      if (!p || (p > 0) !== (side > 0)) continue;
+      var r = p > 0 ? p : -p;
+      if (r !== 1 && r !== 6) return true;
+    }
+    return false;
+  }
+
   function scoreMove(pos, m) {
     var pc = Math.abs(pos.squares[m.from]), target = pos.squares[m.to];
     var s = 0;
@@ -225,8 +289,19 @@
     return s;
   }
 
-  function sortMoves(pos, moves) {
-    for (var i = 0; i < moves.length; i++) moves[i]._s = scoreMove(pos, moves[i]);
+  function sortMoves(pos, moves, ply, ttMove) {
+    for (var i = 0; i < moves.length; i++) {
+      var m = moves[i];
+      var s = scoreMove(pos, m);
+      var e = encMove(m);
+      if (ttMove && e === ttMove) s += 1e7;
+      else if (ply !== undefined) {
+        if (e === KILL1[ply]) s += 5e6;
+        else if (e === KILL2[ply]) s += 4e6;
+        else s += HIST[(m.from << 6) | m.to] >> 6;
+      }
+      m._s = s;
+    }
     moves.sort(function (a, b) { return b._s - a._s; });
     return moves;
   }
@@ -254,29 +329,73 @@
 
   function negamax(pos, depth, alpha, beta, ply, qdepth, deadline) {
     nodes++;
+    var inCheck = root.Chess.inCheck(pos);
     var moves = root.Chess.legalMoves(pos);
-    if (!moves.length) return root.Chess.inCheck(pos) ? -MATE + ply : 0;
+    if (!moves.length) return inCheck ? -MATE + ply : 0;
     if (depth <= 0) return quiesce(pos, alpha, beta, ply, qdepth);
-    if ((nodes & 1023) === 0 && Date.now() > deadline) return evaluate(pos);
-    sortMoves(pos, moves);
+    if ((nodes & 511) === 0 && Date.now() > deadline) return evaluate(pos);
+
+    zinit();
+    if (pos.hash === undefined) pos.hash = hashPos(pos);
+    var h = pos.hash, slot = h & TT_MASK, ttMove = 0;
+    if (T_GEN[slot] === GEN && T_KEY[slot] === h) {
+      ttMove = T_MOVE[slot];
+      var td = T_META[slot] >> 8, tf = T_META[slot] & 15, tv = T_VAL[slot];
+      if (tv > MATE - 1000) tv -= ply; else if (tv < -MATE + 1000) tv += ply;
+      if (td >= depth) {
+        if (tf === 0) return tv;
+        if (tf === 1 && tv >= beta) return tv;
+        if (tf === 2 && tv <= alpha) return tv;
+      }
+    }
+    var alphaOrig = alpha;
+
+    // отсечение «пустым ходом»: у соперника всегда есть ответ
+    if (depth >= 3 && !inCheck && hasNonPawn(pos)) {
+      var nullPos = {
+        squares: pos.squares, turn: -pos.turn, castling: pos.castling, ep: -1,
+        hash: (h ^ ZSIDE ^ ZEP[epIdx(pos)] ^ ZEP[0]) | 0
+      };
+      var R = depth >= 6 ? 3 : 2;
+      var nullScore = -negamax(nullPos, depth - 1 - R, -beta, -beta + 1, ply + 1, qdepth, deadline);
+      if (nullScore >= beta) return beta;
+    }
+
+    sortMoves(pos, moves, ply, ttMove);
     var squares = pos.squares;
-    var best = -Infinity;
+    var best = -INF, bestMoveEnc = 0;
     for (var i = 0; i < moves.length; i++) {
       var m = moves[i];
       var next = root.Chess.makeMove(pos, m);
+      next.hash = childHash(pos, m, next);
       var sc;
-      // сокращение поздних тихих ходов: глубже за то же время
       var quiet = !squares[m.to] && !m.ep && !m.promo;
-      var red = (depth >= 3 && i >= 3 && quiet && !root.Chess.inCheck(pos)) ? (depth >= 6 && i >= 6 ? 2 : 1) : 0;
+      var red = (depth >= 3 && i >= 3 && quiet && !inCheck) ? (depth >= 6 && i >= 6 ? 2 : 1) : 0;
       if (red) {
         sc = -negamax(next, depth - 1 - red, -beta, -alpha, ply + 1, qdepth, deadline);
-        if (sc <= alpha) { if (sc > best) best = sc; continue; }   // не претендует — не пересчитываем
+        if (sc <= alpha) { if (sc > best) best = sc; continue; }
+      } else if (i > 0) {
+        sc = -negamax(next, depth - 1, -alpha - 1, -alpha, ply + 1, qdepth, deadline);
+        if (sc <= alpha) { if (sc > best) best = sc; continue; }
       }
       sc = -negamax(next, depth - 1, -beta, -alpha, ply + 1, qdepth, deadline);
-      if (sc > best) best = sc;
+      if (sc > best) { best = sc; bestMoveEnc = encMove(m); }
       if (sc > alpha) alpha = sc;
-      if (alpha >= beta) break;
+      if (alpha >= beta) {
+        if (quiet) {
+          var e2 = encMove(m);
+          if (KILL1[ply] !== e2) { KILL2[ply] = KILL1[ply]; KILL1[ply] = e2; }
+          HIST[(m.from << 6) | m.to] += depth * depth;
+        }
+        break;
+      }
     }
+    // сохранение в таблицу
+    var flag = best <= alphaOrig ? 2 : (best >= beta ? 1 : 0);
+    var sv = best;
+    if (sv > MATE - 1000) sv += ply; else if (sv < -MATE + 1000) sv -= ply;
+    T_GEN[slot] = GEN; T_KEY[slot] = h; T_VAL[slot] = sv;
+    T_META[slot] = (depth << 8) | flag; T_MOVE[slot] = bestMoveEnc;
     return best;
   }
 
@@ -300,6 +419,11 @@
     var deadline = Date.now() + timeMs;
     nodes = 0;
     var t0 = Date.now();
+    zinit();
+    GEN = (GEN + 1) & 0x7fff;
+    if (!GEN) GEN = 1;
+    for (var kk = 0; kk < 64; kk++) { KILL1[kk] = 0; KILL2[kk] = 0; }
+    pos.hash = hashPos(pos);
     var moves = root.Chess.legalMoves(pos);
     if (!moves.length) {
       return { cp: root.Chess.inCheck(pos) ? -MATE : 0, best: null, depth: 0, nodes: 0,
@@ -308,10 +432,11 @@
     sortMoves(pos, moves);
     var best = moves[0], bestScore = 0, reached = 0;
     for (var depth = 1; depth <= maxDepth; depth++) {
-      var alpha = -Infinity, localBest = moves[0], localScore = -Infinity;
+      var alpha = -INF, localBest = moves[0], localScore = -INF;
       for (var i = 0; i < moves.length; i++) {
         var next = root.Chess.makeMove(pos, moves[i]);
-        var sc = -negamax(next, depth - 1, -Infinity, -alpha, 1, qdepth, deadline);
+        next.hash = childHash(pos, moves[i], next);
+        var sc = -negamax(next, depth - 1, -INF, -alpha, 1, qdepth, deadline);
         if (sc > localScore) { localScore = sc; localBest = moves[i]; }
         if (sc > alpha) alpha = sc;
         if (Date.now() > deadline && depth > 2) break;

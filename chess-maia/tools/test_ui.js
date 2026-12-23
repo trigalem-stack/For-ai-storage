@@ -324,10 +324,14 @@ async function workerScenario(app) {
   {
     const AN = app.engine.Analysis;
     const pb = C.parseFen('r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 1');
-    const mk = (before, afterEp, uci, ply, posB) => AN.classify({
-      before, after: { ep: afterEp }, move: null, moveUci: uci || 'g2g3', ply: ply === undefined ? 20 : ply,
-      posBefore: posB || pb, posAfter: pb, forced: false
-    });
+    const mk = (before, afterEp, uci, ply, posB) => {
+      const p0 = posB || pb;
+      const u = uci || 'g2g3';
+      return AN.classify({
+        before, after: { ep: afterEp }, move: C.uciToMove(p0, u), moveUci: u,
+        ply: ply === undefined ? 20 : ply, posBefore: p0, posAfter: p0, forced: false
+      });
+    };
     const base = { ep: 0.6, epBest: 0.62, moves: 30, cands: [{ uci: 'f1c4', ep: 0.62 }, { uci: 'g2g3', ep: 0.61 }], best: { uci: 'f1c4' } };
     const bestMove = { ep: 0.6, epBest: 0.62, moves: 30, cands: [{ uci: 'g2g3', ep: 0.62 }], best: { uci: 'g2g3' } };
     check('лучший ход — только ход №1 движка', mk(bestMove, 0.38) === 'best', mk(bestMove, 0.38));

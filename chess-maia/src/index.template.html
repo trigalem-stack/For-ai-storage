@@ -1232,7 +1232,16 @@ button:disabled{opacity:.45}
     }
     renderMoves();
     var lab = AN.LABELS[key];
-    if (lab && lab.big) showBanner(key, S.moves[ply].san);
+    if (lab) {
+      // шкала оценки подсвечивается цветом категории — видно, что ход изменил оценку
+      var bar = $('evalwhite');
+      if (bar) {
+        bar.style.boxShadow = '0 0 10px ' + lab.color;
+        clearTimeout(setMark._glow);
+        setMark._glow = setTimeout(function () { bar.style.boxShadow = ''; }, 1400);
+      }
+      if (lab.big) showBanner(key, S.moves[ply].san);
+    }
     save();
   }
 
@@ -1307,11 +1316,37 @@ button:disabled{opacity:.45}
     if (!move) return;
     var verify = afterData.verify || null;
     if (S.locked[idx]) return;        // категория уже окончательная
+    // ── оценка хода и лучшего хода ИЗ ОДНОЙ позиции на одной глубине ──
+    // (раньше сравнивались поиски разных позиций — отсюда «плывущие» ярлыки)
+    var pair = null;
+    try {
+      var refEng = before.pick && before.pick.eng ? before.pick.eng : null;
+      var bestCp = refEng && typeof refEng.cp === 'number' ? refEng.cp : null;
+      var useDepth = Math.max(2, Math.min(5, (refEng && refEng.depth) || 4));
+      if (bestCp !== null) {
+        var pe = SRCH.searchMove(posBefore, move, { depth: useDepth, qdepth: 2, timeMs: 160 });
+        if (pe && typeof pe.cp === 'number') {
+          pair = { bestEp: SRCH.winProb(bestCp), playedEp: SRCH.winProb(pe.cp) };
+        }
+      }
+    } catch (e) { pair = null; }
+    // оценка сыгранного хода: берём лучшую из двух (согласованная пара и
+    // глубокий анализ позиции после хода) — так жертва не выглядит зевком
+    var playedEp = null;
+    if (pair) playedEp = pair.playedEp;
+    if (afterData.ep !== null && afterData.ep !== undefined) {
+      var epA = 1 - (afterData.ep === null || afterData.ep === undefined ? 0.5 : afterData.ep);
+      if (playedEp === null || epA > playedEp) playedEp = epA;
+    }
+    var bestEpX = pair ? pair.bestEp : null;
+    if (bestEpX === null && before.maia && before.maia.epBest !== undefined) bestEpX = before.maia.epBest;
     var key = null;
     try { key = AN.classify({
-      before: before.maia,
+      before: (pair || bestEpX !== null)
+        ? { ep: bestEpX, epBest: bestEpX, moves: before.maia.moves, cands: before.maia.cands, best: before.maia.best }
+        : before.maia,
       after: {
-        ep: afterData.ep, epBest: afterData.epBest, cands: afterData.cands,
+        ep: playedEp !== null ? (1 - playedEp) : afterData.ep, epBest: afterData.epBest, cands: afterData.cands,
         threat: AN.threatGain(posAfter),
         mate: afterData.cp !== undefined && afterData.cp >= SRCH.MATE - 1000
       },

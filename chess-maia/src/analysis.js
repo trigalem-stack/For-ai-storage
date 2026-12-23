@@ -128,15 +128,27 @@
 
   // сколько материала отдаёт ход: фигура под боем минус взятый материал
   function materialGiven(posBefore, move, posAfter) {
-    var piece = Math.abs(posBefore.squares[move.from]);
-    var captured = move.ep ? 1 : (posBefore.squares[move.to] ? Math.abs(posBefore.squares[move.to]) : 0);
+    var C = root.Chess;
     var side = posBefore.turn;
+    var captured = move.ep ? 1 : (posBefore.squares[move.to] ? Math.abs(posBefore.squares[move.to]) : 0);
     var gained = captured ? VAL[captured] : 0;
-    var target = move.promo || piece;
-    var attacked = root.Chess.isAttacked(posAfter.squares, move.to, -side);
-    var defended = root.Chess.isAttacked(posAfter.squares, move.to, side);
-    var risk = attacked ? (defended ? VAL[target] * 0.35 : VAL[target]) : 0;
-    return Math.max(0, risk - gained);
+    // сколько соперник реально выигрывает, взяв на клетке, куда мы пришли:
+    // ценность нашей фигуры минус ценность его бьющей (если мы отыграем)
+    var target = Math.abs(posAfter.squares[move.to]) || 0;
+    var loss = 0;
+    if (target) {
+      var ms = C.legalMoves(posAfter);
+      for (var i = 0; i < ms.length; i++) {
+        if (ms[i].to !== move.to) continue;
+        var attacker = Math.abs(posAfter.squares[ms[i].from]) || 0;
+        var defended = C.isAttacked(posAfter.squares, move.to, side);   // мы отобьём?
+        var net = VAL[target] - (defended ? VAL[attacker] : 0);
+        if (net > loss) loss = net;
+      }
+    }
+    // плюс фигуры, оставленные под боем в другом месте
+    var elsewhere = Math.max(0, threatGain(posAfter) - loss);
+    return Math.max(0, Math.max(loss, elsewhere) - gained);
   }
 
   // порядок «серьёзности»: чем больше число, тем хуже ход
@@ -180,6 +192,27 @@
    * before — анализ позиции до хода, after — после хода (после: {ep, epBest, cands}).
    * verify  — проверка вторым движком (ожидаемые очки ходящего в позиции после хода).
    */
+  function posAfterOr(input) { return input.posAfter || null; }
+
+  // похоже ли на нормальный дебютный ход: пешки в центр, кони и слоны с
+  // исходных полей, рокировка. Рокировка, ходы крайних пешек и ранние выходы
+  // ферзя теорией не считаются
+  function looksLikeOpening(posBefore, move) {
+    if (!move || !posBefore || !posBefore.squares) return false;
+    var sq = posBefore.squares;
+    var pc = Math.abs(sq[move.from]) || 0;
+    var home = posBefore.turn > 0 ? 0 : 6;
+    var rank = (move.from >> 3);
+    if (move.castle) return true;
+    if (pc === 2 || pc === 3) return rank === home;            // конь/слон с исходного поля
+    if (pc === 1) {
+      var file = move.from & 7;
+      if (file === 0 || file === 7) return false;              // a3/h3/a4/h4 — не теория
+      return rank === home;                                    // пешка пошла с исходной горизонтали
+    }
+    return false;                                              // ферзь, ладья, король — не теория
+  }
+
   function classify(input) {
     var before = input.before, after = input.after;
     if (!before || !after) return null;
@@ -214,18 +247,31 @@
     }
     var ctx = { sharp: sacrifice >= 1 || !!input.isCheck || !!input.isCapture, bestEp: bestEp, played: played };
 
-    // 1. теория: ход из известной линии этой позиции и без раздачи материала
-    if (sacrifice < 1 && isBook(input.posBefore, input.moveUci)) return 'book';
-    // 2. мат
-    if (input.isMate) return sacrifice >= 1 ? 'brilliant' : 'best';
+    // 1. теория: ход из известной линии этой позиции и без раздачи материала,
+    //    плюс первые ходы партии, где потерь ещё нет (у chess.com дебютная
+    //    книга огромна, поэтому «дебют = теория»)
+    var opener = (input.ply === undefined || input.ply === null) ? 99 : input.ply;
+    if (sacrifice < 1 && (isBook(input.posBefore, input.moveUci) ||
+        (opener < 10 && loss <= 0.02 && !input.isMate && input.posBefore &&
+          looksLikeOpening(input.posBefore, input.move)))) return 'book';
+    // 2. мат: матующий ход всегда «лучший» — бриллиант тут невозможен
+    if (input.isMate) return 'best';
     // 3. бриллиант: жертва, которая всё равно остаётся лучшим ходом
-    if (deep && sacrifice >= 1 && played >= 0.45 && (isBest || loss <= 0.06)) return 'brilliant';
+    if (deep && sacrifice >= 1 && played >= 0.45 && (isBest || loss <= 0.06) &&
+        bestEp <= 0.95) return 'brilliant';
     // 4. замечательный: единственный ход, который держит позицию
-    if (deep && isBest && gap >= 0.12 && played >= 0.35) return 'great';
+    if (deep && isBest && gap >= 0.35 && played >= 0.35) return 'great';
     // 5. лучший — ровно первый ход движка без потери
     if (isBest && loss <= 0.02) return 'best';
 
     var key = byLoss(loss, ctx);
+    // материальный приговор: ход отдаёт фигуру, которую соперник просто забирает
+    if (deep && bestEp >= 0.35 && !input.isMate) {
+      var give = threatGain(posAfterOr(input));
+      if (give >= 4 && loss >= 0.22 && SEVERITY.blunder > SEVERITY[key]) key = 'blunder';
+      else if (give >= 2 && loss >= 0.12 && SEVERITY.mistake > SEVERITY[key]) key = 'mistake';
+      else if (give >= 1.5 && loss >= 0.06 && SEVERITY.inaccuracy > SEVERITY[key]) key = 'inaccuracy';
+    }
 
     // тактическая перепроверка по второму движку (только по глубоким данным)
     if (deep && after.epBest !== null && after.epBest !== undefined &&

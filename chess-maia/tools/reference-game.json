@@ -1,0 +1,569 @@
+{
+ "comment": "Партия сгенерирована Stockfish 19 (skill 0-3), разметка — Stockfish 19 lite, глубина 10, ожидаемые очки по формуле lichess. Используется тестом test_classify.js.",
+ "engine": "Stockfish 19 lite (wasm), depth 10",
+ "start": "startpos",
+ "moves": [
+  "e2e4",
+  "b8c6",
+  "c2c3",
+  "g8f6",
+  "d1e2",
+  "e7e5",
+  "d2d4",
+  "a7a6",
+  "d4d5",
+  "c6a5",
+  "e2c2",
+  "b7b5",
+  "b2b3",
+  "c7c6",
+  "c1g5",
+  "h7h6",
+  "g5e3",
+  "c6d5",
+  "a2a4",
+  "d5e4",
+  "a4b5",
+  "c8b7",
+  "b1d2",
+  "d8c7",
+  "b5b6",
+  "c7c6",
+  "b3b4",
+  "d7d5",
+  "f2f3",
+  "a5c4",
+  "f1c4",
+  "e4f3",
+  "c4f1",
+  "f6g4",
+  "b4b5",
+  "c6f6",
+  "g1f3",
+  "a6a5",
+  "e3g1",
+  "a8c8",
+  "h2h3",
+  "h6h5",
+  "g2g3",
+  "d5d4",
+  "d2e4",
+  "f6f3",
+  "f1g2",
+  "g4e3",
+  "g1e3",
+  "b7e4",
+  "c2e4",
+  "f8b4",
+  "e4e5",
+  "e8f8",
+  "g2f3",
+  "b4c3",
+  "e1f1",
+  "h5h4",
+  "b6b7",
+  "c8e8",
+  "e5e8",
+  "f8e8",
+  "b7b8q",
+  "e8d7",
+  "b8a7",
+  "d7c8",
+  "a7b7",
+  "c8d8",
+  "b7d5",
+  "d8e7"
+ ],
+ "labels": [
+  {
+   "ply": 0,
+   "uci": "e2e4",
+   "sfBest": "e2e4",
+   "loss": 0,
+   "label": "best"
+  },
+  {
+   "ply": 1,
+   "uci": "b8c6",
+   "sfBest": "c7c5",
+   "loss": 0.036,
+   "label": "good"
+  },
+  {
+   "ply": 2,
+   "uci": "c2c3",
+   "sfBest": "d2d4",
+   "loss": 0.093,
+   "label": "inaccuracy"
+  },
+  {
+   "ply": 3,
+   "uci": "g8f6",
+   "sfBest": "d7d5",
+   "loss": 0.01,
+   "label": "excellent"
+  },
+  {
+   "ply": 4,
+   "uci": "d1e2",
+   "sfBest": "d2d3",
+   "loss": 0.03,
+   "label": "good"
+  },
+  {
+   "ply": 5,
+   "uci": "e7e5",
+   "sfBest": "e7e5",
+   "loss": 0,
+   "label": "best"
+  },
+  {
+   "ply": 6,
+   "uci": "d2d4",
+   "sfBest": "g1f3",
+   "loss": 0.019,
+   "label": "excellent"
+  },
+  {
+   "ply": 7,
+   "uci": "a7a6",
+   "sfBest": "e5d4",
+   "loss": 0.113,
+   "label": "mistake"
+  },
+  {
+   "ply": 8,
+   "uci": "d4d5",
+   "sfBest": "d4d5",
+   "loss": 0,
+   "label": "best"
+  },
+  {
+   "ply": 9,
+   "uci": "c6a5",
+   "sfBest": "c6b8",
+   "loss": 0.195,
+   "label": "mistake"
+  },
+  {
+   "ply": 10,
+   "uci": "e2c2",
+   "sfBest": "b2b4",
+   "loss": 0.197,
+   "label": "mistake"
+  },
+  {
+   "ply": 11,
+   "uci": "b7b5",
+   "sfBest": "b7b5",
+   "loss": 0,
+   "label": "best"
+  },
+  {
+   "ply": 12,
+   "uci": "b2b3",
+   "sfBest": "b2b4",
+   "loss": 0.099,
+   "label": "inaccuracy"
+  },
+  {
+   "ply": 13,
+   "uci": "c7c6",
+   "sfBest": "c7c6",
+   "loss": 0.003,
+   "label": "best"
+  },
+  {
+   "ply": 14,
+   "uci": "c1g5",
+   "sfBest": "b3b4",
+   "loss": 0.045,
+   "label": "good"
+  },
+  {
+   "ply": 15,
+   "uci": "h7h6",
+   "sfBest": "c6d5",
+   "loss": 0.055,
+   "label": "inaccuracy"
+  },
+  {
+   "ply": 16,
+   "uci": "g5e3",
+   "sfBest": "g5f6",
+   "loss": 0.229,
+   "label": "blunder"
+  },
+  {
+   "ply": 17,
+   "uci": "c6d5",
+   "sfBest": "c6d5",
+   "loss": 0.061,
+   "label": "best"
+  },
+  {
+   "ply": 18,
+   "uci": "a2a4",
+   "sfBest": "e4d5",
+   "loss": 0.043,
+   "label": "good"
+  },
+  {
+   "ply": 19,
+   "uci": "d5e4",
+   "sfBest": "b5b4",
+   "loss": 0.206,
+   "label": "blunder"
+  },
+  {
+   "ply": 20,
+   "uci": "a4b5",
+   "sfBest": "a4b5",
+   "loss": 0,
+   "label": "best"
+  },
+  {
+   "ply": 21,
+   "uci": "c8b7",
+   "sfBest": "d7d5",
+   "loss": 0.124,
+   "label": "mistake"
+  },
+  {
+   "ply": 22,
+   "uci": "b1d2",
+   "sfBest": "b5a6",
+   "loss": 0.133,
+   "label": "mistake"
+  },
+  {
+   "ply": 23,
+   "uci": "d8c7",
+   "sfBest": "a6b5",
+   "loss": 0.32,
+   "label": "blunder"
+  },
+  {
+   "ply": 24,
+   "uci": "b5b6",
+   "sfBest": "b5b6",
+   "loss": 0,
+   "label": "best"
+  },
+  {
+   "ply": 25,
+   "uci": "c7c6",
+   "sfBest": "c7c6",
+   "loss": 0,
+   "label": "best"
+  },
+  {
+   "ply": 26,
+   "uci": "b3b4",
+   "sfBest": "a1a5",
+   "loss": 0.21,
+   "label": "blunder"
+  },
+  {
+   "ply": 27,
+   "uci": "d7d5",
+   "sfBest": "f8b4",
+   "loss": 0.135,
+   "label": "mistake"
+  },
+  {
+   "ply": 28,
+   "uci": "f2f3",
+   "sfBest": "a1a5",
+   "loss": 0.437,
+   "label": "blunder"
+  },
+  {
+   "ply": 29,
+   "uci": "a5c4",
+   "sfBest": "f8b4",
+   "loss": 0.206,
+   "label": "blunder"
+  },
+  {
+   "ply": 30,
+   "uci": "f1c4",
+   "sfBest": "d2c4",
+   "loss": 0.024,
+   "label": "good"
+  },
+  {
+   "ply": 31,
+   "uci": "e4f3",
+   "sfBest": "d5c4",
+   "loss": 0.29,
+   "label": "blunder"
+  },
+  {
+   "ply": 32,
+   "uci": "c4f1",
+   "sfBest": "g1f3",
+   "loss": 0.362,
+   "label": "blunder"
+  },
+  {
+   "ply": 33,
+   "uci": "f6g4",
+   "sfBest": "f6g4",
+   "loss": 0,
+   "label": "best"
+  },
+  {
+   "ply": 34,
+   "uci": "b4b5",
+   "sfBest": "e3f2",
+   "loss": 0.065,
+   "label": "inaccuracy"
+  },
+  {
+   "ply": 35,
+   "uci": "c6f6",
+   "sfBest": "g4e3",
+   "loss": 0.089,
+   "label": "inaccuracy"
+  },
+  {
+   "ply": 36,
+   "uci": "g1f3",
+   "sfBest": "b5a6",
+   "loss": 0.122,
+   "label": "mistake"
+  },
+  {
+   "ply": 37,
+   "uci": "a6a5",
+   "sfBest": "g4e3",
+   "loss": 0.522,
+   "label": "blunder"
+  },
+  {
+   "ply": 38,
+   "uci": "e3g1",
+   "sfBest": "e3g1",
+   "loss": 0,
+   "label": "best"
+  },
+  {
+   "ply": 39,
+   "uci": "a8c8",
+   "sfBest": "a8c8",
+   "loss": 0.028,
+   "label": "best"
+  },
+  {
+   "ply": 40,
+   "uci": "h2h3",
+   "sfBest": "h2h3",
+   "loss": 0,
+   "label": "best"
+  },
+  {
+   "ply": 41,
+   "uci": "h6h5",
+   "sfBest": "e5e4",
+   "loss": 0.127,
+   "label": "mistake"
+  },
+  {
+   "ply": 42,
+   "uci": "g2g3",
+   "sfBest": "h3g4",
+   "loss": 0.189,
+   "label": "mistake"
+  },
+  {
+   "ply": 43,
+   "uci": "d5d4",
+   "sfBest": "f8b4",
+   "loss": 0.076,
+   "label": "inaccuracy"
+  },
+  {
+   "ply": 44,
+   "uci": "d2e4",
+   "sfBest": "h3g4",
+   "loss": 0.513,
+   "label": "blunder"
+  },
+  {
+   "ply": 45,
+   "uci": "f6f3",
+   "sfBest": "f6f3",
+   "loss": 0.002,
+   "label": "best"
+  },
+  {
+   "ply": 46,
+   "uci": "f1g2",
+   "sfBest": "f1g2",
+   "loss": 0,
+   "label": "best"
+  },
+  {
+   "ply": 47,
+   "uci": "g4e3",
+   "sfBest": "g4e3",
+   "loss": 0,
+   "label": "best"
+  },
+  {
+   "ply": 48,
+   "uci": "g1e3",
+   "sfBest": "g1e3",
+   "loss": 0.004,
+   "label": "best"
+  },
+  {
+   "ply": 49,
+   "uci": "b7e4",
+   "sfBest": "f3e3",
+   "loss": 0.591,
+   "label": "blunder"
+  },
+  {
+   "ply": 50,
+   "uci": "c2e4",
+   "sfBest": "g2f3",
+   "loss": 0.212,
+   "label": "blunder"
+  },
+  {
+   "ply": 51,
+   "uci": "f8b4",
+   "sfBest": "f3g3",
+   "loss": 0.399,
+   "label": "blunder"
+  },
+  {
+   "ply": 52,
+   "uci": "e4e5",
+   "sfBest": "e4e5",
+   "loss": 0,
+   "label": "best"
+  },
+  {
+   "ply": 53,
+   "uci": "e8f8",
+   "sfBest": "e8d7",
+   "loss": 0.012,
+   "label": "excellent"
+  },
+  {
+   "ply": 54,
+   "uci": "g2f3",
+   "sfBest": "g2f3",
+   "loss": 0,
+   "label": "best"
+  },
+  {
+   "ply": 55,
+   "uci": "b4c3",
+   "sfBest": "b4c3",
+   "loss": 0,
+   "label": "best"
+  },
+  {
+   "ply": 56,
+   "uci": "e1f1",
+   "sfBest": "e3d2",
+   "loss": 0.026,
+   "label": "good"
+  },
+  {
+   "ply": 57,
+   "uci": "h5h4",
+   "sfBest": "d4e3",
+   "loss": 0.045,
+   "label": "good"
+  },
+  {
+   "ply": 58,
+   "uci": "b6b7",
+   "sfBest": "b6b7",
+   "loss": 0,
+   "label": "best"
+  },
+  {
+   "ply": 59,
+   "uci": "c8e8",
+   "sfBest": "f8g8",
+   "loss": 0.005,
+   "label": "excellent"
+  },
+  {
+   "ply": 60,
+   "uci": "e5e8",
+   "sfBest": "b7b8q",
+   "loss": 0,
+   "label": "excellent"
+  },
+  {
+   "ply": 61,
+   "uci": "f8e8",
+   "sfBest": "f8e8",
+   "loss": 0,
+   "label": "best"
+  },
+  {
+   "ply": 62,
+   "uci": "b7b8q",
+   "sfBest": "b7b8q",
+   "loss": 0,
+   "label": "best"
+  },
+  {
+   "ply": 63,
+   "uci": "e8d7",
+   "sfBest": "e8e7",
+   "loss": 0,
+   "label": "excellent"
+  },
+  {
+   "ply": 64,
+   "uci": "b8a7",
+   "sfBest": "f3g4",
+   "loss": 0,
+   "label": "excellent"
+  },
+  {
+   "ply": 65,
+   "uci": "d7c8",
+   "sfBest": "d7d8",
+   "loss": 0,
+   "label": "excellent"
+  },
+  {
+   "ply": 66,
+   "uci": "a7b7",
+   "sfBest": "f3g4",
+   "loss": 0,
+   "label": "excellent"
+  },
+  {
+   "ply": 67,
+   "uci": "c8d8",
+   "sfBest": "c8d8",
+   "loss": 0,
+   "label": "best"
+  },
+  {
+   "ply": 68,
+   "uci": "b7d5",
+   "sfBest": "b7d5",
+   "loss": 0,
+   "label": "best"
+  },
+  {
+   "ply": 69,
+   "uci": "d8e7",
+   "sfBest": "d8e7",
+   "loss": 0,
+   "label": "best"
+  }
+ ]
+}
