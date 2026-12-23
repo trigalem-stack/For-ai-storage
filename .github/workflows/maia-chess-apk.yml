@@ -82,7 +82,7 @@ jobs:
           }
           "$TC/llvm-strip" ../android/libs/arm64-v8a/libmaia.so
           ls -l ../android/libs/arm64-v8a/libmaia.so
-          echo "MAIA_SO=chess-maia/android/libs/arm64-v8a/libmaia.so" >> "$GITHUB_ENV"
+          echo "MAIA_SO=$PWD/chess-maia/android/libs/arm64-v8a/libmaia.so" >> "$GITHUB_ENV"
 
       - name: Собрать нативный движок (arm64, настоящие потоки)
         timeout-minutes: 15
@@ -114,8 +114,12 @@ jobs:
           APK=chess-maia/dist/maia1900-chess.apk
           unzip -l "$APK" | head -30
           unzip -l "$APK" | grep -q 'assets/index.html'
-          unzip -l "$APK" | grep -q 'lib/arm64-v8a/libmaia.so' || { echo "::error title=нет libmaia.so::нативная Maia не попала в APK"; exit 1; }
-          unzip -l "$APK" | grep -q 'assets/maia1900.bin' || { echo "::error title=нет весов Maia::веса не попали в APK"; exit 1; }
+          if ! unzip -l "$APK" | grep -q 'lib/arm64-v8a/libmaia.so'; then
+            echo "::error title=нет libmaia.so::в APK: $(unzip -l "$APK" | grep -E 'lib/|assets/' | awk '{print $4}' | tr '\n' ' ' | cut -c1-900)"; exit 1;
+          fi
+          if ! unzip -l "$APK" | grep -q 'assets/maia1900.bin'; then
+            echo "::error title=нет весов Maia::в APK: $(unzip -l "$APK" | grep -E 'assets/' | awk '{print $4}' | tr '\n' ' ' | cut -c1-900)"; exit 1;
+          fi
           unzip -l "$APK" | grep -q 'classes.dex'
           unzip -l "$APK" | grep -q 'lib/arm64-v8a/libstockfish.so' && \
             echo "нативный движок внутри APK" || echo "ВНИМАНИЕ: нативного движка нет" 
