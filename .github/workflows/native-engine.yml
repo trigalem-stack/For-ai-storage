@@ -83,6 +83,8 @@ jobs:
           grep -E '^(id name|option name Threads)' /tmp/host.txt || true
           TH=$(grep 'option name Threads' /tmp/host.txt | sed 's/.*max //')
           echo "максимум потоков: ${TH:-нет}"
+          SIZE=$(stat -c%s /tmp/stockfish-arm64 2>/dev/null || echo 0)
+          echo "::warning title=движок::$TH потоков, arm64-бинарник $SIZE байт"
           if [ -z "${TH:-}" ] || [ "$TH" -lt 4 ]; then
             echo "::error title=движок::собран без потоков (max=$TH)"
             exit 1
