@@ -56,7 +56,12 @@ jobs:
           cd /tmp/sf/src
           # обычная сборка без встроенных инструкций, потоки включены
           make -j"$(nproc)" build ARCH=armv8 COMP=gcc CXX="$CXX" CC="$CC" > /tmp/build.log 2>&1 || {
-            echo "сборка упала"; tail -60 /tmp/build.log; exit 1; }
+            echo "сборка упала"
+            grep -E 'error|Error|No such|undefined reference' /tmp/build.log | head -25 | while IFS= read -r l; do
+              echo "::error title=make::$l"
+            done
+            tail -40 /tmp/build.log
+            exit 1; }
           ls -l stockfish
           "$STRIP" --strip-all stockfish -o /tmp/stockfish-arm64
           ls -l /tmp/stockfish-arm64
