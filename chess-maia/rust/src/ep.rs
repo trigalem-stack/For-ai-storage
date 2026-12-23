@@ -76,19 +76,26 @@ mod tests {
     fn ожидаемые_очки_симметричны() {
         assert!((win_prob(0) - 0.5).abs() < 1e-9);
         assert!((win_prob(100) + win_prob(-100) - 1.0).abs() < 1e-9);
-        // +3 пешки — это примерно 0.70 ожидаемых очков (та же цифра, что в JS)
+        // +3 пешки — 0.7511 ожидаемых очков (та же цифра, что в JS)
         let w = win_prob(300);
-        assert!((w - 0.7414).abs() < 0.002, "winProb(300) = {}", w);
+        assert!((w - 0.7511).abs() < 0.002, "winProb(300) = {}", w);
+        let w1 = win_prob(100);
+        assert!((w1 - 0.5910).abs() < 0.002, "winProb(100) = {}", w1);
     }
 
     #[test]
     fn мат_в_один_находится() {
-        // 1. e4 f5? 2. Qh5# — здесь уже позиция после 1...f5, ход белых
+        // 1. f3 e5 2. g4?? — мат в один у чёрных: Qd8h4#
         let pos = crate::rules::parse_fen(
-            "rnbqkbnr/ppppp1pp/8/5p2/4P3/8/PPPP1PPP/RNBQKBNR w KQkq f6 0 2",
+            "rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq g3 0 2",
         );
         let m = mate_in_1(&pos).expect("мат в один должен быть");
-        assert_eq!(m.0, "d1h5");
+        assert_eq!(m.0, "d8h4");
+        // а тут мата в один нет: чёрные закрываются пешкой g7-g6
+        let blockable = crate::rules::parse_fen(
+            "rnbqkbnr/ppppp1pp/8/5p2/4P3/8/PPPP1PPP/RNBQKBNR w KQkq f6 0 2",
+        );
+        assert!(mate_in_1(&blockable).is_none());
     }
 
     #[test]

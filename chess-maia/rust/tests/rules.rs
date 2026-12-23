@@ -133,5 +133,5 @@ fn перевес_материала_считается() {
     let pos = f("4k3/8/8/3b4/4P3/8/8/4K3 w - - 0 1");
     assert_eq!(ep::material(&pos), 100 - 330, "пешка против слона");
     assert!(ep::win_prob(0) > 0.49);
-    assert!(ep::win_prob(300) > 0.73 && ep::win_prob(300) < 0.75);
+    assert!(ep::win_prob(300) > 0.74 && ep::win_prob(300) < 0.76);
 }
