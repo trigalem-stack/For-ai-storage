@@ -32,6 +32,8 @@ jobs:
         run: |
           node chess-maia/tools/perft.js
           node chess-maia/tools/test_maia.js || echo "эталонных данных нет в репозитории — пропускаем сверку с lc0"
+          # пакетный путь (4 потока): одна пачка на всех кандидатов даёт тот же результат
+          node chess-maia/tools/test_batch.js
 
       - name: Найти Android SDK
         run: |

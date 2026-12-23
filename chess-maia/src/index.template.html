@@ -895,7 +895,7 @@ button:disabled{opacity:.45}
     '  try {',
     '    Maia.init();',
     '    var pos = Chess.parseFen(fens[fens.length - 1]);',
-    '    var job = Maia.beginAnalysis(fens, { budgetMs: m.maiaBudget, candidates: 6 });',
+    '    var job = Maia.beginAnalysis(fens, { budgetMs: m.maiaBudget, candidates: 10 });',
     '    job.step();',
     '    var part = job.partial;',
     '    post({ kind: "partial", ep: part.ep, wdl: part.wdl, total: part.total, moves: part.moves, eng: null });',
@@ -1465,7 +1465,7 @@ button:disabled{opacity:.45}
       var job;
       try {
         K.init();
-        job = K.beginAnalysis(S.fens.slice(-8), { budgetMs: S.maiaBudget || 600, candidates: 6 });
+        job = K.beginAnalysis(S.fens.slice(-8), { budgetMs: S.maiaBudget || 600, candidates: 10 });
       } catch (e) {
         $('enginetext').textContent = 'Maia 1900 недоступна: ' + ((e && e.message) || e);
         return;
