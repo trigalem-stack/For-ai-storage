@@ -276,7 +276,14 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
-        if (web != null) web.onPause();
+        // сворачивание/уход из приложения: сначала сохраняем партию, потом пауза
+        if (web != null) {
+            try {
+                web.evaluateJavascript(
+                    "(function(){try{if(window.__app&&window.__app.flush)window.__app.flush();}catch(e){}})()", null);
+            } catch (Throwable ignored) { }
+            web.onPause();
+        }
     }
 
     @Override

@@ -78,6 +78,15 @@ function ok(cond, name, extra) {
   app.moveUci('e2e4');
   ok(S.tc.w > 300000, 'после хода белым начислена прибавка', 'w=' + Math.round(S.tc.w));
 
+  // ── сворачивание приложения сохраняет партию ──
+  try { w.localStorage.removeItem('maia1900chess.v3'); } catch (e) { /* ignore */ }
+  app.flush();
+  let snap = null;
+  try { snap = JSON.parse(w.localStorage.getItem('maia1900chess.v3') || 'null'); } catch (e) { snap = null; }
+  ok(snap && snap.fens && snap.fens.length === 2, 'при сворачивании партия записана',
+    snap ? 'ходов ' + (snap.moves || []).length : 'нет записи');
+  ok(snap && snap.tc && snap.tc.on, 'в записи есть часы', snap && snap.tc ? String(snap.tc.base) : '—');
+
   // ── FEN в буфер ──
   let copied = null;
   try {

@@ -56,8 +56,8 @@ header{display:flex;align-items:center;gap:6px;height:38px;flex:0 0 auto;overflo
 .evalwrap{height:7px;border-radius:4px;background:#1d1b19;overflow:hidden;display:flex;flex:1 1 auto}
 .evalwrap i{display:block;height:100%;background:#e9e9e9;transition:width .3s ease}
 .evalwrap span{display:block;height:100%;background:#3b3a37;flex:1}
-.boardzone{position:relative;flex:1 1 auto;display:flex;align-items:center;justify-content:center;
-  min-height:0;overflow:hidden}
+.boardzone{position:relative;flex:1 1 auto;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:4px;min-height:0;overflow:hidden}
 .boardwrap{position:relative;width:calc(var(--sq)*8);height:calc(var(--sq)*8);
   border-radius:5px;box-shadow:0 8px 24px rgba(0,0,0,.45),0 0 0 1px #00000055;touch-action:none}
 .board{position:absolute;inset:0;display:grid;grid-template-columns:repeat(8,1fr);
@@ -243,9 +243,12 @@ button:disabled{opacity:.45}
 .screen .smbtn:disabled{opacity:.4}
 
 /* панель редактора позиции */
-.editbar{display:none;gap:4px;flex-wrap:wrap;justify-content:center;padding:4px 8px 0}
+.editbar{display:none;flex:0 0 auto;width:100%;flex-direction:column;align-items:center;gap:4px;
+  padding:2px 4px}
 .editbar.on{display:flex}
-.editbar .pal{display:flex;gap:3px;flex-wrap:wrap;justify-content:center}
+.editbar .pal{display:flex;flex-direction:column;gap:3px;width:100%;align-items:center}
+.editbar .prow{display:flex;gap:3px;align-items:center;justify-content:center;width:100%}
+.editbar .plabel{font-size:10px;color:var(--dim);width:44px;text-align:right}
 .editbar button{min-height:34px;padding:3px 7px;font-size:16px;line-height:1;flex-direction:row;
   border-radius:7px;min-width:32px}
 .editbar button.on{background:var(--green);color:#1d1b19}
@@ -276,7 +279,7 @@ button:disabled{opacity:.45}
 </style>
 </head>
 <body>
-<div class="screen" id="startScreen">
+<div class="screen on" id="startScreen">
   <div class="logo">♞ Шахматы</div>
   <div class="sub">Maia 1900 · офлайн</div>
   <button class="smbtn primary" id="smNew">Новая партия</button>
@@ -1090,14 +1093,18 @@ button:disabled{opacity:.45}
     var box = $('editPal');
     if (!box) return;
     var html = '';
-    [1, -1].forEach(function (col) {
+    [[1, 'белые'], [-1, 'чёрные']].forEach(function (row) {
+      var col = row[0];
+      html += '<div class="prow"><span class="plabel">' + row[1] + '</span>';
       for (var role = 6; role >= 1; role--) {
         var pc = role * col;
         html += '<button data-pc="' + pc + '"' + (edit.piece === pc ? ' class="on"' : '') + '>' +
           (col > 0 ? GLYPH_W[role] : GLYPH_B[role]) + '</button>';
       }
+      html += '</div>';
     });
-    html += '<button data-pc="99"' + (edit.piece === 99 ? ' class="on"' : '') + '>⌫</button>';
+    html += '<div class="prow"><span class="plabel">стереть</span>' +
+      '<button data-pc="99"' + (edit.piece === 99 ? ' class="on"' : '') + '>⌫</button></div>';
     box.innerHTML = html;
     $('editTurn').textContent = edit.turn > 0 ? 'Ход белых' : 'Ход чёрных';
   }
@@ -1111,6 +1118,8 @@ button:disabled{opacity:.45}
     renderPalette();
     $('editbar').classList.add('on');
     S.arrow = null;
+    cellSizeReset();
+    if (typeof fitBoard === 'function') fitBoard();
     renderBoard();
     showToast('Тапните фигуру сверху, затем клетку. ⌫ — стереть');
   }
@@ -1118,6 +1127,9 @@ button:disabled{opacity:.45}
   function exitEdit() {
     edit.on = false;
     $('editbar').classList.remove('on');
+    cellSizeReset();
+    if (typeof fitBoard === 'function') fitBoard();
+    renderBoard();
   }
 
   // поставить/стереть фигуру на клетке
@@ -2766,6 +2778,18 @@ button:disabled{opacity:.45}
       else saveNow();
     }, 450);
   }
+  // Немедленная запись: вызывается при сворачивании приложения, уходе на
+  // другой экран и по onPause из Android. Иначе последние ходы терялись.
+  function flushSave() {
+    try { saveNow(); } catch (e) { /* ignore */ }
+  }
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    document.addEventListener('visibilitychange', function () { if (document.hidden) flushSave(); });
+    window.addEventListener('pagehide', flushSave);
+    window.addEventListener('blur', flushSave);
+    window.onAndroidPause = flushSave;
+  }
+
   function saveFlush() {
     if (!savePending) return;
     if (saveTimer) { clearTimeout(saveTimer); saveTimer = 0; }
@@ -3010,7 +3034,7 @@ button:disabled{opacity:.45}
     };
     setInterval(tickClock, 250);
     renderClock();
-    setTimeout(showStart, 120);
+    showStart();
     $('btnFlip').onclick = flip;
     $('btnUndo').onclick = undo;
     $('btnRedo').onclick = redo;
@@ -3149,6 +3173,7 @@ button:disabled{opacity:.45}
     undo: undo,
     flip: flip,
     toggleArrow: toggleArrow,
+    flush: function () { saveNow(); },
     fitBoard: fitBoard,
     status: function () { return gameStatus(); },
     tapSquare: function (sq) {
