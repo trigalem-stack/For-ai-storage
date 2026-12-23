@@ -792,7 +792,9 @@ async function workerScenario(app) {
     /Поверните телефон вертикально/i.test(w.document.getElementById('rotate').textContent));
 
   // --- отмена и «назад» ---
-  // на старте открыто меню новой партии: первая «назад» закрывает его
+  // на старте открыт главный экран: первая «назад» закрывает именно его,
+  // поэтому перед проверкой отмены хода экран убираем
+  w.document.getElementById('startScreen').classList.remove('on');
   w.document.getElementById('menuOverlay').classList.remove('show');
   app.moveUci('d2d4');
   await sleep(200);

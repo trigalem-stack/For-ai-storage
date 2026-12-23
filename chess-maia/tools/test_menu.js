@@ -23,6 +23,21 @@ const w = dom.window;
 const d = w.document;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// jsdom не считает раскладку — задаём размер доски и тапаем как палец
+const CELL = 56;
+const RECT = { left: 0, top: 0, width: CELL * 8, height: CELL * 8, right: CELL * 8, bottom: CELL * 8, x: 0, y: 0 };
+function stubLayout() {
+  d.getElementById('board').getBoundingClientRect = () => RECT;
+  d.querySelector('.boardzone').getBoundingClientRect = () => RECT;
+}
+function tapSq(sq) {
+  const idx = w.__app.domIndex(sq);
+  const x = ((idx & 7) + 0.5) * CELL, y = ((idx >> 3) + 0.5) * CELL;
+  const type = typeof w.PointerEvent === 'function' ? 'pointerdown' : 'mousedown';
+  const ev = new w.MouseEvent(type, { clientX: x, clientY: y, bubbles: true, cancelable: true, button: 0 });
+  d.getElementById('board').dispatchEvent(ev);
+}
+
 let fails = 0;
 function ok(cond, name, extra) {
   if (cond) console.log('OK   ' + name + (extra ? ' — ' + extra : ''));
@@ -32,11 +47,18 @@ function ok(cond, name, extra) {
 (async function () {
   await sleep(600);
   const app = w.__app;
+  stubLayout();
+  app.fitBoard();
   ok(!!app, 'приложение загрузилось');
 
-  // ── меню новой партии ──
+  // ── главный экран ──
+  ok(d.getElementById('startScreen').classList.contains('on'), 'при запуске открыт главный экран');
   d.getElementById('btnNew').click();
-  ok(d.getElementById('menuOverlay').classList.contains('show'), 'кнопка «Новая» открывает меню');
+  ok(d.getElementById('startScreen').classList.contains('on'), '«Новая» возвращает в главное меню');
+  d.getElementById('smNew').click();
+  ok(d.getElementById('menuOverlay').classList.contains('show') &&
+     d.getElementById('startScreen').classList.contains('on'),
+    'из главного меню открывается выбор времени');
   const chips = d.querySelectorAll('#menuTimes button');
   ok(chips.length >= 10, 'в меню есть все контроли времени', chips.length + ' вариантов');
 
@@ -46,6 +68,7 @@ function ok(cond, name, extra) {
   chips[idx].click();
   d.getElementById('menuStart').click();
   const S = app.state;
+  ok(!d.getElementById('startScreen').classList.contains('on'), 'после старта главный экран закрыт');
   ok(S.tc && S.tc.on && S.tc.base === 300000 && S.tc.inc === 3000, 'часы 5+3 включились',
     JSON.stringify({ base: S.tc && S.tc.base, inc: S.tc && S.tc.inc }));
   ok(d.getElementById('clockrow').classList.contains('on'), 'часы видны в шапке');
@@ -67,9 +90,45 @@ function ok(cond, name, extra) {
   ok(copied === fen || d.getElementById('toast').textContent.indexOf(fen) >= 0,
     'FEN копируется во время партии', String(copied || d.getElementById('toast').textContent).slice(0, 40));
 
+  // ── вставка FEN ──
+  d.getElementById('btnMenu').click();
+  d.getElementById('smFen').click();
+  ok(d.getElementById('fenOverlay').classList.contains('show'), 'окно вставки FEN открылось');
+  d.getElementById('fenInput').value = '8/8/8/3q4/8/8/4K3/7k w - - 0 1';
+  d.getElementById('fenLoad').click();
+  ok(app.fen().indexOf('3q4') >= 0, 'FEN загружен на доску', app.fen());
+  ok(!S.moves.length, 'после вставки FEN ходов нет');
+
+  // ── редактор позиции: поставить и стереть фигуру ──
+  d.getElementById('btnMenu').click();
+  d.getElementById('smAnalysis').click();
+  ok(d.getElementById('editbar').classList.contains('on'), 'панель редактора видна');
+  ok(d.getElementById('editPal').querySelectorAll('button').length === 13,
+    'в палитре 12 фигур и ластик', d.getElementById('editPal').querySelectorAll('button').length);
+  // ставим чёрную ладью на a8 (клетка 56), потом стираем её
+  var palBtns = d.getElementById('editPal').querySelectorAll('button');
+  var rookBlack = null;
+  for (var pi = 0; pi < palBtns.length; pi++) if (palBtns[pi].textContent === '♜') rookBlack = palBtns[pi];
+  rookBlack.click();
+  tapSq(28);                                 // e4 — пустая клетка
+  ok(app.fen().split('/')[4] === '4r3', 'чёрная ладья поставлена на e4', app.fen());
+  // палитра перерисовалась — берём кнопки заново
+  var palNow = d.getElementById('editPal').querySelectorAll('button');
+  var erase = null;
+  for (var ei = 0; ei < palNow.length; ei++) if (palNow[ei].textContent === '⌫') erase = palNow[ei];
+  erase.click();
+  tapSq(28);
+  ok(app.fen().split('/')[4] === '8', 'фигура стёрта с e4', app.fen());
+  // «Играть отсюда» — стартуем партию с этой позиции
+  d.getElementById('editPlay').click();
+  ok(!d.getElementById('editbar').classList.contains('on'), 'режим редактора выключился');
+  d.getElementById('editClose').click();
+  ok(d.getElementById('startScreen').classList.contains('on'), '«Выход» возвращает в главное меню');
+
   // ── мат: итог партии, значки обеих сторон, автосохранение ──
   try { w.localStorage.removeItem('maia1900chess.history'); } catch (e) { /* ignore */ }
   // мат в два хода: 1.f3 e5 2.g4 Qh4# — классический «мат дурака»
+  d.getElementById('startScreen').classList.remove('on');
   app.newGame();
   app.moveUci('f2f3');
   app.moveUci('e7e5');
@@ -88,6 +147,7 @@ function ok(cond, name, extra) {
 
   // ── время истекло: партия завершается ──
   d.getElementById('btnNew').click();
+  d.getElementById('smNew').click();
   for (let i = 0; i < chips.length; i++) if (chips[i].textContent === '1+0') idx = i;
   d.querySelectorAll('#menuTimes button')[idx].click();
   d.getElementById('menuStart').click();

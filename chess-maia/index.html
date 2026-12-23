@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
-<meta name="app-build" content="2026-12-23-f8c777a">
+<meta name="app-build" content="2026-12-23-e98dc5a">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="portrait">
 <meta name="x5-orientation" content="portrait">
@@ -41,7 +41,7 @@ header{display:flex;align-items:center;gap:6px;height:38px;flex:0 0 auto;overflo
 .mark{display:inline-block;animation:badgePop .42s cubic-bezier(.2,1.5,.4,1) both}
 .mark.big{font-weight:900;animation:badgePop .5s cubic-bezier(.2,1.6,.4,1) both}
 #banner.show{animation:bannerIn .42s ease both}
-.hist{position:fixed;inset:0;background:rgba(0,0,0,.65);display:none;align-items:center;justify-content:center;z-index:60;padding:16px}
+.hist{position:fixed;inset:0;background:rgba(0,0,0,.65);display:none;align-items:center;justify-content:center;z-index:155;padding:16px}
 .hist.on{display:flex}
 .histbox{background:#1d1c19;border:1px solid #3a3830;border-radius:14px;max-width:520px;width:100%;max-height:80vh;display:flex;flex-direction:column;padding:14px;gap:10px}
 .histbox h3{margin:0;font-size:15px}
@@ -190,12 +190,12 @@ button:active{transform:scale(.97);filter:brightness(1.15)}
 button .ic{font-size:14px;line-height:1;font-weight:400}
 button.on{color:#1d1b19;background:var(--green)}
 button:disabled{opacity:.45}
-.overlay{position:fixed;inset:0;background:rgba(20,19,18,.75);display:none;align-items:center;
+.overlay{position:fixed;inset:0;background:rgba(20,19,18,.82);display:none;align-items:center;z-index:150;
   justify-content:center;z-index:90}
 .overlay.show{display:flex}
 .card{background:var(--panel);border-radius:12px;padding:16px 18px;max-width:min(92vw,380px);
   max-height:calc(100vh - 24px);overflow:auto;text-align:center;box-shadow:0 10px 26px #000a}
-.overlay{align-items:flex-start;padding:12px 0;overflow:auto}
+.overlay{align-items:flex-start;padding:12px 0;overflow:auto;z-index:150}
 .card h3{margin:0 0 6px;font-size:15px}
 .card p{margin:0 0 12px;font-size:12.5px;color:var(--dim);line-height:1.4}
 .promos{display:flex;gap:8px;justify-content:center}
@@ -227,6 +227,34 @@ button:disabled{opacity:.45}
   max-width:min(88vw,420px);text-align:center;z-index:85;box-shadow:0 8px 24px #000a;
   opacity:0;transition:opacity .25s ease;pointer-events:none}
 .toast.show{opacity:1}
+/* главный экран: полностью закрывает доску, пока партия не начата */
+.screen{position:fixed;inset:0;z-index:130;background:var(--bg);display:none;
+  flex-direction:column;align-items:center;justify-content:center;gap:8px;
+  padding:calc(16px + env(safe-area-inset-top)) 18px calc(16px + env(safe-area-inset-bottom));
+  overflow:auto;text-align:center}
+.screen.on{display:flex}
+.screen .logo{font-size:26px;font-weight:800;letter-spacing:.5px}
+.screen .sub{font-size:12px;color:var(--dim);margin:-2px 0 10px}
+.screen .smbtn{width:min(86vw,340px);flex-direction:row;justify-content:center;gap:8px;
+  font-size:14px;min-height:48px;border-radius:10px}
+.screen .smbtn.primary{background:var(--green);color:#1d1b19}
+.screen .smbtn.ghost{background:transparent;border:1px solid #ffffff22}
+.screen .ver{font-size:10.5px;color:#6b6762;margin-top:12px}
+.screen .smbtn:disabled{opacity:.4}
+
+/* панель редактора позиции */
+.editbar{display:none;gap:4px;flex-wrap:wrap;justify-content:center;padding:4px 8px 0}
+.editbar.on{display:flex}
+.editbar .pal{display:flex;gap:3px;flex-wrap:wrap;justify-content:center}
+.editbar button{min-height:34px;padding:3px 7px;font-size:16px;line-height:1;flex-direction:row;
+  border-radius:7px;min-width:32px}
+.editbar button.on{background:var(--green);color:#1d1b19}
+.editbar .acts{display:flex;gap:5px;width:100%;justify-content:center;margin-top:2px}
+.editbar .acts button{font-size:11.5px;padding:6px 10px}
+.editbar .acts button.primary{background:var(--green);color:#1d1b19}
+.fenbox{width:min(88vw,360px)}
+.fenbox input{width:100%;box-sizing:border-box;font:inherit;font-size:12px;padding:9px 10px;
+  border-radius:8px;border:1px solid #ffffff22;background:var(--panel2);color:var(--text)}
 /* часы партии */
 .clockrow{display:none;gap:6px;justify-content:center;align-items:center;padding:3px 10px 0;
   font-variant-numeric:tabular-nums}
@@ -248,9 +276,20 @@ button:disabled{opacity:.45}
 </style>
 </head>
 <body>
+<div class="screen" id="startScreen">
+  <div class="logo">♞ Шахматы</div>
+  <div class="sub">Maia 1900 · офлайн</div>
+  <button class="smbtn primary" id="smNew">Новая партия</button>
+  <button class="smbtn" id="smCont">Продолжить партию</button>
+  <button class="smbtn" id="smAnalysis">Анализ позиции</button>
+  <button class="smbtn" id="smFen">Вставить FEN</button>
+  <button class="smbtn" id="smHist">Сохранённые партии</button>
+  <button class="smbtn ghost" id="smSettings">Настройки</button>
+  <div class="ver">сборка <span id="smBuild">2026-12-23-e98dc5a</span></div>
+</div>
 <div id="app">
   <header>
-    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-23-f8c777a</span></small></div>
+    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-23-e98dc5a</span></small></div>
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
@@ -259,6 +298,15 @@ button:disabled{opacity:.45}
   <div class="evalrow"><span class="evalnum" id="evalnum">0.0</span>
     <div class="evalwrap"><i id="evalwhite" style="width:50%"></i><span></span></div></div>
   <div class="boardzone">
+    <div class="editbar" id="editbar">
+      <div class="pal" id="editPal"></div>
+      <div class="acts">
+        <button id="editTurn">Ход белых</button>
+        <button id="editAnalyze" class="primary">Анализ</button>
+        <button id="editPlay">Играть отсюда</button>
+        <button id="editClose">Выход</button>
+      </div>
+    </div>
     <div class="boardwrap" id="boardwrap">
       <div class="board" id="board"></div>
       <svg class="arrows" id="arrows" viewBox="0 0 8 8"></svg>
@@ -309,6 +357,16 @@ button:disabled{opacity:.45}
   </div>
 </div>
 
+<div class="overlay" id="fenOverlay">
+  <div class="card">
+    <h3>Вставить FEN</h3>
+    <p>Скопируйте позицию из другой программы или вставьте свою.</p>
+    <div class="fenbox"><input id="fenInput" type="text" spellcheck="false" autocomplete="off"
+      placeholder="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"></div>
+    <div class="row"><button id="fenPaste">Вставить</button><button id="fenFromBoard">Взять с доски</button></div>
+    <div class="row"><button id="fenLoad" class="primary">Загрузить</button><button id="fenClose">Отмена</button></div>
+  </div>
+</div>
 <div class="overlay" id="menuOverlay">
   <div class="card">
     <h3>Новая партия</h3>
@@ -2759,6 +2817,141 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     $('menuOverlay').classList.add('show');
   }
 
+  // ---------- главный экран ----------
+  function showStart() {
+    var cont = $('smCont');
+    if (cont) cont.disabled = !S.moves.length;
+    $('startScreen').classList.add('on');
+    $('editbar').classList.remove('on');
+    edit.on = false;
+  }
+  function hideStart() { $('startScreen').classList.remove('on'); }
+
+  // ---------- FEN: вставка и загрузка ----------
+  // Принимаем и полный FEN, и «доску без полей» — тогда остальное дополняется.
+  function applyFen(fen, opts) {
+    opts = opts || {};
+    var txt = String(fen || '').trim().replace(/\s+/g, ' ');
+    if (!txt) { showToast('FEN пустой'); return false; }
+    var p = null, full = '';
+    try {
+      p = C.parseFen(txt);
+      full = C.toFen(p);
+    } catch (e) { p = null; }
+    if (!p) { showToast('FEN не разобран — проверьте запись'); return false; }
+    analysisToken++;
+    S.fens = [full];
+    S.moves = []; S.marks = {}; S.badges = {}; S.pending = {}; S.locked = {};
+    S.redoStack = []; S.last = null; S.arrow = null; S.ended = false; S.thinking = false;
+    S.outOfBook = true; S.evalCpWhite = 0; S.engCheck = null; S.evalWait = false;
+    S.timeOut = null; S.histSaved = 0;
+    if (!opts.keepClock) S.tc = null;
+    legalCache.fen = null; statusCache.fen = null;
+    $('endOverlay').classList.remove('show');
+    $('evtag').style.display = 'none';
+    save();
+    renderAll();
+    if (!opts.silent) { requestAnalysis(); quickEval(); }
+    return true;
+  }
+
+  function openFen() {
+    $('fenInput').value = '';
+    $('fenOverlay').classList.add('show');
+    setTimeout(function () { try { $('fenInput').focus(); } catch (e) { /* ignore */ } }, 60);
+  }
+  function closeFen() { $('fenOverlay').classList.remove('show'); }
+
+  // Вставить из буфера: на старых WebView чтение буфера запрещено — тогда
+  // просто ставим курсор в поле, вставка идёт системным «долгим нажатием».
+  function pasteFromClipboard() {
+    try {
+      if (navigator.clipboard && navigator.clipboard.readText) {
+        navigator.clipboard.readText().then(function (t) {
+          $('fenInput').value = String(t || '').trim();
+        }, function () { try { $('fenInput').focus(); } catch (e) { /* ignore */ } });
+        return;
+      }
+    } catch (e) { /* ниже */ }
+    try { $('fenInput').focus(); } catch (e) { /* ignore */ }
+  }
+
+  // ---------- редактор позиции (доска анализа) ----------
+  // В этом режиме ходы не играются: тап по клетке ставит выбранную фигуру или
+  // стирает её. Позиция живёт в S.fens[0], поэтому рисуется тем же кодом.
+  var edit = { on: false, piece: 5, turn: 1 };
+  var GLYPH_W = { 1: '♙', 2: '♘', 3: '♗', 4: '♖', 5: '♕', 6: '♔' };
+  var GLYPH_B = { 1: '♟', 2: '♞', 3: '♝', 4: '♜', 5: '♛', 6: '♚' };
+
+  function renderPalette() {
+    var box = $('editPal');
+    if (!box) return;
+    var html = '';
+    [1, -1].forEach(function (col) {
+      for (var role = 6; role >= 1; role--) {
+        var pc = role * col;
+        html += '<button data-pc="' + pc + '"' + (edit.piece === pc ? ' class="on"' : '') + '>' +
+          (col > 0 ? GLYPH_W[role] : GLYPH_B[role]) + '</button>';
+      }
+    });
+    html += '<button data-pc="99"' + (edit.piece === 99 ? ' class="on"' : '') + '>⌫</button>';
+    box.innerHTML = html;
+    $('editTurn').textContent = edit.turn > 0 ? 'Ход белых' : 'Ход чёрных';
+  }
+
+  function enterEdit(fen) {
+    hideStart();
+    hideEnd();
+    edit.on = true;
+    applyFen(fen || (S.moves.length ? fenKey() : START), { silent: true });
+    edit.turn = pos().turn > 0 ? 1 : -1;
+    renderPalette();
+    $('editbar').classList.add('on');
+    S.arrow = null;
+    renderBoard();
+    showToast('Тапните фигуру сверху, затем клетку. ⌫ — стереть');
+  }
+
+  function exitEdit() {
+    edit.on = false;
+    $('editbar').classList.remove('on');
+  }
+
+  // поставить/стереть фигуру на клетке
+  function editPlace(sq) {
+    var p;
+    try { p = C.parseFen(fenKey()); } catch (e) { return; }
+    var sqs = (p.squares || []).slice();
+    if (sqs.length !== 64) return;
+    sqs[sq] = (edit.piece === 99) ? 0 : edit.piece;
+    var np = { squares: sqs, turn: p.turn, castling: p.castling, ep: p.ep,
+               halfmove: p.halfmove, fullmove: p.fullmove };
+    var fen;
+    try { fen = C.toFen(np); } catch (e) { return; }
+    S.fens = [fen];
+    S.moves = []; S.marks = {}; S.badges = {}; S.pending = {}; S.locked = {};
+    S.last = null; S.arrow = null; S.sel = -1;
+    legalCache.fen = null; statusCache.fen = null;
+    renderBoard();
+    renderStatus();
+  }
+
+  function setEditTurn(turn) {
+    var p;
+    try { p = C.parseFen(fenKey()); } catch (e) { return; }
+    p.turn = turn;
+    var fen;
+    try { fen = C.toFen(p); } catch (e) { return; }
+    S.fens = [fen];
+    legalCache.fen = null; statusCache.fen = null;
+    edit.turn = turn;
+    renderPalette();
+    renderBoard();
+    renderStatus();
+  }
+
+  function hideEnd() { $('endOverlay').classList.remove('show'); }
+
   // ---------- FEN в буфер обмена ----------
   function copyText(text) {
     try {
@@ -4184,6 +4377,8 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     var sq = sqAt(pt.x, pt.y);
     if (sq < 0) return;
     if (e.cancelable !== false && e.preventDefault) e.preventDefault();
+    // режим редактора: тап ставит/стирает фигуру, ходы не делаются
+    if (edit.on) { editPlace(sq); return; }
     var p = pos(), pc = p.squares[sq];
     if (S.sel >= 0 && S.sel !== sq && tryMove(S.sel, sq)) return;
     if (pc && (pc > 0) === (p.turn > 0)) {
@@ -4398,6 +4593,7 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
   // ---------- кнопки ----------
   function newGame() {
     analysisToken++;
+    if (typeof exitEdit === 'function') exitEdit();
     S.tc = null;
     S.timeOut = null;
     S.histSaved = 0;
@@ -4544,14 +4740,59 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     var downEvt = HAS_POINTER ? 'pointerdown' : 'touchstart';
     $('board').addEventListener(downEvt, onDown, { passive: false });
     if (!HAS_POINTER) $('board').addEventListener('mousedown', onDown);
-    $('btnNew').onclick = openMenu;
-    $('btnMenu').onclick = openMenu;
+    $('btnNew').onclick = showStart;
+    $('btnMenu').onclick = showStart;
+
+    // главный экран
+    $('smNew').onclick = function () { openMenu(); };
+    $('smCont').onclick = function () { hideStart(); renderAll(); };
+    $('smAnalysis').onclick = function () { enterEdit(); };
+    $('smFen').onclick = function () { openFen(); };
+    $('smHist').onclick = function () { hideStart(); showHistory(); };
+    $('smSettings').onclick = function () { $('settingsOverlay').classList.add('show'); };
+
+    // вставка FEN
+    $('fenPaste').onclick = pasteFromClipboard;
+    $('fenFromBoard').onclick = function () { $('fenInput').value = fenKey(); };
+    $('fenClose').onclick = closeFen;
+    $('fenLoad').onclick = function () {
+      if (applyFen($('fenInput').value)) { closeFen(); hideStart(); }
+    };
+
+    // редактор позиции
+    $('editPal').onclick = function (ev) {
+      var b = ev.target.closest('button');
+      if (!b) return;
+      edit.piece = +b.getAttribute('data-pc');
+      renderPalette();
+    };
+    $('editTurn').onclick = function () { setEditTurn(edit.turn > 0 ? -1 : 1); };
+    $('editAnalyze').onclick = function () {
+      exitEdit();
+      requestAnalysis();
+      quickEval();
+      showToast('Анализ позиции — стрелка и оценка');
+    };
+    $('editPlay').onclick = function () {
+      exitEdit();
+      S.moves = []; S.marks = {}; S.badges = {}; S.pending = {}; S.locked = {};
+      S.tc = null; S.timeOut = null; S.histSaved = 0;
+      S.fens = [S.fens[S.fens.length - 1]];
+      legalCache.fen = null; statusCache.fen = null;
+      renderAll();
+      requestAnalysis();
+      quickEval();
+      showToast('Играем с этой позиции');
+    };
+    $('editClose').onclick = function () { exitEdit(); showStart(); };
     $('btnFen').onclick = copyFen;
     $('menuClose').onclick = function () { $('menuOverlay').classList.remove('show'); };
     $('menuStart').onclick = function () {
       var t = TIMES[timeSel] || TIMES[0];
       $('menuOverlay').classList.remove('show');
+      if (typeof exitEdit === 'function') exitEdit();
       startTimedGame(t.b, t.i);
+      hideStart();
     };
     $('menuHist').onclick = function () {
       $('menuOverlay').classList.remove('show');
@@ -4566,7 +4807,7 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     };
     setInterval(tickClock, 250);
     renderClock();
-    if (freshStart) setTimeout(openMenu, 150);
+    setTimeout(showStart, 120);
     $('btnFlip').onclick = flip;
     $('btnUndo').onclick = undo;
     $('btnRedo').onclick = redo;
@@ -4605,6 +4846,9 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     window.onAndroidBack = function () {
       if (promoOpen()) { $('promoOverlay').classList.remove('show'); return true; }
       if ($('settingsOverlay').classList.contains('show')) { $('settingsOverlay').classList.remove('show'); return true; }
+      if ($('fenOverlay').classList.contains('show')) { closeFen(); return true; }
+      if ($('startScreen').classList.contains('on')) { hideStart(); return true; }
+      if (edit.on) { exitEdit(); return true; }
       if ($('menuOverlay').classList && $('menuOverlay').classList.contains('show')) {
         $('menuOverlay').classList.remove('show'); return true;
       }
