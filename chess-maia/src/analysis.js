@@ -297,26 +297,40 @@
     return 'blunder';
   }
 
+  /*
+   * Категория хода. Числа — из открытой реализации разбора в стиле chess.com
+   * (corentinjc/chess-game-review/classify.ts + правила support.chess.com):
+   *
+   *   forced     — единственный законный ход
+   *   book       — ход есть в дебютной книге и партия ещё не вышла из теории
+   *   brilliant  — настоящая жертва по SEE (≥ 1.5 пешки), ход №1 движка,
+   *                соперник жертву принимает, позиция после — не хуже равной
+   *   great      — ход №1, отрыв от второго ≥ 0.15 и смена полосы 30/70
+   *   miss       — соперник ошибся (ошибка/зевок), а мы не наказали
+   *   best       — ровно ход №1 движка
+   *   остальное  — по потере ожидаемых очков: 0.02 / 0.05 / 0.10 / 0.20
+   */
   function classify(input) {
     var before = input.before, after = input.after;
     if (!before || !after) return null;
     if (input.forced || before.moves === 1) return 'forced';
 
-    var deep = !!input.deep;                 // без глубоких данных — только оценка
+    var deep = !!input.deep;
     var afterEp = (after.ep === null || after.ep === undefined) ? 0.5 : after.ep;
-    // округление ожидаемых очков до 0.02: одинаковые по сути позиции дают
-    // одинаковый значок, а не «мигают» от шума движка
-    var q = function (x) { return Math.round(x * 50) / 50; };
-    var played = q(1 - afterEp);             // ожидаемые очки ходящего после его хода
+    var q = function (x) { return Math.round(x * 50) / 50; };   // сетка 0.02
+    var played = q(1 - afterEp);
     var bestEp = (before.epBest === undefined || before.epBest === null) ? before.ep : before.epBest;
     if (bestEp === undefined || bestEp === null) return null;
     var loss = Math.max(0, q(bestEp) - played);
 
-    var bestUci = before.best ? before.best.uci : null;
-    var isFirstLine = !!(bestUci && bestUci === input.moveUci);
-    var isBest = isFirstLine || loss < CFG.bestTie;
+    if (input.isMate) return 'best';
+    if (input.inBook !== false && isBook(input.posBefore, input.moveUci)) return 'book';
+    if (after.mate1 && !input.isMate) return 'blunder';      // подставил мат в 1
 
-    // второй по силе вариант — для «бриллианта» и «замечательного»
+    var bestUci = before.best ? before.best.uci : null;
+    var isFirstLine = !!(bestUci && input.moveUci && bestUci === input.moveUci);
+
+    // второй по силе вариант
     var second = null;
     if (before.cands) {
       for (var i = 0; i < before.cands.length; i++) {
@@ -326,74 +340,28 @@
       }
     }
 
-    // 1. мат: матующий ход всегда «лучший»
-    if (input.isMate) return 'best';
-    // 2. теория: только настоящая линия книги этой позиции
-    if (input.inBook !== false && isBook(input.posBefore, input.moveUci)) return 'book';
-    // страховка: после нашего хода у соперника мат в один — это зевок, что бы
-    // ни говорила оценка (статика её не видит, у Маи WDL бывает оптимистичнее)
-    if (after.mate1 && !input.isMate) return 'blunder';
-    // 3. промах: соперник ошибся, а мы его ошибку не наказали
     if (deep && input.prevCategory && (input.prevCategory === 'mistake' || input.prevCategory === 'blunder') &&
-        bestEp >= CFG.winning && played < CFG.winning && !isBest) return 'miss';
+        bestEp >= CFG.winning && played < CFG.winning && !isFirstLine) return 'miss';
 
-    var sacrifice = 0;
-    if (input.move && input.posBefore && input.posAfter) {
-      sacrifice = materialGiven(input.posBefore, input.move, input.posAfter);
-    }
-    // 4. бриллиант: жертва, которая осталась лучшим ходом
-    // Бриллиант — это жертва, которая оставляет хорошую позицию И не является
-    // простым разменом со взятием. Раньше хватало «отдал материал + не хуже»,
-    // и значок получали обычные взятия вроде exf6.
-    // Настоящая жертва: мы оставляем под боем фигуру дороже той, которую взяли.
-    // Без этого знача «бриллиант» получали обычные размены вроде exf6 (пешка
-    // бьёт коня, а её тут же забирают — это не жертва, а размен).
-    // Материальная отдача считается детерминированно (SEE), без участия оценки:
-    // поэтому «реальная жертва / не жертва» больше не зависит от глубины поиска.
+    // ── бриллиант: решает движок (ход №1) + детерминированная жертва по SEE ──
     var seeSac = 0;
-    try { seeSac = seeGain(input.posBefore, input.move); } catch (e) { seeSac = 0; }
-    var netSac = -seeSac / 100;
-    // Жертва настоящая только если соперник её принимает: его лучший ответ —
-    // взятие именно на этой клетке. Иначе фигуру просто отведут, и никакой
-    // жертвы нет (как в случае fxe5, где можно спокойно уйти ферзём).
-    var sacAccepted = true;
-    try {
-      if (input.replyTo) {
-        var nm = root.Chess && root.Chess.sqName ? root.Chess.sqName(input.move.to) : null;
-        sacAccepted = !!(nm && String(input.replyTo).slice(2, 4) === nm);
-      }
-    } catch (e) { sacAccepted = true; }
-    if (deep && loss <= 0.03 && sacrifice >= CFG.brill.minSacrifice &&
-        netSac >= CFG.brill.minSacrifice && sacAccepted &&
-        second !== null && second < CFG.winning && played >= CFG.brill.minWinAfter &&
-        bestEp < CFG.brill.maxWinBefore) {
+    if (input.posBefore && input.move) {
+      try { seeSac = seeGain(input.posBefore, input.move); } catch (e) { seeSac = 0; }
+    }
+    var accepts = false;
+    if (input.replyTo && input.move && root.Chess && root.Chess.sqName) {
+      accepts = String(input.replyTo).slice(2, 4) === root.Chess.sqName(input.move.to);
+    }
+    if (deep && isFirstLine && loss <= 0.02 && seeSac <= -150 && accepts &&
+        played >= CFG.brill.minWinAfter && bestEp < CFG.brill.maxWinBefore) {
       return 'brilliant';
     }
-    // 5. замечательный: единственный ход, который меняет исход
-    if (deep && isBest && second !== null && (bestEp - second) >= CFG.greatGap &&
-        bandOf(bestEp) > bandOf(second) && !input.isRecapture &&
-        !(input.isCapture && (input.seeMove || 0) >= 0)) return 'great';
 
-    // 5.5. промах: в позиции лежала бесплатная фигура (ферзь/ладья), а игрок
-    // взял что-то поменьше или вообще не взял. Именно случай «забрал коня
-    // вместо ферзя» — это промах, а не лучший ход.
-    // «Промах» = упущенная возможность: было взятие фигуры по SEE на ≥3 пешки,
-    // а сделанный ход принёс заметно меньше. Если игрок взял ферзём пешку, которая
-    // ему угрожала, и при этом ничего крупного не упустил — это не промах.
-    var freeGain = -1, playedGain = 0;
-    try {
-      var freeMove = freeTake(input.posBefore);
-      if (freeMove) {
-        var fm = root.Chess.uciToMove(input.posBefore, freeMove);
-        if (fm) freeGain = seeGain(input.posBefore, fm);
-      }
-      playedGain = seeGain(input.posBefore, input.move);
-    } catch (e) { freeGain = -1; }
-    if (deep && freeGain >= 300 && (freeGain - playedGain) >= 300) return 'miss';
+    // ── замечательный: единственный ход, который держит преимущество ──
+    if (deep && isFirstLine && second !== null && (bestEp - second) >= CFG.greatGap &&
+        bandOf(bestEp) > bandOf(second)) return 'great';
 
-    // 6. лучший — ровно ход №1 движка
     if (isFirstLine) return 'best';
-    // 7. остальное — по потере ожидаемых очков
     return baseCategory(loss);
   }
 

@@ -1290,7 +1290,8 @@ button:disabled{opacity:.45}
       if (res.best && moveUci && moveUci !== res.best) {
         var pickEp = evals[moveUci];
         // вето жёстче: Мая может отклониться от движка максимум на 6 п.п. ожидаемых очков
-        if (pickEp === undefined || (ep - pickEp) > 0.06) { moveUci = res.best; vetoed = true; }
+        // Мая может отклониться от лучшего хода движка максимум на 3 п.п.
+        if (pickEp === undefined || (ep - pickEp) > 0.03) { moveUci = res.best; vetoed = true; }
       }
       var data = {
         maia: {
@@ -1527,7 +1528,8 @@ button:disabled{opacity:.45}
       if (res.best && moveUci && moveUci !== res.best) {
         var pickEp = evals[moveUci];
         // вето жёстче: Мая может отклониться от движка максимум на 6 п.п. ожидаемых очков
-        if (pickEp === undefined || (ep - pickEp) > 0.06) { moveUci = res.best; vetoed = true; }
+        // Мая может отклониться от лучшего хода движка максимум на 3 п.п.
+        if (pickEp === undefined || (ep - pickEp) > 0.03) { moveUci = res.best; vetoed = true; }
       }
       var data = {
         maia: {

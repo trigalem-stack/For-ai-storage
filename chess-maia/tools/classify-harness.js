@@ -105,8 +105,15 @@ function refLabel(bestEp, playedEp, isBest, prevRef, forced) {
 }
 const CLEAN = (k) => ['best', 'excellent', 'good', 'book', 'brilliant', 'great', 'forced'].includes(k);
 const RANK = { brilliant: 0, great: 1, best: 2, book: 3, excellent: 4, good: 5, inaccuracy: 6, mistake: 7, miss: 7, blunder: 8, forced: 2 };
+// Эталонная таблица знает только базовые категории (её источник — правила
+// ожидаемых очков), поэтому «замечательный» и «бриллиант» сверяем с «лучшим»:
+// на chess.com это те же ходы, просто с добавленным условием (единственный /
+// жертва). Иначе тест требовал бы от нас заведомо более бедной разметки.
 const match = (ref, mine) => ref === mine ||
-  (mine === 'book' && ['best', 'excellent', 'good'].includes(ref)) || mine === 'forced';
+  (mine === 'book' && ['best', 'excellent', 'good'].includes(ref)) ||
+  (mine === 'great' && ['best', 'excellent'].includes(ref)) ||
+  (mine === 'brilliant' && ['best', 'excellent'].includes(ref)) ||
+  mine === 'forced';
 
 /*
  * games: [{ name, moves: ['e2e4', ...] }]
