@@ -268,7 +268,32 @@
   }
 
   // один прямой проход; planes — Float32Array(112*64) из encode()
+  // Нативная сеть (Rust в APK). Если её нет — считаем как раньше, на JS.
+  // Плоскости в Maia бинарные, поэтому передаём их строкой '0'/'1'.
+  function nativeForward(planes) {
+    try {
+      var N = root.NativeMaia;
+      if (!N || !N.ready || !N.ready()) return null;
+      var s = '';
+      for (var i = 0; i < planes.length; i++) s += planes[i] > 0.5 ? '1' : '0';
+      var res = N.eval(s);
+      if (!res) return null;
+      var parts = res.split('|');
+      var w = parts[0].split(';');
+      var logits = new Float32Array(5120);
+      for (var q = 0; q < logits.length; q++) logits[q] = -1e9;
+      var seg = parts[1] ? parts[1].split(',') : [];
+      for (var j = 0; j < seg.length; j++) {
+        var kv = seg[j].split(':');
+        if (kv.length === 2) logits[+kv[0]] = +kv[1];
+      }
+      return { logits: logits, wdl: new Float32Array([+w[0], +w[1], +w[2]]), native: true };
+    } catch (e) { return null; }
+  }
+
   function forward(planes, trace) {
+    var nat = nativeForward(planes);
+    if (nat) return nat;
     var xp = B.xp, ap = B.ap, bp = B.bp, a = B.a, b = B.b, c = B.c;
     pad(planes, xp, PLANES);
     conv(xp, PLANES, W['inputconv'], a, 'inputconv', trace);
