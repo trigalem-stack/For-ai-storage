@@ -461,6 +461,38 @@
 
   // Страховка без движка: если в позиции есть бесплатное взятие фигуры, а выбор
   // сети его не делает — берём взятие; ход, разрешающий мат в 1, отбрасываем.
+  // Простое SEE (static exchange evaluation): сколько реально приносит взятие,
+  // с учётом ответных взятий на этой же клетке. Наивная формула «ценность
+  // жертвы минус ценность атакующего» врала: защищённую ладью, которую бьёт
+  // пешка, она считала бесплатной добычей.
+  var SEEVAL = { 1: 100, 2: 320, 3: 330, 4: 500, 5: 900, 6: 20000 };
+
+  function seeRec(pos, sq, depth) {
+    var C = root.Chess;
+    if (!C || depth > 8) return 0;
+    var ms = C.legalMoves(pos), best = null, bestVal = 1e9;
+    for (var i = 0; i < ms.length; i++) {
+      if (ms[i].to !== sq) continue;
+      var v = SEEVAL[Math.abs(pos.squares[ms[i].from] || 0)] || 100;
+      if (v < bestVal) { bestVal = v; best = ms[i]; }
+    }
+    if (!best) return 0;
+    var victim = SEEVAL[Math.abs(pos.squares[sq] || 0)] || 0;
+    var next = C.makeMove(pos, best);
+    return Math.max(0, victim - seeRec(next, sq, depth + 1));
+  }
+
+  // Сколько приносит ход по SEE (в сантипешках, может быть отрицательным)
+  function seeGain(pos, move) {
+    var C = root.Chess;
+    if (!C || !move) return 0;
+    try {
+      var victim = move.ep ? 100 : (SEEVAL[Math.abs(pos.squares[move.to] || 0)] || 0);
+      var next = C.makeMove(pos, move);
+      return victim - seeRec(next, move.to, 0);
+    } catch (e) { return 0; }
+  }
+
   // Есть ли в позиции взятие, которое прямо сейчас приносит ≥ 3 пешек чистыми
   // (ферзь или ладья за так). Возвращает uci такого хода.
   function freeTake(pos) {
@@ -470,14 +502,10 @@
       var ms = C.legalMoves(pos), best = null, bestGain = 0;
       for (var i = 0; i < ms.length; i++) {
         var m = ms[i];
-        var victim = m.ep ? 1 : Math.abs(pos.squares[m.to] || 0);
-        if (!victim) continue;
-        var attacker = Math.abs(pos.squares[m.from] || 0);
-        var defended = C.isAttacked(pos.squares, m.to, -pos.turn);
-        var gain = VAL[victim] - (defended ? Math.min(VAL[attacker], VAL[victim]) : 0);
-        // «за так» — это когда фигура не защищена, либо защита дешевле добычи
-        if (!defended) gain = VAL[victim];
-        if (gain >= 3 && gain > bestGain) { bestGain = gain; best = m; }
+        var victimCp = m.ep ? 100 : (SEEVAL[Math.abs(pos.squares[m.to] || 0)] || 0);
+        if (victimCp < 300) continue;            // интересна только фигура, не пешка
+        var gain = seeGain(pos, m);              // настоящая прибыль с учётом размена
+        if (gain >= 300 && gain > bestGain) { bestGain = gain; best = m; }
       }
       return best ? C.moveToUci(best) : null;
     } catch (e) { return null; }
@@ -501,11 +529,9 @@
         var hits = [];
         var ms = C.legalMoves(pos);
         for (var k = 0; k < ms.length; k++) {
-          var victim = ms[k].ep ? 1 : Math.abs(pos.squares[ms[k].to] || 0);
-          if (!victim) continue;
-          var attacker = Math.abs(pos.squares[ms[k].from] || 0);
-          var defended = C.isAttacked(pos.squares, ms[k].to, -pos.turn);
-          if (VAL[victim] - (defended ? VAL[attacker] : 0) >= 2) hits.push(ms[k]);   // ≥ 2 пешек
+          var victimCp = ms[k].ep ? 100 : (SEEVAL[Math.abs(pos.squares[ms[k].to] || 0)] || 0);
+          if (victimCp < 200) continue;
+          if (seeGain(pos, ms[k]) >= 200) hits.push(ms[k]);   // ≥ 2 пешек по SEE
         }
         if (hits.length && !hits.some(function (m2) { return C.moveToUci(m2) === chosen.uci; })) {
           var uci = C.moveToUci(hits[0]);
@@ -527,6 +553,7 @@
     threatGain: threatGain,
     pickMaia: pickMaia,
     freeTake: freeTake,
+    seeGain: seeGain,
     CFG: CFG,
     VAL: VAL,
     lossOf: function (before, after) {

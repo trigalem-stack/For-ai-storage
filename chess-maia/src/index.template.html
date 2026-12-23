@@ -1762,7 +1762,7 @@ button:disabled{opacity:.45}
     delete S.pending[ply];
     if (lock) S.locked[ply] = true;
     if (ply === S.moves.length - 1) {
-      S.badges[ply] = { sq: S.moves[ply].to, key: key };
+      if (S.moves[ply].to !== undefined) S.badges[ply] = { sq: S.moves[ply].to, key: key };
       renderBadges(true);
       renderMarkTag(key);
     }
@@ -2184,7 +2184,7 @@ button:disabled{opacity:.45}
       if (!mv) break;
       p = C.makeMove(p, mv);
       fens.push(C.toFen(p));
-      moves.push({ uci: g.moves[i].uci, san: g.moves[i].san || C.moveNumber(p, mv) });
+      moves.push({ uci: g.moves[i].uci, san: g.moves[i].san || C.moveNumber(p, mv), from: mv.from, to: mv.to });
     }
     S.fens = fens; S.moves = moves;
     S.marks = {}; S.locked = {}; S.pending = {}; S.badges = {};
@@ -2301,11 +2301,12 @@ button:disabled{opacity:.45}
     if (!S.redoStack || !S.redoStack.length) return;
     var item = S.redoStack.pop();
     var p = pos();
-    var mv = C.uciToMove(p, item.uci);
-    if (!mv) return;
+    var mv = null;
+    try { mv = C.uciToMove(p, item.uci); } catch (e) { mv = null; }
+    if (!mv) { renderAll(); return; }   // ход больше нелегален — просто обновляем кнопки
     analysisToken++;
     var next = C.makeMove(p, mv);
-    S.moves.push({ uci: item.uci, san: item.san || C.moveNumber(p, mv) });
+    S.moves.push({ uci: item.uci, san: item.san || C.moveNumber(p, mv), from: mv.from, to: mv.to });
     S.fens.push(C.toFen(next));
     S.last = { from: mv.from, to: mv.to };
     S.ended = false;
@@ -2314,6 +2315,8 @@ button:disabled{opacity:.45}
     renderAll();
     requestAnalysis();
     quickEval();
+    classifyReady();
+    saveFlush();
   }
 
   function undo() {
