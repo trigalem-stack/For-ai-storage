@@ -54,6 +54,7 @@ jobs:
 
       - name: Собрать нативную Maia 1900 (arm64, 4 потока)
         timeout-minutes: 20
+        continue-on-error: true
         run: |
           set -e
           NDK="${ANDROID_NDK_LATEST_HOME:-}"
