@@ -56,33 +56,39 @@ jobs:
         timeout-minutes: 20
         continue-on-error: true
         run: |
-          set -e
+          # Не падаем сразу: сначала собираем и печатаем причину в аннотацию,
+          # чтобы ошибку было видно без логов.
           NDK="${ANDROID_NDK_LATEST_HOME:-}"
           if [ -z "$NDK" ] || [ ! -d "$NDK" ]; then
             NDK=$(ls -d "$ANDROID_HOME/ndk"/* 2>/dev/null | sort -V | tail -1)
           fi
           TC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
-          rustup target add aarch64-linux-android
+          rustup target add aarch64-linux-android >/dev/null 2>&1 || true
           export CC_aarch64_linux_android="$TC/aarch64-linux-android21-clang"
           export AR_aarch64_linux_android="$TC/llvm-ar"
           export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$TC/aarch64-linux-android21-clang"
           cd chess-maia/rust
-          cargo build --release --target aarch64-linux-android
+          cargo build --release --target aarch64-linux-android > /tmp/maia-build.log 2>&1
+          RC=$?
+          if [ $RC -ne 0 ]; then
+            echo "::warning title=cargo build Maia::$(tail -c 900 /tmp/maia-build.log | tr '\n' ' ')"
+            exit 0
+          fi
           mkdir -p ../android/libs/arm64-v8a
-          # JNI-прослойка на C линкуется со статической библиотекой Rust
-          echo "== собираем JNI-прослойку =="
           "$TC/aarch64-linux-android21-clang" -shared -fPIC -O2 -g0 \
             -I"$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/include" \
             -o ../android/libs/arm64-v8a/libmaia.so ../android/jni/maia_shim.c \
             -Wl,--whole-archive "target/aarch64-linux-android/release/libmaia_core.a" \
-            -Wl,--no-whole-archive -lm -llog -ldl -lunwind 2>&1 | tail -30
-          test -f ../android/libs/arm64-v8a/libmaia.so || {
-            echo "::error title=libmaia.so::JNI-прослойка не собралась";
-            exit 1;
-          }
-          "$TC/llvm-strip" ../android/libs/arm64-v8a/libmaia.so
+            -Wl,--no-whole-archive -lm -llog -ldl -lunwind > /tmp/maia-link.log 2>&1
+          RC=$?
+          if [ $RC -ne 0 ] || [ ! -f ../android/libs/arm64-v8a/libmaia.so ]; then
+            echo "::warning title=link libmaia.so::$(tail -c 900 /tmp/maia-link.log | tr '\n' ' ')"
+            exit 0
+          fi
+          "$TC/llvm-strip" ../android/libs/arm64-v8a/libmaia.so || true
           ls -l ../android/libs/arm64-v8a/libmaia.so
-          echo "MAIA_SO=$PWD/chess-maia/android/libs/arm64-v8a/libmaia.so" >> "$GITHUB_ENV"
+          echo "::warning title=libmaia.so собран::$(ls -l ../android/libs/arm64-v8a/libmaia.so | awk '{print $5}') байт"
+          echo "MAIA_SO=$PWD/../android/libs/arm64-v8a/libmaia.so" >> "$GITHUB_ENV"
 
       - name: Собрать нативный движок (arm64, настоящие потоки)
         timeout-minutes: 15
