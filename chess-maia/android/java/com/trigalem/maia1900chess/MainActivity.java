@@ -27,7 +27,6 @@ public class MainActivity extends Activity {
     private static native int maiaLoad(byte[] data);
     private static native int maiaReady();
     private static native String maiaEval(String planes, int topK);
-    private static native String[] maiaEvalBatch(String joined, int count);
     private static boolean maiaLib = false;
     static {
         try { System.loadLibrary("maia"); maiaLib = true; } catch (Throwable t) { maiaLib = false; }
@@ -94,12 +93,6 @@ public class MainActivity extends Activity {
             web.addJavascriptInterface(new Object() {
                 @android.webkit.JavascriptInterface
                 public int ready() { return ensureMaia() && maiaReady() > 0 ? 1 : 0; }
-                @android.webkit.JavascriptInterface
-                @android.webkit.JavascriptInterface
-                public String[] evalBatch(String joined) {
-                    if (!ensureMaia()) return null;
-                    try { return maiaEvalBatch(joined, 4); } catch (Throwable t) { return null; }
-                }
                 @android.webkit.JavascriptInterface
                 public String eval(String planes) {
                     if (!ensureMaia()) return null;
