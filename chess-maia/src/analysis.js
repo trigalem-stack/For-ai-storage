@@ -239,6 +239,26 @@
    * before — анализ позиции до хода, after — после хода (после: {ep, epBest, cands}).
    * verify  — проверка вторым движком (ожидаемые очки ходящего в позиции после хода).
    */
+  // Ловушка с патом: сторона отдаёт фигуру, но ЛЮБОЕ взятие этой фигуры
+  // ведёт к пату (ничьей). Движок такую «жертву» по оценке не видит, поэтому
+  // проверяем правило напрямую по правилам шахмат.
+  function stalemateTrap(posAfter, move) {
+    var C = root.Chess;
+    if (!C || !posAfter || !move) return false;
+    try {
+      var sq = move.to;
+      if (!posAfter.squares[sq]) return false;         // брать уже нечего
+      var ms = C.legalMoves(posAfter), tried = 0, stale = 0;
+      for (var i = 0; i < ms.length; i++) {
+        if (ms[i].to !== sq) continue;
+        tried++;
+        var nx = C.makeMove(posAfter, ms[i]);
+        if (!C.legalMoves(nx).length && !C.inCheck(nx)) stale++;
+      }
+      return tried > 0 && stale === tried;
+    } catch (e) { return false; }
+  }
+
   function posAfterOr(input) { return input.posAfter || null; }
 
   // похоже ли на нормальный дебютный ход: пешки в центр, кони и слоны с
@@ -326,6 +346,13 @@
     if (input.isMate) return 'best';
     if (input.inBook !== false && isBook(input.posBefore, input.moveUci)) return 'book';
     if (after.mate1 && !input.isMate) return 'blunder';      // подставил мат в 1
+
+    // ── бриллиант за ловушку с патом ──
+    // Пример: проигрывающая сторона ставит ладью под бой рядом с королём, и
+    // любое взятие даёт пат. Оценка движка тут не меняется, поэтому смотрим
+    // на правило шахмат, а не на сантипешки. До хода позиция должна быть не
+    // лучше равной — у выигрывающей стороны такие «ловушки» смысла не имеют.
+    if (deep && bestEp <= 0.5 && stalemateTrap(input.posAfter, input.move)) return 'brilliant';
 
     var bestUci = before.best ? before.best.uci : null;
     var isFirstLine = !!(bestUci && input.moveUci && bestUci === input.moveUci);
@@ -583,6 +610,7 @@
     pickMaia: pickMaia,
     freeTake: freeTake,
     hangsMaterial: hangsMaterial,
+    stalemateTrap: stalemateTrap,
     seeGain: seeGain,
     CFG: CFG,
     VAL: VAL,

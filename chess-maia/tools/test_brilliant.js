@@ -47,5 +47,24 @@ check('не под шахом — замечательный, но не брил
 check('под шахом, но не взятие — не бриллиант',
   AN.classify(mk('k7/8/8/3p4/4K3/8/8/8 w - - 0 1', 'e4f4', 0.75, 0.40, false)), 'great');
 
-console.log(fails ? 'ПРОВАЛОВ: ' + fails : 'правило бриллианта за защиту работает');
+// ── ловушка с патом: ладья встаёт под бой, любое взятие — пат ──
+const TRAP = 'K6k/4P1R1/6PP/8/8/8/8/1r6 b - - 0 1';
+function trapInput(fen, uci, bestEp) {
+  const pb = C.parseFen(fen);
+  const mv = C.uciToMove(pb, uci);
+  return {
+    posBefore: pb, posAfter: C.makeMove(pb, mv), move: mv, moveUci: uci,
+    isCapture: false, inBook: false, deep: true,
+    before: { ep: bestEp, epBest: bestEp, moves: 20, best: { uci: uci, ep: bestEp },
+      cands: [{ uci: uci, ep: bestEp }, { uci: 'b1b2', ep: bestEp }] },
+    after: { ep: 0.97, epBest: bestEp, cands: null, mate: false, mate1: false }
+  };
+}
+check('ловушка с патом из проигрышной позиции', AN.classify(trapInput(TRAP, 'b1b8', 0.05)), 'brilliant');
+check('та же ладья без ловушки (есть пешка h6-нет) — не бриллиант',
+  AN.classify(trapInput('K6k/4P1R1/8/8/8/8/8/1r6 b - - 0 1', 'b1b8', 0.05)), 'best');
+check('ловушка есть, но позиция была выигрышной — не бриллиант',
+  AN.classify(trapInput(TRAP, 'b1b8', 0.85)), 'best');
+
+console.log(fails ? 'ПРОВАЛОВ: ' + fails : 'правила бриллианта работают');
 process.exit(fails ? 1 : 0);

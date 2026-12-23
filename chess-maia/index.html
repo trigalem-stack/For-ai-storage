@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
-<meta name="app-build" content="2026-12-23-b82660d">
+<meta name="app-build" content="2026-12-23-a101510">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="portrait">
 <meta name="x5-orientation" content="portrait">
@@ -293,11 +293,11 @@ button:disabled{opacity:.45}
   <button class="smbtn" id="smFen">Вставить FEN</button>
   <button class="smbtn" id="smHist">Сохранённые партии</button>
   <button class="smbtn ghost" id="smSettings">Настройки</button>
-  <div class="ver">сборка <span id="smBuild">2026-12-23-b82660d</span></div>
+  <div class="ver">сборка <span id="smBuild">2026-12-23-a101510</span></div>
 </div>
 <div id="app">
   <header>
-    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-23-b82660d</span></small></div>
+    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-23-a101510</span></small></div>
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
@@ -1302,6 +1302,26 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
    * before — анализ позиции до хода, after — после хода (после: {ep, epBest, cands}).
    * verify  — проверка вторым движком (ожидаемые очки ходящего в позиции после хода).
    */
+  // Ловушка с патом: сторона отдаёт фигуру, но ЛЮБОЕ взятие этой фигуры
+  // ведёт к пату (ничьей). Движок такую «жертву» по оценке не видит, поэтому
+  // проверяем правило напрямую по правилам шахмат.
+  function stalemateTrap(posAfter, move) {
+    var C = root.Chess;
+    if (!C || !posAfter || !move) return false;
+    try {
+      var sq = move.to;
+      if (!posAfter.squares[sq]) return false;         // брать уже нечего
+      var ms = C.legalMoves(posAfter), tried = 0, stale = 0;
+      for (var i = 0; i < ms.length; i++) {
+        if (ms[i].to !== sq) continue;
+        tried++;
+        var nx = C.makeMove(posAfter, ms[i]);
+        if (!C.legalMoves(nx).length && !C.inCheck(nx)) stale++;
+      }
+      return tried > 0 && stale === tried;
+    } catch (e) { return false; }
+  }
+
   function posAfterOr(input) { return input.posAfter || null; }
 
   // похоже ли на нормальный дебютный ход: пешки в центр, кони и слоны с
@@ -1390,6 +1410,13 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     if (input.inBook !== false && isBook(input.posBefore, input.moveUci)) return 'book';
     if (after.mate1 && !input.isMate) return 'blunder';      // подставил мат в 1
 
+    // ── бриллиант за ловушку с патом ──
+    // Пример: проигрывающая сторона ставит ладью под бой рядом с королём, и
+    // любое взятие даёт пат. Оценка движка тут не меняется, поэтому смотрим
+    // на правило шахмат, а не на сантипешки. До хода позиция должна быть не
+    // лучше равной — у выигрывающей стороны такие «ловушки» смысла не имеют.
+    if (deep && bestEp <= 0.5 && stalemateTrap(input.posAfter, input.move)) return 'brilliant';
+
     var bestUci = before.best ? before.best.uci : null;
     var isFirstLine = !!(bestUci && input.moveUci && bestUci === input.moveUci);
 
@@ -1421,6 +1448,16 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
         played >= CFG.brill.minWinAfter && bestEp < CFG.brill.maxWinBefore) {
       return 'brilliant';
     }
+
+    // ── бриллиант за единственную защиту: взятие под шахом ──
+    // chess.com в таких позициях ставит «!!», хотя жертвы по SEE нет: шах,
+    // единственное взятие, и любой другой ход резко хуже. Условия жёсткие,
+    // чтобы значок не появлялся на обычном размене под шахом.
+    var inCheckBefore = false;
+    try { inCheckBefore = !!(input.posBefore && root.Chess && root.Chess.inCheck(input.posBefore)); } catch (e) { inCheckBefore = false; }
+    if (deep && isFirstLine && loss <= 0.02 && inCheckBefore && input.isCapture &&
+        played >= 0.45 && bestEp < CFG.brill.maxWinBefore &&
+        second !== null && (bestEp - second) >= 0.15) return 'brilliant';
 
     // ── замечательный: единственный ход, который держит игру ──
     // chess.com выдаёт его, когда ход резко лучше всех остальных. Раньше
@@ -1636,6 +1673,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     pickMaia: pickMaia,
     freeTake: freeTake,
     hangsMaterial: hangsMaterial,
+    stalemateTrap: stalemateTrap,
     seeGain: seeGain,
     CFG: CFG,
     VAL: VAL,
