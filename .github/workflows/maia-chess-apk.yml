@@ -116,7 +116,17 @@ jobs:
         env:
           VERSION_CODE: ${{ github.run_number }}
           VERSION_NAME: 1.0.${{ github.run_number }}
-        run: bash chess-maia/android/build_apk.sh
+        run: |
+          # Пишем вывод в файл: если сборка упадёт, хвост попадёт в аннотацию,
+          # и причина будет видна без доступа к логам.
+          set +e
+          bash chess-maia/android/build_apk.sh > /tmp/apk.log 2>&1
+          RC=$?
+          tail -40 /tmp/apk.log
+          if [ $RC -ne 0 ]; then
+            echo "::error title=Сборка APK упала::$(tail -c 1500 /tmp/apk.log | tr '\n' ' ')"
+            exit $RC
+          fi
 
       - name: Проверить содержимое APK
         continue-on-error: true
