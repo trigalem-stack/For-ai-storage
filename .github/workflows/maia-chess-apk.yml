@@ -104,7 +104,7 @@ jobs:
             echo ""
             echo "| Файл | Что это |"
             echo "|---|---|"
-            echo "| maia1900-chess.apk | приложение для Android (~1,5 МБ) |"
+            echo "| maia1900-chess.apk | приложение для Android (~3 МБ) |"
             echo "| maia1900-chess.zip | html + инструкция + лицензии |"
             echo "| index.html | просто html, открывается в любом браузере |"
             echo ""
