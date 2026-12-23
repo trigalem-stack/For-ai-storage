@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
-<meta name="app-build" content="2026-12-23-d54a15f">
+<meta name="app-build" content="2026-12-23-83219c9">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="portrait">
 <meta name="x5-orientation" content="portrait">
@@ -179,7 +179,8 @@ html[data-style="arcade"] .cap{animation:capPop var(--anim) ease-out both}
 .movelist b{color:var(--text);font-weight:600}
 .movelist .num{color:#77736d}
 .movelist .mark{font-weight:800;font-size:11px;vertical-align:top}
-.controls{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;flex:0 0 auto}
+.controls{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;flex:0 0 auto}
+.controls button{font-size:10.5px;padding:5px 1px}
 button{font:inherit;font-size:11.5px;color:var(--text);background:var(--panel2);border:0;
   border-bottom:2px solid #00000055;border-radius:8px;padding:6px 3px;display:flex;flex-direction:column;
   align-items:center;justify-content:center;gap:2px;line-height:1.05;cursor:pointer;font-weight:600;
@@ -226,16 +227,34 @@ button:disabled{opacity:.45}
   max-width:min(88vw,420px);text-align:center;z-index:85;box-shadow:0 8px 24px #000a;
   opacity:0;transition:opacity .25s ease;pointer-events:none}
 .toast.show{opacity:1}
+/* часы партии */
+.clockrow{display:none;gap:6px;justify-content:center;align-items:center;padding:3px 10px 0;
+  font-variant-numeric:tabular-nums}
+.clockrow.on{display:flex}
+.clockrow .ck{font-size:12.5px;font-weight:800;color:#8d8983;background:var(--panel2);
+  border-radius:7px;padding:3px 9px;min-width:62px;text-align:center;border-bottom:2px solid #00000055}
+.clockrow .ck.act{background:var(--green);color:#1d1b19}
+.clockrow .ck.low{color:#ff7769}
+.timegrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:4px 0 10px;
+  max-height:42vh;overflow:auto}
+.timegrid button{padding:9px 2px;font-size:12px;flex-direction:row;justify-content:center;
+  border-radius:8px;min-height:34px}
+.timegrid button.on{background:var(--green);color:#1d1b19}
+.card .marks{font-size:12px;color:#cfcac2;line-height:1.5;text-align:left;margin:6px 0}
+.card .marks b{color:#fff}
+.card .marks .ln{margin:3px 0}
+@media (max-width:360px){.controls button{font-size:9.5px}.controls button .ic{font-size:12px}}
 @media (min-width:520px){:root{--sq:min(9.2vh,64px)}}
 </style>
 </head>
 <body>
 <div id="app">
   <header>
-    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-23-d54a15f</span></small></div>
+    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-23-83219c9</span></small></div>
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
+  <div class="clockrow" id="clockrow"><span class="ck" id="clkW">—</span><span class="ck" id="clkB">—</span></div>
   <div class="evalline" id="evalline">—</div>
   <div class="evalrow"><span class="evalnum" id="evalnum">0.0</span>
     <div class="evalwrap"><i id="evalwhite" style="width:50%"></i><span></span></div></div>
@@ -254,11 +273,13 @@ button:disabled{opacity:.45}
   <div class="movelist" id="movelist"></div>
   <div class="controls">
     <button id="btnNew"><span class="ic">↺</span>Новая</button>
-    <button id="btnFlip"><span class="ic">⇅</span>Перевернуть</button>
+    <button id="btnFlip"><span class="ic">⇅</span>Поворот</button>
     <button id="btnUndo"><span class="ic">↶</span>Отменить</button>
     <button id="btnRedo"><span class="ic">↷</span>Вернуть</button>
     <button id="btnHist"><span class="ic">💾</span>Партии</button>
     <button id="btnArrow" class="on"><span class="ic">➤</span>Стрелка</button>
+    <button id="btnFen"><span class="ic">⧉</span>FEN</button>
+    <button id="btnMenu"><span class="ic">☰</span>Меню</button>
   </div>
 </div>
 
@@ -288,6 +309,15 @@ button:disabled{opacity:.45}
   </div>
 </div>
 
+<div class="overlay" id="menuOverlay">
+  <div class="card">
+    <h3>Новая партия</h3>
+    <p>Контроль времени — как в настоящих шахматах. «Без часов» — обычная игра.</p>
+    <div class="timegrid" id="menuTimes"></div>
+    <div class="row"><button id="menuStart" class="primary">Играть</button><button id="menuClose">Отмена</button></div>
+    <div class="row"><button id="menuHist">Сохранённые партии</button><button id="menuFen">Скопировать FEN</button></div>
+  </div>
+</div>
 <div class="overlay" id="endOverlay">
   <div class="card">
     <h3 id="endTitle">—</h3>
@@ -1250,7 +1280,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     excellent: 0.02, good: 0.05, inaccuracy: 0.10, mistake: 0.20,
     bestTie: 0.001,         // потеря, которая считается нулём
     greatGap: 0.15,         // отрыв хода №1 от второго для «замечательного»
-    brill: { maxLoss: 0.02, minSacrifice: 2, minWinAfter: 0.50, maxWinBefore: 0.90 }
+    brill: { maxLoss: 0.02, minSacrifice: 2, minWinAfter: 0.45, maxWinBefore: 0.92 }
   };
 
   function bandOf(ep) { return ep >= CFG.winning ? 2 : (ep <= CFG.losing ? 0 : 1); }
@@ -1325,9 +1355,16 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
       return 'brilliant';
     }
 
-    // ── замечательный: единственный ход, который держит преимущество ──
-    if (deep && isFirstLine && second !== null && (bestEp - second) >= CFG.greatGap &&
-        bandOf(bestEp) > bandOf(second)) return 'great';
+    // ── замечательный: единственный ход, который держит игру ──
+    // chess.com выдаёт его, когда ход резко лучше всех остальных. Раньше
+    // дополнительно требовалась смена полосы 30/70 — из-за этого значок почти
+    // никогда не появлялся. Теперь: отрыв ≥ 0.15 при игре не хуже равной,
+    // либо отрыв ≥ 0.10 в явно выигрышной позиции.
+    if (deep && isFirstLine && second !== null) {
+      var gap = bestEp - second;
+      if ((gap >= CFG.greatGap && bestEp >= 0.50) ||
+          (gap >= 0.10 && bestEp >= 0.75)) return 'great';
+    }
 
     if (isFirstLine) return 'best';
     return baseCategory(loss);
@@ -1369,6 +1406,19 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
       var fm = C && C.uciToMove(pos, fallback);
       if (fm) list.push({ uci: fallback, move: fm, prior: 0, ep: null, fromEngine: true });
     }
+
+    // Отбрасываем ходы, которые просто подставляют фигуру (по SEE). Исключение —
+    // случай, когда движок считает ход лучшим (тогда это настоящая жертва).
+    var kept = [], dropped = 0;
+    for (i = 0; i < list.length; i++) {
+      var hang = hangsMaterial(pos, list[i].move);
+      var ev = (opts.evals ? opts.evals[list[i].uci] : undefined);
+      var isBestByEngine = (opts.fallback && list[i].uci === opts.fallback) ||
+        (opts.bestEp !== null && opts.bestEp !== undefined && ev !== undefined && (opts.bestEp - ev) <= 0.02);
+      if (hang >= 200 && !isBestByEngine) { dropped++; continue; }
+      kept.push(list[i]);
+    }
+    if (kept.length) list = kept;
 
     var allowedLoss = (opts.allowedLoss === undefined) ? 0.05 : opts.allowedLoss;
     var chosen = null;
@@ -1438,6 +1488,26 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     } catch (e) { return 0; }
   }
 
+  // Подставляет ли ход материал: после него соперник забирает фигуру по SEE.
+  // Нужна, чтобы Мая не «зевала» даже там, где Stockfish не успел посчитать
+  // (на телефоне поиск короткий). Настоящая жертва отличается тем, что движок
+  // ставит такой ход в число лучших — её эта проверка не отбрасывает.
+  function hangsMaterial(pos, move) {
+    var C = root.Chess;
+    if (!C || !move) return 0;
+    try {
+      var next = C.makeMove(pos, move);
+      var ms = C.legalMoves(next), worst = 0;
+      for (var i = 0; i < ms.length; i++) {
+        var victim = ms[i].ep ? 100 : (SEEVAL[Math.abs(next.squares[ms[i].to] || 0)] || 0);
+        if (victim < 200) continue;                 // пешку не считаем
+        var gain = seeGain(next, ms[i]);            // чистый выигрыш соперника
+        if (gain > worst) worst = gain;
+      }
+      return worst;
+    } catch (e) { return 0; }
+  }
+
   // Есть ли в позиции взятие, которое прямо сейчас приносит ≥ 3 пешек чистыми
   // (ферзь или ладья за так). Возвращает uci такого хода.
   function freeTake(pos) {
@@ -1498,6 +1568,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     threatGain: threatGain,
     pickMaia: pickMaia,
     freeTake: freeTake,
+    hangsMaterial: hangsMaterial,
     seeGain: seeGain,
     CFG: CFG,
     VAL: VAL,
@@ -2115,7 +2186,10 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     badges: {},           // ply (номер полухода) -> {sq, key}
     pending: {},          // ply -> true, пока ход считается движком
     locked: {},           // ply -> true, категория окончательная и больше не меняется
-    settings: { anim: 1, speed: 150, budget: 1000, marks: 1, arrow: 1, style: 'arcade', maia: 1 }
+    settings: { anim: 1, speed: 150, budget: 1000, marks: 1, arrow: 1, style: 'arcade', maia: 1 },
+    tc: null,             // контроль времени: {base, inc, w, b, on, last} в миллисекундах
+    timeOut: null,        // 'w' / 'b' — у кого упал флаг
+    histSaved: 0          // сколько ходов было в момент автосохранения партии
   };
   var KEY = 'maia1900chess.v3';
 
@@ -2139,6 +2213,12 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     var key = S.fens[S.fens.length - 1];
     if (statusCache.fen === key) return statusCache.value;
     var p = pos(), ms = legal(p), check = C.inCheck(p), st;
+    if (S.timeOut) {
+      st = { over: true, title: S.timeOut === 'w'
+        ? 'Время белых вышло — победили чёрные'
+        : 'Время чёрных вышло — победили белые' };
+      return st;
+    }
     if (!ms.length) st = { over: true, title: check ? (p.turn > 0 ? 'Мат! Победили чёрные' : 'Мат! Победили белые') : 'Пат — ничья' };
     else if (C.insufficientMaterial(p)) st = { over: true, title: 'Ничья: не хватает материала' };
     else if (p.halfmove >= 100) st = { over: true, title: 'Ничья: правило 50 ходов' };
@@ -2590,8 +2670,173 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
   }
   function accuracyHtml() {
     var w = accuracyOf(1), b = accuracyOf(-1);
-    if (w === null && b === null) return '';
-    return 'Точность: <b>белые ' + fmtAcc(w) + '%</b> · <b>чёрные ' + fmtAcc(b) + '%</b>';
+    // показываем всегда: если расчёта ещё нет — честный прочерк, а не пустое место
+    var ws = fmtAcc(w), bs = fmtAcc(b);
+    return 'Точность: <b>белые ' + ws + (w === null ? '' : '%') + '</b> · <b>чёрные ' + bs +
+      (b === null ? '' : '%') + '</b>';
+  }
+
+  // ---------- контроль времени ----------
+  // Все стандартные контроли: пуля, блиц, рапид, классика. Пустое время
+  // (base = 0) — игра без часов, как раньше.
+  var TIMES = [
+    { b: 0, i: 0, n: 'Без часов' }, { b: 60, i: 0, n: '1+0' }, { b: 60, i: 1, n: '1+1' },
+    { b: 120, i: 1, n: '2+1' }, { b: 180, i: 0, n: '3+0' }, { b: 180, i: 2, n: '3+2' },
+    { b: 300, i: 0, n: '5+0' }, { b: 300, i: 3, n: '5+3' }, { b: 600, i: 0, n: '10+0' },
+    { b: 600, i: 5, n: '10+5' }, { b: 900, i: 10, n: '15+10' }, { b: 1800, i: 0, n: '30+0' },
+    { b: 3600, i: 0, n: '60+0' }
+  ];
+  var timeSel = 0;
+
+  function clockText(ms) {
+    if (ms === null || ms === undefined) return '—';
+    var t = Math.max(0, Math.ceil(ms / 1000));
+    var m = Math.floor(t / 60), ss = t % 60;
+    if (m >= 60) return Math.floor(m / 60) + ':' + ('0' + (m % 60)).slice(-2) + ':' + ('0' + ss).slice(-2);
+    return m + ':' + ('0' + ss).slice(-2);
+  }
+
+  // Часы показываются только когда контроль выбран
+  function renderClock() {
+    var row = $('clockrow');
+    if (!row) return;
+    if (!S.tc || !S.tc.on) { row.classList.remove('on'); return; }
+    row.classList.add('on');
+    var p = pos();
+    var turn = p.turn > 0 ? 'w' : 'b';
+    var w = $('clkW'), b = $('clkB');
+    // белые всегда слева, независимо от переворота доски
+    w.textContent = clockText(S.tc.w);
+    b.textContent = clockText(S.tc.b);
+    w.className = 'ck' + (turn === 'w' && !S.ended ? ' act' : '') + (S.tc.w < 20000 ? ' low' : '');
+    b.className = 'ck' + (turn === 'b' && !S.ended ? ' act' : '') + (S.tc.b < 20000 ? ' low' : '');
+  }
+
+  // Тик часов: время списывается у того, чей ход. Дельту считаем по Date.now,
+  // чтобы прокрутка вкладки не «съедала» время рывком.
+  function tickClock() {
+    if (!S.tc || !S.tc.on || S.ended || S.timeOut) return;
+    var p = pos(), key = p.turn > 0 ? 'w' : 'b', now = Date.now();
+    var dt = now - (S.tc.last || now);
+    if (dt < 0) dt = 0;
+    if (dt > 2000) dt = 2000;                 // защита от долгой паузы
+    S.tc.last = now;
+    S.tc[key] = Math.max(0, S.tc[key] - dt);
+    if (S.tc[key] <= 0) {
+      S.timeOut = key;
+      statusCache.fen = null;
+      var st = gameStatus();
+      renderStatus();
+      showEnd(st);
+      save();
+      return;
+    }
+    renderClock();
+  }
+
+  function startTimedGame(base, inc) {
+    newGame();
+    timeSel = -1;
+    if (base > 0) {
+      S.tc = { base: base * 1000, inc: (inc || 0) * 1000, w: base * 1000, b: base * 1000, on: true, last: Date.now() };
+    } else {
+      S.tc = null;
+    }
+    renderClock();
+    save();
+  }
+
+  function renderMenuTimes() {
+    var box = $('menuTimes');
+    if (!box) return;
+    box.innerHTML = TIMES.map(function (t, i) {
+      return '<button data-i="' + i + '"' + (i === timeSel ? ' class="on"' : '') + '>' + t.n + '</button>';
+    }).join('');
+  }
+
+  function openMenu() {
+    renderMenuTimes();
+    $('menuOverlay').classList.add('show');
+  }
+
+  // ---------- FEN в буфер обмена ----------
+  function copyText(text) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch (e) { /* ниже запасной путь */ }
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    } catch (e) { return false; }
+  }
+
+  function copyFen() {
+    var fen = fenKey();
+    var ok = copyText(fen);
+    showToast(ok ? 'FEN скопирован: ' + fen : 'FEN: ' + fen);
+  }
+
+  function showToast(text) {
+    var t = $('toast');
+    if (!t) return;
+    t.textContent = text;
+    t.classList.add('show');
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(function () { t.classList.remove('show'); }, 2600);
+  }
+
+  // ---------- итог партии: сколько значков у каждой стороны ----------
+  var SUMMARY_ORDER = ['brilliant', 'great', 'best', 'book', 'excellent', 'good',
+                       'interesting', 'inaccuracy', 'mistake', 'miss', 'blunder', 'forced'];
+
+  function marksSummary() {
+    var byColor = { w: {}, b: {} };
+    for (var i = 0; i < S.moves.length; i++) {
+      var k = S.marks[i];
+      if (!k) continue;
+      var p;
+      try { p = C.parseFen(S.fens[i]); } catch (e) { continue; }
+      var bag = p.turn > 0 ? byColor.w : byColor.b;
+      bag[k] = (bag[k] || 0) + 1;
+    }
+    function line(name, bag) {
+      var parts = [];
+      for (var j = 0; j < SUMMARY_ORDER.length; j++) {
+        var key = SUMMARY_ORDER[j];
+        if (!bag[key]) continue;
+        var lab = AN.LABELS[key];
+        if (!lab) continue;
+        parts.push((lab.sym || lab.short) + ' ' + lab.short + ' × ' + bag[key]);
+      }
+      return '<div class="ln"><b>' + name + ':</b> ' + (parts.join(' · ') || 'без значков') + '</div>';
+    }
+    return line('Значки белых', byColor.w) + line('Значки чёрных', byColor.b);
+  }
+
+  // Автосохранение законченной партии — чтобы её было видно в «Партиях»
+  function saveFinishedGame(title) {
+    if (!S.moves.length) return;
+    if (S.histSaved === S.moves.length) return;      // уже сохранили эту партию
+    S.histSaved = S.moves.length;
+    var list = readHist();
+    list.unshift({
+      t: Date.now(),
+      text: S.moves.map(function (m) { return m.san; }).join(' '),
+      moves: S.moves.map(function (m) { return { uci: m.uci, san: m.san }; }),
+      result: title || ''
+    });
+    writeHist(list);
   }
 
   function plural(n, a, b, c) {
@@ -2630,6 +2875,7 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
 
   function renderAll() {
     renderBoard();
+    renderClock();
     renderStatus();
     renderEval();
     renderMarkTag(S.marks[S.moves.length - 1]);
@@ -2760,7 +3006,8 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
         depth: md ? +md[1] : 0,
         cp: sc[1] === 'cp' ? +sc[2] : (sc[2] > 0 ? MATE_CP - Math.abs(+sc[2]) * 2 : -MATE_CP + Math.abs(+sc[2]) * 2),
         mate: sc[1] === 'mate' ? +sc[2] : null,
-        uci: pv[1].trim().split(/\s+/)[0]
+        uci: pv[1].trim().split(/\s+/)[0],
+        pv: pv[1].trim().split(/\s+/)
       };
       return;
     }
@@ -2957,7 +3204,8 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
         depth: md ? +md[1] : 0,
         cp: sc[1] === 'cp' ? +sc[2] : (sc[2] > 0 ? MATE_CP - Math.abs(+sc[2]) * 2 : -MATE_CP + Math.abs(+sc[2]) * 2),
         mate: sc[1] === 'mate' ? +sc[2] : null,
-        uci: pv[1].trim().split(/\s+/)[0]
+        uci: pv[1].trim().split(/\s+/)[0],
+        pv: pv[1].trim().split(/\s+/)
       };
       return;
     }
@@ -3281,7 +3529,7 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
   // Ход выбирает Мая (её распределение вероятностей), Stockfish считает только
   // оценку: MultiPV-5 даёт и лучший ход, и оценку сыгранного хода — из одного
   // расчёта, поэтому разметка не «плывёт».
-  var MPV = 3;
+  var MPV = 5;
   // Поиск Stockfish запускается сразу, как только сделан ход, и идёт
   // параллельно с сетью Маи: раньше они ждали друг друга, и ход занимал
   // полторы секунды вместо одной.
@@ -3299,7 +3547,7 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
   function maiaPick(maia, id) {
     var key = fenKey();
     var ms = Math.max(240, Math.round(S.settings.budget * 0.7));
-    ms = Math.min(ms, 600);            // стрелка важнее глубины
+    ms = Math.min(ms, 900);            // глубже, но без зависаний
     $('enginetext').innerHTML = '<em>Maia 1900 думает…</em>';
     sfPrefetch(key, ms, MPV).then(function (res) {
       if (id !== undefined && id !== analysisToken) { requestAnalysis(); return; }
@@ -3368,6 +3616,16 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
         if (sacPick) { moveUci = sacPick; vetoed = true; }
       } catch (e) { /* ignore */ }
 
+      // второй ход линии = ответ соперника: по нему видно, принимает ли он жертву
+      var replyTo = null;
+      if (moveUci) {
+        for (var rl = 0; rl < res.lines.length; rl++) {
+          if (res.lines[rl] && res.lines[rl].uci === moveUci && res.lines[rl].pv && res.lines[rl].pv[1]) {
+            replyTo = res.lines[rl].pv[1];
+            break;
+          }
+        }
+      }
       var data = {
         maia: {
           ep: ep, epBest: ep, ms: (maia && maia.ms) || 0, moves: res.lines.length,
@@ -3375,6 +3633,7 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
           best: { uci: (cands[0] && cands[0].uci) || res.best, ep: ep }, cp: res.cp
         },
         pick: {
+          replyTo: replyTo,
           eng: { cp: res.cp, best: res.best, depth: res.depth, mateIn: EP.mateInfo(res.cp) },
           move: moveUci ? { uci: moveUci, ev: res.cp } : null,
           ms: res.ms, checked: (chosen && chosen.checked) || 1,
@@ -3754,8 +4013,9 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
       posAfter: posAfter,
       prevCategory: prevCategoryOf(idx),
       // лучший ответ соперника — по нему видно, принимает ли он жертву
-      replyTo: (afterData.maia && afterData.maia.best && afterData.maia.best.uci) ||
-               (afterData.pick && afterData.pick.eng && afterData.pick.eng.best) || null,
+      replyTo: (before.pick && before.pick.replyTo) ||
+               (afterData.pick && afterData.pick.replyTo) ||
+               (afterData.maia && afterData.maia.best && afterData.maia.best.uci) || null,
       forced: legal(posBefore).length === 1,
       verify: verify,
       deep: true,
@@ -3763,6 +4023,25 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     }); } catch (e) { key = null; }
     if (!key) return;
     setMark(idx, key, true);         // окончательная оценка хода
+  }
+
+  // Итог партии: кто победил, точность обеих сторон, значки обеих сторон.
+  // Партия сразу попадает в «Партии» — сохранять вручную не нужно.
+  function showEnd(st) {
+    S.ended = true;
+    $('endTitle').textContent = st.title;
+    var lines = [];
+    lines.push('<div class="ln">' + accuracyHtml() + '</div>');
+    lines.push(marksSummary());
+    lines.push('<div class="ln">Ходов: ' + Math.ceil(S.moves.length / 2) + '. Партия сохранена в «Партиях».</div>');
+    $('endText').innerHTML = '<div class="marks">' + lines.join('') + '</div>';
+    try { saveFinishedGame(st.title); } catch (e) { /* сохранение не должно ломать показ */ }
+    save();
+    setTimeout(function () { $('endOverlay').classList.add('show'); },
+      S.settings.anim ? Math.min(300, S.settings.speed) + 120 : 120);
+    $('enginetext').textContent = st.title;
+    renderStatus();
+    renderClock();
   }
 
   function showBanner(key, san) {
@@ -3783,6 +4062,13 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     var uci = C.moveToUci(m);
     S.moves.push({ uci: uci, san: san, from: m.from, to: m.to });
     S.fens.push(C.toFen(next));
+    // часы: сделавший ход получает прибавку, отсчёт для соперника — с этого момента
+    if (S.tc && S.tc.on && !S.timeOut) {
+      var mover = p.turn > 0 ? 'w' : 'b';
+      S.tc[mover] = (S.tc[mover] || 0) + (S.tc.inc || 0);
+      S.tc.last = Date.now();
+      renderClock();
+    }
     S.last = { from: m.from, to: m.to };
     S.sel = -1;
     S.arrow = null;
@@ -3821,12 +4107,7 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
       // последний ход (часто мат) тоже должен получить категорию — сразу и окончательно
       if (!S.locked[madePly]) classifyDirect(madePly, false);
       quickEval();                      // мат/пат видно на шкале немедленно
-      $('endTitle').textContent = st.title;
-      $('endText').innerHTML = accuracyHtml() +
-        '<br>Ходов: ' + Math.ceil(S.moves.length / 2) + '. Нажмите «Новая партия», чтобы начать заново.';
-      setTimeout(function () { $('endOverlay').classList.add('show'); },
-        (S.settings.anim ? S.settings.speed : 120) + 120);
-      $('enginetext').textContent = st.title;
+      showEnd(st);
       return;
     }
     // анализ стартует после анимации: иначе воркер грузит процессор ровно
@@ -4071,7 +4352,8 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     savePending = false;
     try {
       localStorage.setItem(KEY, JSON.stringify({
-        fens: S.fens, moves: S.moves, flipped: S.flipped, marks: S.marks
+        fens: S.fens, moves: S.moves, flipped: S.flipped, marks: S.marks,
+        tc: S.tc, timeOut: S.timeOut
       }));
     } catch (e) { /* ignore */ }
   }
@@ -4103,6 +4385,10 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
       S.flipped = !!d.flipped;
       S.marks = d.marks || {};
       S.redoStack = [];
+      S.tc = (d.tc && typeof d.tc === 'object' && d.tc.on) ? d.tc : null;
+      if (S.tc) S.tc.last = Date.now();          // паузу между запусками не отнимаем
+      S.timeOut = d.timeOut || null;
+      S.histSaved = S.moves.length;              // партию уже сохранили
     } catch (e) {
       S.fens = [START]; S.moves = []; S.flipped = false; S.marks = {}; S.redoStack = [];
       S.pending = {}; S.locked = {};
@@ -4112,6 +4398,10 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
   // ---------- кнопки ----------
   function newGame() {
     analysisToken++;
+    S.tc = null;
+    S.timeOut = null;
+    S.histSaved = 0;
+    renderClock();
     S.fens = [START];
     S.moves = [];
     S.redoStack = [];
@@ -4251,7 +4541,28 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     var downEvt = HAS_POINTER ? 'pointerdown' : 'touchstart';
     $('board').addEventListener(downEvt, onDown, { passive: false });
     if (!HAS_POINTER) $('board').addEventListener('mousedown', onDown);
-    $('btnNew').onclick = newGame;
+    $('btnNew').onclick = openMenu;
+    $('btnMenu').onclick = openMenu;
+    $('btnFen').onclick = copyFen;
+    $('menuClose').onclick = function () { $('menuOverlay').classList.remove('show'); };
+    $('menuStart').onclick = function () {
+      var t = TIMES[timeSel] || TIMES[0];
+      $('menuOverlay').classList.remove('show');
+      startTimedGame(t.b, t.i);
+    };
+    $('menuHist').onclick = function () {
+      $('menuOverlay').classList.remove('show');
+      showHistory();
+    };
+    $('menuFen').onclick = copyFen;
+    $('menuTimes').onclick = function (ev) {
+      var b = ev.target.closest('button');
+      if (!b) return;
+      timeSel = +b.getAttribute('data-i') || 0;
+      renderMenuTimes();
+    };
+    setInterval(tickClock, 250);
+    renderClock();
     $('btnFlip').onclick = flip;
     $('btnUndo').onclick = undo;
     $('btnRedo').onclick = redo;
@@ -4260,7 +4571,10 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     $('btnArrow').onclick = toggleArrow;
     $('btnSettings').onclick = function () { $('settingsOverlay').classList.add('show'); };
     $('settingsClose').onclick = function () { $('settingsOverlay').classList.remove('show'); };
-    $('endNew').onclick = newGame;
+    $('endNew').onclick = function () {
+      $('endOverlay').classList.remove('show');
+      openMenu();
+    };
     $('endClose').onclick = function () { $('endOverlay').classList.remove('show'); };
 
     [['setAnim', 'anim'], ['setSpeed', 'speed'], ['setBudget', 'budget'], ['setMarks', 'marks'],
@@ -4287,6 +4601,9 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     window.onAndroidBack = function () {
       if (promoOpen()) { $('promoOverlay').classList.remove('show'); return true; }
       if ($('settingsOverlay').classList.contains('show')) { $('settingsOverlay').classList.remove('show'); return true; }
+      if ($('menuOverlay').classList && $('menuOverlay').classList.contains('show')) {
+        $('menuOverlay').classList.remove('show'); return true;
+      }
       if ($('endOverlay').classList.contains('show')) { $('endOverlay').classList.remove('show'); return true; }
       if (S.moves.length) { undo(); return true; }
       return false;

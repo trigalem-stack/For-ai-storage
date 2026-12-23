@@ -284,7 +284,7 @@
     excellent: 0.02, good: 0.05, inaccuracy: 0.10, mistake: 0.20,
     bestTie: 0.001,         // потеря, которая считается нулём
     greatGap: 0.15,         // отрыв хода №1 от второго для «замечательного»
-    brill: { maxLoss: 0.02, minSacrifice: 2, minWinAfter: 0.50, maxWinBefore: 0.90 }
+    brill: { maxLoss: 0.02, minSacrifice: 2, minWinAfter: 0.45, maxWinBefore: 0.92 }
   };
 
   function bandOf(ep) { return ep >= CFG.winning ? 2 : (ep <= CFG.losing ? 0 : 1); }
@@ -359,9 +359,16 @@
       return 'brilliant';
     }
 
-    // ── замечательный: единственный ход, который держит преимущество ──
-    if (deep && isFirstLine && second !== null && (bestEp - second) >= CFG.greatGap &&
-        bandOf(bestEp) > bandOf(second)) return 'great';
+    // ── замечательный: единственный ход, который держит игру ──
+    // chess.com выдаёт его, когда ход резко лучше всех остальных. Раньше
+    // дополнительно требовалась смена полосы 30/70 — из-за этого значок почти
+    // никогда не появлялся. Теперь: отрыв ≥ 0.15 при игре не хуже равной,
+    // либо отрыв ≥ 0.10 в явно выигрышной позиции.
+    if (deep && isFirstLine && second !== null) {
+      var gap = bestEp - second;
+      if ((gap >= CFG.greatGap && bestEp >= 0.50) ||
+          (gap >= 0.10 && bestEp >= 0.75)) return 'great';
+    }
 
     if (isFirstLine) return 'best';
     return baseCategory(loss);
@@ -403,6 +410,19 @@
       var fm = C && C.uciToMove(pos, fallback);
       if (fm) list.push({ uci: fallback, move: fm, prior: 0, ep: null, fromEngine: true });
     }
+
+    // Отбрасываем ходы, которые просто подставляют фигуру (по SEE). Исключение —
+    // случай, когда движок считает ход лучшим (тогда это настоящая жертва).
+    var kept = [], dropped = 0;
+    for (i = 0; i < list.length; i++) {
+      var hang = hangsMaterial(pos, list[i].move);
+      var ev = (opts.evals ? opts.evals[list[i].uci] : undefined);
+      var isBestByEngine = (opts.fallback && list[i].uci === opts.fallback) ||
+        (opts.bestEp !== null && opts.bestEp !== undefined && ev !== undefined && (opts.bestEp - ev) <= 0.02);
+      if (hang >= 200 && !isBestByEngine) { dropped++; continue; }
+      kept.push(list[i]);
+    }
+    if (kept.length) list = kept;
 
     var allowedLoss = (opts.allowedLoss === undefined) ? 0.05 : opts.allowedLoss;
     var chosen = null;
@@ -472,6 +492,26 @@
     } catch (e) { return 0; }
   }
 
+  // Подставляет ли ход материал: после него соперник забирает фигуру по SEE.
+  // Нужна, чтобы Мая не «зевала» даже там, где Stockfish не успел посчитать
+  // (на телефоне поиск короткий). Настоящая жертва отличается тем, что движок
+  // ставит такой ход в число лучших — её эта проверка не отбрасывает.
+  function hangsMaterial(pos, move) {
+    var C = root.Chess;
+    if (!C || !move) return 0;
+    try {
+      var next = C.makeMove(pos, move);
+      var ms = C.legalMoves(next), worst = 0;
+      for (var i = 0; i < ms.length; i++) {
+        var victim = ms[i].ep ? 100 : (SEEVAL[Math.abs(next.squares[ms[i].to] || 0)] || 0);
+        if (victim < 200) continue;                 // пешку не считаем
+        var gain = seeGain(next, ms[i]);            // чистый выигрыш соперника
+        if (gain > worst) worst = gain;
+      }
+      return worst;
+    } catch (e) { return 0; }
+  }
+
   // Есть ли в позиции взятие, которое прямо сейчас приносит ≥ 3 пешек чистыми
   // (ферзь или ладья за так). Возвращает uci такого хода.
   function freeTake(pos) {
@@ -532,6 +572,7 @@
     threatGain: threatGain,
     pickMaia: pickMaia,
     freeTake: freeTake,
+    hangsMaterial: hangsMaterial,
     seeGain: seeGain,
     CFG: CFG,
     VAL: VAL,
