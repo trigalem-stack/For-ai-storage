@@ -792,6 +792,8 @@ async function workerScenario(app) {
     /Поверните телефон вертикально/i.test(w.document.getElementById('rotate').textContent));
 
   // --- отмена и «назад» ---
+  // на старте открыто меню новой партии: первая «назад» закрывает его
+  w.document.getElementById('menuOverlay').classList.remove('show');
   app.moveUci('d2d4');
   await sleep(200);
   const before = app.state.moves.length;

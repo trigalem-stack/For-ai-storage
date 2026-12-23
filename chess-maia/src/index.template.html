@@ -2740,6 +2740,9 @@ button:disabled{opacity:.45}
   function boot() {
     load();
     loadSettings();
+    // главное меню при запуске: партии нет — предлагаем выбрать время и начать.
+    // Если партия уже идёт (сохранена), она открывается сразу, как раньше.
+    var freshStart = !S.moves.length;
     buildBoard();
     var downEvt = HAS_POINTER ? 'pointerdown' : 'touchstart';
     $('board').addEventListener(downEvt, onDown, { passive: false });
@@ -2766,6 +2769,7 @@ button:disabled{opacity:.45}
     };
     setInterval(tickClock, 250);
     renderClock();
+    if (freshStart) setTimeout(openMenu, 150);
     $('btnFlip').onclick = flip;
     $('btnUndo').onclick = undo;
     $('btnRedo').onclick = redo;

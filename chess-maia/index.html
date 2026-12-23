@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
-<meta name="app-build" content="2026-12-23-83219c9">
+<meta name="app-build" content="2026-12-23-f8c777a">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="portrait">
 <meta name="x5-orientation" content="portrait">
@@ -250,7 +250,7 @@ button:disabled{opacity:.45}
 <body>
 <div id="app">
   <header>
-    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-23-83219c9</span></small></div>
+    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-23-f8c777a</span></small></div>
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
@@ -4537,6 +4537,9 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
   function boot() {
     load();
     loadSettings();
+    // главное меню при запуске: партии нет — предлагаем выбрать время и начать.
+    // Если партия уже идёт (сохранена), она открывается сразу, как раньше.
+    var freshStart = !S.moves.length;
     buildBoard();
     var downEvt = HAS_POINTER ? 'pointerdown' : 'touchstart';
     $('board').addEventListener(downEvt, onDown, { passive: false });
@@ -4563,6 +4566,7 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     };
     setInterval(tickClock, 250);
     renderClock();
+    if (freshStart) setTimeout(openMenu, 150);
     $('btnFlip').onclick = flip;
     $('btnUndo').onclick = undo;
     $('btnRedo').onclick = redo;
