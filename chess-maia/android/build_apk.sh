@@ -56,9 +56,20 @@ javac -source 8 -target 8 -Xlint:-options -encoding UTF-8 \
 find "$WORK/classes" -name '*.class' > "$WORK/classes.txt"
 "$BT/d8" --lib "$PLAT/android.jar" --min-api 21 --output "$WORK/dex" @"$WORK/classes.txt"
 
-# 3. classes.dex внутрь APK
+# 3. classes.dex и нативный движок внутрь APK
 cp "$WORK/app-unsigned.apk" "$WORK/app.apk"
 (cd "$WORK/dex" && zip -q -X "$WORK/app.apk" classes.dex)
+
+# Нативный Stockfish (собран под arm64 в CI): кладём как нативную библиотеку,
+# чтобы система распаковала его с правом на запуск.
+if [ -n "${STOCKFISH_ARM64:-}" ] && [ -f "$STOCKFISH_ARM64" ]; then
+  mkdir -p "$WORK/lib/arm64-v8a"
+  cp "$STOCKFISH_ARM64" "$WORK/lib/arm64-v8a/libstockfish.so"
+  (cd "$WORK" && zip -q -X "app.apk" lib/arm64-v8a/libstockfish.so)
+  echo "нативный движок в APK: $(du -h "$STOCKFISH_ARM64" | cut -f1)"
+else
+  echo "нативного движка нет — приложение будет считать встроенным asm.js"
+fi
 
 # 4. выравнивание и подпись
 "$BT/zipalign" -f -p 4 "$WORK/app.apk" "$WORK/app-aligned.apk"

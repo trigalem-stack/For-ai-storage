@@ -964,8 +964,101 @@ button:disabled{opacity:.45}
     };
   }
 
+  // ---------- нативный Stockfish (APK): отдельный процесс, 4 потока ----------
+  // В APK рядом лежит настоящий собранный под arm64 движок. Он в разы быстрее
+  // asm.js и умеет потоки, поэтому именно ему отдаём счёт, когда он доступен.
+  var sfNativeOk = false, sfNativeBusy = false;
+  function sfNativeReady() {
+    try { return !!(window.NativeSF && NativeSF.ready && NativeSF.ready()); } catch (e) { return false; }
+  }
+  function sfNativeSend(cmd) {
+    try { NativeSF.send(cmd); } catch (e) { }
+  }
+  function sfNativeRead() {
+    try { return NativeSF.read() || ''; } catch (e) { return ''; }
+  }
+
+  function sfInitNative() {
+    if (!sfNativeReady()) return false;
+    var t0 = Date.now(), buf = '', ready = false;
+    function tick() {
+      buf += sfNativeRead();
+      if (!ready && buf.indexOf('uciok') >= 0) {
+        ready = true;
+        sfNativeSend('setoption name Threads value 4');   // четыре настоящих потока
+        sfNativeSend('setoption name Hash value 64');
+        sfNativeSend('ucinewgame');
+        sfNativeSend('isready');
+        sfNativeOk = true;
+        sfUciOk = true;
+        drainQueue();
+      }
+      if (!ready && Date.now() - t0 > 6000) { sfNativeOk = false; return; }
+      if (!sfNativeOk && !ready) { setTimeout(tick, 60); return; }
+      setTimeout(tick, 80);      // держим чтение, чтобы не копился мусор
+    }
+    sfNativeSend('uci');
+    setTimeout(tick, 60);
+    return true;
+  }
+
+  // поиск на нативном движке: те же данные, что у воркера
+  function sfNativeSearch(fen, movetime, multipv) {
+    return new Promise(function (resolve, reject) {
+      var t0 = Date.now(), lines = [], best = null, done = false, buf = '';
+      function finish() {
+        if (done) return;
+        done = true;
+        if (!lines.length && !best) { reject(new Error('sf native')); return; }
+        var top = lines[0] || { cp: 0, depth: 0, uci: best };
+        lines.sort(function (a, b) { return b.cp - a.cp; });
+        top = lines[0] || top;
+        resolve({
+          cp: top.cp, mate: top.mate, best: best || top.uci,
+          depth: top.depth, lines: lines, ms: Date.now() - t0
+        });
+      }
+      function line(l) {
+        if (l.indexOf('info ') === 0 && l.indexOf(' score ') >= 0 && l.indexOf(' pv ') >= 0) {
+          var md = l.match(/ depth (\d+)/), sc = l.match(/ score (cp|mate) (-?\d+)/);
+          var mp = l.match(/ multipv (\d+)/), pv = l.match(/ pv (.+)$/);
+          if (!sc || !pv) return;
+          var idx = mp ? (+mp[1] - 1) : 0;
+          lines[idx] = {
+            depth: md ? +md[1] : 0,
+            cp: sc[1] === 'cp' ? +sc[2] : (sc[2] > 0 ? MATE_CP - Math.abs(+sc[2]) * 2 : -MATE_CP + Math.abs(+sc[2]) * 2),
+            mate: sc[1] === 'mate' ? +sc[2] : null,
+            uci: pv[1].trim().split(/\s+/)[0]
+          };
+          return;
+        }
+        if (l.indexOf('bestmove') === 0) {
+          var bm = l.split(/\s+/)[1];
+          if (bm && bm !== '(none)') best = bm;
+          finish();
+        }
+      }
+      function tick() {
+        buf += sfNativeRead();
+        var i;
+        while ((i = buf.indexOf('\n')) >= 0) {
+          var l = buf.slice(0, i).trim();
+          buf = buf.slice(i + 1);
+          if (l && !done) line(l);
+        }
+        if (done) return;
+        if (Date.now() - t0 > movetime + 7000) { finish(); return; }
+        setTimeout(tick, 40);
+      }
+      sfNativeSend('setoption name MultiPV value ' + (multipv || 1));
+      sfNativeSend('position fen ' + fen);
+      sfNativeSend('go movetime ' + movetime);
+      setTimeout(tick, 30);
+    });
+  }
+
   function sfInit() {
-    if (sf || sfFailed || sfMain || sfMainStarting) return;
+    if (sf || sfFailed || sfMain || sfMainStarting || sfNativeOk) return;
     try {
       var src = sfSource();
       if (!src || src.length < 5000) { sfFailed = true; return; }
@@ -1089,6 +1182,10 @@ button:disabled{opacity:.45}
 
   function sfSearch(fen, movetime, multipv) {
     return new Promise(function (resolve, reject) {
+      if (sfNativeOk) {
+        sfNativeSearch(fen, movetime, multipv || 1).then(resolve, reject);
+        return;
+      }
       if (sfFailed) { reject(new Error('sf off')); return; }
       sfQueue.push({ fen: fen, movetime: movetime, multipv: multipv || 1, lines: [], resolve: resolve, reject: reject });
       drainQueue();
@@ -1125,6 +1222,7 @@ button:disabled{opacity:.45}
   }
 
   function warmUp() {
+    try { if (sfInitNative()) return; } catch (e) { }
     try { sfInit(); } catch (e) { }
     try { initWorker(); } catch (e) { }
   }

@@ -17,6 +17,7 @@
         android:theme="@style/AppTheme"
         android:allowBackup="true"
         android:hardwareAccelerated="true"
+        android:extractNativeLibs="true"
         android:supportsRtl="false">
 
         <activity
