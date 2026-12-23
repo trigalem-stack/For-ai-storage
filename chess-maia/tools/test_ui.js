@@ -172,7 +172,7 @@ async function workerPathScenario() {
   const line2 = w2.document.getElementById('arrows').querySelector('line');
   const ok = a.hasWorker() === true && !a.workerBroken() &&
     !!arrow1 && !!line1 && !!arrow2 && !!line2 &&
-    !/выключена/i.test(text1) && !/выключена/i.test(text2) && /перебрано|движок, глубина/.test(text2);
+    !/выключена/i.test(text1) && !/выключена/i.test(text2) && /перебрано|движок, глубина|Stockfish, глубина/.test(text2);
   dom2.window.close();
   return { ok: ok, why: 'воркер=' + a.hasWorker() + ', ход1=' + (arrow1 && arrow1.uci) +
     ', ход2=' + (arrow2 && arrow2.uci) + ', строка="' + text2 + '"' };

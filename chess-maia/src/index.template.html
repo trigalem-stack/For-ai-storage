@@ -300,6 +300,7 @@ button:disabled{opacity:.45}
 <script data-src="analysis">/*__ANALYSIS__*/</script>
 <script data-src="model">/*__MODEL__*/</script>
 <script data-src="maia">/*__MAIA__*/</script>
+<script type="text/plain" id="sfsrc">/*__STOCKFISH__*/</script>
 <script>
 (function () {
   'use strict';
@@ -859,6 +860,148 @@ button:disabled{opacity:.45}
     return parts.join('\n');
   }
 
+  // ---------- Stockfish: настоящий движок вместо самодельного ----------
+  var sf = null, sfFailed = false, sfQueue = [], sfBusy = false, sfJob = null, sfUciOk = false;
+  var MATE_CP = 100000;
+
+  function sfSource() {
+    var el = document.getElementById('sfsrc');
+    return el ? (el.textContent || '') : '';
+  }
+
+  function sfInit() {
+    if (sf || sfFailed) return;
+    try {
+      var src = sfSource();
+      if (!src || src.length < 5000) { sfFailed = true; return; }
+      // в воркере сначала определим onmessage — иначе движок не включит режим воркера
+      var boot = 'self.onmessage=function(){};\n' + src + '\n;try{self.postMessage("__boot__");}catch(e){}';
+      var url = URL.createObjectURL(new Blob([boot], { type: 'application/javascript' }));
+      sf = new Worker(url);
+      sf.onmessage = function (ev) {
+        var line = ev.data;
+        if (typeof line !== 'string') line = (line && line.data) || '';
+        sfLine(String(line));
+      };
+      sf.onerror = function () {
+        sfFailed = true;
+        var j = sfJob; sfJob = null; sfBusy = false;
+        if (j) j.reject(new Error('sf error'));
+        if (sf) { try { sf.terminate(); } catch (e) { } }
+        sf = null;
+        drainQueue();
+      };
+      sf.postMessage('uci');
+      setTimeout(function () {
+        if (sf && !sfUciOk) {
+          sfFailed = true;
+          try { sf.terminate(); } catch (e) { }
+          sf = null;
+        }
+      }, 4000);
+    } catch (e) {
+      sfFailed = true;
+      sf = null;
+    }
+  }
+
+  function sfLine(line) {
+    if (!line) return;
+    if (line === 'uciok') { sfUciOk = true; return; }
+    if (line === '__boot__') return;
+    var job = sfJob;
+    if (!job) return;
+    if (line.indexOf('info ') === 0) {
+      if (line.indexOf(' score ') < 0 || line.indexOf(' pv ') < 0) return;
+      var md = line.match(/ depth (\d+)/), sc = line.match(/ score (cp|mate) (-?\d+)/);
+      var mp = line.match(/ multipv (\d+)/), pv = line.match(/ pv (.+)$/);
+      if (!sc || !pv) return;
+      var idx = mp ? (+mp[1] - 1) : 0;
+      job.lines[idx] = {
+        depth: md ? +md[1] : 0,
+        cp: sc[1] === 'cp' ? +sc[2] : (sc[2] > 0 ? MATE_CP - Math.abs(+sc[2]) * 2 : -MATE_CP + Math.abs(+sc[2]) * 2),
+        mate: sc[1] === 'mate' ? +sc[2] : null,
+        uci: pv[1].trim().split(/\s+/)[0]
+      };
+      return;
+    }
+    if (line.indexOf('bestmove') === 0) {
+      sfJob = null;
+      sfBusy = false;
+      var best = line.split(/\s+/)[1];
+      var lines = [];
+      for (var i = 0; i < job.lines.length; i++) if (job.lines[i]) lines.push(job.lines[i]);
+      lines.sort(function (a, b) { return b.cp - a.cp; });
+      var top = lines[0] || { cp: 0, depth: 0, uci: best };
+      clearTimeout(job.timer);
+      job.resolve({
+        cp: top.cp, mate: top.mate, best: best && best !== '(none)' ? best : top.uci,
+        depth: top.depth, lines: lines, ms: Date.now() - job.t0
+      });
+      drainQueue();
+    }
+  }
+
+  function drainQueue() {
+    if (sfBusy || !sfQueue.length) return;
+    if (!sf) { sfInit(); if (!sf) { var dead = sfQueue.splice(0); for (var i = 0; i < dead.length; i++) dead[i].reject(new Error('sf')); } return; }
+    var job = sfQueue.shift();
+    if (!sfUciOk) { sfQueue.unshift(job); setTimeout(drainQueue, 120); return; }
+    sfBusy = true;
+    sfJob = job;
+    job.t0 = Date.now();
+    sf.postMessage('setoption name MultiPV value ' + job.multipv);
+    sf.postMessage('position fen ' + job.fen);
+    sf.postMessage('go movetime ' + job.movetime);
+    job.timer = setTimeout(function () {
+      if (sfJob === job) {
+        sfJob = null; sfBusy = false;
+        job.reject(new Error('sf timeout'));
+        drainQueue();
+      }
+    }, job.movetime + 3000);
+  }
+
+  function sfSearch(fen, movetime, multipv) {
+    return new Promise(function (resolve, reject) {
+      if (sfFailed) { reject(new Error('sf off')); return; }
+      sfQueue.push({ fen: fen, movetime: movetime, multipv: multipv || 1, lines: [], resolve: resolve, reject: reject });
+      drainQueue();
+    });
+  }
+
+  // анализ позиции силами Stockfish — тот же формат, что у остальных движков
+  function sfAnalyze(token, key) {
+    var ms = Math.max(200, Math.round(S.settings.budget * 0.9));
+    $('enginetext').innerHTML = '<em>Stockfish считает…</em>';
+    sfSearch(key, ms, 3).then(function (res) {
+      if (token !== analysisToken) return;
+      var ep = SRCH.winProb(res.cp);
+      var cands = res.lines.map(function (l) { return { uci: l.uci, ep: SRCH.winProb(l.cp) }; });
+      var data = {
+        maia: {
+          ep: ep, epBest: ep, ms: res.ms, moves: res.lines.length, cands: cands,
+          best: res.best ? { uci: res.best, ep: ep } : null, cp: res.cp, engineOnly: true, quick: false
+        },
+        pick: {
+          eng: { cp: res.cp, best: res.best, depth: res.depth, mateIn: SRCH.mateInfo(res.cp) },
+          move: { uci: res.best, ev: res.cp }, ms: res.ms, checked: res.lines.length || 1
+        }
+      };
+      S.sfMode = true;
+      onAnalysis(data);
+    }).catch(function () {
+      if (token !== analysisToken) return;
+      // Stockfish не завёлся — считаем своим движком, приложение не ломается
+      engineHere(token, key);
+    });
+  }
+
+  function warmUp() {
+    try { sfInit(); } catch (e) { }
+    try { initWorker(); } catch (e) { }
+  }
+
   function initWorker() {
     if (workerBroken || typeof Worker !== 'function' || typeof Blob !== 'function' ||
         !window.URL || !URL.createObjectURL) return;
@@ -894,6 +1037,7 @@ button:disabled{opacity:.45}
     else if (d.kind === 'progress') showProgress(d);
     else if (d.kind === 'final') {
       if (d.pick && d.maia) d.maia.pick = d.pick;
+      if (S.settings.maia && !sfFailed && d.maia) { sfPickHuman(d.maia, d.id); return; }
       onAnalysis(d.maia);
     }
     else if (d.kind === 'error') {
@@ -918,6 +1062,10 @@ button:disabled{opacity:.45}
       : Math.max(250, Math.round(S.settings.budget * 0.9));
     S.maiaBudget = maiaBudget;
     S.engineMs = engineMs;
+    if (!useMaia && !sfFailed) {
+      sfInit();
+      if (sf) { sfAnalyze(token, key); return; }
+    }
     if (worker) {
       $('enginetext').innerHTML = useMaia ? '<em>Maia 1900 думает…</em>' : '<em>движок считает…</em>';
       worker.postMessage(useMaia
@@ -1030,6 +1178,47 @@ button:disabled{opacity:.45}
     $('enginetext').innerHTML = '<em>перебираю ходы… ' + (d.i || 0) + '/' + (d.total || 0) + '</em>';
   }
 
+  // ход выбирается среди кандидатов нейросети, но каждый проверен Stockfish:
+  // берём самый вероятный по Мае ход, который Stockfish не считает потерей
+  function sfPickHuman(maia, id) {
+    var key = fenKey();
+    var ms = Math.max(150, Math.round(S.settings.budget * 0.5));
+    $('enginetext').innerHTML = '<em>Maia 1900 думает… проверяет Stockfish</em>';
+    sfSearch(key, ms, 6).then(function (res) {
+      if (id !== undefined && id !== analysisToken) return;
+      var score = {};
+      for (var i = 0; i < res.lines.length; i++) score[res.lines[i].uci] = res.lines[i].cp;
+      var bestCp = res.cp;
+      var priors = (maia.cands || []).map(function (c) { return { uci: c.uci, prior: c.prior || 0 }; });
+      var chosen = null, chosenCp = null;
+      // 1) ход Маи, который Stockfish держит в пределах 60 сантипешек от лучшего
+      for (var j = 0; j < priors.length; j++) {
+        var u = priors[j].uci, cp = score[u];
+        if (cp === undefined) continue;
+        if (cp >= bestCp - 60) { chosen = u; chosenCp = cp; break; }
+      }
+      // 2) иначе — лучший ход Stockfish
+      if (!chosen) { chosen = res.best; chosenCp = bestCp; }
+      var ep = SRCH.winProb(chosenCp);
+      var data = {
+        maia: {
+          ep: ep, epBest: SRCH.winProb(bestCp), ms: (maia.ms || 0) + res.ms, moves: priors.length,
+          cands: res.lines.map(function (l) { return { uci: l.uci, ep: SRCH.winProb(l.cp) }; }),
+          best: res.best ? { uci: res.best, ep: SRCH.winProb(bestCp) } : null, cp: chosenCp
+        },
+        pick: {
+          eng: { cp: bestCp, best: res.best, depth: res.depth, mateIn: SRCH.mateInfo(bestCp) },
+          move: { uci: chosen, ev: chosenCp }, ms: res.ms,
+          checked: priors.length, human: chosen !== res.best
+        }
+      };
+      S.sfMode = true;
+      onAnalysis(data);
+    }).catch(function () {
+      onAnalysis(maia);
+    });
+  }
+
   function onAnalysis(data) {
     var key = fenKey();
     data.full = true;
@@ -1073,8 +1262,8 @@ button:disabled{opacity:.45}
       var msTotal = Math.round((maia.ms || 0) + (pick.ms || 0));
       txt = '<b>' + S.arrow.san + '</b> <em>· ' +
         (S.settings.maia
-          ? 'перебрано ' + (pick.checked || 0) + ' ' + plural(pick.checked || 0, 'ход', 'хода', 'ходов')
-          : 'движок, глубина ' + (eng.depth || '?')) +
+          ? 'Maia + Stockfish · ' + (pick.checked || 0) + ' ' + plural(pick.checked || 0, 'ход', 'хода', 'ходов')
+          : ((S.sfMode ? 'Stockfish' : 'движок') + ', глубина ' + (eng.depth || '?'))) +
         (msTotal ? ' · ' + msTotal + ' мс' : '') + '</em>';
       if (!S.settings.arrow) txt += ' <em>· стрелка скрыта</em>';
       txt += '<em>' + checkNote() + '</em>';
@@ -1320,6 +1509,7 @@ button:disabled{opacity:.45}
     // (раньше сравнивались поиски разных позиций — отсюда «плывущие» ярлыки)
     var pair = null;
     try {
+      if (S.sfMode) throw 0;               // у Stockfish свои оценки — свои расчёты не нужны
       var refEng = before.pick && before.pick.eng ? before.pick.eng : null;
       var bestCp = refEng && typeof refEng.cp === 'number' ? refEng.cp : null;
       var useDepth = Math.max(2, Math.min(5, (refEng && refEng.depth) || 4));
@@ -1832,8 +2022,8 @@ button:disabled{opacity:.45}
       }
     } catch (e) { /* ignore */ }
 
-    $('enginetext').textContent = 'Загрузка весов Maia 1900…';
-    initWorker();
+    $('enginetext').textContent = 'Загрузка Stockfish…';
+    warmUp();
     setTimeout(function () {
       // если анализ идёт в воркере, главный поток не тратит время на распаковку весов
       if (!worker) {

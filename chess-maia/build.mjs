@@ -36,7 +36,11 @@ const parts = {
   '/*__SEARCH__*/': read('search.js'),
   '/*__ANALYSIS__*/': read('analysis.js'),
   '/*__MODEL__*/': read('model.js'),
-  '/*__MAIA__*/': read('maia.js')
+  '/*__MAIA__*/': read('maia.js'),
+  // движок Stockfish: ссылки в его баннере/комментариях не должны светиться
+  // как внешние — приложение обязано быть полностью офлайн
+  '/*__STOCKFISH__*/': fs.readFileSync(path.join(ROOT, 'vendor', 'stockfish-19-asm.js'), 'utf8')
+    .replace(/https:\/\//g, 'stockfish:\/\/')
 };
 for (const [needle, code] of Object.entries(parts)) {
   if (!html.includes(needle)) throw new Error('в шаблоне нет метки ' + needle);
