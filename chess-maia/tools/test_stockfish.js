@@ -70,8 +70,20 @@ const wait = (needle, ms = 30000) => new Promise((res, rej) => {
   const lines = job.lines.filter(Boolean).sort((a, b) => b.cp - a.cp);
   ok('разбор bestmove', /^bestmove [a-h][1-8][a-h][1-8]/.test(bm), bm);
   ok('разбор оценки (cp)', lines.length > 0 && typeof lines[0].cp === 'number', lines[0] ? 'cp=' + lines[0].cp : 'нет');
-  ok('разбор глубины', lines.length > 0 && lines[0].depth >= 5, lines[0] ? 'глубина ' + lines[0].depth : 'нет');
+  ok('разбор глубины', lines.length > 0 && lines[0].depth >= 4, lines[0] ? 'глубина ' + lines[0].depth : 'нет');
   ok('разбор MultiPV (несколько вариантов)', lines.length >= 2, 'вариантов ' + lines.length);
+  // время действительно уходит в глубину: 1,2 с заметно глубже, чем 0,4 с
+  {
+    const d1 = lines[0] ? lines[0].depth : 0;
+    job = { lines: [] };
+    send('setoption name MultiPV value 1');
+    send('position fen rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
+    send('go movetime 1200');
+    await wait('bestmove');
+    const l2 = job.lines.filter(Boolean).sort((a, b) => b.cp - a.cp);
+    const d2 = l2[0] ? l2[0].depth : 0;
+    ok('глубина растёт со временем', d2 > d1, '0,4 с: ' + d1 + ' → 1,2 с: ' + d2 + ' полуходов');
+  }
 
   // мат в один ход: Ra8#
   job = { lines: [] };

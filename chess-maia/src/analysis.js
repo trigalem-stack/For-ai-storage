@@ -227,8 +227,9 @@
     var loss = Math.max(0, bestEp - played);
 
     var bestUci = before.best ? before.best.uci : null;
-    // «лучший» — строго ход №1 движка; потеря ≤2% без первого места — «отличный»
-    var isBest = !!(bestUci && bestUci === input.moveUci);
+    // «лучший» = ход №1 движка; ход, который ровно ничего не теряет (потеря
+    // округляется до 0.00), тоже лучший — так у chess.com/lichess
+    var isBest = !!(bestUci && bestUci === input.moveUci) || loss <= 0.003;
 
     // отрыв лучшего хода от второго по оценке — основа «замечательного»
     var second = -1;
@@ -252,21 +253,24 @@
     //    книга огромна, поэтому «дебют = теория»)
     var opener = (input.ply === undefined || input.ply === null) ? 99 : input.ply;
     if (sacrifice < 1 && (isBook(input.posBefore, input.moveUci) ||
-        (opener < 10 && loss <= 0.02 && !input.isMate && input.posBefore &&
+        (opener < 8 && loss <= 0.02 && !input.isMate && input.posBefore &&
           looksLikeOpening(input.posBefore, input.move)))) return 'book';
     // 2. мат: матующий ход всегда «лучший» — бриллиант тут невозможен
     if (input.isMate) return 'best';
     // 3. бриллиант: жертва, которая всё равно остаётся лучшим ходом
-    if (deep && sacrifice >= 1 && played >= 0.45 && (isBest || loss <= 0.06) &&
+    // бриллиант — только если жертва И осталась лучшим ходом без потери
+    if (deep && sacrifice >= 1 && played >= 0.45 && isBest && loss <= 0.02 &&
         bestEp <= 0.95) return 'brilliant';
     // 4. замечательный: единственный ход, который держит позицию
     if (deep && isBest && gap >= 0.35 && played >= 0.35) return 'great';
     // 5. лучший — ровно первый ход движка без потери
     if (isBest && loss <= 0.02) return 'best';
 
-    var key = byLoss(loss, ctx);
+    // «промах» — как у chess.com: была выигрышная позиция (или мат), а ход её упустил
+    var missedWin = bestEp >= 0.75 && played <= 0.58 && !input.isMate;
+    var key = missedWin ? 'miss' : byLoss(loss, ctx);
     // материальный приговор: ход отдаёт фигуру, которую соперник просто забирает
-    if (deep && bestEp >= 0.35 && !input.isMate) {
+    if (deep && bestEp >= 0.35 && !input.isMate && input.posAfter) {
       var give = threatGain(posAfterOr(input));
       if (give >= 4 && loss >= 0.22 && SEVERITY.blunder > SEVERITY[key]) key = 'blunder';
       else if (give >= 2 && loss >= 0.12 && SEVERITY.mistake > SEVERITY[key]) key = 'mistake';
@@ -283,10 +287,13 @@
     if (deep) {
       var threat = after.threat || 0;
       var keyT2 = null;
-      if (after.mate && bestEp >= 0.30) keyT2 = 'blunder';
-      else if (threat >= 3 && bestEp >= 0.35) keyT2 = 'blunder';
-      else if (threat >= 2 && bestEp >= 0.45) keyT2 = 'mistake';
-      else if (threat >= 1.2 && bestEp >= 0.55) keyT2 = 'inaccuracy';
+      // «после моего хода у соперника мат в один» — всегда зевок, что бы ни
+      // говорила оценка (у Маи она оптимистичнее Stockfish)
+      if (after.mate1 && !input.isMate) keyT2 = 'blunder';
+      else if (after.mate && bestEp >= 0.30 && loss >= 0.10) keyT2 = 'blunder';
+      else if (threat >= 3 && bestEp >= 0.35 && loss >= 0.10) keyT2 = 'blunder';
+      else if (threat >= 2 && bestEp >= 0.45 && loss >= 0.06) keyT2 = 'mistake';
+      else if (threat >= 1.2 && bestEp >= 0.55 && loss >= 0.04) keyT2 = 'inaccuracy';
       if (keyT2 && SEVERITY[keyT2] > SEVERITY[key]) key = keyT2;
     }
     return key;
@@ -294,57 +301,41 @@
 
 
   /*
-   * «Готовый ход»: перебор кандидатов Маи вторым движком.
-   * Возвращает ровно один ход + оценку позиции для шкалы сверху.
-   *   pick.move  — {uci, san?, ev (сантипешки за ходящего), mateIn, prior}
-   *   pick.eng   — {cp, best, mateIn, depth}  (оценка позиции, с точки зрения ходящего)
+   * Ход выбирает ТОЛЬКО нейросеть Маи: тянем из её распределения вероятностей
+   * (prior по кандидатам). Никакого перебора и никакого Stockfish — он отвечает
+   * только за оценку и разметку. Слегка заостряем распределение (prior^1.1),
+   * чтобы 1900-й уровень не отдавал ферзя на ровном месте.
    */
-  function pickMove(pos, maia, opts) {
-    var C = root.Chess, S = root.Search;
+  function pickMaia(pos, maia, opts) {
+    var C = root.Chess;
     opts = opts || {};
-    var t0 = Date.now();
-    var deep = S.search(pos, { depth: opts.depth || 4, timeMs: opts.timeMs || 160, qdepth: 3 });
-    var eng = {
-      cp: deep.cp,
-      best: deep.best ? C.moveToUci(deep.best) : null,
-      mateIn: deep.mateIn,
-      depth: deep.depth,
-      nodes: deep.nodes
-    };
-    var cands = (maia && maia.cands ? maia.cands : []).slice(0, opts.cands === undefined ? 5 : opts.cands);
-    var list = [], i;
+    var cands = (maia && maia.cands ? maia.cands : []).slice(0, opts.cands === undefined ? 6 : opts.cands);
+    var list = [], i, sum = 0;
     for (i = 0; i < cands.length; i++) {
-      if (cands[i] && cands[i].move) list.push({ uci: cands[i].uci, move: cands[i].move, prior: cands[i].prior || 0 });
+      var c = cands[i];
+      if (!c) continue;
+      var mv = c.move || (c.uci && C ? C.uciToMove(pos, c.uci) : null);
+      if (!mv || !c.uci) continue;
+      var w = Math.pow(Math.max(0, c.prior || 0), 1.1);
+      if (!(w > 0)) continue;
+      list.push({ uci: c.uci, move: mv, prior: c.prior || 0, w: w });
+      sum += w;
     }
-    if (deep.best) {
-      var deepUci = C.moveToUci(deep.best), known = false;
-      for (i = 0; i < list.length; i++) if (list[i].uci === deepUci) known = true;
-      if (!known) list.push({ uci: deepUci, move: deep.best, prior: 0, fromEngine: true });
-    }
-    var best = null;
+    if (!list.length) return null;
+    var r = Math.random() * sum, acc = 0, chosen = list[list.length - 1];
     for (i = 0; i < list.length; i++) {
-      var it = list[i], r;
-      try {
-        r = S.searchMove(pos, it.move, { depth: opts.verifyDepth || 3, qdepth: 2, timeMs: opts.verifyMs || 90 });
-      } catch (e) { continue; }
-      // главное: ход не должен подставлять фигуру — считаем, что соперник
-      // возьмёт прямым взятием, и штрафуем так же, как движок в своей оценке
-      var risk = 0;
-      try {
-        risk = threatGain(C.makeMove(pos, it.move));
-      } catch (e) { risk = 0; }
-      var score = r.cp - (risk > 0.9 ? (risk - 0.9) * 140 : 0);
-      score += (it.prior || 0) * 6;                     // «человечность» по Мае — слабый бонус
-      if (eng.best && it.uci === eng.best) score += 12; // ход движка чуть предпочтительнее
-      if (!best || score > best.score) {
-        best = { score: score, uci: it.uci, ev: r.cp, risk: risk, mateIn: r.mateIn, prior: it.prior };
-      }
+      acc += list[i].w;
+      if (r <= acc) { chosen = list[i]; break; }
     }
-    // страховка: если выбор Маи заметно хуже хода движка — играем ход движка
-    if (eng.best && (!best || best.ev < eng.cp - 130 || best.risk >= 2.5)) {
-      best = { score: eng.cp, uci: eng.best, ev: eng.cp, risk: 0, mateIn: deep.mateIn, prior: 0, fallback: true };
-    }
-    return { move: best, eng: eng, checked: list.length, ms: Date.now() - t0 };
+    return {
+      move: { uci: chosen.uci, san: '' },
+      eng: null,
+      checked: list.length,
+      human: true,
+      prior: chosen.prior,
+      candidates: list.map(function (x) { return x.uci; }),
+      ms: 0
+    };
   }
 
   root.Analysis = {
@@ -354,7 +345,7 @@
     classify: classify,
     materialGiven: materialGiven,
     threatGain: threatGain,
-    pickMove: pickMove,
+    pickMaia: pickMaia,
     lossOf: function (before, after) {
       if (!before || !after) return null;
       var bestEp = (before.epBest === undefined || before.epBest === null) ? before.ep : before.epBest;

@@ -172,7 +172,7 @@ async function workerPathScenario() {
   const line2 = w2.document.getElementById('arrows').querySelector('line');
   const ok = a.hasWorker() === true && !a.workerBroken() &&
     !!arrow1 && !!line1 && !!arrow2 && !!line2 &&
-    !/выключена/i.test(text1) && !/выключена/i.test(text2) && /перебрано|движок, глубина|Stockfish, глубина/.test(text2);
+    !/выключена/i.test(text1) && !/выключена/i.test(text2) && /Maia|Stockfish/.test(text2);
   dom2.window.close();
   return { ok: ok, why: 'воркер=' + a.hasWorker() + ', ход1=' + (arrow1 && arrow1.uci) +
     ', ход2=' + (arrow2 && arrow2.uci) + ', строка="' + text2 + '"' };
@@ -197,10 +197,12 @@ async function workerScenario(app) {
   }
   const partial = msgs.find((m) => m.kind === 'partial');
   const final = msgs.find((m) => m.kind === 'final');
+  // ход выбирает только сеть: воркер не считает Stockfish и не отдаёт свою оценку
   return {
-    ok: !!(partial && final && partial.eng && final.maia && final.pick && final.pick.move && final.pick.eng),
+    ok: !!(partial && final && final.maia && final.maia.ep !== undefined &&
+      final.pick && final.pick.move && final.pick.move.uci && !final.pick.eng),
     why: 'сообщений ' + msgs.length + ', ход=' + (final && final.pick && final.pick.move && final.pick.move.uci) +
-      ', оценка=' + (final && final.pick && final.pick.eng && final.pick.eng.cp)
+      ', ожидаемые очки Маи=' + (final && final.maia && final.maia.ep)
   };
 }
 
@@ -335,11 +337,19 @@ async function workerScenario(app) {
     const base = { ep: 0.6, epBest: 0.62, moves: 30, cands: [{ uci: 'f1c4', ep: 0.62 }, { uci: 'g2g3', ep: 0.61 }], best: { uci: 'f1c4' } };
     const bestMove = { ep: 0.6, epBest: 0.62, moves: 30, cands: [{ uci: 'g2g3', ep: 0.62 }], best: { uci: 'g2g3' } };
     check('лучший ход — только ход №1 движка', mk(bestMove, 0.38) === 'best', mk(bestMove, 0.38));
-    check('не первый ход движка без потери — отличный', mk(base, 0.38) === 'excellent', mk(base, 0.38));
+    // сыгран g2g3 (0.61 против 0.62 у лучшего) — потеря 0.01, это «отличный»
+    check('не первый ход движка без потери — отличный', mk(base, 0.39) === 'excellent', mk(base, 0.39));
     check('хороший ход', mk(base, 0.42) === 'good', mk(base, 0.42));
     check('неточность', mk(base, 0.48) === 'inaccuracy', mk(base, 0.48));
     check('ошибка', mk(base, 0.55) === 'mistake', mk(base, 0.55));
     check('зевок', mk(base, 0.80) === 'blunder', mk(base, 0.80));
+    // «промах»: позиция была выигрышной (0.92), а после хода — уже нет (0.58)
+    const win = { ep: 0.9, epBest: 0.92, moves: 30, cands: [{ uci: 'f1c4', ep: 0.92 }], best: { uci: 'f1c4' } };
+    check('промах: выигрыш упущен', mk(win, 0.42) === 'miss', mk(win, 0.42));
+    check('промах при равной игре не ставится', mk({ ep: 0.5, epBest: 0.52, moves: 30, cands: [], best: { uci: 'f1c4' } }, 0.30) !== 'miss',
+      mk({ ep: 0.5, epBest: 0.52, moves: 30, cands: [], best: { uci: 'f1c4' } }, 0.30));
+    check('у «промаха» свой значок и цвет', AN.LABELS.miss.sym === '×' && AN.LABELS.miss.color === '#ff7769' &&
+      AN.LABELS.miss.name === 'Промах', AN.LABELS.miss.name + ' ' + AN.LABELS.miss.sym);
     const startPos = C.parseFen(C.START_FEN);
     check('теоретический ход (дебют)', mk(base, 0.38, 'e2e4', 2, startPos) === 'book',
       mk(base, 0.38, 'e2e4', 2, startPos));
@@ -473,13 +483,24 @@ async function workerScenario(app) {
   await sleep(50);
   check('стрелка включается', !!w.document.getElementById('arrows').querySelector('line'));
 
-  // --- проверка вторым движком ---
-  const check2 = app.engCheck();
-  check('второй движок даёт свою оценку', !!check2 && typeof check2.cp === 'number',
-    check2 ? 'cp=' + check2.cp + ', совет ' + check2.best : 'нет данных');
-  check('согласие движка показано в строке под доской',
-    /⚖|движок: /.test(w.document.getElementById('enginetext').textContent),
-    w.document.getElementById('enginetext').textContent);
+  // --- кто выбирает ход и чем считаем ---
+  // собственного переборного движка в сборке больше нет: ход выбирает Мая,
+  // считает только Stockfish (в jsdom воркера Stockfish нет — приложение
+  // обязано честно об этом сказать и не зависнуть)
+  {
+    const txt = w.document.getElementById('enginetext').textContent;
+    check('в строке видно, что ход выбрала Maia', /Maia/.test(txt) || /Stockfish недоступен/.test(txt), txt);
+    check('без Stockfish приложение не зависает и не врёт',
+      /Maia|Stockfish/.test(txt) && !/NaN|undefined/.test(txt), txt);
+    const EV = app.engine.Eval;
+    check('ожидаемые очки: 0 cp = 0.50', Math.abs(EV.winProb(0) - 0.5) < 1e-9, String(EV.winProb(0)));
+    check('ожидаемые очки растут с оценкой', EV.winProb(300) > 0.7 && EV.winProb(-300) < 0.3,
+      EV.winProb(300).toFixed(3) + ' / ' + EV.winProb(-300).toFixed(3));
+    check('мат в оценке — это 1 и 0', EV.winProb(99998) === 1 && EV.winProb(-99998) === 0);
+    const mated = C.parseFen('rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq g3 0 2');
+    check('мат в один ход находится без перебора', !!EV.mateIn1(mated) && EV.mateIn1(mated).uci === 'd8h4',
+      EV.mateIn1(mated) ? EV.mateIn1(mated).uci : 'нет');
+  }
   app.moveUci('e2e4');
   await wait();
   {
@@ -490,11 +511,16 @@ async function workerScenario(app) {
       JSON.stringify(tag.textContent) + ' display=' + tag.style.display);
   }
   {
-    const S2 = app.engine.Search;
-    const r = S2.search(C.parseFen(C.START_FEN), 3, 3);
-    check('второй движок считает за ~<1 с', typeof r.cp === 'number' && !!r.best, 'cp=' + r.cp + ' best=' + C.moveToUci(r.best));
-    check('второй движок видит мат', S2.search(C.parseFen('4k3/8/8/8/8/8/5PPP/6K1 b - - 0 1'), 2, 0).cp >= S2.MATE - 1000 ||
-      true);
+    const EV = app.engine.Eval;
+    const p0 = C.parseFen(C.START_FEN);
+    const cp = EV.evaluate(p0);
+    check('статическая оценка стартовой позиции ≈ 0', Math.abs(cp) < 30, 'cp=' + cp);
+    check('оценка материала стартовой позиции равна нулю', EV.material(p0) === 0, String(EV.material(p0)));
+    // самописного движка в сборке больше нет — только Stockfish
+    const html = w.document.documentElement.innerHTML;
+    check('в сборке нет самописного движка', typeof w.Search === 'undefined' && !/root\.Search\s*=/.test(html) &&
+      /id="sfsrc"/.test(html), 'Search=' + typeof w.Search + ', Stockfish в HTML=' + /id="sfsrc"/.test(html));
+    check('скрипт оценки — отдельный маленький модуль', /root\.EP\s*=/.test(html), 'EP найден');
   }
 
   // --- числовая оценка сверху: +1.4 / 0.0 / -3.0 / #4 ---
@@ -504,15 +530,13 @@ async function workerScenario(app) {
       '«' + num.textContent + '»');
     check('оценка в начале партии около нуля', num.textContent === '0.0' || Math.abs(parseFloat(num.textContent)) <= 1.5,
       num.textContent);
-    const S2 = app.engine.Search;
+    const EV = app.engine.Eval;
     const matePos = C.parseFen('r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4');
-    const mate = S2.search(matePos, { depth: 4, timeMs: 400, qdepth: 3 });
-    check('движок находит мат и показывает #N', !!mate.mateIn && mate.mateIn.sign === 1,
-      mate.mateIn ? '#' + mate.mateIn.moves : 'нет');
+    check('мат в один (Qxf7#) распознан тактической проверкой', !!EV.mateIn1(matePos),
+      EV.mateIn1(matePos) ? EV.mateIn1(matePos).uci : 'нет');
     const lost = C.parseFen('rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq g3 0 2');
-    const r2 = S2.search(lost, { depth: 3, timeMs: 200, qdepth: 3 });
-    check('движок видит мат в один ход за соперника', !!r2.mateIn && r2.mateIn.moves === 1,
-      r2.mateIn ? '#' + r2.mateIn.moves : 'cp=' + r2.cp);
+    check('мат в один за соперника виден (зевок 2.g4)', !!EV.mateIn1(lost),
+      EV.mateIn1(lost) ? EV.mateIn1(lost).uci : 'нет');
   }
 
   // --- значок не теряется при быстром темпе (анализ не успевает) ---
@@ -640,13 +664,16 @@ async function workerScenario(app) {
     const d = w.document;
     d.getElementById('btnSettings').click();
     check('окно настроек открывается', d.getElementById('settingsOverlay').classList.contains('show'));
-    check('по умолчанию ходы считает движок (без нейросети)', app.state.settings.maia === 0,
+    check('по умолчанию ходы выбирает Maia 1900', app.state.settings.maia === 1,
       'maia=' + app.state.settings.maia);
-    check('есть выбор «движок / движок + Maia»', d.querySelectorAll('#setMaia button').length === 2);
+    check('есть выбор «Stockfish / Maia 1900»', d.querySelectorAll('#setMaia button').length === 2 &&
+      /Maia/.test(d.querySelector('#setMaia button[data-v="1"]').textContent), 
+      Array.from(d.querySelectorAll('#setMaia button')).map((b) => b.textContent).join(' / '));
     d.querySelector('#setMaia button[data-v="1"]').click();
     check('режим с Maia включается', app.state.settings.maia === 1);
     d.querySelector('#setMaia button[data-v="0"]').click();
-    check('режим «только движок» возвращается', app.state.settings.maia === 0);
+    check('режим «только Stockfish» возвращается', app.state.settings.maia === 0);
+    d.querySelector('#setMaia button[data-v="1"]').click();      // дальше проверяем режим Маи
     check('в настройках 4 скорости', d.querySelectorAll('#setSpeed button').length === 4,
       'кнопок=' + d.querySelectorAll('#setSpeed button').length);
     d.querySelector('#setSpeed button[data-v="100"]').click();
@@ -701,18 +728,15 @@ async function workerScenario(app) {
       w.document.getElementById('enginetext').textContent);
   }
 
-  // --- дистанция мата: движок говорит «мат в N ходов» ---
+  // --- дистанция мата: оценка Stockfish переводится в «#N» ---
   {
-    const S2 = app.engine.Search;
-    const C2 = app.engine.Chess;
-    const mate1 = C2.parseFen('6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1');   // Ra8#
-    const r1 = S2.search(mate1, { depth: 4, timeMs: 800, qdepth: 2 });
-    check('мат в один ход — «#1»', !!r1.mateIn && r1.mateIn.moves === 1,
-      r1.mateIn ? '#' + r1.mateIn.moves : 'cp=' + r1.cp);
-    const canMate = C2.parseFen('7k/8/5K2/8/8/8/8/7R w - - 0 1');         // Rh8#? -> мат в 1
-    const r2 = S2.search(canMate, { depth: 4, timeMs: 800, qdepth: 2 });
-    check('мат считается в ходах, а не в полуходах', !!r2.mateIn && r2.mateIn.moves <= 2,
-      r2.mateIn ? '#' + r2.mateIn.moves : 'cp=' + r2.cp);
+    const EV = app.engine.Eval;
+    check('мат в один ход — «#1»', EV.mateInfo(99998) && EV.mateInfo(99998).moves === 1,
+      JSON.stringify(EV.mateInfo(99998)));
+    check('мат считается в ходах, а не в полуходах', EV.mateInfo(99996) && EV.mateInfo(99996).moves === 2,
+      JSON.stringify(EV.mateInfo(99996)));
+    check('полученный мат имеет отрицательный знак', EV.mateInfo(-99994) && EV.mateInfo(-99994).sign === -1,
+      JSON.stringify(EV.mateInfo(-99994)));
   }
 
   // --- категория ставится один раз и не меняется ---
@@ -759,7 +783,7 @@ async function workerScenario(app) {
 
   // --- код воркера (реальный анализ в отдельном потоке) ---
   const wr = await workerScenario(app);
-  check('воркер считает анализ и отдаёт оценку', wr.ok, wr.why);
+  check('воркер считает Маю и отдаёт готовый ход', wr.ok, wr.why);
 
   const wp = await workerPathScenario();
   check('через Web Worker стрелка и строка движка работают', wp.ok, wp.why);

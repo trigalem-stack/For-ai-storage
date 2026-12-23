@@ -33,7 +33,7 @@ html = html.replace(/__BUILD__/g, stamp());
 const parts = {
   '/*__ENGINE__*/': read('engine.js'),
   '/*__PIECES__*/': read('pieces.js'),
-  '/*__SEARCH__*/': read('search.js'),
+  '/*__EP__*/': read('ep.js'),
   '/*__ANALYSIS__*/': read('analysis.js'),
   '/*__MODEL__*/': read('model.js'),
   '/*__MAIA__*/': read('maia.js'),

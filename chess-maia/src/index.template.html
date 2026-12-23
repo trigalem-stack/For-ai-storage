@@ -229,7 +229,7 @@ button:disabled{opacity:.45}
   </div>
   <div class="engineline">
     <span class="dot" id="dot"></span>
-    <div class="txt" id="enginetext">Загрузка движка…</div>
+    <div class="txt" id="enginetext">Загрузка Stockfish…</div>
     <span class="evtag" id="evtag" style="display:none"></span>
   </div>
   <div class="movelist" id="movelist"></div>
@@ -275,8 +275,8 @@ button:disabled{opacity:.45}
     <div class="setting"><span>Длительность хода</span>
       <span class="chips" id="setSpeed"><button data-v="100">Быстро</button><button data-v="150">Обычно</button><button data-v="220">Плавно</button><button data-v="320">Очень плавно</button></span>
     </div>
-    <div class="setting"><span>Кто считает ходы</span>
-      <span class="chips" id="setMaia"><button data-v="0">Движок (быстро)</button><button data-v="1">Движок + Maia</button></span>
+    <div class="setting"><span>Кто выбирает ходы</span>
+      <span class="chips" id="setMaia"><button data-v="0">Stockfish</button><button data-v="1">Maia 1900</button></span>
     </div>
     <div class="setting"><span>Стиль хода</span>
       <span class="chips" id="setStyle"><button data-v="arcade">Аркада</button><button data-v="classic">Классика</button></span>
@@ -296,7 +296,7 @@ button:disabled{opacity:.45}
 
 <script data-src="engine">/*__ENGINE__*/</script>
 <script data-src="pieces">/*__PIECES__*/</script>
-<script data-src="search">/*__SEARCH__*/</script>
+<script data-src="ep">/*__EP__*/</script>
 <script data-src="analysis">/*__ANALYSIS__*/</script>
 <script data-src="model">/*__MODEL__*/</script>
 <script data-src="maia">/*__MAIA__*/</script>
@@ -304,7 +304,7 @@ button:disabled{opacity:.45}
 <script>
 (function () {
   'use strict';
-  var C = window.Chess, K = window.Maia, SRCH = window.Search, AN = window.Analysis;
+  var C = window.Chess, K = window.Maia, EP = window.EP, AN = window.Analysis;
   var START = C.START_FEN;
   var FILES = 'abcdefgh';
   var ROLE_CH = ['', 'P', 'N', 'B', 'R', 'Q', 'K'];
@@ -328,7 +328,7 @@ button:disabled{opacity:.45}
     badges: {},           // ply (номер полухода) -> {sq, key}
     pending: {},          // ply -> true, пока ход считается движком
     locked: {},           // ply -> true, категория окончательная и больше не меняется
-    settings: { anim: 1, speed: 150, budget: 1000, marks: 1, arrow: 1, style: 'arcade', maia: 0 }
+    settings: { anim: 1, speed: 150, budget: 1000, marks: 1, arrow: 1, style: 'arcade', maia: 1 }
   };
   var KEY = 'maia1900chess.v3';
 
@@ -384,7 +384,7 @@ button:disabled{opacity:.45}
   var SETTINGS_KEY = KEY + '.settings.v2';
 
   function settingsDefault() {
-    return { anim: 1, speed: 150, budget: 1000, marks: 1, arrow: 1, style: 'arcade', maia: 0 };
+    return { anim: 1, speed: 150, budget: 1000, marks: 1, arrow: 1, style: 'arcade', maia: 1 };
   }
   function coerceSetting(name, raw) {
     if (raw === undefined || raw === null) return null;
@@ -800,48 +800,23 @@ button:disabled{opacity:.45}
   var WORKER_MAIN = [
     'self.onmessage = function (ev) {',
     '  var m = ev.data || {};',
-    '  if (m.cmd !== "analyze" && m.cmd !== "engine") return;',
+    '  if (m.cmd !== "analyze") return;',
     '  var id = m.id, fens = m.fens;',
     '  function post(o) { o.id = id; o.fen = m.fen; self.postMessage(o); }',
-    '  if (m.cmd === "engine") {',
-    '    var pe = Chess.parseFen(fens[fens.length - 1]);',
-    '    var rr = Search.search(pe, { depth: 14, timeMs: m.engineMs, qdepth: 2 });',
-    '    var epv = Search.winProb(rr.cp);',
-    '    var bestUci = rr.best ? Chess.moveToUci(rr.best) : null;',
-    '    // альтернативы (быстро, глубина 2) — чтобы понимать, единственный ли ход',
-    '    var shallow = [], mvList = Chess.legalMoves(pe);',
-    '    for (var k = 0; k < mvList.length; k++) {',
-    '      var u = Chess.moveToUci(mvList[k]);',
-    '      if (u === bestUci) continue;',
-    '      var rk = Search.searchMove(pe, mvList[k], { depth: 2, qdepth: 1, timeMs: 12 });',
-    '      shallow.push({ uci: u, ep: Search.winProb(rk.cp) });',
-    '    }',
-    '    shallow.sort(function (a, b) { return b.ep - a.ep; });',
-    '    var candsOut = shallow.slice(0, 4);',
-    '    if (bestUci) candsOut.unshift({ uci: bestUci, ep: epv });',
-    '    post({ kind: "final",',
-    '      maia: { ep: epv, epBest: epv, ms: rr.ms || 0, moves: mvList.length, cands: candsOut,',
-    '        best: bestUci ? { uci: bestUci, ep: epv } : null, engineOnly: true },',
-    '      pick: { eng: { cp: rr.cp, best: bestUci, depth: rr.depth, mateIn: rr.mateIn },',
-    '        move: bestUci ? { uci: bestUci, san: "" } : null, checked: 1, ms: 0 } });',
-    '    return;',
-    '  }',
     '  try {',
     '    Maia.init();',
     '    var pos = Chess.parseFen(fens[fens.length - 1]);',
     '    var job = Maia.beginAnalysis(fens, { budgetMs: m.maiaBudget, candidates: 6 });',
     '    job.step();',
     '    var part = job.partial;',
-    '    var quick = Search.search(pos, { depth: 2, timeMs: 60, qdepth: 2 });',
-    '    post({ kind: "partial", ep: part.ep, wdl: part.wdl, total: part.total, moves: part.moves,',
-    '      eng: { cp: quick.cp, best: quick.best ? Chess.moveToUci(quick.best) : null, depth: quick.depth } });',
+    '    post({ kind: "partial", ep: part.ep, wdl: part.wdl, total: part.total, moves: part.moves, eng: null });',
     '    function loop() {',
     '      var done = job.step();',
     '      var p2 = job.partial;',
     '      if (!done) { post({ kind: "progress", i: p2.i, total: p2.total, ep: p2.ep }); setTimeout(loop, 0); return; }',
     '      var full = job.result;',
     '      var pick = null;',
-    '      try { pick = Analysis.pickMove(pos, full, { timeMs: m.engineMs, depth: 4, cands: 6, verifyDepth: 4 }); }',
+    '      try { pick = Analysis.pickMaia(pos, full, { cands: 6 }); }',
     '      catch (pe) { pick = null; }',
     '      post({ kind: "final", maia: full, pick: pick });',
     '    }',
@@ -852,7 +827,7 @@ button:disabled{opacity:.45}
 
   function workerSource() {
     var parts = ['self.window = self;'];
-    ['engine', 'search', 'analysis', 'model', 'maia'].forEach(function (name) {
+    ['engine', 'ep', 'analysis', 'model', 'maia'].forEach(function (name) {
       var el = document.querySelector('script[data-src="' + name + '"]');
       if (el) parts.push(el.textContent);
     });
@@ -891,6 +866,9 @@ button:disabled{opacity:.45}
         sf = null;
         drainQueue();
       };
+      // потоки в asm.js-сборке недоступны (нет SharedArrayBuffer): считаем
+      // одним ядром — это прописано явно, чтобы поведение не зависело от сборки
+      try { sf.postMessage('setoption name Threads value 1'); } catch (e) { }
       sf.postMessage('uci');
       setTimeout(function () {
         if (sf && !sfUciOk) {
@@ -974,17 +952,18 @@ button:disabled{opacity:.45}
   function sfAnalyze(token, key) {
     var ms = Math.max(200, Math.round(S.settings.budget * 0.9));
     $('enginetext').innerHTML = '<em>Stockfish считает…</em>';
-    sfSearch(key, ms, 3).then(function (res) {
+    sfSearch(key, ms, 5).then(function (res) {
       if (token !== analysisToken) return;
-      var ep = SRCH.winProb(res.cp);
-      var cands = res.lines.map(function (l) { return { uci: l.uci, ep: SRCH.winProb(l.cp) }; });
+      var ep = EP.winProb(res.cp);
+      var cands = res.lines.map(function (l) { return { uci: l.uci, ep: EP.winProb(l.cp) }; });
       var data = {
         maia: {
           ep: ep, epBest: ep, ms: res.ms, moves: res.lines.length, cands: cands,
-          best: res.best ? { uci: res.best, ep: ep } : null, cp: res.cp, engineOnly: true, quick: false
+          best: { uci: (cands[0] && cands[0].uci) || res.best, ep: ep },
+          cp: res.cp, engineOnly: true, quick: false
         },
         pick: {
-          eng: { cp: res.cp, best: res.best, depth: res.depth, mateIn: SRCH.mateInfo(res.cp) },
+          eng: { cp: res.cp, best: res.best, depth: res.depth, mateIn: EP.mateInfo(res.cp) },
           move: { uci: res.best, ev: res.cp }, ms: res.ms, checked: res.lines.length || 1
         }
       };
@@ -992,8 +971,9 @@ button:disabled{opacity:.45}
       onAnalysis(data);
     }).catch(function () {
       if (token !== analysisToken) return;
-      // Stockfish не завёлся — считаем своим движком, приложение не ломается
-      engineHere(token, key);
+      S.thinking = false;
+      $('dot').classList.remove('think');
+      $('enginetext').innerHTML = 'Stockfish не ответил — оценка недоступна';
     });
   }
 
@@ -1037,7 +1017,7 @@ button:disabled{opacity:.45}
     else if (d.kind === 'progress') showProgress(d);
     else if (d.kind === 'final') {
       if (d.pick && d.maia) d.maia.pick = d.pick;
-      if (S.settings.maia && !sfFailed && d.maia) { sfPickHuman(d.maia, d.id); return; }
+      if (S.settings.maia && !sfFailed && d.maia) { maiaPick(d.maia, d.id); return; }
       onAnalysis(d.maia);
     }
     else if (d.kind === 'error') {
@@ -1067,7 +1047,7 @@ button:disabled{opacity:.45}
       if (sf) { sfAnalyze(token, key); return; }
     }
     if (worker) {
-      $('enginetext').innerHTML = useMaia ? '<em>Maia 1900 думает…</em>' : '<em>движок считает…</em>';
+      $('enginetext').innerHTML = useMaia ? '<em>Maia 1900 думает…</em>' : '<em>Stockfish считает…</em>';
       worker.postMessage(useMaia
         ? { cmd: 'analyze', id: token, fen: key, fens: S.fens.slice(-8),
             maiaBudget: maiaBudget, engineMs: engineMs }
@@ -1076,38 +1056,11 @@ button:disabled{opacity:.45}
       $('enginetext').innerHTML = 'Maia 1900 думает…';
       setTimeout(function () { startLocalAnalysis(token); }, 20);
     } else {
-      $('enginetext').innerHTML = 'движок считает…';
-      setTimeout(function () { engineHere(token, key); }, 20);
+      // без Stockfish считать нечем: самописного движка в сборке больше нет
+      S.thinking = false;
+      $('dot').classList.remove('think');
+      $('enginetext').innerHTML = sfFailed ? 'Stockfish недоступен' : 'Загрузка Stockfish…';
     }
-  }
-
-  // запасной путь без Worker: движок в главном потоке
-  function engineHere(token, key) {
-    if (token !== analysisToken) return;
-    var p2 = C.parseFen(key), r = null;
-    try { r = SRCH.search(p2, { depth: 8, timeMs: S.engineMs || 300, qdepth: 2 }); } catch (e) { r = null; }
-    if (token !== analysisToken) return;
-    var ep = r ? SRCH.winProb(r.cp) : 0.5;
-    var bestUci = r && r.best ? C.moveToUci(r.best) : null;
-    var shallow = [], mvList = legal(p2);
-    for (var k = 0; k < mvList.length; k++) {
-      var u = C.moveToUci(mvList[k]);
-      if (u === bestUci) continue;
-      var rk = SRCH.searchMove(p2, mvList[k], { depth: 2, qdepth: 1, timeMs: 12 });
-      shallow.push({ uci: u, ep: SRCH.winProb(rk.cp) });
-    }
-    shallow.sort(function (a, b) { return b.ep - a.ep; });
-    var candsOut = shallow.slice(0, 4);
-    if (bestUci) candsOut.unshift({ uci: bestUci, ep: ep });
-    var data = {
-      maia: { ep: ep, epBest: ep, ms: (r && r.ms) || 0, moves: mvList.length,
-        cands: candsOut, best: bestUci ? { uci: bestUci, ep: ep } : null, engineOnly: true },
-      pick: r ? { eng: { cp: r.cp, best: bestUci, depth: r.depth, mateIn: r.mateIn },
-        move: bestUci ? { uci: bestUci, san: '' } : null, checked: 1, ms: 0 } : null,
-      full: true
-    };
-    S.analysis[key] = data;
-    if (key === fenKey()) onAnalysis(data);
   }
 
   // запасной путь без Worker: шаг за шагом, отдавая управление интерфейсу
@@ -1120,7 +1073,7 @@ button:disabled{opacity:.45}
         K.init();
         job = K.beginAnalysis(S.fens.slice(-8), { budgetMs: S.maiaBudget || 600, candidates: 6 });
       } catch (e) {
-        $('enginetext').textContent = 'движок недоступен: ' + ((e && e.message) || e);
+        $('enginetext').textContent = 'Maia 1900 недоступна: ' + ((e && e.message) || e);
         return;
       }
       st = { job: job, quick: false, fen: S.fens[S.fens.length - 1] };
@@ -1134,20 +1087,11 @@ button:disabled{opacity:.45}
     if (!st.quick) {
       st.quick = true;
       var part = st.job.partial;
-      var quickEng = null;
-      try {
-        var q = SRCH.search(pos(), 2, 2);
-        quickEng = { cp: q.cp, best: q.best ? C.moveToUci(q.best) : null, depth: 2 };
-      } catch (e) { quickEng = null; }
-      onPartial({ ep: part.ep, wdl: part.wdl, total: part.total, moves: part.moves, eng: quickEng });
+      onPartial({ ep: part.ep, wdl: part.wdl, total: part.total, moves: part.moves, eng: null });
     }
     if (done) {
       var pick = null;
-      try {
-        pick = AN.pickMove(pos(), st.job.result, {
-          timeMs: S.engineMs || 150, depth: 4, cands: 6, verifyDepth: 4
-        });
-      } catch (e) { pick = null; }
+      try { pick = AN.pickMaia(pos(), st.job.result, { cands: 6 }); } catch (e) { pick = null; }
       var doneData = { maia: st.job.result, pick: pick };
       doneData.full = true;
       S.analysis[st.fen] = doneData;
@@ -1178,44 +1122,41 @@ button:disabled{opacity:.45}
     $('enginetext').innerHTML = '<em>перебираю ходы… ' + (d.i || 0) + '/' + (d.total || 0) + '</em>';
   }
 
-  // ход выбирается среди кандидатов нейросети, но каждый проверен Stockfish:
-  // берём самый вероятный по Мае ход, который Stockfish не считает потерей
-  function sfPickHuman(maia, id) {
+  // Ход выбирает Мая (её распределение вероятностей), Stockfish считает только
+  // оценку: MultiPV-5 даёт и лучший ход, и оценку сыгранного хода — из одного
+  // расчёта, поэтому разметка не «плывёт».
+  var MPV = 5;
+  function maiaPick(maia, id) {
     var key = fenKey();
-    var ms = Math.max(150, Math.round(S.settings.budget * 0.5));
-    $('enginetext').innerHTML = '<em>Maia 1900 думает… проверяет Stockfish</em>';
-    sfSearch(key, ms, 6).then(function (res) {
+    var ms = Math.max(200, Math.round(S.settings.budget * 0.9));
+    $('enginetext').innerHTML = '<em>Maia 1900 выбрала ход · Stockfish считает</em>';
+    var chosen = null;
+    try { chosen = AN.pickMaia(pos(), maia, { cands: 6 }); } catch (e) { chosen = null; }
+    var moveUci = (chosen && chosen.move && chosen.move.uci) ||
+      (maia && maia.best && maia.best.uci) || null;
+    sfSearch(key, ms, MPV).then(function (res) {
       if (id !== undefined && id !== analysisToken) return;
-      var score = {};
-      for (var i = 0; i < res.lines.length; i++) score[res.lines[i].uci] = res.lines[i].cp;
-      var bestCp = res.cp;
-      var priors = (maia.cands || []).map(function (c) { return { uci: c.uci, prior: c.prior || 0 }; });
-      var chosen = null, chosenCp = null;
-      // 1) ход Маи, который Stockfish держит в пределах 60 сантипешек от лучшего
-      for (var j = 0; j < priors.length; j++) {
-        var u = priors[j].uci, cp = score[u];
-        if (cp === undefined) continue;
-        if (cp >= bestCp - 60) { chosen = u; chosenCp = cp; break; }
-      }
-      // 2) иначе — лучший ход Stockfish
-      if (!chosen) { chosen = res.best; chosenCp = bestCp; }
-      var ep = SRCH.winProb(chosenCp);
+      var ep = EP.winProb(res.cp);
+      var cands = res.lines.map(function (l) { return { uci: l.uci, ep: EP.winProb(l.cp) }; });
       var data = {
         maia: {
-          ep: ep, epBest: SRCH.winProb(bestCp), ms: (maia.ms || 0) + res.ms, moves: priors.length,
-          cands: res.lines.map(function (l) { return { uci: l.uci, ep: SRCH.winProb(l.cp) }; }),
-          best: res.best ? { uci: res.best, ep: SRCH.winProb(bestCp) } : null, cp: chosenCp
+          ep: ep, epBest: ep, ms: (maia && maia.ms) || 0, moves: res.lines.length,
+          cands: cands,
+          best: { uci: (cands[0] && cands[0].uci) || res.best, ep: ep }, cp: res.cp
         },
         pick: {
-          eng: { cp: bestCp, best: res.best, depth: res.depth, mateIn: SRCH.mateInfo(bestCp) },
-          move: { uci: chosen, ev: chosenCp }, ms: res.ms,
-          checked: priors.length, human: chosen !== res.best
+          eng: { cp: res.cp, best: res.best, depth: res.depth, mateIn: EP.mateInfo(res.cp) },
+          move: moveUci ? { uci: moveUci, ev: res.cp } : null,
+          ms: res.ms, checked: (chosen && chosen.checked) || 1,
+          human: !!(chosen && res.best && moveUci !== res.best)
         }
       };
       S.sfMode = true;
       onAnalysis(data);
     }).catch(function () {
-      onAnalysis(maia);
+      if (id !== undefined && id !== analysisToken) return;
+      // Stockfish не ответил — стрелка Маи всё равно должна быть
+      onAnalysis({ maia: maia, pick: chosen, noEval: true });
     });
   }
 
@@ -1235,9 +1176,7 @@ button:disabled{opacity:.45}
     // если воркер вернул анализ без перебора — добираем ход здесь же
     if (!data.pick && !data.pickTried) {
       data.pickTried = true;
-      try {
-        data.pick = AN.pickMove(p, maia, { timeMs: 150, depth: 4, cands: 6, verifyDepth: 4 });
-      } catch (e) { data.pick = null; }
+      try { data.pick = AN.pickMaia(p, maia, { cands: 6 }); } catch (e) { data.pick = null; }
     }
     var pick = data.pick || {};
     var eng = pick.eng || {};
@@ -1246,24 +1185,18 @@ button:disabled{opacity:.45}
       S.evalCpWhite = eng.cp * p.turn;     // всегда за белых: так шкала работает и при ходе чёрных
       S.evalWait = false;
     }
-    // стрелка: ровно один готовый ход, выбранный перебором (Мая + движок)
+    // стрелка: ровно один готовый ход — его выбрала нейросеть Маи
     var uci = (pick.move && pick.move.uci) || (maia.best && maia.best.uci) || eng.best || null;
     S.arrow = null;
     setArrowFromUci(uci);
-    if (!S.arrow) {
-      // последний рубеж: быстрый поиск сам предложит ход
-      try {
-        var fb = SRCH.search(p, { depth: 2, timeMs: 60 });
-        if (fb && fb.best) setArrowFromUci(C.moveToUci(fb.best));
-      } catch (e) { /* ignore */ }
-    }
     var txt;
     if (S.arrow) {
       var msTotal = Math.round((maia.ms || 0) + (pick.ms || 0));
       txt = '<b>' + S.arrow.san + '</b> <em>· ' +
         (S.settings.maia
-          ? 'Maia + Stockfish · ' + (pick.checked || 0) + ' ' + plural(pick.checked || 0, 'ход', 'хода', 'ходов')
-          : ((S.sfMode ? 'Stockfish' : 'движок') + ', глубина ' + (eng.depth || '?'))) +
+          ? 'Maia' + (S.sfMode ? ' + Stockfish' : '') + ' · ' + (pick.checked || 0) + ' ' +
+            plural(pick.checked || 0, 'ход', 'хода', 'ходов')
+          : ('Stockfish' + (eng.depth ? ', глубина ' + eng.depth : ''))) +
         (msTotal ? ' · ' + msTotal + ' мс' : '') + '</em>';
       if (!S.settings.arrow) txt += ' <em>· стрелка скрыта</em>';
       txt += '<em>' + checkNote() + '</em>';
@@ -1279,7 +1212,7 @@ button:disabled{opacity:.45}
       ep: (maia.ep === null || maia.ep === undefined) ? 0.5 : maia.ep,
       epBest: maia.epBest, cands: maia.cands,
       cp: eng.cp,
-      verify: eng.cp === undefined ? null : { ep: 1 - SRCH.winProb(eng.cp) }
+      verify: eng.cp === undefined ? null : { ep: 1 - EP.winProb(eng.cp) }
     });
   }
 
@@ -1287,8 +1220,8 @@ button:disabled{opacity:.45}
   // одна величина — сантипешки за белых, поэтому цвет хода ни на что не влияет
   function evalWhiteText(cpw) {
     if (cpw === undefined || cpw === null || isNaN(cpw)) return '0.0';
-    if (Math.abs(cpw) >= SRCH.MATE - 1000) {
-      var mm = SRCH.mateInfo(cpw);
+    if (Math.abs(cpw) >= EP.MATE - 1000) {
+      var mm = EP.mateInfo(cpw);
       var mv = mm ? mm.moves : 0;
       if (!mv) return '#';                 // мат уже на доске
       return (cpw > 0 ? '#' : '#-') + mv;
@@ -1308,7 +1241,7 @@ button:disabled{opacity:.45}
     var ms = C.legalMoves(p);
     if (ms.length) return null;
     if (!C.inCheck(p)) return null;                 // пат — не мат
-    return p.turn > 0 ? -SRCH.MATE : SRCH.MATE;
+    return p.turn > 0 ? -EP.MATE : EP.MATE;
   }
   function quickEval() {
     S.evalWait = false;
@@ -1320,7 +1253,7 @@ button:disabled{opacity:.45}
       } else {
         // статическая оценка (материал + позиция) — доли миллисекунды,
         // поэтому шкала обновляется мгновенно и ничего не подвешивает
-        var v = SRCH.evaluate(p);
+        var v = EP.evaluate(p);
         if (typeof v === 'number' && !isNaN(v)) S.evalCpWhite = v * p.turn;
       }
     } catch (e) { /* ignore */ }
@@ -1335,7 +1268,7 @@ button:disabled{opacity:.45}
     el.style.color = txt.charAt(0) === '#' ? '#ffd166'
       : (txt.charAt(0) === '-' ? '#e08a7c' : (txt === '0.0' ? 'var(--dim)' : '#8ad07f'));
     el.style.opacity = S.evalWait ? '.5' : '1';   // пока считаем — число приглушено
-    if (cpw !== undefined && cpw !== null && !isNaN(cpw)) S.evalWhite = SRCH.winProb(cpw);
+    if (cpw !== undefined && cpw !== null && !isNaN(cpw)) S.evalWhite = EP.winProb(cpw);
     $('evalwhite').style.width = (Math.max(0.02, Math.min(0.98, S.evalWhite)) * 100).toFixed(1) + '%';
   }
 
@@ -1351,7 +1284,7 @@ button:disabled{opacity:.45}
     tag.title = lab.name;
   }
 
-  // ---------- согласие второго движка (короткая пометка в строке) ----------
+  // ---------- согласие со Stockfish (короткая пометка в строке) ----------
   function checkNote() {
     var e = S.engCheck;
     if (!e || e.cp === undefined || e.fen !== fenKey()) return '';
@@ -1359,7 +1292,7 @@ button:disabled{opacity:.45}
     var best = S.arrow ? S.arrow.uci : null;
     if (e.best && best && e.best !== best) {
       var m = C.uciToMove(p, e.best);
-      return ' · движок: ' + (m ? C.moveNumber(p, m) : e.best);
+      return ' · Stockfish: ' + (m ? C.moveNumber(p, m) : e.best);
     }
     return ' · ⚖';
   }
@@ -1377,8 +1310,8 @@ button:disabled{opacity:.45}
     try {
       var p2 = C.parseFen(fen);
       var mated = matedScore(p2);
-      var cp = mated === null ? SRCH.evaluate(p2) : mated * p2.turn;
-      var ep = mated === null ? SRCH.winProb(cp) : 0;   // мат: у ходящего ноль очков
+      var cp = mated === null ? EP.evaluate(p2) : mated * p2.turn;
+      var ep = mated === null ? EP.winProb(cp) : 0;   // мат: у ходящего ноль очков
       a = {
         quick: true,
         maia: { ep: ep, epBest: ep, cands: null, ms: 0, quick: true },
@@ -1400,7 +1333,7 @@ button:disabled{opacity:.45}
     classifyLastMove({
       ep: after.maia.ep, epBest: after.maia.epBest, cands: after.maia.cands,
       cp: cp,
-      verify: (cp === undefined || after.quick) ? null : { ep: 1 - SRCH.winProb(cp) }
+      verify: (cp === undefined || after.quick) ? null : { ep: 1 - EP.winProb(cp) }
     }, ply);
   }
   function tryClassifyLast() { tryClassifyPly(S.moves.length - 1); }
@@ -1464,10 +1397,12 @@ button:disabled{opacity:.45}
       var msBefore = legal(posBefore);
       var matedB = matedScore(posBefore);
       var matedA = matedScore(posAfter);
-      var cpB = matedB !== null ? matedB * posBefore.turn : SRCH.evaluate(posBefore);
-      var cpA = matedA !== null ? matedA * posAfter.turn : SRCH.evaluate(posAfter);
-      var epB = matedB !== null ? 0 : SRCH.winProb(cpB);
-      var epA = matedA !== null ? 0 : SRCH.winProb(cpA);
+      var cpB = matedB !== null ? matedB * posBefore.turn : EP.evaluate(posBefore);
+      var cpA = matedA !== null ? matedA * posAfter.turn : EP.evaluate(posAfter);
+      var epB = matedB !== null ? 0 : EP.winProb(cpB);
+      // мат в один у соперника — статическая оценка этого не видит, а Stockfish
+      // ещё считает: без этой проверки зевок мата выглядел «хорошим ходом»
+      var epA = matedA !== null ? 0 : (EP.mateIn1(posAfter) ? 0.97 : EP.winProb(cpA));
       var key = AN.classify({
         before: { ep: epB, epBest: epB, moves: msBefore.length, cands: null },
         after: { ep: epA, cands: null, threat: AN.threatGain(posAfter), mate: matedA !== null },
@@ -1505,40 +1440,33 @@ button:disabled{opacity:.45}
     if (!move) return;
     var verify = afterData.verify || null;
     if (S.locked[idx]) return;        // категория уже окончательная
-    // ── оценка хода и лучшего хода ИЗ ОДНОЙ позиции на одной глубине ──
-    // (раньше сравнивались поиски разных позиций — отсюда «плывущие» ярлыки)
-    var pair = null;
-    try {
-      if (S.sfMode) throw 0;               // у Stockfish свои оценки — свои расчёты не нужны
-      var refEng = before.pick && before.pick.eng ? before.pick.eng : null;
-      var bestCp = refEng && typeof refEng.cp === 'number' ? refEng.cp : null;
-      var useDepth = Math.max(2, Math.min(5, (refEng && refEng.depth) || 4));
-      if (bestCp !== null) {
-        var pe = SRCH.searchMove(posBefore, move, { depth: useDepth, qdepth: 2, timeMs: 160 });
-        if (pe && typeof pe.cp === 'number') {
-          pair = { bestEp: SRCH.winProb(bestCp), playedEp: SRCH.winProb(pe.cp) };
-        }
-      }
-    } catch (e) { pair = null; }
-    // оценка сыгранного хода: берём лучшую из двух (согласованная пара и
-    // глубокий анализ позиции после хода) — так жертва не выглядит зевком
+    // ── оценка сыгранного хода берётся ИЗ ТОГО ЖЕ расчёта Stockfish, что и
+    // лучший ход (MultiPV): тогда потеря считается без шума «двух поисков»,
+    // иначе почти каждый ход выглядел «отличным».
+    var beforeMaia = before.maia;
     var playedEp = null;
-    if (pair) playedEp = pair.playedEp;
-    if (afterData.ep !== null && afterData.ep !== undefined) {
-      var epA = 1 - (afterData.ep === null || afterData.ep === undefined ? 0.5 : afterData.ep);
-      if (playedEp === null || epA > playedEp) playedEp = epA;
+    if (beforeMaia.cands) {
+      for (var ci = 0; ci < beforeMaia.cands.length; ci++) {
+        var cd = beforeMaia.cands[ci];
+        if (cd && cd.uci === mv.uci && cd.ep !== undefined && cd.ep !== null) { playedEp = cd.ep; break; }
+      }
     }
-    var bestEpX = pair ? pair.bestEp : null;
-    if (bestEpX === null && before.maia && before.maia.epBest !== undefined) bestEpX = before.maia.epBest;
+    // ход не попал в тройку лучших — берём оценку позиции после него
+    if (playedEp === null && afterData.ep !== null && afterData.ep !== undefined) {
+      playedEp = 1 - afterData.ep;
+    }
+    var bestEpX = (beforeMaia.epBest === undefined || beforeMaia.epBest === null)
+      ? beforeMaia.ep : beforeMaia.epBest;
+    if (playedEp === null) return;
     var key = null;
     try { key = AN.classify({
-      before: (pair || bestEpX !== null)
-        ? { ep: bestEpX, epBest: bestEpX, moves: before.maia.moves, cands: before.maia.cands, best: before.maia.best }
-        : before.maia,
+      before: { ep: bestEpX, epBest: bestEpX, moves: beforeMaia.moves,
+                cands: beforeMaia.cands, best: beforeMaia.best },
       after: {
-        ep: playedEp !== null ? (1 - playedEp) : afterData.ep, epBest: afterData.epBest, cands: afterData.cands,
+        ep: 1 - playedEp, epBest: afterData.epBest, cands: afterData.cands,
         threat: AN.threatGain(posAfter),
-        mate: afterData.cp !== undefined && afterData.cp >= SRCH.MATE - 1000
+        mate: afterData.cp !== undefined && afterData.cp >= EP.MATE - 1000,
+        mate1: !!EP.mateIn1(posAfter)
       },
       move: move,
       moveUci: mv.uci,
@@ -1604,16 +1532,12 @@ button:disabled{opacity:.45}
       if (!S.locked[madePly]) classifyDirect(madePly, true);
       if (S.evalWait && S.moves.length - 1 === madePly) quickEval();
       if (S.settings.marks && !$('board').querySelector('.sq .mk')) renderBadges(true);
-      if (!S.arrow && !S.thinking && !S.ended) {
-        try {
-          var fb = SRCH.search(pos(), { depth: 4, timeMs: 150, qdepth: 2 });
-          if (fb && fb.best) { setArrowFromUci(C.moveToUci(fb.best)); drawArrow(); }
-        } catch (e) { /* ignore */ }
-      }
+      if (!S.arrow && !S.thinking && !S.ended) requestAnalysis();
     }, 2500);
     if (st.over) {
       // последний ход (часто мат) тоже должен получить категорию — сразу и окончательно
       if (!S.locked[madePly]) classifyDirect(madePly, true);
+      quickEval();                      // мат/пат видно на шкале немедленно
       $('endTitle').textContent = st.title;
       $('endText').textContent = 'Ходов: ' + S.moves.length + '. Нажмите «Новая партия», чтобы начать заново.';
       setTimeout(function () { $('endOverlay').classList.add('show'); },
@@ -2028,7 +1952,7 @@ button:disabled{opacity:.45}
       // если анализ идёт в воркере, главный поток не тратит время на распаковку весов
       if (!worker) {
         try { K.init(); } catch (e) {
-          $('enginetext').textContent = 'Ошибка движка: ' + ((e && e.message) || e);
+          $('enginetext').textContent = 'Ошибка Maia 1900: ' + ((e && e.message) || e);
           return;
         }
       }
@@ -2041,7 +1965,7 @@ button:disabled{opacity:.45}
   // ---------- хуки для тестов ----------
   window.__app = {
     state: S,
-    engine: { Chess: C, Maia: K, Search: SRCH, Analysis: AN },
+    engine: { Chess: C, Maia: K, Eval: EP, Analysis: AN },
     classify: function (data) { classifyLastMove(data); },
     quickEval: quickEval,
     classifyDirect: classifyDirect,
