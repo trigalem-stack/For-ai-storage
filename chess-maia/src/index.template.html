@@ -624,10 +624,19 @@ button:disabled{opacity:.45}
     for (var j = 0; j < cellsAll.length; j++) cellsAll[j].style.removeProperty('--qc');
   }
   function renderBadges(force) {
-    var keys = Object.keys(S.badges).sort();
+    // Источник правды — разметка (S.marks) и сама партия, а не отдельная карта:
+    // иначе после отмены/возврата хода значок остаётся на старой клетке.
+    var live = {};
+    var lastPly = S.moves.length - 1;
+    if (lastPly >= 0 && S.marks[lastPly] && S.moves[lastPly] &&
+        S.moves[lastPly].to !== undefined && S.moves[lastPly].to !== null) {
+      live[lastPly] = { sq: S.moves[lastPly].to, key: S.marks[lastPly] };
+    }
+    S.badges = live;
+    var keys = Object.keys(live).sort();
     var sigParts = [S.settings.marks ? 1 : 0, S.flipped ? 1 : 0];
     for (var k = 0; k < keys.length; k++) {
-      var bb = S.badges[keys[k]];
+      var bb = live[keys[k]];
       if (bb) sigParts.push(keys[k] + ':' + bb.key + ':' + bb.sq);
     }
     var sig = sigParts.join('|');
@@ -635,8 +644,8 @@ button:disabled{opacity:.45}
     badgeSig = sig;
     clearBadges();
     if (!S.settings.marks) return;
-    for (var ply in S.badges) {
-      var b = S.badges[ply];
+    for (var ply in live) {
+      var b = live[ply];
       if (!b) continue;
       var lab = AN.LABELS[b.key];
       if (!lab) continue;
@@ -1293,6 +1302,42 @@ button:disabled{opacity:.45}
         // Мая может отклониться от лучшего хода движка максимум на 3 п.п.
         if (pickEp === undefined || (ep - pickEp) > 0.03) { moveUci = res.best; vetoed = true; }
       }
+      // Ничья повторением в выигрышной позиции — это ошибка, а не «человеческий»
+      // ход: если ход ведёт к третьему повторению, а мы не хуже, играем лучший
+      // ход движка (если он повторение не создаёт).
+      try {
+        var pNow = pos();
+        var countReps = function (uciTest) {
+          var mvT = C.uciToMove(pNow, uciTest);
+          if (!mvT) return 99;
+          var keyT = C.repetitionKey(C.makeMove(pNow, mvT));
+          var n = 0;
+          for (var ri = 0; ri < S.fens.length; ri++) {
+            try { if (C.repetitionKey(C.parseFen(S.fens[ri])) === keyT) n++; } catch (e) { /* ignore */ }
+          }
+          return n;
+        };
+        if (res.best && moveUci && moveUci !== res.best && ep >= 0.55 && countReps(moveUci) >= 2) {
+          if (countReps(res.best) < 2) { moveUci = res.best; vetoed = true; }
+        }
+      } catch (e) { /* ignore */ }
+
+      // Среди ходов, равных лучшему по оценке (в пределах 10 сантипешек),
+      // предпочитаем жертву — так Мая сама стремится к «бриллианту», но ход
+      // всё равно остаётся лучшим по движку.
+      try {
+        var pSac = pos(), bestCp = res.cp, sacPick = null, sacCp = -1e9;
+        for (var li = 0; li < res.lines.length; li++) {
+          var ln = res.lines[li];
+          if (!ln || ln.uci === moveUci) continue;
+          if (ln.cp < bestCp - 10) continue;
+          var mvL = C.uciToMove(pSac, ln.uci);
+          if (!mvL) continue;
+          if (AN.seeGain(pSac, mvL) <= -150 && ln.cp > sacCp) { sacCp = ln.cp; sacPick = ln.uci; }
+        }
+        if (sacPick) { moveUci = sacPick; vetoed = true; }
+      } catch (e) { /* ignore */ }
+
       var data = {
         maia: {
           ep: ep, epBest: ep, ms: res.ms, moves: res.lines.length, cands: cands,
@@ -1497,7 +1542,7 @@ button:disabled{opacity:.45}
 
   function maiaPick(maia, id) {
     var key = fenKey();
-    var ms = Math.max(180, Math.round(S.settings.budget * 0.6));
+    var ms = Math.max(240, Math.round(S.settings.budget * 0.7));
     ms = Math.min(ms, 600);            // стрелка важнее глубины
     $('enginetext').innerHTML = '<em>Maia 1900 думает…</em>';
     sfPrefetch(key, ms, MPV).then(function (res) {
@@ -1531,6 +1576,42 @@ button:disabled{opacity:.45}
         // Мая может отклониться от лучшего хода движка максимум на 3 п.п.
         if (pickEp === undefined || (ep - pickEp) > 0.03) { moveUci = res.best; vetoed = true; }
       }
+      // Ничья повторением в выигрышной позиции — это ошибка, а не «человеческий»
+      // ход: если ход ведёт к третьему повторению, а мы не хуже, играем лучший
+      // ход движка (если он повторение не создаёт).
+      try {
+        var pNow = pos();
+        var countReps = function (uciTest) {
+          var mvT = C.uciToMove(pNow, uciTest);
+          if (!mvT) return 99;
+          var keyT = C.repetitionKey(C.makeMove(pNow, mvT));
+          var n = 0;
+          for (var ri = 0; ri < S.fens.length; ri++) {
+            try { if (C.repetitionKey(C.parseFen(S.fens[ri])) === keyT) n++; } catch (e) { /* ignore */ }
+          }
+          return n;
+        };
+        if (res.best && moveUci && moveUci !== res.best && ep >= 0.55 && countReps(moveUci) >= 2) {
+          if (countReps(res.best) < 2) { moveUci = res.best; vetoed = true; }
+        }
+      } catch (e) { /* ignore */ }
+
+      // Среди ходов, равных лучшему по оценке (в пределах 10 сантипешек),
+      // предпочитаем жертву — так Мая сама стремится к «бриллианту», но ход
+      // всё равно остаётся лучшим по движку.
+      try {
+        var pSac = pos(), bestCp = res.cp, sacPick = null, sacCp = -1e9;
+        for (var li = 0; li < res.lines.length; li++) {
+          var ln = res.lines[li];
+          if (!ln || ln.uci === moveUci) continue;
+          if (ln.cp < bestCp - 10) continue;
+          var mvL = C.uciToMove(pSac, ln.uci);
+          if (!mvL) continue;
+          if (AN.seeGain(pSac, mvL) <= -150 && ln.cp > sacCp) { sacCp = ln.cp; sacPick = ln.uci; }
+        }
+        if (sacPick) { moveUci = sacPick; vetoed = true; }
+      } catch (e) { /* ignore */ }
+
       var data = {
         maia: {
           ep: ep, epBest: ep, ms: (maia && maia.ms) || 0, moves: res.lines.length,
