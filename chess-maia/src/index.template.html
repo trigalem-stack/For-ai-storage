@@ -1387,6 +1387,8 @@ button:disabled{opacity:.45}
       }
     }, 2500);
     if (st.over) {
+      // последний ход (часто мат) тоже должен получить категорию — сразу и окончательно
+      if (!S.locked[madePly]) classifyDirect(madePly, true);
       $('endTitle').textContent = st.title;
       $('endText').textContent = 'Ходов: ' + S.moves.length + '. Нажмите «Новая партия», чтобы начать заново.';
       setTimeout(function () { $('endOverlay').classList.add('show'); },

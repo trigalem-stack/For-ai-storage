@@ -358,6 +358,10 @@ async function workerScenario(app) {
         ['g1f3', 'e2e4', 'd2d4', 'c2c4'].every((u) => AN.isBook(C.parseFen(C.START_FEN), u)),
         ['g1f3', 'e2e4', 'd2d4', 'c2c4'].filter((u) => !AN.isBook(C.parseFen(C.START_FEN), u)).join(',') || 'все');
     }
+    check('у лучшего, отличного и хорошего разные значки',
+      new Set(['best', 'excellent', 'good'].map((k) => AN.LABELS[k].svg || AN.LABELS[k].sym)).size === 3 &&
+      new Set(['best', 'excellent', 'good'].map((k) => AN.LABELS[k].color)).size === 3,
+      ['best', 'excellent', 'good'].map((k) => AN.LABELS[k].name + '=' + (AN.LABELS[k].svg ? 'иконка' : AN.LABELS[k].sym) + '/' + AN.LABELS[k].color).join(' '));
     check('12 категорий с русскими названиями', Object.keys(AN.LABELS).length === 12 &&
       AN.LABELS.brilliant.name === 'Бриллиант' && AN.LABELS.interesting.sym === '!?' &&
       AN.LABELS.brilliant.big === true, Object.keys(AN.LABELS).join(','));
@@ -723,6 +727,8 @@ async function workerScenario(app) {
     const second = app.state.marks[app.state.moves.length - 1];
     check('категория окончательная и не пересчитывается', first === second && lockedFirst,
       first + ' -> ' + second + ', locked=' + lockedFirst);
+    app.newGame();
+    await wait();
   }
 
   // --- книжная ориентация ---

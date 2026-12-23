@@ -14,9 +14,12 @@
   var LABELS = {
     brilliant: { name: 'Бриллиант', short: 'Бриллиант', sym: '!!', color: '#26c2a3', big: true },
     great: { name: 'Замечательный ход', short: 'Замечательный', sym: '!', color: '#749bbf', big: true },
-    best: { name: 'Лучший ход', short: 'Лучший', sym: '★', color: '#81b64c', big: false },
-    excellent: { name: 'Отличный ход', short: 'Отличный', sym: '✓', color: '#81b64c', big: false },
-    good: { name: 'Хороший ход', short: 'Хороший', sym: '✓', color: '#95bb4a', big: false },
+    best: { name: 'Лучший ход', short: 'Лучший', sym: '★', color: '#6fbf3d', big: false,
+      svg: '<svg viewBox="0 0 24 24" fill="#fff"><path d="M12 3.1l2.7 5.6 6.1.9-4.4 4.3 1.1 6.1-5.5-3-5.5 3 1.1-6.1L3.2 9.6l6.1-.9z"/></svg>' },
+    excellent: { name: 'Отличный ход', short: 'Отличный', sym: '✓', color: '#8fbe55', big: false,
+      svg: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12.6l3.8 3.8 6.6-7.6"/><path d="M10.6 16.4l1.6 1.6 8.3-9.6"/></svg>' },
+    good: { name: 'Хороший ход', short: 'Хороший', sym: '✓', color: '#b0c470', big: false,
+      svg: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.8l4.6 4.6L19.5 6.8"/></svg>' },
     book: { name: 'Теоретический ход', short: 'Теория', color: '#a88865', big: false,
       svg: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.6A2.6 2.6 0 0 1 6.6 3H19v14.4H6.6A2.6 2.6 0 0 0 4 20z"/><path d="M4 20a2.6 2.6 0 0 1 2.6-2.6H19V21H6.6"/></svg>' },
     interesting: { name: 'Интересный ход', short: 'Интересный', sym: '!?', color: '#a06cc4', big: false },
@@ -120,7 +123,8 @@
     return !!(b && b[uci]);
   }
 
-  var VAL = { 1: 1, 2: 3, 3: 3, 4: 5, 5: 9, 6: 100 };
+  // стандартные значения движков (пешка/конь/слон/ладья/ферзь/король) в пешках
+  var VAL = { 1: 1, 2: 3.2, 3: 3.3, 4: 5, 5: 9, 6: 100 };
 
   // сколько материала отдаёт ход: фигура под боем минус взятый материал
   function materialGiven(posBefore, move, posAfter) {
@@ -215,7 +219,7 @@
     // 2. мат
     if (input.isMate) return sacrifice >= 1 ? 'brilliant' : 'best';
     // 3. бриллиант: жертва, которая всё равно остаётся лучшим ходом
-    if (deep && isBest && sacrifice >= 1 && played >= 0.45) return 'brilliant';
+    if (deep && sacrifice >= 1 && played >= 0.45 && (isBest || loss <= 0.06)) return 'brilliant';
     // 4. замечательный: единственный ход, который держит позицию
     if (deep && isBest && gap >= 0.12 && played >= 0.35) return 'great';
     // 5. лучший — ровно первый ход движка без потери
@@ -253,8 +257,7 @@
     var C = root.Chess, S = root.Search;
     opts = opts || {};
     var t0 = Date.now();
-    // глубина 3 — заметно стабильнее: на 4 неполный перебор давал скачки ±1.3
-    var deep = S.search(pos, { depth: opts.depth || 3, timeMs: opts.timeMs || 110, qdepth: 3 });
+    var deep = S.search(pos, { depth: opts.depth || 4, timeMs: opts.timeMs || 160, qdepth: 3 });
     var eng = {
       cp: deep.cp,
       best: deep.best ? C.moveToUci(deep.best) : null,
@@ -270,20 +273,30 @@
     if (deep.best) {
       var deepUci = C.moveToUci(deep.best), known = false;
       for (i = 0; i < list.length; i++) if (list[i].uci === deepUci) known = true;
-      if (!known) list.push({ uci: deepUci, move: deep.best, prior: 0 });
+      if (!known) list.push({ uci: deepUci, move: deep.best, prior: 0, fromEngine: true });
     }
     var best = null;
     for (i = 0; i < list.length; i++) {
       var it = list[i], r;
       try {
-        r = S.searchMove(pos, it.move, { depth: opts.verifyDepth || 3, qdepth: 2, timeMs: 60 });
+        r = S.searchMove(pos, it.move, { depth: opts.verifyDepth || 3, qdepth: 2, timeMs: opts.verifyMs || 90 });
       } catch (e) { continue; }
-      // оценка хода ходящим + небольшой бонус за «человечность» хода по Мае
-      // и приоритет ходу, который движок считает лучшим при более глубоком поиске
-      var score = r.cp + (it.prior || 0) * 10 + (eng.best && it.uci === eng.best ? 18 : 0);
+      // главное: ход не должен подставлять фигуру — считаем, что соперник
+      // возьмёт прямым взятием, и штрафуем так же, как движок в своей оценке
+      var risk = 0;
+      try {
+        risk = threatGain(C.makeMove(pos, it.move));
+      } catch (e) { risk = 0; }
+      var score = r.cp - (risk > 0.9 ? (risk - 0.9) * 140 : 0);
+      score += (it.prior || 0) * 6;                     // «человечность» по Мае — слабый бонус
+      if (eng.best && it.uci === eng.best) score += 12; // ход движка чуть предпочтительнее
       if (!best || score > best.score) {
-        best = { score: score, uci: it.uci, ev: r.cp, mateIn: r.mateIn, prior: it.prior };
+        best = { score: score, uci: it.uci, ev: r.cp, risk: risk, mateIn: r.mateIn, prior: it.prior };
       }
+    }
+    // страховка: если выбор Маи заметно хуже хода движка — играем ход движка
+    if (eng.best && (!best || best.ev < eng.cp - 130 || best.risk >= 2.5)) {
+      best = { score: eng.cp, uci: eng.best, ev: eng.cp, risk: 0, mateIn: deep.mateIn, prior: 0, fallback: true };
     }
     return { move: best, eng: eng, checked: list.length, ms: Date.now() - t0 };
   }
