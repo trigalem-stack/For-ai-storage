@@ -288,6 +288,7 @@ button:disabled{opacity:.45}
   <div class="logo">♞ Trigchess</div>
   <div class="sub">Stockfish · офлайн</div>
   <button class="smbtn primary" id="smNew">Новая партия</button>
+  <button class="smbtn" id="smOnline">Онлайн-партия</button>
   <button class="smbtn" id="smCont">Продолжить партию</button>
   <button class="smbtn" id="smAnalysis">Анализ позиции</button>
   <button class="smbtn" id="smFen">Вставить FEN</button>
@@ -372,6 +373,22 @@ button:disabled{opacity:.45}
   </div>
 </div>
 
+<div class="overlay" id="onlineOverlay">
+  <div class="card">
+    <h3>Онлайн-партия</h3>
+    <p>Играйте с другом через интернет. Без регистрации и без рейтинга: ник может совпадать с чужим.</p>
+    <div class="fenbox"><input id="olNick" type="text" maxlength="20" placeholder="Ваш ник" autocomplete="off" spellcheck="false"></div>
+    <p>Создать партию и ждать игрока:</p>
+    <div class="fenbox"><input id="olName" type="text" maxlength="30" placeholder="Название партии" autocomplete="off" spellcheck="false"></div>
+    <div class="timegrid" id="olColor"><button data-i="0" class="primary">я играю белыми</button><button data-i="1">я играю чёрными</button></div>
+    <div class="row"><button id="olCreate" class="primary">Создать партию</button></div>
+    <p>Или войти по коду, который прислал соперник:</p>
+    <div class="fenbox"><input id="olCode" type="text" maxlength="8" placeholder="Код, например K7Q2XM" autocomplete="off" spellcheck="false"></div>
+    <div class="row"><button id="olJoin" class="primary">Войти по коду</button></div>
+    <div class="row"><button id="olHist">Партии</button><button id="olClose">Закрыть</button></div>
+    <div class="ver" id="olStatus"></div>
+  </div>
+</div>
 <div class="overlay" id="fenOverlay">
   <div class="card">
     <h3>Вставить FEN</h3>
@@ -436,6 +453,7 @@ button:disabled{opacity:.45}
 <script data-src="ep">/*__EP__*/</script>
 <script data-src="analysis">/*__ANALYSIS__*/</script>
 <script type="text/plain" id="sfsrc">/*__STOCKFISH__*/</script>
+<script id="peerjs-lib">/*__PEERJS__*/</script>
 <script>
 (function () {
   'use strict';
@@ -467,7 +485,8 @@ button:disabled{opacity:.45}
     settings: { anim: 1, speed: 150, budget: 1000, marks: 1, arrow: 1, style: 'arcade' },
     tc: null,             // контроль времени: {base, inc, w, b, on, last} в миллисекундах
     timeOut: null,        // 'w' / 'b' — у кого упал флаг
-    histSaved: 0          // сколько ходов было в момент автосохранения партии
+    histSaved: 0,         // сколько ходов было в момент автосохранения партии
+    online: null          // онлайн-партия: { code, role, color, name, opp }
   };
   var KEY = 'maia1900chess.v3';
 
@@ -1075,6 +1094,7 @@ button:disabled{opacity:.45}
   // Принимаем и полный FEN, и «доску без полей» — тогда остальное дополняется.
   function applyFen(fen, opts) {
     opts = opts || {};
+    if (!opts.silent) olLeave();
     var txt = String(fen || '').trim().replace(/\s+/g, ' ');
     if (!txt) { showToast('FEN пустой'); return false; }
     var p = null, full = '';
@@ -1166,6 +1186,7 @@ button:disabled{opacity:.45}
   }
 
   function enterEdit(fen) {
+    olLeave();
     hideStart();
     analysisOn = true;
     edit.play = false;
@@ -1345,6 +1366,7 @@ button:disabled{opacity:.45}
   // Автосохранение законченной партии — чтобы её было видно в «Партиях»
   function saveFinishedGame(title) {
     if (!S.moves.length) return;
+    if (S.online) { olUpsertHist(title); return; }   // онлайн — одна запись на код
     if (S.histSaved === S.moves.length) return;      // уже сохранили эту партию
     S.histSaved = S.moves.length;
     var list = readHist();
@@ -2472,6 +2494,7 @@ button:disabled{opacity:.45}
     var uci = C.moveToUci(m);
     S.moves.push({ uci: uci, san: san, from: m.from, to: m.to });
     S.fens.push(C.toFen(next));
+    if (S.online) { if (!OL.applying) olSendMove(uci, S.moves.length - 1); olUpsertHist(); }
     // часы: сделавший ход получает прибавку, отсчёт для соперника — с этого момента
     if (S.tc && S.tc.on && !S.timeOut) {
       var mover = p.turn > 0 ? 'w' : 'b';
@@ -2531,6 +2554,7 @@ button:disabled{opacity:.45}
   }
 
   function tryMove(from, to) {
+    if (olBlocks()) return false;
     var ms = legal();
     var cands = [];
     for (var i = 0; i < ms.length; i++) if (ms[i].from === from && ms[i].to === to) cands.push(ms[i]);
@@ -2594,6 +2618,7 @@ button:disabled{opacity:.45}
     var pt = ptOf(e);
     var sq = sqAt(pt.x, pt.y);
     if (sq < 0) return;
+    if (olBlocks()) { showToast(S.online.color ? 'Сейчас ходит соперник' : 'Ждём подключения соперника'); return; }
     if (e.cancelable !== false && e.preventDefault) e.preventDefault();
     // редактор: либо ставим фигуры, либо (режим «Ходы») играем как обычно
     if (edit.on && !edit.play) { measure(); editPlace(sqAt(pt.x, pt.y)); return; }
@@ -2796,6 +2821,12 @@ button:disabled{opacity:.45}
     S.ended = false; S.redoStack = []; S.outOfBook = false;
     S.last = moves.length ? { from: 0, to: 0 } : null;
     S.histIdx = idx;
+    if (g.online && g.online.code) {
+      if (!S.online || S.online.code !== g.online.code) {
+        olLeave();
+        S.online = { code: g.online.code, role: g.online.role || 'guest', color: g.online.color || null, name: g.online.name || '', opp: g.online.opp || '' };
+      }
+    } else olLeave();
     $('hist').classList.remove('on');
     save(); renderAll();
     // сохранённые значки — сразу; иначе разбор ходов подтянется по мере расчёта
@@ -2803,6 +2834,7 @@ button:disabled{opacity:.45}
     renderBadges(true);
     if (S.settings.live && !g.marks) requestAnalysis();
     quickEval(); classifyReady();
+    if (S.online) olResume();
   }
   function showHistory() {
     var list = readHist(), box = $('histList');
@@ -2811,10 +2843,10 @@ button:disabled{opacity:.45}
       box.innerHTML = list.map(function (g, i) {
         var d = new Date(g.t);
         var when = d.toLocaleDateString('ru-RU') + ' ' + d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-        var done = g.marks ? ' · разобрана' : '';
+        var done = (g.marks ? ' · разобрана' : '') + (g.online ? ' · онлайн · ' + olEsc(g.online.name || 'партия') + ' · код ' + olEsc(g.online.code) : '');
         return '<div class="histrow"><span>' + when + done + '<br><small>' + g.text.slice(0, 60) +
           (g.text.length > 60 ? '…' : '') + '</small></span>' +
-          '<button data-i="' + i + '">Открыть</button><button data-a="' + i + '">Разобрать</button></div>';
+          '<button data-i="' + i + '">' + (g.online ? 'Продолжить' : 'Открыть') + '</button><button data-a="' + i + '">Разобрать</button></div>';
       }).join('');
       Array.prototype.forEach.call(box.querySelectorAll('button'), function (b) {
         if (b.hasAttribute('data-a')) {
@@ -2847,6 +2879,7 @@ button:disabled{opacity:.45}
       localStorage.setItem(KEY, JSON.stringify({
         fens: S.fens, moves: S.moves, flipped: S.flipped, marks: S.marks,
         tc: S.tc, timeOut: S.timeOut, botSide: S.botSide || null, bot: S.settings.bot || 0,
+        online: S.online || null,
         edit: edit.on ? { on: true, play: !!edit.play, piece: edit.piece } : null
       }));
     } catch (e) { /* ignore */ }
@@ -2895,6 +2928,7 @@ button:disabled{opacity:.45}
       if (S.tc) S.tc.last = Date.now();          // паузу между запусками не отнимаем
       S.timeOut = d.timeOut || null;
       S.botSide = d.botSide || null;
+      S.online = (d.online && d.online.code) ? d.online : null;   // онлайн-партия продолжится
       S.editSaved = d.edit || null;      // режим «Анализ позиции» переживёт перезапуск
       S.histSaved = S.moves.length;              // партию уже сохранили
     } catch (e) {
@@ -2906,6 +2940,7 @@ button:disabled{opacity:.45}
   // ---------- кнопки ----------
   function newGame() {
     analysisToken++;
+    olLeave();
     if (typeof exitEdit === 'function') exitEdit();
     S.tc = null;
     S.timeOut = null;
@@ -2948,11 +2983,13 @@ button:disabled{opacity:.45}
   // «Вернуть» — обратный ход в будущее после отмены
   // в игре с ботом «Отменить» откатывает пару ходов: свой и ответ бота
   function undo() {
+    if (S.online) { showToast('В онлайн-партии ходы не отменяются'); return; }
     undoOne();
     if (S.settings.bot && S.moves.length && botTurn()) undoOne();
   }
 
   function redo() {
+    if (S.online) { showToast('В онлайн-партии ходы не возвращаются'); return; }
     if (!S.redoStack) S.redoStack = [];
     if (!S.redoStack.length) return;
     var item = S.redoStack.pop();
@@ -3073,6 +3110,7 @@ button:disabled{opacity:.45}
     $('smFen').onclick = function () { openFen(); };
     $('smHist').onclick = function () { hideStart(); showHistory(); };
     $('smSettings').onclick = function () { $('settingsOverlay').classList.add('show'); };
+    bindOnline();
 
     // вставка FEN
     $('fenPaste').onclick = pasteFromClipboard;
@@ -3291,7 +3329,290 @@ button:disabled{opacity:.45}
       if (st.over) { $('enginetext').textContent = st.title; return; }
       requestAnalysis();
       if (botTurn()) botPlay();
+      if (S.online) olResume();
     }, 30);
+  }
+
+  // ---------- онлайн-партия: P2P через PeerJS ----------
+  // Публичный брокер PeerJS (0.peerjs.com) только знакомит игроков по коду; ходы
+  // идут напрямую между устройствами (WebRTC). Своего сервера нет. Профиль — только
+  // ник: без рейтинга, ники могут совпадать. Часы в онлайне пока не синхронизируются.
+  var PJS_OPTS = {
+    host: '0.peerjs.com', port: 443, path: '/', secure: true,
+    config: { iceServers: [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun.cloudflare.com:3478' },
+      { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' }
+    ] }
+  };
+  var OL_ALPHA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  var OL = { peer: null, conn: null, role: '', code: '', retry: 0, applying: false, colorSel: 0 };
+
+  function olEsc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function olNewCode() {
+    var out = '', b = new Uint8Array(6);
+    (window.crypto || window.msCrypto).getRandomValues(b);
+    for (var i = 0; i < 6; i++) out += OL_ALPHA[b[i] % OL_ALPHA.length];
+    return out;
+  }
+  function olNormCode(s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+  function olSavedNick() { try { return localStorage.getItem('trig.nick') || ''; } catch (e) { return ''; } }
+  function olNick() { return olSavedNick().trim().slice(0, 20) || 'Игрок'; }
+  function sideOf(p) { return p.turn > 0 ? 'w' : 'b'; }
+  // онлайн: ввод доступен только тому, чей цвет сейчас ходит
+  function olBlocks() { return !!S.online && (!S.online.color || sideOf(pos()) !== S.online.color); }
+  function olInfo() {
+    if (!S.online) return '';
+    var my = S.online.color === 'w' ? 'белыми' : S.online.color === 'b' ? 'чёрными' : '—';
+    return 'Вы играете ' + my + (S.online.opp ? ' · соперник: ' + S.online.opp : ' · соперник ещё не подключился');
+  }
+  function olStatus(text) {
+    OL.status = text;
+    var el = $('olStatus');
+    if (el) el.textContent = text;
+    if (S.online && text) $('enginetext').textContent = text;
+  }
+  function olDestroy() {
+    clearTimeout(OL.retry); OL.retry = 0;
+    var c = OL.conn, p = OL.peer;
+    OL.conn = null; OL.peer = null; OL.role = ''; OL.code = '';
+    try { if (c) c.close(); } catch (e) { /* уже закрыто */ }
+    try { if (p) p.destroy(); } catch (e) { /* уже закрыто */ }
+  }
+  function olLeave() {
+    if (!S.online && !OL.peer) return;
+    olDestroy();
+    S.online = null;
+  }
+  function olSend(obj) { try { if (OL.conn && OL.conn.open) OL.conn.send(obj); } catch (e) { /* связь оборвалась — синхронизация при переподключении */ } }
+  function olState() {
+    return { t: 'state', nick: olNick(), name: S.online.name || '', color: S.online.color,
+      uci: S.moves.map(function (m) { return m.uci; }) };
+  }
+  function olSendState() { if (S.online) olSend(olState()); }
+
+  // запись партии в «Партиях»: одна на код, обновляется при каждом ходе
+  function olUpsertHist(title) {
+    if (!S.online || !S.online.code) return;
+    var list = readHist(), keep = [];
+    for (var i = 0; i < list.length; i++) if (!(list[i].online && list[i].online.code === S.online.code)) keep.push(list[i]);
+    keep.unshift({
+      t: Date.now(),
+      text: S.moves.map(function (m) { return m.san; }).join(' '),
+      moves: S.moves.map(function (m) { return { uci: m.uci, san: m.san }; }),
+      result: title || '',
+      marks: null,
+      online: { code: S.online.code, role: S.online.role, color: S.online.color, name: S.online.name || '', opp: S.online.opp || '' }
+    });
+    writeHist(keep);
+  }
+
+  function olAttach(conn) {
+    OL.conn = conn;
+    var ready = function () {
+      if (OL.conn !== conn) return;
+      olStatus('Соединено. ' + olInfo());
+      olSendState();
+    };
+    if (conn.open) ready(); else conn.on('open', ready);
+    conn.on('data', olOnData);
+    conn.on('close', function () {
+      if (OL.conn !== conn) return;
+      OL.conn = null;
+      olStatus('Связь с соперником прервалась. Партия сохранена — переподключаемся…');
+      olScheduleRetry();
+    });
+    conn.on('error', function () { /* закрытие придёт отдельным событием */ });
+  }
+  function olOnData(msg) {
+    if (!S.online || !msg || typeof msg !== 'object') return;
+    if (msg.t === 'move') olOnMove(msg);
+    else if (msg.t === 'state') olOnState(msg);
+  }
+  function olOnMove(msg) {
+    var n = S.moves.length;
+    if (msg.n < n) return;                       // устаревший ход — уже есть
+    if (msg.n > n) { olSendState(); return; }    // пропущен ход — просим полное состояние
+    var p = pos(), mv = null;
+    try { mv = C.uciToMove(p, msg.uci); } catch (e) { mv = null; }
+    if (!mv || !S.online.color || sideOf(p) === S.online.color) { olSendState(); return; }
+    OL.applying = true;
+    try { pushMove(mv); } finally { OL.applying = false; }
+    showToast('Ход соперника');
+    olStatus(olInfo());
+  }
+  function olOnState(msg) {
+    if (msg.nick) S.online.opp = String(msg.nick).slice(0, 20);
+    if (msg.name) S.online.name = String(msg.name).slice(0, 30);
+    // цвет решает хост; гость берёт противоположный
+    if (S.online.role === 'guest' && (msg.color === 'w' || msg.color === 'b')) S.online.color = msg.color === 'w' ? 'b' : 'w';
+    var list = Array.isArray(msg.uci) ? msg.uci : [];
+    if (list.length > S.moves.length) {
+      if (!olReplay(list)) { olStatus('Не удалось сверить ходы — попробуйте переподключиться'); return; }
+    } else if (list.length < S.moves.length) {
+      olSendState();                              // у соперника меньше ходов — пришлём свои
+    }
+    save();
+    olUpsertHist();
+    olStatus(olInfo());
+  }
+  function olReplay(list) {
+    var fens = [START], p = C.parseFen(START), moves = [];
+    for (var i = 0; i < list.length; i++) {
+      var mv = null;
+      try { mv = C.uciToMove(p, list[i]); } catch (e) { mv = null; }
+      if (!mv) return false;
+      var san = C.moveNumber(p, mv);
+      p = C.makeMove(p, mv);
+      fens.push(C.toFen(p));
+      moves.push({ uci: list[i], san: san, from: mv.from, to: mv.to });
+    }
+    analysisToken++;
+    S.fens = fens; S.moves = moves; S.redoStack = []; S.marks = {}; S.badges = {}; S.pending = {}; S.locked = {};
+    S.last = moves.length ? { from: moves[moves.length - 1].from, to: moves[moves.length - 1].to } : null;
+    S.sel = -1; S.arrow = null; S.ended = false; S.outOfBook = false; S.histSaved = 0;
+    legalCache.fen = null; statusCache.fen = null;
+    renderAll(); requestAnalysis(); quickEval();
+    var st = renderStatus();
+    if (st.over) showEnd(st);
+    return true;
+  }
+  // ход, сделанный на этом устройстве, уходит сопернику
+  function olSendMove(uci, n) { olSend({ t: 'move', uci: uci, n: n }); }
+
+  function olHost(code) {
+    olDestroy();
+    OL.role = 'host'; OL.code = code;
+    var peer;
+    try { peer = new window.Peer('trig-' + code, PJS_OPTS); } catch (e) { olStatus('Онлайн недоступен в этом браузере'); return; }
+    OL.peer = peer;
+    peer.on('open', function () { if (OL.peer === peer) olStatus('Код партии: ' + code + '. Ждём соперника…'); });
+    peer.on('connection', function (conn) {
+      if (OL.peer !== peer) { try { conn.close(); } catch (e) { } return; }
+      if (OL.conn && OL.conn.open) { try { conn.close(); } catch (e) { } return; }   // партия на двоих
+      olAttach(conn);
+    });
+    peer.on('disconnected', function () {
+      if (OL.peer !== peer) return;
+      olStatus('Нет связи с брокером — переподключаем…');
+      try { peer.reconnect(); } catch (e) { }
+    });
+    peer.on('error', function (err) { olError(err); });
+  }
+  function olGuest(code) {
+    olDestroy();
+    OL.role = 'guest'; OL.code = code;
+    var peer;
+    try { peer = new window.Peer(undefined, PJS_OPTS); } catch (e) { olStatus('Онлайн недоступен в этом браузере'); return; }
+    OL.peer = peer;
+    peer.on('open', function () { if (OL.peer === peer) olConnect(); });
+    peer.on('disconnected', function () { if (OL.peer === peer) { try { peer.reconnect(); } catch (e) { } } });
+    peer.on('error', function (err) { olError(err); });
+  }
+  function olConnect() {
+    if (!OL.peer || !OL.peer.open || (OL.conn && OL.conn.open)) return;
+    olStatus('Ищем партию ' + OL.code + '…');
+    olAttach(OL.peer.connect('trig-' + OL.code, { reliable: true }));
+  }
+  function olScheduleRetry() {
+    if (OL.role !== 'guest' || !S.online) return;
+    clearTimeout(OL.retry);
+    OL.retry = setTimeout(function () {
+      OL.retry = 0;
+      if (!S.online || OL.role !== 'guest' || (OL.conn && OL.conn.open)) return;
+      if (!OL.peer || OL.peer.destroyed) olGuest(OL.code); else olConnect();
+    }, 4000);
+  }
+  function olError(err) {
+    var t = err && err.type;
+    if (t === 'browser-incompatible') { olStatus('Этот браузер не поддерживает онлайн (WebRTC)'); return; }
+    if (t === 'unavailable-id') {
+      olStatus('Код ' + OL.code + ' ещё занят на брокере — повторим через 5 с');
+      var code = OL.code, role = OL.role;
+      setTimeout(function () { if (S.online && OL.code === code && OL.role === role && OL.peer && OL.peer.destroyed) olResume(); }, 5000);
+      return;
+    }
+    if (t === 'peer-unavailable') {
+      olStatus('Партия ' + OL.code + ' не найдена: соперник не в сети или код неверный. Повторим…');
+      olScheduleRetry();
+      return;
+    }
+    olStatus('Нет связи с сервером онлайн. Повторим, когда появится интернет.');
+    if (OL.role === 'guest') olScheduleRetry();
+  }
+  // после перезапуска или возврата в приложение: продолжаем сохранённую онлайн-партию
+  function olResume() {
+    if (!S.online || !S.online.code) return;
+    if (typeof window.Peer !== 'function') { olStatus('Онлайн-модуль не загрузился — перезапустите приложение'); return; }
+    if (OL.code === S.online.code && OL.peer && !OL.peer.destroyed) {
+      if (OL.role === 'guest' && !(OL.conn && OL.conn.open)) olConnect();
+      return;
+    }
+    if (S.online.role === 'host') olHost(S.online.code); else olGuest(S.online.code);
+  }
+  function olStartCreate(name, color) {
+    var code = olNewCode();
+    newGame();
+    S.botSide = null;
+    S.online = { code: code, role: 'host', color: color, name: name, opp: '' };
+    save(); renderAll(); olUpsertHist();
+    olHost(code);
+    hideStart();
+    showToast('Партия создана. Код: ' + code + ' — передайте его другу');
+  }
+  function olStartJoin(code) {
+    newGame();
+    S.botSide = null;
+    S.online = { code: code, role: 'guest', color: null, name: '', opp: '' };
+    save(); renderAll(); olUpsertHist();
+    olGuest(code);
+    hideStart();
+    showToast('Ищем партию ' + code + '…');
+  }
+
+  function olSaveNick() {
+    var n = ($('olNick').value || '').trim().slice(0, 20);
+    try { localStorage.setItem('trig.nick', n); } catch (e) { }
+  }
+  function renderOlColor() {
+    var bs = $('olColor').querySelectorAll('button');
+    for (var i = 0; i < bs.length; i++) bs[i].className = (i === OL.colorSel) ? 'primary' : '';
+  }
+  function openOnline() {
+    $('olNick').value = olSavedNick();
+    $('olStatus').textContent = S.online && OL.status ? OL.status :
+      'Онлайн работает через интернет. Бот и партии без сети работают и без него.';
+    renderOlColor();
+    $('onlineOverlay').classList.add('show');
+  }
+  function bindOnline() {
+    $('smOnline').onclick = openOnline;
+    $('olColor').onclick = function (ev) {
+      var b = ev.target.closest('button');
+      if (!b) return;
+      OL.colorSel = +b.getAttribute('data-i') || 0;
+      renderOlColor();
+    };
+    $('olCreate').onclick = function () {
+      olSaveNick();
+      var name = ($('olName').value || '').trim().slice(0, 30) || ('Партия ' + new Date().toLocaleDateString('ru-RU'));
+      if (typeof window.Peer !== 'function') { $('olStatus').textContent = 'Онлайн-модуль не загрузился — перезапустите приложение'; return; }
+      $('onlineOverlay').classList.remove('show');
+      olStartCreate(name, OL.colorSel === 0 ? 'w' : 'b');
+    };
+    $('olJoin').onclick = function () {
+      var code = olNormCode($('olCode').value);
+      if (code.length < 4) { $('olStatus').textContent = 'Введите код партии (например, K7Q2XM)'; return; }
+      olSaveNick();
+      if (typeof window.Peer !== 'function') { $('olStatus').textContent = 'Онлайн-модуль не загрузился — перезапустите приложение'; return; }
+      $('onlineOverlay').classList.remove('show');
+      olStartJoin(code);
+    };
+    $('olHist').onclick = function () { $('onlineOverlay').classList.remove('show'); showHistory(); };
+    $('olClose').onclick = function () { $('onlineOverlay').classList.remove('show'); };
+    if (document.addEventListener) document.addEventListener('visibilitychange', function () {
+      if (!document.hidden && S.online) olResume();
+    });
   }
 
   // ---------- хуки для тестов ----------
@@ -3315,6 +3636,14 @@ button:disabled{opacity:.45}
       return true;
     },
     newGame: newGame,
+    tryMove: function (f, t) { return tryMove(f, t); },
+    online: {
+      create: function (name, color) { olStartCreate(name, color); },
+      join: function (code) { olStartJoin(code); },
+      state: function () { return S.online; },
+      status: function () { return OL.status; },
+      drop: function () { if (OL.conn) OL.conn.close(); }
+    },
     preAnalyze: function () { preAnalyzeCurrent(); },
     saveGame: function () { saveCurrentGame(); },
     openGame: function (i) { openGame(i); },

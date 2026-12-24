@@ -37,7 +37,9 @@ const parts = {
   '/*__ANALYSIS__*/': read('analysis.js'),
   // движок Stockfish: ссылки в его баннере/комментариях не должны светиться
   // как внешние — приложение обязано быть полностью офлайн
-  '/*__STOCKFISH__*/': fs.readFileSync(path.join(ROOT, 'vendor', 'stockfish-19-asm.js'), 'utf8')
+  '/*__STOCKFISH__*/': fs.readFileSync(path.join(ROOT, 'vendor', 'stockfish-19-asm.js'), 'utf8'),
+  // PeerJS 1.5.5 (MIT): онлайн-партии через публичный брокер, без своего сервера
+  '/*__PEERJS__*/': fs.readFileSync(path.join(ROOT, 'vendor', 'peerjs-1.5.5.min.js'), 'utf8')
     .replace(/https:\/\//g, 'stockfish:\/\/')
 };
 for (const [needle, code] of Object.entries(parts)) {
