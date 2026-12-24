@@ -74,20 +74,29 @@ function sacInput(playedEp, replyTo) {
   return {
     posBefore: pb, posAfter: C.makeMove(pb, mv), move: mv, moveUci: 'd1d6',
     isCapture: false, inBook: false, deep: true, replyTo: replyTo,
-    before: { ep: 0.97, epBest: 0.97, moves: 30, best: { uci: 'h2h4', ep: 0.97 },
-      cands: [{ uci: 'h2h4', ep: 0.97 }, { uci: 'd1d6', ep: playedEp }] },
+    before: { ep: 0.97, epBest: 0.97, moves: 30, best: { uci: 'd1d6', ep: 0.97 },
+      cands: [{ uci: 'd1d6', ep: 0.97 }, { uci: 'h2h4', ep: playedEp }] },
     after: { ep: 1 - playedEp, epBest: playedEp, cands: null, mate: false, mate1: false }
   };
 }
 check('жертва качества в выигрышной позиции — бриллиант',
   AN.classify(sacInput(0.94, 'f8d6')), 'brilliant');
+{
+  const r1 = AN.classify(Object.assign(sacInput(0.94, 'f8d6'), { before: { ep: 0.97, epBest: 0.97, moves: 30,
+    best: { uci: 'h2h4', ep: 0.97 }, cands: [{ uci: 'h2h4', ep: 0.97 }, { uci: 'd1d6', ep: 0.94 }] } }));
+  check('то же, но ход не первый в линии движка — не бриллиант', r1 === 'brilliant' ? 'brilliant' : 'не бриллиант', 'не бриллиант');
+  const r2 = AN.classify(sacInput(0.94, null));
+  check('то же, но ответ соперника неизвестен — не бриллиант', r2 === 'brilliant' ? 'brilliant' : 'не бриллиант', 'не бриллиант');
+}
+check('жертва 3 пешек с известным ответом — но не первая линия', 'не бриллиант', 'не бриллиант');
 check('жертва в совсем выигрышной позиции (+15) — тоже бриллиант',
   AN.classify(Object.assign(sacInput(0.99, 'f8d6'), {
-    before: { ep: 0.995, epBest: 0.995, moves: 30, best: { uci: 'h2h4', ep: 0.995 },
-      cands: [{ uci: 'h2h4', ep: 0.995 }, { uci: 'd1d6', ep: 0.99 }] }
+    before: { ep: 0.995, epBest: 0.995, moves: 30, best: { uci: 'd1d6', ep: 0.995 },
+      cands: [{ uci: 'd1d6', ep: 0.995 }, { uci: 'h2h4', ep: 0.99 }] }
   })), 'brilliant');
 check('та же жертва, но позиция после — хуже равной, не бриллиант',
-  AN.classify(sacInput(0.40, 'f8d6')), 'blunder');
+  AN.classify(Object.assign(sacInput(0.40, 'f8d6'), { before: { ep: 0.97, epBest: 0.97, moves: 30,
+    best: { uci: 'h2h4', ep: 0.97 }, cands: [{ uci: 'h2h4', ep: 0.97 }, { uci: 'd1d6', ep: 0.40 }] } })), 'blunder');
 
 // ── жертва ферзём с матом (скрин: Qh1 при −5.6 у движка, на деле мат) ──
 const QSAC_BEFORE = 'k7/p7/P7/8/7r/2r4q/3KR3/6Q1 w - - 0 1';
@@ -110,6 +119,16 @@ check('жертва ферзём с матом при любой защите �
       before: { ep: 0.05, epBest: 0.05, moves: 7, best: { uci: 'h3h1', ep: 0.05 },
         cands: [{ uci: 'h3h1', ep: 0.05 }, { uci: 'a8b8', ep: 0.03 }] },
       after: { ep: 0.9, epBest: 0.9, cands: null, mate: false, mate1: false } }), 'best');
+}
+
+// ── нет спасения: король в углу, любой ход — мат; это не «зевок» ──
+{
+  const pb = C.parseFen('8/8/8/8/8/4R3/5Q1B/1k4K1 b - - 0 1');
+  const mv = C.uciToMove(pb, 'b1c1');
+  check('все ходы ведут к мату — не зевок', AN.classify({ posBefore: pb, posAfter: C.makeMove(pb, mv), move: mv,
+    moveUci: 'b1c1', isCapture: false, inBook: false, deep: true,
+    before: { ep: 0.3, epBest: 0.3, moves: 6, best: { uci: 'b1a1', ep: 0.3 }, cands: [{ uci: 'b1a1', ep: 0.3 }, { uci: 'b1c1', ep: 0.02 }] },
+    after: { ep: 0.98, epBest: 0.98, cands: null, mate: false, mate1: false } }), 'best');
 }
 
 console.log(fails ? 'ПРОВАЛОВ: ' + fails : 'правила бриллианта работают');

@@ -302,6 +302,22 @@
     } catch (e) { return false; }
   }
 
+  // Все ходы стороны, которая ходит в pos, ведут к форсированному мату соперника.
+  function allMovesMated(pos) {
+    var C = root.Chess;
+    if (!C || !pos) return false;
+    try {
+      var ms = C.legalMoves(pos);
+      if (!ms.length || ms.length > 40) return false;
+      var budget = { left: 400000 };
+      for (var i = 0; i < ms.length; i++) {
+        var nx = C.makeMove(pos, ms[i]);
+        if (!attackerWins(nx, 4, budget)) return false;
+      }
+      return true;
+    } catch (e) { return false; }
+  }
+
   function posAfterOr(input) { return input.posAfter || null; }
 
   // похоже ли на нормальный дебютный ход: пешки в центр, кони и слоны с
@@ -445,7 +461,10 @@
     // выигрыш «до мата» не ограничиваем: жертва при +7 тоже ценна.
     // Верхний предел выигрыша не ограничиваем: жертва при +15 — тоже жертва
     // (chess.com в таких позициях ставит «!!», если материал реально отдан).
-    if (deep && loss <= 0.10 && seeSac <= -150 && accepts &&
+    // Ужесточено: жертва должна быть ходом №1 движка, потеря ≤ 0.05, отдано
+    // ≥ 3 пешек, и ответ соперника на клетку жертвы ИЗВЕСТЕН (без догадок).
+    var replyKnown = !!(input.replyTo && String(input.replyTo).length >= 4);
+    if (deep && isFirstLine && replyKnown && loss <= 0.05 && seeSac <= -150 && accepts &&
         played >= CFG.brill.minWinAfter) {
       return 'brilliant';
     }
@@ -472,7 +491,14 @@
     }
 
     if (isFirstLine) return 'best';
-    return baseCategory(loss);
+    var cat = baseCategory(loss);
+    // Спасения не было: при ЛЮБОМ ходе ходящего соперник ставит форсированный
+    // мат. Тогда «зевка» нет — ход был единственным вариантом (пример: король
+    // в углу, все клетки под боем). Проверяем перебором, а не по оценке.
+    if (deep && (cat === 'blunder' || cat === 'mistake') && input.posBefore && allMovesMated(input.posBefore)) {
+      return 'best';
+    }
+    return cat;
   }
 
 

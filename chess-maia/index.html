@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
-<meta name="app-build" content="2026-12-24-aa2cc36">
+<meta name="app-build" content="2026-12-24-95f2f5c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="portrait">
 <meta name="x5-orientation" content="portrait">
@@ -293,11 +293,11 @@ button:disabled{opacity:.45}
   <button class="smbtn" id="smFen">Вставить FEN</button>
   <button class="smbtn" id="smHist">Сохранённые партии</button>
   <button class="smbtn ghost" id="smSettings">Настройки</button>
-  <div class="ver">сборка <span id="smBuild">2026-12-24-aa2cc36</span></div>
+  <div class="ver">сборка <span id="smBuild">2026-12-24-95f2f5c</span></div>
 </div>
 <div id="app">
   <header>
-    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-24-aa2cc36</span></small></div>
+    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-24-95f2f5c</span></small></div>
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
@@ -1371,6 +1371,22 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     } catch (e) { return false; }
   }
 
+  // Все ходы стороны, которая ходит в pos, ведут к форсированному мату соперника.
+  function allMovesMated(pos) {
+    var C = root.Chess;
+    if (!C || !pos) return false;
+    try {
+      var ms = C.legalMoves(pos);
+      if (!ms.length || ms.length > 40) return false;
+      var budget = { left: 400000 };
+      for (var i = 0; i < ms.length; i++) {
+        var nx = C.makeMove(pos, ms[i]);
+        if (!attackerWins(nx, 4, budget)) return false;
+      }
+      return true;
+    } catch (e) { return false; }
+  }
+
   function posAfterOr(input) { return input.posAfter || null; }
 
   // похоже ли на нормальный дебютный ход: пешки в центр, кони и слоны с
@@ -1514,7 +1530,10 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     // выигрыш «до мата» не ограничиваем: жертва при +7 тоже ценна.
     // Верхний предел выигрыша не ограничиваем: жертва при +15 — тоже жертва
     // (chess.com в таких позициях ставит «!!», если материал реально отдан).
-    if (deep && loss <= 0.10 && seeSac <= -150 && accepts &&
+    // Ужесточено: жертва должна быть ходом №1 движка, потеря ≤ 0.05, отдано
+    // ≥ 3 пешек, и ответ соперника на клетку жертвы ИЗВЕСТЕН (без догадок).
+    var replyKnown = !!(input.replyTo && String(input.replyTo).length >= 4);
+    if (deep && isFirstLine && replyKnown && loss <= 0.05 && seeSac <= -150 && accepts &&
         played >= CFG.brill.minWinAfter) {
       return 'brilliant';
     }
@@ -1541,7 +1560,14 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     }
 
     if (isFirstLine) return 'best';
-    return baseCategory(loss);
+    var cat = baseCategory(loss);
+    // Спасения не было: при ЛЮБОМ ходе ходящего соперник ставит форсированный
+    // мат. Тогда «зевка» нет — ход был единственным вариантом (пример: король
+    // в углу, все клетки под боем). Проверяем перебором, а не по оценке.
+    if (deep && (cat === 'blunder' || cat === 'mistake') && input.posBefore && allMovesMated(input.posBefore)) {
+      return 'best';
+    }
+    return cat;
   }
 
 
