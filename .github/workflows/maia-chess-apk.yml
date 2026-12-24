@@ -1,4 +1,4 @@
-name: Maia 1900 chess — собрать APK и ZIP
+name: Trigchess — собрать APK и ZIP
 on:
   workflow_dispatch:
   push:
@@ -28,12 +28,9 @@ jobs:
       - name: Собрать однофайловый index.html и zip
         run: node chess-maia/build.mjs
 
-      - name: Проверить движок (правила + Maia против эталона lc0)
+      - name: Проверить движок (правила, Stockfish, классификация)
         run: |
           node chess-maia/tools/perft.js
-          node chess-maia/tools/test_maia.js || echo "эталонных данных нет в репозитории — пропускаем сверку с lc0"
-          # пакетный путь (4 потока): одна пачка на всех кандидатов даёт тот же результат
-          node chess-maia/tools/test_batch.js
           node chess-maia/tools/test_classify.js | tail -4
           node chess-maia/tools/test_badges.js | tail -2
           node chess-maia/tools/test_brilliant.js | tail -2
@@ -64,48 +61,6 @@ jobs:
           else
             echo "ключа пока нет — будет создан при сборке и сохранён в релизе"
           fi
-
-      - name: Собрать нативную Maia 1900 (arm64, 4 потока)
-        timeout-minutes: 20
-        continue-on-error: true
-        run: |
-          # Не падаем сразу: сначала собираем и печатаем причину в аннотацию,
-          # чтобы ошибку было видно без логов.
-          NDK="${ANDROID_NDK_LATEST_HOME:-}"
-          if [ -z "$NDK" ] || [ ! -d "$NDK" ]; then
-            NDK=$(ls -d "$ANDROID_HOME/ndk"/* 2>/dev/null | sort -V | tail -1)
-          fi
-          TC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
-          rustup target add aarch64-linux-android >/dev/null 2>&1 || true
-          export CC_aarch64_linux_android="$TC/aarch64-linux-android21-clang"
-          export AR_aarch64_linux_android="$TC/llvm-ar"
-          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$TC/aarch64-linux-android21-clang"
-          cd chess-maia/rust
-          cargo build --release --target aarch64-linux-android > /tmp/maia-build.log 2>&1
-          RC=$?
-          if [ $RC -ne 0 ]; then
-            echo "::warning title=cargo build Maia::$(tail -c 900 /tmp/maia-build.log | tr '\n' ' ')"
-            exit 0
-          fi
-          mkdir -p ../android/libs/arm64-v8a
-          "$TC/aarch64-linux-android21-clang" -shared -fPIC -O2 -g0 \
-            -I"$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/include" \
-            -o ../android/libs/arm64-v8a/libmaia.so ../android/jni/maia_shim.c \
-            -Wl,--whole-archive "target/aarch64-linux-android/release/libmaia_core.a" \
-            -Wl,--no-whole-archive -lm -llog -ldl -lunwind > /tmp/maia-link.log 2>&1
-          RC=$?
-          if [ $RC -ne 0 ] || [ ! -f ../android/libs/arm64-v8a/libmaia.so ]; then
-            echo "::warning title=link libmaia.so::$(tail -c 900 /tmp/maia-link.log | tr '\n' ' ')"
-            exit 0
-          fi
-          "$TC/llvm-strip" ../android/libs/arm64-v8a/libmaia.so || true
-          ls -l ../android/libs/arm64-v8a/libmaia.so
-          # веса кладём прямо в android/assets: их подхватит aapt (-A assets),
-          # и не нужно ничего до-зиповывать после сборки APK
-          cp ../rust/assets/maia1900.bin ../android/assets/maia1900.bin
-          echo "::warning title=веса для APK::$(ls -l ../android/assets/maia1900.bin | awk '{print $5}') байт"
-          echo "::warning title=libmaia.so собран::$(ls -l ../android/libs/arm64-v8a/libmaia.so | awk '{print $5}') байт"
-          echo "MAIA_SO=$PWD/../android/libs/arm64-v8a/libmaia.so" >> "$GITHUB_ENV"
 
       - name: Собрать нативный движок (arm64, настоящие потоки)
         timeout-minutes: 15
@@ -150,11 +105,6 @@ jobs:
           unzip -l "$APK" | grep -q 'assets/index.html'
           LIST="$(unzip -l "$APK" | grep -E 'lib/|assets/' | awk '{print $4}' | tr '\n' ' ' | cut -c1-800)"
           echo "::warning title=APK-листинг::${LIST}"
-          unzip -l "$APK" | grep -q 'lib/arm64-v8a/libmaia.so' || echo "::warning title=нет libmaia.so::нативной Maia в APK нет"
-          unzip -l "$APK" | grep -q 'assets/maia1900.bin' || echo "::warning title=нет весов::весов Maia в APK нет"
-          if ! unzip -l "$APK" | grep -q 'assets/maia1900.bin'; then
-            echo "::error title=нет весов Maia::в APK: $(unzip -l "$APK" | grep -E 'assets/' | awk '{print $4}' | tr '\n' ' ' | cut -c1-900)"; exit 1;
-          fi
           unzip -l "$APK" | grep -q 'classes.dex'
           unzip -l "$APK" | grep -q 'lib/arm64-v8a/libstockfish.so' && \
             echo "нативный движок внутри APK" || echo "ВНИМАНИЕ: нативного движка нет" 
@@ -187,9 +137,9 @@ jobs:
           TAG: maia1900-chess-v1
         run: |
           set -e
-          TITLE="Шахматы · Maia 1900 (офлайн)"
+          TITLE="Trigchess (офлайн)"
           if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" --title "$TITLE" --notes "офлайн шахматы с нейросетью Maia 1900"
+            gh release create "$TAG" --title "$TITLE" --notes "офлайн шахматы, движок Stockfish"
           fi
           gh release upload "$TAG" \
             chess-maia/dist/maia1900-chess.apk \
@@ -216,9 +166,9 @@ jobs:
             exit 1
           fi
           {
-            echo "## Шахматы · Maia 1900 — полностью офлайн"
+            echo "## Trigchess — полностью офлайн"
             echo ""
-            echo "Правила, интерфейс и нейросеть **Maia 1900** (CSSLab, 64x6-SE, 880 тыс. весов)"
+            echo "Правила, интерфейс и движок **Stockfish** (оценка, шкала, значки и ход соперника)"
             echo "работают на телефоне целиком: ни одного сетевого запроса, в APK нет разрешения INTERNET."
             echo ""
             echo "| Файл | Что это |"
@@ -308,8 +258,7 @@ jobs:
             echo "* **Стрелка с советом появляется быстрее.** Сеть и движок стартуют одновременно, а"
             echo "  на подсказку уходит меньше времени (около 0,6–0,9 с вместо 1,5–3 с); глубину для"
             echo "  значка движок добирает уже после того, как стрелка нарисована."
-            echo "* **Подсказка не отдаёт материал:** ход выбирает Maia 1900, Stockfish накладывает"
-            echo "  вето на грубые потери — бесплатного слона пешка забирает."
+            echo "* **Подсказка — лучший ход Stockfish.** Нейросеть Maia из приложения убрана."
             echo "* **Разметка по правилам открытой реализации** в стиле chess.com: порядок «мат →"
             echo "  теория → промах → бриллиант → замечательный → лучший → потеря очков»."
             echo "  Сверка: 99% на одних числах движка, 84% против более долгого эталона,"
@@ -328,6 +277,6 @@ jobs:
             echo ""
             echo "Как играть: тап по фигуре и по клетке (или перетаскивание). Кнопки — новая партия,"
             echo "перевернуть доску, отменить ход, включить/выключить стрелку. Стрелка — совет"
-            echo "Maia 1900 тому, чей сейчас ход."
+            echo "Stockfish тому, чей сейчас ход."
           } > NOTES.md
           gh release edit "$TAG" --notes-file NOTES.md

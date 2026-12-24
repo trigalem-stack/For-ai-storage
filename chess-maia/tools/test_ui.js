@@ -18,14 +18,42 @@ try {
   process.exit(0);
 }
 
-const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+const htmlFile = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+// В jsdom настоящий Stockfish (asm.js) не запускается: он принимает Node за браузер.
+// Вместо него в тестах подставляем малый UCI-движок на правилах приложения:
+// он отдаёт первые ходы по порядку с оценкой 0. Логика интерфейса проверяется той же.
+const FAKE_SF = `document.currentScript._exports = function (cfg) {
+  var fen = null, mpv = 1;
+  function out(l) { setTimeout(function () { cfg.listener(l); }, 0); }
+  cfg.ccall = function (name, r, t, args) {
+    var cmd = String((args && args[0]) || '');
+    if (cmd === 'uci') { out('id name FakeSF'); out('uciok'); }
+    else if (cmd === 'isready') out('readyok');
+    else if (cmd.indexOf('setoption name MultiPV value') === 0) mpv = +cmd.split(' ').pop();
+    else if (cmd.indexOf('position fen ') === 0) fen = cmd.slice(13);
+    else if (cmd.indexOf('go') === 0) {
+      var C = window.Chess, pos = C.parseFen(fen), ms = C.legalMoves(pos), n = Math.min(mpv, ms.length);
+      if (!ms.length) {
+        // позиция без ходов: мат или пат, как у настоящего движка
+        out('info depth 0 score ' + (C.inCheck(pos) ? 'mate 0' : 'cp 0') + ' multipv 1 pv none');
+        out('bestmove (none)');
+        return;
+      }
+      for (var i = 0; i < n; i++) out('info depth 4 score cp 0 multipv ' + (i + 1) + ' pv ' + C.moveToUci(ms[i]));
+      out('bestmove ' + (ms[0] ? C.moveToUci(ms[0]) : '(none)'));
+    }
+  };
+  return Promise.resolve(cfg);
+};
+/*${' '.repeat(6000)}*/`;
+const html = htmlFile.replace(/(<script type="text\/plain" id="sfsrc">)[\s\S]*?(<\/script>)/, (m, a, b) => a + FAKE_SF + b);
 const errors = [];
 const vc = new VirtualConsole();
 vc.on('jsdomError', (e) => errors.push('jsdomError: ' + e.message));
 vc.on('error', (...a) => errors.push('console.error: ' + a.join(' ')));
 
 const dom = new JSDOM(html, {
-  runScripts: 'dangerously', pretendToBeVisual: true, url: 'file:///index.html', virtualConsole: vc
+  runScripts: 'dangerously', pretendToBeVisual: true, url: 'file:///index.html', virtualConsole: vc,
 });
 const w = dom.window;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -497,7 +525,8 @@ async function workerScenario(app) {
   // обязано честно об этом сказать и не зависнуть)
   {
     const txt = w.document.getElementById('enginetext').textContent;
-    check('в строке видно, что ход выбрала Maia', /Maia/.test(txt) || /Stockfish недоступен/.test(txt), txt);
+    check('в строке видно, что ход выбрал Stockfish', /Stockfish/.test(txt) || /Stockfish недоступен/.test(txt), txt);
+    check('в строке нет Maia', !/Maia/.test(txt), txt);
     check('без Stockfish приложение не зависает и не врёт',
       /Maia|Stockfish/.test(txt) && !/NaN|undefined/.test(txt), txt);
     const EV = app.engine.Eval;
@@ -694,16 +723,7 @@ async function workerScenario(app) {
     const d = w.document;
     d.getElementById('btnSettings').click();
     check('окно настроек открывается', d.getElementById('settingsOverlay').classList.contains('show'));
-    check('по умолчанию ходы выбирает Maia 1900', app.state.settings.maia === 1,
-      'maia=' + app.state.settings.maia);
-    check('есть выбор «Stockfish / Maia 1900»', d.querySelectorAll('#setMaia button').length === 2 &&
-      /Maia/.test(d.querySelector('#setMaia button[data-v="1"]').textContent), 
-      Array.from(d.querySelectorAll('#setMaia button')).map((b) => b.textContent).join(' / '));
-    d.querySelector('#setMaia button[data-v="1"]').click();
-    check('режим с Maia включается', app.state.settings.maia === 1);
-    d.querySelector('#setMaia button[data-v="0"]').click();
-    check('режим «только Stockfish» возвращается', app.state.settings.maia === 0);
-    d.querySelector('#setMaia button[data-v="1"]').click();      // дальше проверяем режим Маи
+    check('в настройках нет выбора Maia', !d.getElementById('setMaia') && !/Maia/.test(d.getElementById('settingsOverlay').textContent));
     check('в настройках 4 скорости', d.querySelectorAll('#setSpeed button').length === 4,
       'кнопок=' + d.querySelectorAll('#setSpeed button').length);
     d.querySelector('#setSpeed button[data-v="100"]').click();
@@ -815,12 +835,7 @@ async function workerScenario(app) {
     return r.width === RECT.width && r.height === RECT.height;
   })());
 
-  // --- код воркера (реальный анализ в отдельном потоке) ---
-  const wr = await workerScenario(app);
-  check('воркер считает Маю и отдаёт готовый ход', wr.ok, wr.why);
-
-  const wp = await workerPathScenario();
-  check('через Web Worker стрелка и строка движка работают', wp.ok, wp.why);
+  // Воркер Maia удалён: движок — Stockfish, его путь проверяется тестовым UCI-движком выше.
 
   const legacyOk = await legacyScenario();
   check('старый WebView без Pointer Events: перетаскивание работает', legacyOk);

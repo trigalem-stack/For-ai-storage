@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Полностью офлайновое приложение: нет разрешения INTERNET,
-  весь движок и веса Maia 1900 лежат в assets/index.html.
+  движок Stockfish и интерфейс лежат в assets/index.html.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.trigalem.maia1900chess"

@@ -4,13 +4,13 @@
 #
 #   bash android/build_apk.sh
 #
-# Результат: dist/maia1900-chess.apk
+# Результат: dist/maia1900-chess.apk (приложение называется Trigchess)
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(dirname "$HERE")"
 OUT_DIR="$ROOT/dist"
-OUT="$OUT_DIR/maia1900-chess.apk"
+OUT="$OUT_DIR/maia1900-chess.apk"   # имя файла прежнее: по нему ссылки в релизе
 
 SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
 if [ -z "$SDK" ] || [ ! -d "$SDK" ]; then
@@ -61,21 +61,7 @@ cp "$WORK/app-unsigned.apk" "$WORK/app.apk"
 (cd "$WORK/dex" && zip -q -X "$WORK/app.apk" classes.dex)
 
 # Нативный Stockfish (собран под arm64 в CI): кладём как нативную библиотеку,
-# чтобы система распаковала его с правом на запуск.
-[ -n "${MAIA_SO:-}" ] || MAIA_SO="$(dirname "$0")/libs/arm64-v8a/libmaia.so"
-if [ -n "${MAIA_SO:-}" ] && [ -f "$MAIA_SO" ]; then
-  mkdir -p "$WORK/lib/arm64-v8a"
-  cp "$MAIA_SO" "$WORK/lib/arm64-v8a/libmaia.so"
-  (cd "$WORK" && zip -q -X "app.apk" lib/arm64-v8a/libmaia.so)
-  echo "нативная Maia в APK: $(du -h "$MAIA_SO" | cut -f1)"
-  W_BIN="$(dirname "$0")/../rust/assets/maia1900.bin"
-  if [ -f "$W_BIN" ]; then
-    mkdir -p "$WORK/assets"
-    cp "$W_BIN" "$WORK/assets/maia1900.bin"
-    (cd "$WORK" && zip -q -X "app.apk" assets/maia1900.bin)
-    echo "веса Maia в APK: $(du -h "$W_BIN" | cut -f1)"
-  fi
-fi
+# чтобы система распаковала его с правом на запуск. Движок — только Stockfish.
 if [ -n "${STOCKFISH_ARM64:-}" ] && [ -f "$STOCKFISH_ARM64" ]; then
   mkdir -p "$WORK/lib/arm64-v8a"
   cp "$STOCKFISH_ARM64" "$WORK/lib/arm64-v8a/libstockfish.so"
@@ -95,8 +81,8 @@ fi
 KS="${MAIA_KEYSTORE:-$HERE/keystore.jks}"
 if [ ! -f "$KS" ]; then
   keytool -genkeypair -v -keystore "$KS" -storepass android -keypass android \
-    -alias maia -keyalg RSA -keysize 2048 -validity 10000 \
-    -dname "CN=Maia 1900 Chess, OU=Offline, O=Maia, L=, S=, C=RU" >/dev/null 2>&1
+    -alias trigchess -keyalg RSA -keysize 2048 -validity 10000 \
+    -dname "CN=Trigchess, OU=Offline, O=Trigchess, L=, S=, C=RU" >/dev/null 2>&1
 fi
 
 "$BT/apksigner" sign \

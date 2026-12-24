@@ -18,39 +18,15 @@ import java.io.File;
 import java.io.InputStream;
 
 /**
- * Обёртка вокруг index.html из assets: весь движок Maia 1900 работает локально
+ * Обёртка вокруг index.html из assets: шахматы и движок Stockfish работают локально
  * в WebView, интернет не используется и разрешение INTERNET не запрашивается.
  */
 public class MainActivity extends Activity {
 
-    // ---------- нативная Maia 1900 (Rust + JNI-прослойка) ----------
-    private static native int maiaLoad(byte[] data);
-    private static native int maiaReady();
-    private static native String maiaEval(String planes, int topK);
-    private static native String[] maiaEvalBatch(String joined, int count);
-    private static boolean maiaLib = false;
-    static {
-        try { System.loadLibrary("maia"); maiaLib = true; } catch (Throwable t) { maiaLib = false; }
-    }
-
-    /** Читает веса из assets и отдаёт их нативной части. */
-    private boolean ensureMaia() {
-        if (!maiaLib) return false;
-        if (maiaReady() > 0) return true;
-        try {
-            java.io.InputStream in = getAssets().open("maia1900.bin");
-            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
-            byte[] buf = new byte[1 << 16];
-            int r;
-            while ((r = in.read(buf)) > 0) bo.write(buf, 0, r);
-            in.close();
-            return maiaLoad(bo.toByteArray()) > 0;
-        } catch (Throwable t) { return false; }
-    }
     // Псевдо-домен приложения. Запрос к нему никогда не уходит в сеть:
     // его перехватывает shouldInterceptRequest и отдаёт index.html из assets.
     // Нужен нормальный origin (https), иначе WebView запрещает Blob-воркеры,
-    // а на них держится запуск Stockfish и сети Maia.
+    // а на них держится запуск Stockfish.
     private static final String APP_ORIGIN = "https://maia.local/";
     private static final String APP_URL = APP_ORIGIN + "index.html";
 
@@ -90,21 +66,6 @@ public class MainActivity extends Activity {
         WebView.setWebContentsDebuggingEnabled(false);
 
         try {
-            ensureMaia();
-            web.addJavascriptInterface(new Object() {
-                @android.webkit.JavascriptInterface
-                public int ready() { return ensureMaia() && maiaReady() > 0 ? 1 : 0; }
-                @android.webkit.JavascriptInterface
-                public String[] evalBatch(String joined) {
-                    if (!ensureMaia()) return null;
-                    try { return maiaEvalBatch(joined, 4); } catch (Throwable t) { return null; }
-                }
-                @android.webkit.JavascriptInterface
-                public String eval(String planes) {
-                    if (!ensureMaia()) return null;
-                    try { return maiaEval(planes, 64); } catch (Throwable t) { return null; }
-                }
-            }, "NativeMaia");
             web.addJavascriptInterface(new Object() {
                 @JavascriptInterface
                 public void ready() { pageReady = true; }
