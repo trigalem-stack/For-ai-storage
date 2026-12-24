@@ -134,8 +134,6 @@ jobs:
           name: trigchess
           path: |
             chess-maia/dist/trigchess.apk
-            chess-maia/dist/trigchess.zip
-            chess-maia/index.html
 
       - name: Опубликовать APK и ZIP в релизе
         env:
@@ -149,8 +147,6 @@ jobs:
           fi
           gh release upload "$TAG" \
             chess-maia/dist/trigchess.apk \
-            chess-maia/dist/trigchess.zip \
-            chess-maia/index.html \
             --clobber
 
       - name: Записать контрольные суммы в описание релиза
@@ -180,15 +176,11 @@ jobs:
             echo "| Файл | Что это |"
             echo "|---|---|"
             echo "| trigchess.apk | приложение для Android (~3 МБ) |"
-            echo "| trigchess.zip | html + инструкция + лицензии |"
-            echo "| index.html | просто html, открывается в любом браузере |"
             echo ""
             echo "Версия сборки: $STAMP"
             echo ""
             echo '```'
             echo "apk  sha256 $APK_SHA"
-            echo "zip  sha256 $ZIP_SHA"
-            echo "html sha256 $HTML_SHA"
             echo '```'
             echo ""
             echo "## Что нового в этой сборке"
