@@ -173,5 +173,15 @@ check('то же, но движок ставит другой ход первы�
   check('взятие ладьи слоном — не бриллиант', r === 'brilliant' ? 'brilliant' : 'не бриллиант', 'не бриллиант');
 }
 
+// ── взятие шахующей фигуры, когда до хода позиция проиграна: не бриллиант ──
+{
+  const pb = C.parseFen('k2Q3r/8/8/8/8/8/8/K2R4 b - - 0 1');   // ферзь d8 шахует a8, ладья h8 берёт
+  const mv = C.uciToMove(pb, 'h8d8');
+  const r = AN.classify({ posBefore: pb, posAfter: C.makeMove(pb, mv), move: mv, moveUci: 'h8d8', isCapture: true, inBook: false, deep: true,
+    before: { ep: 0.03, epBest: 0.03, moves: 6, best: { uci: 'h8d8', ep: 0.03 }, cands: [{ uci: 'h8d8', ep: 0.03 }, { uci: 'a8b7', ep: 0.01 }] },
+    after: { ep: 0.2, epBest: 0.2, cands: null, mate: false, mate1: false } });
+  check('взятие шахующего ферзя проигравшей стороной — не бриллиант', r === 'brilliant' ? 'brilliant' : 'не бриллиант', 'не бриллиант');
+}
+
 console.log(fails ? 'ПРОВАЛОВ: ' + fails : 'правила бриллианта работают');
 process.exit(fails ? 1 : 0);

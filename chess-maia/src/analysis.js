@@ -557,8 +557,10 @@
     // чтобы значок не появлялся на обычном размене под шахом.
     var inCheckBefore = false;
     try { inCheckBefore = !!(input.posBefore && root.Chess && root.Chess.inCheck(input.posBefore)); } catch (e) { inCheckBefore = false; }
+    // Только если до хода ходящий не проигрывал: взятие шахующей фигуры у
+    // проигравшей стороны — необходимость, а не «бриллиант» (Rxd8 на скрине).
     if (deep && isFirstLine && loss <= 0.02 && inCheckBefore && input.isCapture &&
-        played >= 0.45 && bestEp < CFG.brill.maxWinBefore &&
+        bestEp >= 0.5 && played >= 0.45 && bestEp < CFG.brill.maxWinBefore &&
         second !== null && (bestEp - second) >= 0.15) return 'brilliant';
 
     // ── замечательный: единственный ход, который держит игру ──

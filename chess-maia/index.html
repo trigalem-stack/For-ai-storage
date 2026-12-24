@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
-<meta name="app-build" content="2026-12-24-6ce838c">
+<meta name="app-build" content="2026-12-24-555bebd">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="portrait">
 <meta name="x5-orientation" content="portrait">
@@ -293,11 +293,11 @@ button:disabled{opacity:.45}
   <button class="smbtn" id="smFen">Вставить FEN</button>
   <button class="smbtn" id="smHist">Сохранённые партии</button>
   <button class="smbtn ghost" id="smSettings">Настройки</button>
-  <div class="ver">сборка <span id="smBuild">2026-12-24-6ce838c</span></div>
+  <div class="ver">сборка <span id="smBuild">2026-12-24-555bebd</span></div>
 </div>
 <div id="app">
   <header>
-    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-24-6ce838c</span></small></div>
+    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-24-555bebd</span></small></div>
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
@@ -1626,8 +1626,10 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     // чтобы значок не появлялся на обычном размене под шахом.
     var inCheckBefore = false;
     try { inCheckBefore = !!(input.posBefore && root.Chess && root.Chess.inCheck(input.posBefore)); } catch (e) { inCheckBefore = false; }
+    // Только если до хода ходящий не проигрывал: взятие шахующей фигуры у
+    // проигравшей стороны — необходимость, а не «бриллиант» (Rxd8 на скрине).
     if (deep && isFirstLine && loss <= 0.02 && inCheckBefore && input.isCapture &&
-        played >= 0.45 && bestEp < CFG.brill.maxWinBefore &&
+        bestEp >= 0.5 && played >= 0.45 && bestEp < CFG.brill.maxWinBefore &&
         second !== null && (bestEp - second) >= 0.15) return 'brilliant';
 
     // ── замечательный: единственный ход, который держит игру ──
