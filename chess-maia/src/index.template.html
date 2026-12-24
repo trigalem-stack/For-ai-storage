@@ -753,6 +753,25 @@ button:disabled{opacity:.45}
     var cellsAll = $('board').querySelectorAll('.sq');
     for (var j = 0; j < cellsAll.length; j++) cellsAll[j].style.removeProperty('--qc');
   }
+  // значок должен появиться сразу, как только посчитан: страховка на случай,
+  // когда разметка уже есть, а клетка не перерисована (или расчёт потерян)
+  var badgeKick = { key: '', n: 0, t: 0 };
+  function badgeWatchdog() {
+    if (!S.settings.marks || edit.on || !S.moves.length || !$('board')) return;
+    var last = S.moves.length - 1;
+    if (S.marks[last]) {
+      if (!$('board').querySelector('.sq .mk')) renderBadges(true);
+      return;
+    }
+    // повторный расчёт — не чаще раза в 3 с и не больше трёх раз на позицию
+    var key = fenKey();
+    if (badgeKick.key !== key) badgeKick = { key: key, n: 0, t: 0 };
+    if (!S.thinking && badgeKick.n < 3 && Date.now() - badgeKick.t > 3000) {
+      badgeKick.n++; badgeKick.t = Date.now();
+      try { tryClassifyPly(last); } catch (e) { }
+      requestAnalysis();
+    }
+  }
   function renderBadges(force) {
     // Источник правды — разметка (S.marks) и сама партия, а не отдельная карта:
     // иначе после отмены/возврата хода значок остаётся на старой клетке.
@@ -1369,7 +1388,8 @@ button:disabled{opacity:.45}
       t: Date.now(),
       text: S.moves.map(function (m) { return m.san; }).join(' '),
       moves: S.moves.map(function (m) { return { uci: m.uci, san: m.san }; }),
-      result: title || ''
+      result: title || '',
+      clock: clockOfGame(), bot: S.settings.bot || 0
     });
     writeHist(list);
   }
@@ -1409,6 +1429,7 @@ button:disabled{opacity:.45}
   }
 
   function renderAll() {
+    badgeSig = null;
     renderBoard();
     renderClock();
     renderStatus();
@@ -1810,14 +1831,16 @@ button:disabled{opacity:.45}
     }, job.movetime + 3000);
   }
 
-  function sfSearch(fen, movetime, multipv, skill) {
+  function sfSearch(fen, movetime, multipv, skill, front) {
     return new Promise(function (resolve, reject) {
       if (sfNativeOk) {
         sfNativeSearch(fen, movetime, multipv || 1, skill || 20).then(resolve, reject);
         return;
       }
       if (sfFailed) { reject(new Error('sf off')); return; }
-      sfQueue.push({ fen: fen, movetime: movetime, multipv: multipv || 1, skill: skill || 20, lines: [], resolve: resolve, reject: reject });
+      var job = { fen: fen, movetime: movetime, multipv: multipv || 1, skill: skill || 20, lines: [], resolve: resolve, reject: reject };
+      // ход бота — впереди очереди анализа, иначе он ждёт разбор партии
+      if (front) sfQueue.unshift(job); else sfQueue.push(job);
       drainQueue();
     });
   }
@@ -2464,21 +2487,41 @@ button:disabled{opacity:.45}
     if (!S.settings.bot || S.ended || !S.botSide) return false;
     return (pos().turn > 0 ? 'w' : 'b') === S.botSide;
   }
+  // ход бота, если движок не ответил: случайный легальный (взятия — чаще)
+  function botFallbackMove() {
+    var ms = legal();
+    if (!ms.length) return null;
+    var p = pos(), caps = [];
+    for (var i = 0; i < ms.length; i++) if (p.squares[ms[i].to] || ms[i].ep) caps.push(ms[i]);
+    var pool = (caps.length && Math.random() < 0.7) ? caps : ms;
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
   function botPlay(tries) {
     tries = tries || 0;
     if (!botTurn()) return;
     var n = S.moves.length, key = fenKey();
-    // ход бота ждёт, пока движок освободится (анализ этой же позиции тоже в очереди)
-    if ((sfBusy || sfNativeBusy) && tries < 80) { setTimeout(function () { botPlay(tries + 1); }, 150); return; }
+    // ход бота ждёт движок не дольше ~3 с: дальше ход будет запасным, а не зависанием
+    if ((sfBusy || sfNativeBusy) && tries < 20) { setTimeout(function () { botPlay(tries + 1); }, 150); return; }
     var lvl = BOT_LEVELS[S.settings.bot - 1] || BOT_LEVELS[0];
     $('enginetext').innerHTML = '<em>Бот думает…</em>';
-    sfSearch(key, lvl.ms, 1, lvl.skill).then(function (res) {
+    var done = false, guard = 0;
+    function play(mv, note) {
+      if (done) return;
+      done = true; clearTimeout(guard);
       if (S.moves.length !== n || !botTurn()) return;
-      var mv = res && res.best ? C.uciToMove(pos(), res.best) : null;
       if (!mv) { $('enginetext').innerHTML = '<em>Бот не нашёл ход</em>'; return; }
+      if (note) showToast(note);
       pushMove(mv);
+    }
+    // страховка: если движок молчит дольше, чем нужно на ход, играем запасной ход
+    guard = setTimeout(function () { play(botFallbackMove(), 'Бот сыграл запасной ход: движок не ответил'); }, lvl.ms + 4000);
+    sfSearch(key, lvl.ms, 1, lvl.skill, true).then(function (res) {
+      var mv = null;
+      try { mv = res && res.best ? C.uciToMove(pos(), res.best) : null; } catch (e) { mv = null; }
+      if (mv) play(mv, null);
+      else play(botFallbackMove(), 'Бот сыграл запасной ход');
     }, function () {
-      $('enginetext').innerHTML = '<em>Бот недоступен: Stockfish не запустился</em>';
+      play(botFallbackMove(), 'Бот сыграл запасной ход: Stockfish недоступен');
     });
   }
 
@@ -2550,7 +2593,15 @@ button:disabled{opacity:.45}
     }, delay);
   }
 
+  // в игре с ботом: фигуры бота и ход бота недоступны
+  function botBlocksSquare(sq) {
+    if (!S.settings.bot || !S.botSide) return false;
+    if (botTurn()) return true;
+    var pc = pos().squares[sq];
+    return !!pc && (pc > 0 ? 'w' : 'b') === S.botSide;
+  }
   function tryMove(from, to) {
+    if (botBlocksSquare(from)) return false;
     var ms = legal();
     var cands = [];
     for (var i = 0; i < ms.length; i++) if (ms[i].from === from && ms[i].to === to) cands.push(ms[i]);
@@ -2614,6 +2665,7 @@ button:disabled{opacity:.45}
     var pt = ptOf(e);
     var sq = sqAt(pt.x, pt.y);
     if (sq < 0) return;
+    if (botBlocksSquare(sq)) { if (botTurn()) showToast('Сейчас ходит бот'); return; }
     if (e.cancelable !== false && e.preventDefault) e.preventDefault();
     // редактор: либо ставим фигуры, либо (режим «Ходы») играем как обычно
     if (edit.on && !edit.play) { measure(); editPlace(sqAt(pt.x, pt.y)); return; }
@@ -2730,11 +2782,23 @@ button:disabled{opacity:.45}
       text: S.moves.map(function (m) { return m.san; }).join(' '),
       moves: S.moves.map(function (m) { return { uci: m.uci, san: m.san }; }),
       result: S.ended ? (S.resultText || '') : '',
-      marks: marksOfGame()
+      marks: marksOfGame(),
+      clock: clockOfGame(), bot: S.settings.bot || 0
     });
     writeHist(list);
     S.histIdx = 0;                 // только что сохранённая партия — запись с индексом 0
     showHistory();
+  }
+  // контроль времени партии в секундах: null — без часов
+  function clockOfGame() {
+    return (S.tc && S.tc.on) ? { base: Math.round(S.tc.base / 1000), inc: Math.round((S.tc.inc || 0) / 1000) } : null;
+  }
+  function clockLabel(g) {
+    var mode = g.bot ? 'бот ' + g.bot : 'вдвоём';
+    if (g.clock === undefined) return mode;
+    if (!g.clock) return mode + ' · без часов';
+    var b = g.clock.base, t = b >= 60 ? Math.round(b / 60) + ' мин' : b + ' с';
+    return mode + ' · ' + t + (g.clock.inc ? ' +' + g.clock.inc + ' с' : '');
   }
   // значки партии по ходам (null — ход ещё не разобран)
   function marksOfGame() {
@@ -2831,7 +2895,7 @@ button:disabled{opacity:.45}
       box.innerHTML = list.map(function (g, i) {
         var d = new Date(g.t);
         var when = d.toLocaleDateString('ru-RU') + ' ' + d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-        var done = g.marks ? ' · разобрана' : '';
+        var done = (g.marks ? ' · разобрана' : '') + ' · ' + clockLabel(g);
         return '<div class="histrow"><span>' + when + done + '<br><small>' + g.text.slice(0, 60) +
           (g.text.length > 60 ? '…' : '') + '</small></span>' +
           '<button data-i="' + i + '">Открыть</button><button data-a="' + i + '">Разобрать</button></div>';
@@ -3201,6 +3265,7 @@ button:disabled{opacity:.45}
       renderMenuTimes();
     };
     setInterval(tickClock, 250);
+    setInterval(badgeWatchdog, 400);
     renderClock();
     showStart();
     if (S.editSaved) { try { enterEdit(fenKey()); if (S.editSaved.play) { edit.play = true; $('editMoves').classList.add('on'); } } catch (e) { /* ignore */ } }
@@ -3336,6 +3401,7 @@ button:disabled{opacity:.45}
     },
     newGame: newGame,
     enterEdit: function () { enterEdit(); },
+    tryMove: function (f, t) { return tryMove(f, t); },
     preAnalyze: function () { preAnalyzeCurrent(); },
     saveGame: function () { saveCurrentGame(); },
     openGame: function (i) { openGame(i); },
