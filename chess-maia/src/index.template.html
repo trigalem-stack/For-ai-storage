@@ -1251,6 +1251,7 @@ button:disabled{opacity:.45}
     hideEnd();
     edit.on = true;
     applyFen(fen || (S.moves.length ? fenKey() : START), { silent: true });
+    setTurned(false, false);           // в анализе фигуры не поворачиваются
     edit.turn = pos().turn > 0 ? 1 : -1;
     renderPalette();
     $('editbar').classList.add('on');
@@ -2633,6 +2634,21 @@ button:disabled{opacity:.45}
     var pool = (caps.length && Math.random() < 0.7) ? caps : ms;
     return pool[Math.floor(Math.random() * pool.length)];
   }
+  // среди линий, которые почти не уступают лучшей (≤ 40 сотых), берём первую
+  // жертву-бриллиант; иначе — лучший ход движка
+  function pickWishMove(res, best) {
+    var lines = res.lines || [];
+    if (lines.length < 2 || !AN.sacrificeFor) return best;
+    var top = lines[0], p = pos();
+    var bestEp = EP.winProb(top.cp);
+    for (var i = 1; i < lines.length; i++) {
+      var l = lines[i];
+      if (!l || !l.uci || top.cp - l.cp > 40 || l.cp < 0) continue;
+      var m = C.uciToMove(p, l.uci);
+      if (m && AN.sacrificeFor(p, m, bestEp)) return m;
+    }
+    return best;
+  }
   function botPlay(tries) {
     tries = tries || 0;
     if (!botTurn()) return;
@@ -2652,9 +2668,13 @@ button:disabled{opacity:.45}
     }
     // страховка: если движок молчит дольше, чем нужно на ход, играем запасной ход
     guard = setTimeout(function () { play(botFallbackMove(), 'Бот сыграл запасной ход: движок не ответил'); }, lvl.ms + 4000);
-    sfSearch(key, lvl.ms, 1, lvl.skill, true).then(function (res) {
+    var wishy = lvl.skill >= 14;     // сильные уровни стремятся к жертве-бриллианту
+    sfSearch(key, lvl.ms, wishy ? 3 : 1, lvl.skill, true).then(function (res) {
       var mv = null;
       try { mv = res && res.best ? C.uciToMove(pos(), res.best) : null; } catch (e) { mv = null; }
+      if (mv && wishy) {
+        try { mv = pickWishMove(res, mv) || mv; } catch (e) { /* остаётся лучший ход */ }
+      }
       if (mv) play(mv, null);
       else play(botFallbackMove(), 'Бот сыграл запасной ход');
     }, function () {

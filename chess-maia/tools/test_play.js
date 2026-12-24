@@ -89,6 +89,22 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await sleep(1500);
   check('в анализе ходим за обе стороны', S.moves.length === before + 2, 'ходов=' + S.moves.length);
 
+  // 3. вдвоём фигуры поворачиваются к сопернику; вход в анализ возвращает их обратно
+  S.settings.bot = 0;
+  app.newGame();
+  app.moveUci('e2e4'); await sleep(500);
+  check('вдвоём после хода белых фигуры повёрнуты к чёрным', app.turned() === true, 'turned=' + app.turned());
+  app.enterEdit(); await sleep(400);
+  check('в анализе фигуры не поворачиваются', app.turned() === false, 'turned=' + app.turned());
+
+  // 4. бот 8 уровня (выбор хода с жертвой) отвечает обычным ходом
+  S.settings.bot = 8; S.settings.botw = 0;
+  app.newGame();
+  app.moveUci('e2e4');
+  const t1 = Date.now();
+  while (S.moves.length < 2 && Date.now() - t1 < 15000) await sleep(100);
+  check('бот 8 уровня отвечает ходом', S.moves.length === 2, 'ходов=' + S.moves.length);
+
   console.log(ok ? '\nтапы и анализатор в порядке' : '\nтапы и анализатор: есть ошибки');
   process.exit(ok ? 0 : 1);
 })().catch((e) => { console.log('FAIL исключение: ' + (e && e.stack || e)); process.exit(1); });

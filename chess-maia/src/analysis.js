@@ -909,6 +909,16 @@
     LABELS: LABELS,
     BOOK_LINES: BOOK_LINES,
     isBook: isBook,
+    // жертва-бриллиант для хода, который собирается сыграть бот: не пешка,
+    // жертва фигуры и исход (мат/пат/победа) — тот же критерий, что у значка
+    sacrificeFor: function (posBefore, move, bestEp) {
+      var C = root.Chess;
+      if (!C || !posBefore || !move || !posBefore.squares) return false;
+      if (Math.abs(posBefore.squares[move.from]) === 1) return false;   // пешка не жертвует
+      var after;
+      try { after = C.makeMove(posBefore, move); } catch (e) { return false; }
+      return sacrificeBrilliant({ posBefore: posBefore, posAfter: after }, bestEp, 0, move, true);
+    },
     classify: classify,
     materialGiven: materialGiven,
     threatGain: threatGain,

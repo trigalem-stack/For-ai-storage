@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
-<meta name="app-build" content="2026-12-24-e980145">
+<meta name="app-build" content="2026-12-24-6c3397d">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="portrait">
 <meta name="x5-orientation" content="portrait">
@@ -326,11 +326,11 @@ button:disabled{opacity:.45}
   <button class="smbtn" id="smFen">Вставить FEN</button>
   <button class="smbtn" id="smHist">Сохранённые партии</button>
   <button class="smbtn ghost" id="smSettings">Настройки</button>
-  <div class="ver">сборка <span id="smBuild">2026-12-24-e980145</span></div>
+  <div class="ver">сборка <span id="smBuild">2026-12-24-6c3397d</span></div>
 </div>
 <div id="app">
   <header>
-    <div class="brand">Trigchess <small>Stockfish · офлайн · <span id="build">2026-12-24-e980145</span></small></div>
+    <div class="brand">Trigchess <small>Stockfish · офлайн · <span id="build">2026-12-24-6c3397d</span></small></div>
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
@@ -2030,6 +2030,16 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     LABELS: LABELS,
     BOOK_LINES: BOOK_LINES,
     isBook: isBook,
+    // жертва-бриллиант для хода, который собирается сыграть бот: не пешка,
+    // жертва фигуры и исход (мат/пат/победа) — тот же критерий, что у значка
+    sacrificeFor: function (posBefore, move, bestEp) {
+      var C = root.Chess;
+      if (!C || !posBefore || !move || !posBefore.squares) return false;
+      if (Math.abs(posBefore.squares[move.from]) === 1) return false;   // пешка не жертвует
+      var after;
+      try { after = C.makeMove(posBefore, move); } catch (e) { return false; }
+      return sacrificeBrilliant({ posBefore: posBefore, posAfter: after }, bestEp, 0, move, true);
+    },
     classify: classify,
     materialGiven: materialGiven,
     threatGain: threatGain,
@@ -2828,6 +2838,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     hideEnd();
     edit.on = true;
     applyFen(fen || (S.moves.length ? fenKey() : START), { silent: true });
+    setTurned(false, false);           // в анализе фигуры не поворачиваются
     edit.turn = pos().turn > 0 ? 1 : -1;
     renderPalette();
     $('editbar').classList.add('on');
@@ -4210,6 +4221,21 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     var pool = (caps.length && Math.random() < 0.7) ? caps : ms;
     return pool[Math.floor(Math.random() * pool.length)];
   }
+  // среди линий, которые почти не уступают лучшей (≤ 40 сотых), берём первую
+  // жертву-бриллиант; иначе — лучший ход движка
+  function pickWishMove(res, best) {
+    var lines = res.lines || [];
+    if (lines.length < 2 || !AN.sacrificeFor) return best;
+    var top = lines[0], p = pos();
+    var bestEp = EP.winProb(top.cp);
+    for (var i = 1; i < lines.length; i++) {
+      var l = lines[i];
+      if (!l || !l.uci || top.cp - l.cp > 40 || l.cp < 0) continue;
+      var m = C.uciToMove(p, l.uci);
+      if (m && AN.sacrificeFor(p, m, bestEp)) return m;
+    }
+    return best;
+  }
   function botPlay(tries) {
     tries = tries || 0;
     if (!botTurn()) return;
@@ -4229,9 +4255,13 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     }
     // страховка: если движок молчит дольше, чем нужно на ход, играем запасной ход
     guard = setTimeout(function () { play(botFallbackMove(), 'Бот сыграл запасной ход: движок не ответил'); }, lvl.ms + 4000);
-    sfSearch(key, lvl.ms, 1, lvl.skill, true).then(function (res) {
+    var wishy = lvl.skill >= 14;     // сильные уровни стремятся к жертве-бриллианту
+    sfSearch(key, lvl.ms, wishy ? 3 : 1, lvl.skill, true).then(function (res) {
       var mv = null;
       try { mv = res && res.best ? C.uciToMove(pos(), res.best) : null; } catch (e) { mv = null; }
+      if (mv && wishy) {
+        try { mv = pickWishMove(res, mv) || mv; } catch (e) { /* остаётся лучший ход */ }
+      }
       if (mv) play(mv, null);
       else play(botFallbackMove(), 'Бот сыграл запасной ход');
     }, function () {
