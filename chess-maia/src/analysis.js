@@ -379,7 +379,17 @@
       var m = ms[i];
       if (!(m.ep || pos.squares[m.to])) continue;
       var nx = C.makeMove(pos, m);
-      if (side * (materialDiff(nx) - baseDiff) >= 300) return true;
+      if (side * (materialDiff(nx) - baseDiff) < 300) continue;
+      // взятие засчитывается, только если соперник не забирает материал обратно:
+      // Rxc7 Rxd1 — ферзь взят, но свой ферзь потерян, перевеса нет
+      var back = false, rep = C.legalMoves(nx);
+      for (var j = 0; j < rep.length && !back; j++) {
+        var r = rep[j];
+        if (!(r.ep || nx.squares[r.to])) continue;
+        var nr = C.makeMove(nx, r);
+        if (side * (materialDiff(nr) - baseDiff) < 300) back = true;
+      }
+      if (!back) return true;
     }
     return attackerWins(pos, WIN_DEPTH, budget);
   }
@@ -854,6 +864,11 @@
       for (var i = 0; i < ms.length; i++) {
         var victim = ms[i].ep ? 100 : (SEEVAL[Math.abs(next.squares[ms[i].to] || 0)] || 0);
         if (victim < 200) continue;                 // пешку не считаем
+        // взятие, после которого ходящий ставит мат в ≤ 2 хода, — ловушка, а не потеря
+        // (пример: Rb7, Qxb7 Qd8+ Re8 Qxe8#). Такую фигуру «висящей» не считаем.
+        var nx = C.makeMove(next, ms[i]);
+        var refuted = matesWithin(nx, 2, { left: SAC_BUDGET, memo: {}, out: false, deadline: Date.now() + SAC_MS });
+        if (refuted) continue;
         var gain = seeGain(next, ms[i]);            // чистый выигрыш соперника
         if (gain > worst) worst = gain;
       }

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
-<meta name="app-build" content="2026-12-24-be27833">
+<meta name="app-build" content="2026-12-24-883742b">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="portrait">
 <meta name="x5-orientation" content="portrait">
@@ -342,11 +342,11 @@ button:disabled{opacity:.45}
   <button class="smbtn" id="smHist">Сохранённые партии</button>
   <button class="smbtn" id="smTotals">Статистика</button>
   <button class="smbtn ghost" id="smSettings">Настройки</button>
-  <div class="ver">сборка <span id="smBuild">2026-12-24-be27833</span></div>
+  <div class="ver">сборка <span id="smBuild">2026-12-24-883742b</span></div>
 </div>
 <div id="app">
   <header>
-    <div class="brand">Trigchess <small>Stockfish · офлайн · <span id="build">2026-12-24-be27833</span></small></div>
+    <div class="brand">Trigchess <small>Stockfish · офлайн · <span id="build">2026-12-24-883742b</span></small></div>
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
@@ -1532,7 +1532,17 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
       var m = ms[i];
       if (!(m.ep || pos.squares[m.to])) continue;
       var nx = C.makeMove(pos, m);
-      if (side * (materialDiff(nx) - baseDiff) >= 300) return true;
+      if (side * (materialDiff(nx) - baseDiff) < 300) continue;
+      // взятие засчитывается, только если соперник не забирает материал обратно:
+      // Rxc7 Rxd1 — ферзь взят, но свой ферзь потерян, перевеса нет
+      var back = false, rep = C.legalMoves(nx);
+      for (var j = 0; j < rep.length && !back; j++) {
+        var r = rep[j];
+        if (!(r.ep || nx.squares[r.to])) continue;
+        var nr = C.makeMove(nx, r);
+        if (side * (materialDiff(nr) - baseDiff) < 300) back = true;
+      }
+      if (!back) return true;
     }
     return attackerWins(pos, WIN_DEPTH, budget);
   }
@@ -2007,6 +2017,11 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
       for (var i = 0; i < ms.length; i++) {
         var victim = ms[i].ep ? 100 : (SEEVAL[Math.abs(next.squares[ms[i].to] || 0)] || 0);
         if (victim < 200) continue;                 // пешку не считаем
+        // взятие, после которого ходящий ставит мат в ≤ 2 хода, — ловушка, а не потеря
+        // (пример: Rb7, Qxb7 Qd8+ Re8 Qxe8#). Такую фигуру «висящей» не считаем.
+        var nx = C.makeMove(next, ms[i]);
+        var refuted = matesWithin(nx, 2, { left: SAC_BUDGET, memo: {}, out: false, deadline: Date.now() + SAC_MS });
+        if (refuted) continue;
         var gain = seeGain(next, ms[i]);            // чистый выигрыш соперника
         if (gain > worst) worst = gain;
       }

@@ -182,6 +182,21 @@ check('то же, но движок ставит другой ход первы�
   check('взятие шахующего ферзя проигравшей стороной — не бриллиант', r === 'brilliant' ? 'brilliant' : 'не бриллиант', 'не бриллиант');
 }
 
+// ── Rb2-b7 (скрин): ладья на b7 под ударом ферзя, но Qxb7 Qd8+ Re8 Qxe8#,
+// а Rd7 держит равенство (ответ Qd7 у движка). Это НЕ бриллиант: ответ Rd7 — ловушка
+// с ложным «выигрышем» ферзя (Rxc7 Rxd1). Ход — первая линия движка, потеря ~0.02.
+{
+  const START = '7k/2q1rppp/8/8/8/8/1R3PPP/3Q2K1 w - - 0 1';
+  const pb = C.parseFen(START), mv = C.uciToMove(pb, 'b2b7');
+  const pa = C.makeMove(pb, mv);
+  const inp = { posBefore: pb, posAfter: pa, move: mv, moveUci: 'b2b7', isCapture: false, inBook: false, deep: true,
+    before: { ep: 0.517, epBest: 0.517, moves: 30, best: { uci: 'b2b7', ep: 0.517 }, cands: [{ uci: 'b2b7', ep: 0.517 }, { uci: 'b2c2', ep: 0.509 }] },
+    after: { ep: 0.5, epBest: 0.5, cands: [{ uci: 'e7d7', ep: 0.5 }, { uci: 'c7d6', ep: 0.497 }], mate: false, mate1: false },
+    replyTo: 'e7d7' };
+  const got = AN.classify(inp);
+  check('Rb7 с ответом Rd7 — не бриллиант (фейк Rxc7 Rxd1 отброшен)', got !== 'brilliant', true);
+}
+
 console.log(fails ? 'ПРОВАЛОВ: ' + fails : 'правила бриллианта работают');
 process.exit(fails ? 1 : 0);
 
