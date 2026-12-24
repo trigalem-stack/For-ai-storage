@@ -302,6 +302,54 @@
     } catch (e) { return false; }
   }
 
+  // Материальный баланс белых минус чёрных (в пешках × 100), короли не считаются.
+  function materialDiff(pos) {
+    var d = 0, sq = pos.squares;
+    for (var i = 0; i < 64; i++) {
+      var pc = sq[i] || 0;
+      if (!pc) continue;
+      var v = SEEVAL[Math.abs(pc)] || 0;
+      d += pc > 0 ? v : -v;
+    }
+    return d;
+  }
+
+  // Ходящий (pos) за ≤ 2 своих хода либо ставит мат, либо возвращает
+  // материал с перевесом: баланс после его взятия должен быть на ≥ 300 лучше
+  // баланса ДО хода жертвы (baseDiff). Так отданный ход сам по себе не «выигрыш».
+  function winsMaterialOrMate(pos, budget, baseDiff) {
+    var C = root.Chess;
+    var side = pos.turn > 0 ? 1 : -1;
+    var ms = C.legalMoves(pos);
+    for (var i = 0; i < ms.length; i++) {
+      var m = ms[i];
+      if (!(m.ep || pos.squares[m.to])) continue;
+      var nx = C.makeMove(pos, m);
+      if (side * (materialDiff(nx) - baseDiff) >= 300) return true;
+    }
+    return attackerWins(pos, 2, budget);
+  }
+
+  // Жертва с выигрышем: после хода соперник может забрать фигуру (threatGain),
+  // но при ЛЮБОМ его ответе ходящий возвращает материал с перевесом или ставит
+  // мат. Пример: связка ферзя ладьёй — ферзь не уходит с линии, любое его
+  // движение отдаёт короля или материал.
+  function forcedGainAfter(posAfter, posBefore) {
+    var C = root.Chess;
+    if (!C || !posAfter || !posBefore) return false;
+    try {
+      var rs = C.legalMoves(posAfter);
+      if (!rs.length || rs.length > 40) return false;
+      var budget = { left: 250000 };
+      var base = materialDiff(posBefore);
+      for (var i = 0; i < rs.length; i++) {
+        var nx = C.makeMove(posAfter, rs[i]);
+        if (!winsMaterialOrMate(nx, budget, base)) return false;
+      }
+      return true;
+    } catch (e) { return false; }
+  }
+
   // Все ходы стороны, которая ходит в pos, ведут к форсированному мату соперника.
   function allMovesMated(pos) {
     var C = root.Chess;
@@ -466,6 +514,12 @@
     // в 1. Проверяем: ответ соперника (replyTo) берёт отданную фигуру, и после
     // этого ходящий ставит форсированный мат за ≤ 4 хода. Остальные ответы
     // соперника этим правилом не оцениваются.
+    // ── бриллиант-жертва: соперник может забрать фигуру, но при любом ответе
+    // ходящий выигрывает материал или ставит мат (проверка перебором) ──
+    if (deep && input.posAfter && threatGain(input.posAfter) >= 5 && forcedGainAfter(input.posAfter, input.posBefore)) {
+      return 'brilliant';
+    }
+
     // Отданным считается фигура, которую соперник забирает ответом (≥ 3 пешек):
     // это может быть и ферзь, оставленный под боем на другой клетке.
     if (deep && input.replyTo && String(input.replyTo).length >= 4 && input.posAfter && root.Chess) {

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
-<meta name="app-build" content="2026-12-24-8cde900">
+<meta name="app-build" content="2026-12-24-d2e1713">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="portrait">
 <meta name="x5-orientation" content="portrait">
@@ -293,11 +293,11 @@ button:disabled{opacity:.45}
   <button class="smbtn" id="smFen">Вставить FEN</button>
   <button class="smbtn" id="smHist">Сохранённые партии</button>
   <button class="smbtn ghost" id="smSettings">Настройки</button>
-  <div class="ver">сборка <span id="smBuild">2026-12-24-8cde900</span></div>
+  <div class="ver">сборка <span id="smBuild">2026-12-24-d2e1713</span></div>
 </div>
 <div id="app">
   <header>
-    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-24-8cde900</span></small></div>
+    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-24-d2e1713</span></small></div>
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
@@ -1371,6 +1371,54 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     } catch (e) { return false; }
   }
 
+  // Материальный баланс белых минус чёрных (в пешках × 100), короли не считаются.
+  function materialDiff(pos) {
+    var d = 0, sq = pos.squares;
+    for (var i = 0; i < 64; i++) {
+      var pc = sq[i] || 0;
+      if (!pc) continue;
+      var v = SEEVAL[Math.abs(pc)] || 0;
+      d += pc > 0 ? v : -v;
+    }
+    return d;
+  }
+
+  // Ходящий (pos) за ≤ 2 своих хода либо ставит мат, либо возвращает
+  // материал с перевесом: баланс после его взятия должен быть на ≥ 300 лучше
+  // баланса ДО хода жертвы (baseDiff). Так отданный ход сам по себе не «выигрыш».
+  function winsMaterialOrMate(pos, budget, baseDiff) {
+    var C = root.Chess;
+    var side = pos.turn > 0 ? 1 : -1;
+    var ms = C.legalMoves(pos);
+    for (var i = 0; i < ms.length; i++) {
+      var m = ms[i];
+      if (!(m.ep || pos.squares[m.to])) continue;
+      var nx = C.makeMove(pos, m);
+      if (side * (materialDiff(nx) - baseDiff) >= 300) return true;
+    }
+    return attackerWins(pos, 2, budget);
+  }
+
+  // Жертва с выигрышем: после хода соперник может забрать фигуру (threatGain),
+  // но при ЛЮБОМ его ответе ходящий возвращает материал с перевесом или ставит
+  // мат. Пример: связка ферзя ладьёй — ферзь не уходит с линии, любое его
+  // движение отдаёт короля или материал.
+  function forcedGainAfter(posAfter, posBefore) {
+    var C = root.Chess;
+    if (!C || !posAfter || !posBefore) return false;
+    try {
+      var rs = C.legalMoves(posAfter);
+      if (!rs.length || rs.length > 40) return false;
+      var budget = { left: 250000 };
+      var base = materialDiff(posBefore);
+      for (var i = 0; i < rs.length; i++) {
+        var nx = C.makeMove(posAfter, rs[i]);
+        if (!winsMaterialOrMate(nx, budget, base)) return false;
+      }
+      return true;
+    } catch (e) { return false; }
+  }
+
   // Все ходы стороны, которая ходит в pos, ведут к форсированному мату соперника.
   function allMovesMated(pos) {
     var C = root.Chess;
@@ -1535,6 +1583,12 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     // в 1. Проверяем: ответ соперника (replyTo) берёт отданную фигуру, и после
     // этого ходящий ставит форсированный мат за ≤ 4 хода. Остальные ответы
     // соперника этим правилом не оцениваются.
+    // ── бриллиант-жертва: соперник может забрать фигуру, но при любом ответе
+    // ходящий выигрывает материал или ставит мат (проверка перебором) ──
+    if (deep && input.posAfter && threatGain(input.posAfter) >= 5 && forcedGainAfter(input.posAfter, input.posBefore)) {
+      return 'brilliant';
+    }
+
     // Отданным считается фигура, которую соперник забирает ответом (≥ 3 пешек):
     // это может быть и ферзь, оставленный под боем на другой клетке.
     if (deep && input.replyTo && String(input.replyTo).length >= 4 && input.posAfter && root.Chess) {

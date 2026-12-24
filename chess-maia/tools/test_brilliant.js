@@ -139,7 +139,14 @@ check('жертва ферзём с матом при любой защите �
     before: { ep: 0.5, epBest: 0.5, moves: 30, best: { uci: 'b2b8', ep: 0.5 }, cands: [{ uci: 'b2b8', ep: 0.5 }, { uci: 'd1e1', ep: 0.3 }] },
     after: { ep: 0.4, epBest: 0.4, cands: null, mate: false, mate1: false } };
   check('ловушка: после взятия ферзя — мат, бриллиант', AN.classify(Object.assign({}, base, { replyTo: 'e5b2' })), 'brilliant');
-  { const r = AN.classify(Object.assign({}, base, { replyTo: 'a7a6' })); check('ловушка: соперник не берёт (a6) — не бриллиант', r === 'brilliant' ? 'brilliant' : 'не бриллиант', 'не бриллиант'); }
+  check('ловушка: соперник берёт не ферзя (a6) — при любом ответе белые выигрывают материал', AN.classify(Object.assign({}, base, { replyTo: 'a7a6' })), 'brilliant');
+check('ловушка без подсказки ответа — тоже бриллиант (перебор всех ответов)', AN.classify(base), 'brilliant');
+// негатив: ферзь висит, но соперник просто уводит его — выигрыша нет
+{ const pq = C.parseFen('4k3/8/8/8/4p3/8/8/3QK3 w - - 0 1'), mq = C.uciToMove(pq, 'd1d3');
+  check('висящий ферзь без выигрыша в ответ — не бриллиант', AN.classify({ posBefore: pq, posAfter: C.makeMove(pq, mq), move: mq,
+    moveUci: 'd1d3', isCapture: false, inBook: false, deep: true,
+    before: { ep: 0.55, epBest: 0.56, moves: 24, best: { uci: 'd1d3', ep: 0.56 }, cands: [{ uci: 'd1d3', ep: 0.56 }, { uci: 'd1e2', ep: 0.4 }] },
+    after: { ep: 0.5, epBest: 0.5, cands: null, mate: false, mate1: false } }), 'great'); }
 }
 
 console.log(fails ? 'ПРОВАЛОВ: ' + fails : 'правила бриллианта работают');
