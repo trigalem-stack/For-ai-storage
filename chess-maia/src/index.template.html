@@ -1760,10 +1760,12 @@ button:disabled{opacity:.45}
       var src = sfSource(), wasm = sfWasmBytes();
       if (!src || src.length < 5000 || !wasm) { sfFailed = true; return; }
       var wasmUrl = URL.createObjectURL(new Blob([wasm], { type: 'application/wasm' }));
-      // сначала пустой onmessage: движок увидит, что он в воркере
-      var boot = 'self.onmessage=function(){};\n' + src + '\n;try{self.postMessage("__boot__");}catch(e){}';
+      // Без пустого onmessage и без «,worker» в адресе: движок сам назначит
+      // обработчик команд (onmessage = onmessage || ...). С «,worker» он принимает
+      // только служебные команды pthread-воркера, и uci никто не читает.
+      var boot = src + '\n;try{self.postMessage("__boot__");}catch(e){}';
       var url = URL.createObjectURL(new Blob([boot], { type: 'application/javascript' }));
-      sf = new Worker(url + '#' + encodeURIComponent(wasmUrl) + ',worker');
+      sf = new Worker(url + '#' + encodeURIComponent(wasmUrl));
       sf.onmessage = function (ev) {
         var line = ev.data;
         if (typeof line !== 'string') line = (line && line.data) || '';
