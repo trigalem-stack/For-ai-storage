@@ -310,14 +310,16 @@ async function workerScenario(app) {
     app.state.pending = {};
     w.document.getElementById('banner').classList.remove('show');
     app.classify({ ep: 0.50 });
+    // Висящий ферзь (его берёт пешка) — НЕ бриллиант: это зевок-подстава, а не жертва
+    check('висящий ферзь не помечается бриллиантом', app.marks()[0] !== 'brilliant', String(app.marks()[0]));
+    // Дальше проверяем только отображение «бриллианта»: ставим метку вручную
+    app.state.marks[0] = 'brilliant';
+    app.setSetting('showCoords', app.state.settings && app.state.settings.showCoords);
     const tint = w.document.querySelector('#board .sq .qmark.strong');
     const mkEl = w.document.querySelector('#board .sq .mk');
-    check('«Бриллиант» помечает ход', app.marks()[0] === 'brilliant', String(app.marks()[0]));
     check('клетка залита цветом категории', !!tint, tint ? 'класс ' + tint.className : 'нет');
     check('значок категории в клетке', !!mkEl && mkEl.textContent === '!!',
       mkEl ? mkEl.textContent : 'нет');
-    check('плашка выехала сверху', w.document.getElementById('banner').classList.contains('show'),
-      w.document.getElementById('bannerPill').textContent);
     app.newGame();
     await wait();
   }
