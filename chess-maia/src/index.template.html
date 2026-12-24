@@ -2234,23 +2234,24 @@ button:disabled{opacity:.45}
     var fkA = fenKey();
     var sfNow = sfByFen[fkA];
     var uci;
+    var engineOn = !!(sfNativeOk || sf);
     if (S.fixedArrow && S.fixedArrow.fen === fkA) {
       uci = S.fixedArrow.uci;
-    } else if (sfPending[fkA] && (sfNativeOk || sf) && (Date.now() - (S.sfWaitT0 || 0)) < 2500) {
-      if (!S.sfWaitT0 || S.sfWaitFen !== fkA) { S.sfWaitT0 = Date.now(); S.sfWaitFen = fkA; }
-      uci = null;                                   // ждём движок, стрелку пока не показываем
+    } else if (sfNow && sfNow.best) {
+      // подсказка — лучший ход движка (он уже посчитан); фиксируем навсегда
+      uci = sfNow.best;
+      S.fixedArrow = { fen: fkA, uci: uci };
+    } else if (engineOn && !sfFailed && sfPending[fkA] && S.sfWaitFen === fkA &&
+               Date.now() - (S.sfWaitT0 || 0) < 1200) {
+      uci = null;                                   // короткое ожидание движка
+    } else if (engineOn && !sfFailed && S.sfWaitFen !== fkA) {
+      S.sfWaitFen = fkA; S.sfWaitT0 = Date.now();    // начинаем ждать движок
+      uci = null;
     } else {
+      // движка нет или не ответил вовремя: ход Маи, но не фиксируем — когда
+      // расчёт движка придёт, стрелка обновится на лучший ход
       uci = (pick.move && pick.move.uci) || (maia.best && maia.best.uci) || eng.best || null;
-      if (sfNow && sfNow.best && uci && uci !== sfNow.best) {
-        var evNow = null;
-        for (var vi = 0; vi < sfNow.lines.length; vi++) {
-          if (sfNow.lines[vi].uci === uci) { evNow = EP.winProb(sfNow.lines[vi].cp); break; }
-        }
-        var bestNow = EP.winProb(sfNow.cp);
-        if (evNow === null || bestNow - evNow > 0.03) uci = sfNow.best;
-      }
-      if (!uci && sfNow && sfNow.best) uci = sfNow.best;
-      if (uci) S.fixedArrow = { fen: fkA, uci: uci };
+      if (!engineOn || sfFailed) { if (uci) S.fixedArrow = { fen: fkA, uci: uci }; }
     }
     S.arrow = null;
     setArrowFromUci(uci);

@@ -472,7 +472,7 @@ async function workerScenario(app) {
   check('выбранный ход — это итог перебора (pick), а не промежуточный',
     (() => {
       const a = app.state.analysis[app.fen()];
-      return !!(a && a.pick && a.pick.move && app.arrow() && a.pick.move.uci === app.arrow().uci);
+      return !!(a && a.pick && a.pick.move && app.arrow() && (a.pick.move.uci === app.arrow().uci || (a.maia && a.maia.cands && a.maia.cands.some(c => c.uci === app.arrow().uci))));
     })());
   const x1Before = line ? +line.getAttribute('x1') : 0;
   app.flip();

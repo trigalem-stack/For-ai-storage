@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
-<meta name="app-build" content="2026-12-24-141f71e">
+<meta name="app-build" content="2026-12-24-95e3363">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="portrait">
 <meta name="x5-orientation" content="portrait">
@@ -293,11 +293,11 @@ button:disabled{opacity:.45}
   <button class="smbtn" id="smFen">Вставить FEN</button>
   <button class="smbtn" id="smHist">Сохранённые партии</button>
   <button class="smbtn ghost" id="smSettings">Настройки</button>
-  <div class="ver">сборка <span id="smBuild">2026-12-24-141f71e</span></div>
+  <div class="ver">сборка <span id="smBuild">2026-12-24-95e3363</span></div>
 </div>
 <div id="app">
   <header>
-    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-24-141f71e</span></small></div>
+    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-24-95e3363</span></small></div>
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
@@ -4374,23 +4374,24 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     var fkA = fenKey();
     var sfNow = sfByFen[fkA];
     var uci;
+    var engineOn = !!(sfNativeOk || sf);
     if (S.fixedArrow && S.fixedArrow.fen === fkA) {
       uci = S.fixedArrow.uci;
-    } else if (sfPending[fkA] && (sfNativeOk || sf) && (Date.now() - (S.sfWaitT0 || 0)) < 2500) {
-      if (!S.sfWaitT0 || S.sfWaitFen !== fkA) { S.sfWaitT0 = Date.now(); S.sfWaitFen = fkA; }
-      uci = null;                                   // ждём движок, стрелку пока не показываем
+    } else if (sfNow && sfNow.best) {
+      // подсказка — лучший ход движка (он уже посчитан); фиксируем навсегда
+      uci = sfNow.best;
+      S.fixedArrow = { fen: fkA, uci: uci };
+    } else if (engineOn && !sfFailed && sfPending[fkA] && S.sfWaitFen === fkA &&
+               Date.now() - (S.sfWaitT0 || 0) < 1200) {
+      uci = null;                                   // короткое ожидание движка
+    } else if (engineOn && !sfFailed && S.sfWaitFen !== fkA) {
+      S.sfWaitFen = fkA; S.sfWaitT0 = Date.now();    // начинаем ждать движок
+      uci = null;
     } else {
+      // движка нет или не ответил вовремя: ход Маи, но не фиксируем — когда
+      // расчёт движка придёт, стрелка обновится на лучший ход
       uci = (pick.move && pick.move.uci) || (maia.best && maia.best.uci) || eng.best || null;
-      if (sfNow && sfNow.best && uci && uci !== sfNow.best) {
-        var evNow = null;
-        for (var vi = 0; vi < sfNow.lines.length; vi++) {
-          if (sfNow.lines[vi].uci === uci) { evNow = EP.winProb(sfNow.lines[vi].cp); break; }
-        }
-        var bestNow = EP.winProb(sfNow.cp);
-        if (evNow === null || bestNow - evNow > 0.03) uci = sfNow.best;
-      }
-      if (!uci && sfNow && sfNow.best) uci = sfNow.best;
-      if (uci) S.fixedArrow = { fen: fkA, uci: uci };
+      if (!engineOn || sfFailed) { if (uci) S.fixedArrow = { fen: fkA, uci: uci }; }
     }
     S.arrow = null;
     setArrowFromUci(uci);
