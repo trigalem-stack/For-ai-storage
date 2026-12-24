@@ -1,14 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Офлайн-партии, бот и анализ работают без сети (Stockfish и интерфейс лежат
-  в assets/index.html). INTERNET нужен только для онлайн-партий через PeerJS.
+  Полностью офлайновое приложение: нет разрешения INTERNET,
+  движок Stockfish и интерфейс лежат в assets/index.html.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.trigalem.maia1900chess"
     android:versionCode="1"
     android:versionName="1.0">
-
-    <uses-permission android:name="android.permission.INTERNET" />
 
     <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="34" />
 

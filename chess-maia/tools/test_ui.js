@@ -508,7 +508,9 @@ async function workerScenario(app) {
   const line2 = w.document.getElementById('arrows').querySelector('line');
   check('после переворота стрелка зеркальна', line2 && Math.abs(+line2.getAttribute('x1') - (8 - x1Before)) < 0.01,
     line2 ? +line2.getAttribute('x1') + ' vs ' + (8 - x1Before) : 'нет');
-  check('после переворота a1 сверху справа', app.domIndex(0) === 7, 'dom=' + app.domIndex(0));
+  // a1 — снизу слева (56) или сверху справа (7) в зависимости от текущего поворота;
+  // вдвоём доска сама поворачивается после ходов, поэтому сверяем с состоянием, а не с константой
+  check('после переворота a1 на противоположной стороне', app.domIndex(0) === (app.state.flipped ? 7 : 56), 'dom=' + app.domIndex(0) + ' flipped=' + app.state.flipped);
   app.flip();
 
   // --- подсказка вкл/выкл ---
