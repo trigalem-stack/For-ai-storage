@@ -135,7 +135,42 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   check('подтверждение завершает партию', S.ended === true && /сдались/.test(S.resultText || ''), 'ended=' + S.ended + ' ' + S.resultText + ' hist=' + (w.localStorage.length));
   d.getElementById('btnMenu').click();
   await sleep(200);
-  check('в главном меню есть итоги законченных партий', /Итоги законченных партий/.test(d.getElementById('smStat').textContent), d.getElementById('smStat').textContent.slice(0, 80));
+
+  // 8. партия из пользовательской позиции сохраняется и открывается с неё же
+  S.settings.bot = 0;
+  app.newGame();
+  app.enterEdit('7k/8/6K1/8/8/8/8/8 w - - 0 1');
+  d.getElementById('editPlay').click(); await sleep(200);
+  app.moveUci('g6f6'); await sleep(200);
+  d.getElementById('btnHistSave').click(); await sleep(200);
+  const openBtn = d.querySelector('#histList button[data-act="open"][data-i="0"]');
+  check('сохранённая партия есть в списке', !!openBtn);
+  if (openBtn) openBtn.click();
+  await sleep(300);
+  check('открытая партия начинается с нашей позиции', app.fen().split(' ')[0] === '7k/8/5K2/8/8/8/8/8', app.fen());
+
+  // 9. статистика — отдельная кнопка; подсказка при превращении пешки
+  d.getElementById('btnMenu').click(); await sleep(100);
+  d.getElementById('smTotals').click(); await sleep(100);
+  check('кнопка «Статистика» открывает итоги', d.getElementById('totalsBox').classList.contains('on') && /Средняя точность|Партий|пока нет/.test(d.getElementById('totalsBody').textContent));
+  d.getElementById('totalsClose').click();
+  app.newGame();
+  app.enterEdit('7k/6P1/5K2/8/8/8/8/8 w - - 0 1');
+  d.getElementById('editPlay').click(); await sleep(200);
+  tap(sq('g7')); await sleep(60);
+  tap(sq('g8')); await sleep(200);
+  check('при превращении показана подсказка', d.getElementById('promoOverlay').classList.contains('show') && /ферзь/.test(d.getElementById('promoHint').textContent), d.getElementById('promoHint').textContent);
+  d.querySelector('#promoBtns button').click(); await sleep(100);
+
+  // 10. превращение в пат: подсказка предупреждает, а «лучший» — не пат
+  app.newGame();
+  app.enterEdit('8/1P6/8/8/8/K7/8/k7 w - - 0 1');
+  d.getElementById('editPlay').click(); await sleep(200);
+  tap(sq('b7')); await sleep(60);
+  tap(sq('b8')); await sleep(200);
+  const ph = d.getElementById('promoHint').textContent;
+  check('подсказка говорит о пате при превращении в ферзя', /ферзь[^·]*пат/.test(ph), ph);
+  d.querySelector('#promoBtns button').click(); await sleep(100);
 
   console.log(ok ? '\nтапы и анализатор в порядке' : '\nтапы и анализатор: есть ошибки');
   process.exit(ok ? 0 : 1);

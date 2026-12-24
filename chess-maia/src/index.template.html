@@ -335,12 +335,12 @@ button:disabled{opacity:.45}
 <div class="screen on" id="startScreen">
   <div class="logo">♞ Trigchess</div>
   <div class="sub">Stockfish · офлайн</div>
-  <div class="smstat" id="smStat"></div>
   <button class="smbtn primary" id="smNew">Новая партия</button>
   <button class="smbtn" id="smCont">Продолжить партию</button>
   <button class="smbtn" id="smAnalysis">Анализ позиции</button>
   <button class="smbtn" id="smFen">Вставить FEN</button>
   <button class="smbtn" id="smHist">Сохранённые партии</button>
+  <button class="smbtn" id="smTotals">Статистика</button>
   <button class="smbtn ghost" id="smSettings">Настройки</button>
   <div class="ver">сборка <span id="smBuild">__BUILD__</span></div>
 </div>
@@ -405,6 +405,11 @@ button:disabled{opacity:.45}
     <button id="btnHistClose">Закрыть</button>
   </div>
 </div></div>
+<div class="hist" id="totalsBox"><div class="histbox">
+  <h3>Статистика</h3>
+  <div id="totalsBody" class="histlist"></div>
+  <div class="histfoot"><button id="totalsClose">Закрыть</button></div>
+</div></div>
 <div class="hist" id="statBox"><div class="histbox">
   <h3 id="statTitle">Статистика</h3>
   <div id="statBody" class="histlist"></div>
@@ -425,6 +430,7 @@ button:disabled{opacity:.45}
     <h3>Превращение пешки</h3>
     <p>Выберите фигуру</p>
     <div class="promos" id="promoBtns"></div>
+    <p class="hint" id="promoHint"></p>
   </div>
 </div>
 
@@ -1208,38 +1214,63 @@ button:disabled{opacity:.45}
     var cont = $('smCont');
     if (cont) cont.disabled = !S.moves.length;
     $('startScreen').classList.add('on');
-    try { renderStartStats(); } catch (e) { /* итоги не должны ломать меню */ }
     $('editbar').classList.remove('on');
     edit.on = false;
   }
   function hideStart() { $('startScreen').classList.remove('on'); }
-  // итоги: сколько партий доиграно до конца (мат, пат, ничья, сдача, время) и сколько в них бриллиантов
-  function renderStartStats() {
-    var box = $('smStat');
-    if (!box) return;
+  // общая статистика: все законченные партии (мат, пат, ничья, сдача, время)
+  function totalsStats() {
     var list = readHist().filter(function (r) { return r && r.result; });
-    var bw = 0, bb = 0;
+    var t = { n: list.length, bw: 0, bb: 0, lw: 0, lb: 0, accW: [], accB: [], accAll: [] };
     for (var i = 0; i < list.length; i++) {
       var r = list[i];
       if (r.stats && r.stats.bag) {
-        bw += (r.stats.bag.w && r.stats.bag.w.brilliant) || 0;
-        bb += (r.stats.bag.b && r.stats.bag.b.brilliant) || 0;
+        t.bw += (r.stats.bag.w && r.stats.bag.w.brilliant) || 0;
+        t.bb += (r.stats.bag.b && r.stats.bag.b.brilliant) || 0;
+        t.lw += (r.stats.bag.w && r.stats.bag.w.blunder) || 0;
+        t.lb += (r.stats.bag.b && r.stats.bag.b.blunder) || 0;
       } else if (r.marks) {
         for (var k = 0; k < r.marks.length; k++) {
-          if (r.marks[k] !== 'brilliant') continue;
-          if (k % 2 === 0) bw++; else bb++;
+          if (r.marks[k] === 'brilliant') { if (k % 2 === 0) t.bw++; else t.bb++; }
+          if (r.marks[k] === 'blunder') { if (k % 2 === 0) t.lw++; else t.lb++; }
         }
       }
+      var a = r.stats && r.stats.acc;
+      if (a) {
+        if (typeof a.w === 'number') { t.accW.push(a.w); t.accAll.push(a.w); }
+        if (typeof a.b === 'number') { t.accB.push(a.b); t.accAll.push(a.b); }
+      }
     }
-    if (!list.length) {
-      box.innerHTML = '<div class="smstat-h">Итоги</div><div class="smstat-sub">Законченных партий пока нет</div>';
-      return;
-    }
-    box.innerHTML = '<div class="smstat-h">Итоги законченных партий</div>' +
-      '<div class="smstat-row"><div><b>' + list.length + '</b><span>' + plural(list.length, 'партия', 'партии', 'партий') + '</span></div>' +
-      '<div>' + badgeIcon('brilliant') + '<b>' + (bw + bb) + '</b><span>' + plural(bw + bb, 'бриллиант', 'бриллианта', 'бриллиантов') + '</span></div></div>' +
-      '<div class="smstat-sub">белые ' + bw + ' · чёрные ' + bb + '</div>';
+    var avg = function (arr) {
+      if (!arr.length) return null;
+      var sum = 0;
+      for (var j = 0; j < arr.length; j++) sum += arr[j];
+      return Math.round((sum / arr.length) * 10) / 10;
+    };
+    t.avgW = avg(t.accW); t.avgB = avg(t.accB); t.avgAll = avg(t.accAll);
+    return t;
   }
+  function renderTotals() {
+    var t = totalsStats();
+    var f = function (v) { return v === null ? '—' : fmtAcc(v) + '%'; };
+    var html = '';
+    if (!t.n) {
+      html = '<div class="histrow">Законченных партий пока нет. Сыграйте партию до мата, пата, ничьи или сдачи.</div>';
+    } else {
+      html = '<div class="sgrid">' +
+        '<div class="scard"><small>Партий</small><b>' + t.n + '</b></div>' +
+        '<div class="scard"><small>Бриллиантов</small><b>' + (t.bw + t.bb) + '</b></div>' +
+        '<div class="scard"><small>Зевков</small><b>' + (t.lw + t.lb) + '</b></div></div>' +
+        '<div class="stat-line">' + badgeIcon('brilliant') + ' <b>Бриллианты:</b> белые ' + t.bw + ' · чёрные ' + t.bb + '</div>' +
+        '<div class="stat-line">' + badgeIcon('blunder') + ' <b>Зевки:</b> белые ' + t.lw + ' · чёрные ' + t.lb + '</div>' +
+        '<div class="sgrid" style="margin-top:10px">' +
+        '<div class="scard"><small>Средняя точность белых</small><b>' + f(t.avgW) + '</b></div>' +
+        '<div class="scard"><small>Средняя точность чёрных</small><b>' + f(t.avgB) + '</b></div>' +
+        '<div class="scard"><small>Общая точность</small><b>' + f(t.avgAll) + '</b></div></div>';
+    }
+    $('totalsBody').innerHTML = html;
+  }
+  function openTotals() { renderTotals(); $('totalsBox').classList.add('on'); }
 
   // ---------- FEN: вставка и загрузка ----------
   // Принимаем и полный FEN, и «доску без полей» — тогда остальное дополняется.
@@ -1550,7 +1581,7 @@ button:disabled{opacity:.45}
     S.histSaved = S.moves.length;
     var list = readHist();
     list.unshift({
-      t: Date.now(),
+      t: Date.now(), start: S.fens[0],
       text: S.moves.map(function (m) { return m.san; }).join(' '),
       moves: S.moves.map(function (m) { return { uci: m.uci, san: m.san }; }),
       result: title || 'Партия завершена',
@@ -2883,9 +2914,67 @@ button:disabled{opacity:.45}
     return true;
   }
 
+  var promoToken = 0;
+  // подсказка при превращении: мат и пат — по правилам, остальное — оценка Stockfish
+  function promoHints(cands, token) {
+    var hint = $('promoHint');
+    if (!hint) return;
+    var base = pos(), rows = [];
+    for (var i = 0; i < cands.length; i++) {
+      var m = cands[i], after = null, term = null;
+      try { after = C.makeMove(base, m); } catch (e) { after = null; }
+      if (!after) continue;
+      var opp = C.legalMoves(after);
+      if (!opp.length) term = C.inCheck(after) ? 'mate' : 'stale';
+      rows.push({ m: m, pc: m.promo, fen: C.toFen(after), term: term, score: null });
+    }
+    var names = { 5: 'ферзь', 4: 'ладья', 3: 'слон', 2: 'конь' };
+    function render(best) {
+      if (token !== promoToken) return;
+      var parts = [];
+      for (var r = 0; r < rows.length; r++) {
+        var x = rows[r], name = names[x.pc] || '';
+        var txt;
+        if (x.term === 'mate') txt = '<b>' + name + '</b> — <span style=\"color:#a6d46f\">мат</span>';
+        else if (x.term === 'stale') txt = '<b>' + name + '</b> — <span style=\"color:#fa412d\">пат, ничья: не берите</span>';
+        else if (x.score !== null) txt = '<b>' + name + '</b> — оценка ' + (x.score >= 0 ? '+' : '') + (x.score / 100).toFixed(1).replace('.', ',') +
+          (best === r ? ' <span style=\"color:#a6d46f\">лучший</span>' : '');
+        else txt = '<b>' + name + '</b> — считаю…';
+        parts.push(txt);
+      }
+      hint.innerHTML = 'Подсказка: ' + parts.join(' · ');
+    }
+    render(-1);
+    // оценки: по очереди, от ферзя; если движка нет — остаются только мат и пат
+    var idx = 0;
+    (function nextOne() {
+      if (token !== promoToken) return;
+      while (idx < rows.length && rows[idx].term) idx++;
+      if (idx >= rows.length) {
+        var best = -1, bestS = -Infinity;
+        for (var q = 0; q < rows.length; q++) {
+          var sc = rows[q].term === 'mate' ? 1e6 : rows[q].term === 'stale' ? -1e6 : rows[q].score;
+          if (rows[q].term !== 'stale' && sc !== null && sc > bestS) { bestS = sc; best = q; }
+        }
+        render(best);
+        return;
+      }
+      var row = rows[idx++];
+      sfSearch(row.fen, 400, 1, 20, true).then(function (res) {
+        // счёт — со стороны того, кто превращает: соперник ответит на позицию res.cp
+        if (res && res.cp !== undefined) row.score = -res.cp;
+        render(-1);
+        nextOne();
+      }, function () { nextOne(); });
+    })();
+  }
   function openPromo(cands) {
     var box = $('promoBtns');
     box.innerHTML = '';
+    promoToken++;
+    var hint = $('promoHint');
+    if (hint) hint.innerHTML = '';
+    try { promoHints(cands, promoToken); } catch (e) { /* подсказка не должна мешать выбору */ }
     var order = [5, 4, 3, 2];
     for (var i = 0; i < order.length; i++) {
       var promo = order[i], m = null;
@@ -3062,7 +3151,7 @@ button:disabled{opacity:.45}
     if (!S.moves.length) return;
     var list = readHist();
     list.unshift({
-      t: Date.now(),
+      t: Date.now(), start: S.fens[0],
       text: S.moves.map(function (m) { return m.san; }).join(' '),
       moves: S.moves.map(function (m) { return { uci: m.uci, san: m.san }; }),
       result: S.ended ? (S.resultText || 'Партия завершена') : '',
@@ -3152,7 +3241,8 @@ button:disabled{opacity:.45}
   function openGame(idx) {
     var g = readHist()[idx];
     if (!g || !g.moves) return;
-    var fens = [START], p = C.parseFen(START), moves = [];
+    var startFen = g.start || START;          // партия могла начаться не из обычной позиции
+    var fens = [startFen], p = C.parseFen(startFen), moves = [];
     for (var i = 0; i < g.moves.length; i++) {
       var mv = C.uciToMove(p, g.moves[i].uci);
       if (!mv) break;
@@ -3550,6 +3640,9 @@ button:disabled{opacity:.45}
     $('smAnalysis').onclick = function () { enterEdit(); };
     $('smFen').onclick = function () { openFen(); };
     $('smHist').onclick = function () { hideStart(); showHistory(); };
+    $('smTotals').onclick = openTotals;
+    $('totalsClose').onclick = function () { $('totalsBox').classList.remove('on'); };
+    $('totalsBox').onclick = function (e) { if (e.target === $('totalsBox')) $('totalsBox').classList.remove('on'); };
     $('smSettings').onclick = function () { $('settingsOverlay').classList.add('show'); };
 
     // вставка FEN
