@@ -52,6 +52,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   check('бот ответил на ход человека', app.state.moves.length === 2, 'ходов=' + app.state.moves.length);
   check('ход бота — чёрными', app.state.moves.length === 2 && app.state.fens.length === 3 && app.state.moves[1] && app.state.moves[1].uci.length >= 4);
   check('ход человека снова за белыми', app.engine && (w.__app.state.fens[2].split(' ')[1] === 'w'));
+  app.undo();
+  check('отмена откатила ход человека и ход бота', app.state.moves.length === 0, 'ходов=' + app.state.moves.length);
+  app.undo();
+  // бот белыми: ходит первым, сразу после новой партии
+  app.state.settings.bot = 2; app.state.settings.botw = 1;
+  app.newGame();
+  const t2 = Date.now();
+  while (app.state.moves.length < 1 && Date.now() - t2 < 15000) await sleep(100);
+  check('бот белыми ходит первым', app.state.moves.length === 1 && app.state.moves[0].uci.length >= 4, 'ходов=' + app.state.moves.length);
+  check('после хода бота очередь человека (чёрными)', !!app.state.fens[1] && app.state.fens[1].split(' ')[1] === 'b', String(app.state.fens[1]));
   // история: разбор партии за раз сохраняет значки, открытие потом показывает их сразу
   app.saveGame();
   app.preAnalyze();

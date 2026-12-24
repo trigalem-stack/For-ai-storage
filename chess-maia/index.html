@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
-<meta name="app-build" content="2026-12-24-c65bad0">
+<meta name="app-build" content="2026-12-24-be71d7b">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="portrait">
 <meta name="x5-orientation" content="portrait">
@@ -293,11 +293,11 @@ button:disabled{opacity:.45}
   <button class="smbtn" id="smFen">Вставить FEN</button>
   <button class="smbtn" id="smHist">Сохранённые партии</button>
   <button class="smbtn ghost" id="smSettings">Настройки</button>
-  <div class="ver">сборка <span id="smBuild">2026-12-24-c65bad0</span></div>
+  <div class="ver">сборка <span id="smBuild">2026-12-24-be71d7b</span></div>
 </div>
 <div id="app">
   <header>
-    <div class="brand">Trigchess <small>Stockfish · офлайн · <span id="build">2026-12-24-c65bad0</span></small></div>
+    <div class="brand">Trigchess <small>Stockfish · офлайн · <span id="build">2026-12-24-be71d7b</span></small></div>
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
@@ -389,6 +389,8 @@ button:disabled{opacity:.45}
     <div class="timegrid" id="menuTimes"></div>
     <p>Соперник: вдвоём или бот Stockfish (1 — слабый, 8 — сильный)</p>
     <div class="timegrid" id="menuBot"></div>
+    <p>Бот играет:</p>
+    <div class="timegrid" id="menuColor"><button data-i="0">чёрными</button><button data-i="1">белыми</button></div>
     <div class="row"><button id="menuStart" class="primary">Играть</button><button id="menuClose">Отмена</button></div>
     <div class="row"><button id="menuHist">Сохранённые партии</button><button id="menuFen">Скопировать FEN</button></div>
   </div>
@@ -2104,7 +2106,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
   var SETTINGS_KEY = KEY + '.settings.v2';
 
   function settingsDefault() {
-    return { anim: 1, speed: 150, budget: 1000, marks: 1, arrow: 1, style: 'arcade', bot: 0, live: 1 };
+    return { anim: 1, speed: 150, budget: 1000, marks: 1, arrow: 1, style: 'arcade', bot: 0, live: 1, botw: 0 };
   }
   function coerceSetting(name, raw) {
     if (raw === undefined || raw === null) return null;
@@ -2618,8 +2620,19 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     }).join('');
   }
 
+  var botColorSel = 0;
+  function renderMenuColor() {
+    var box = $('menuColor');
+    if (!box) return;
+    Array.prototype.forEach.call(box.querySelectorAll('button'), function (b, k) {
+      b.className = k === botColorSel ? 'on' : '';
+    });
+  }
+
   function openMenu() {
     botSel = S.settings.bot || 0;
+    botColorSel = S.settings.botw ? 1 : 0;
+    renderMenuColor();
     renderMenuBot();
     renderMenuTimes();
     $('menuOverlay').classList.add('show');
@@ -4410,7 +4423,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     try {
       localStorage.setItem(KEY, JSON.stringify({
         fens: S.fens, moves: S.moves, flipped: S.flipped, marks: S.marks,
-        tc: S.tc, timeOut: S.timeOut,
+        tc: S.tc, timeOut: S.timeOut, botSide: S.botSide || null, bot: S.settings.bot || 0,
         edit: edit.on ? { on: true, play: !!edit.play, piece: edit.piece } : null
       }));
     } catch (e) { /* ignore */ }
@@ -4458,6 +4471,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
       S.tc = (d.tc && typeof d.tc === 'object' && d.tc.on) ? d.tc : null;
       if (S.tc) S.tc.last = Date.now();          // паузу между запусками не отнимаем
       S.timeOut = d.timeOut || null;
+      S.botSide = d.botSide || null;
       S.editSaved = d.edit || null;      // режим «Анализ позиции» переживёт перезапуск
       S.histSaved = S.moves.length;              // партию уже сохранили
     } catch (e) {
@@ -4473,7 +4487,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     S.tc = null;
     S.timeOut = null;
     S.histSaved = 0;
-    S.botSide = S.settings.bot ? 'b' : null;   // человек играет белыми, бот — чёрными
+    S.botSide = S.settings.bot ? (S.settings.botw ? 'w' : 'b') : null;   // бот — белыми или чёрными
     S.histIdx = null;
     renderClock();
     S.fens = [START];
@@ -4504,9 +4518,17 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     save();
     renderAll();
     requestAnalysis();
+    // бот играет белыми — ходит первым
+    setTimeout(function () { if (botTurn()) botPlay(); }, 300);
   }
 
   // «Вернуть» — обратный ход в будущее после отмены
+  // в игре с ботом «Отменить» откатывает пару ходов: свой и ответ бота
+  function undo() {
+    undoOne();
+    if (S.settings.bot && S.moves.length && botTurn()) undoOne();
+  }
+
   function redo() {
     if (!S.redoStack) S.redoStack = [];
     if (!S.redoStack.length) return;
@@ -4530,7 +4552,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     saveFlush();
   }
 
-  function undo() {
+  function undoOne() {
     if (!S.moves.length) return;
     if (!S.redoStack) S.redoStack = [];
     analysisToken++;
@@ -4707,6 +4729,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
       $('menuOverlay').classList.remove('show');
       if (typeof exitEdit === 'function') exitEdit();
       S.settings.bot = botSel;
+      S.settings.botw = botColorSel;
       saveSettings();
       startTimedGame(t.b, t.i);
       hideStart();
@@ -4721,6 +4744,12 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
       if (!b) return;
       botSel = +b.getAttribute('data-i') || 0;
       renderMenuBot();
+    };
+    $('menuColor').onclick = function (ev) {
+      var b = ev.target.closest('button');
+      if (!b) return;
+      botColorSel = +b.getAttribute('data-i') || 0;
+      renderMenuColor();
     };
     $('menuTimes').onclick = function (ev) {
       var b = ev.target.closest('button');
@@ -4838,6 +4867,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
       var st = renderStatus();
       if (st.over) { $('enginetext').textContent = st.title; return; }
       requestAnalysis();
+      if (botTurn()) botPlay();
     }, 30);
   }
 
