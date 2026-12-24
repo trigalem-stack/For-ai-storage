@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
-<meta name="app-build" content="2026-12-24-3c07e99">
+<meta name="app-build" content="2026-12-24-65231ba">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="portrait">
 <meta name="x5-orientation" content="portrait">
@@ -293,11 +293,11 @@ button:disabled{opacity:.45}
   <button class="smbtn" id="smFen">Вставить FEN</button>
   <button class="smbtn" id="smHist">Сохранённые партии</button>
   <button class="smbtn ghost" id="smSettings">Настройки</button>
-  <div class="ver">сборка <span id="smBuild">2026-12-24-3c07e99</span></div>
+  <div class="ver">сборка <span id="smBuild">2026-12-24-65231ba</span></div>
 </div>
 <div id="app">
   <header>
-    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-24-3c07e99</span></small></div>
+    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-24-65231ba</span></small></div>
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
@@ -4172,10 +4172,21 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
   // результаты Stockfish по позициям: по ним классифицируем ходы (а не по Maia)
   var sfByFen = {};
   var sfPending = {};          // расчёт движка по позиции ещё идёт
+  var classResultCache = {};   // результат классификации по одинаковым входам
   var sfClassCache = {};       // категория хода по движку: не пересчитываем одно и то же
   function sfPrefetch(fen, ms, mpv) {
     if (sfCache.fen === fen && sfCache.ms >= ms && sfCache.mpv >= mpv && sfCache.promise) {
       return sfCache.promise;
+    }
+    // позиция уже посчитана движком не меньше, чем нужно: отмена/возврат не ждут заново
+    var have = sfByFen[fen];
+    if (have && (have.reqMs || 0) >= ms && (have.reqMps || 0) >= mpv && !sfPending[fen]) {
+      setTimeout(function () {
+        if (fen === fenKey() && S.analysis[fen] && S.analysis[fen].maia) {
+          try { applyAnalysis(S.analysis[fen]); } catch (e) { }
+        }
+      }, 0);
+      return Promise.resolve(have);
     }
     var pr = sfSearch(fen, ms, mpv);
     sfCache = { fen: fen, ms: ms, mpv: mpv, promise: pr };
@@ -4183,7 +4194,10 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     sfPending[fen] = true;
     var settle = function (res) {
       sfPending[fen] = false;
-      if (res && res.lines && res.lines.length) sfByFen[fen] = res;
+      if (res && res.lines && res.lines.length) {
+        res.reqMs = ms; res.reqMps = mpv;
+        sfByFen[fen] = res;
+      }
       // пришёл расчёт движка: стрелка этой позиции выдаётся один раз, категории
       // ходов пересчитываются уже по движку
       if (fen === fenKey() && S.analysis[fen] && S.analysis[fen].maia) {
@@ -4685,6 +4699,13 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     if (!move) return;
     var verify = afterData.verify || null;
     if (S.locked[idx]) return;        // категория уже окончательная
+    // тот же ход и те же оценки уже классифицированы: берём результат, без проверки жертвы
+    var rcKey = S.fens[idx] + '>' + S.fens[idx + 1] + '|' + S.moves[idx].uci + '|' + prevCategoryOf(idx) + '|' +
+      (before.maia.epBest !== undefined ? before.maia.epBest : before.maia.ep) + '|' +
+      (afterData.epBest !== undefined ? afterData.epBest : '') + '|' +
+      (afterData.ep !== undefined ? afterData.ep : '') + '|' + (S.outOfBook ? 1 : 0) + '|' +
+      ((before.pick && before.pick.replyTo) || (afterData.maia && afterData.maia.best && afterData.maia.best.uci) || '');
+    if (classResultCache[rcKey]) { setMark(idx, classResultCache[rcKey], true); return; }
     // ── оценка сыгранного хода берётся ИЗ ТОГО ЖЕ расчёта Stockfish, что и
     // лучший ход (MultiPV): тогда потеря считается без шума «двух поисков»,
     // иначе почти каждый ход выглядел «отличным».
@@ -4736,6 +4757,7 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     }); } catch (e) { key = null; }
     if (!key) return;
     if (sfB && sfA) sfClassCache[ckey] = key;
+    classResultCache[rcKey] = key;
     setMark(idx, key, true);         // окончательная оценка хода
   }
 

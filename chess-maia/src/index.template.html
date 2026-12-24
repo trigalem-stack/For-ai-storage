@@ -2032,10 +2032,21 @@ button:disabled{opacity:.45}
   // результаты Stockfish по позициям: по ним классифицируем ходы (а не по Maia)
   var sfByFen = {};
   var sfPending = {};          // расчёт движка по позиции ещё идёт
+  var classResultCache = {};   // результат классификации по одинаковым входам
   var sfClassCache = {};       // категория хода по движку: не пересчитываем одно и то же
   function sfPrefetch(fen, ms, mpv) {
     if (sfCache.fen === fen && sfCache.ms >= ms && sfCache.mpv >= mpv && sfCache.promise) {
       return sfCache.promise;
+    }
+    // позиция уже посчитана движком не меньше, чем нужно: отмена/возврат не ждут заново
+    var have = sfByFen[fen];
+    if (have && (have.reqMs || 0) >= ms && (have.reqMps || 0) >= mpv && !sfPending[fen]) {
+      setTimeout(function () {
+        if (fen === fenKey() && S.analysis[fen] && S.analysis[fen].maia) {
+          try { applyAnalysis(S.analysis[fen]); } catch (e) { }
+        }
+      }, 0);
+      return Promise.resolve(have);
     }
     var pr = sfSearch(fen, ms, mpv);
     sfCache = { fen: fen, ms: ms, mpv: mpv, promise: pr };
@@ -2043,7 +2054,10 @@ button:disabled{opacity:.45}
     sfPending[fen] = true;
     var settle = function (res) {
       sfPending[fen] = false;
-      if (res && res.lines && res.lines.length) sfByFen[fen] = res;
+      if (res && res.lines && res.lines.length) {
+        res.reqMs = ms; res.reqMps = mpv;
+        sfByFen[fen] = res;
+      }
       // пришёл расчёт движка: стрелка этой позиции выдаётся один раз, категории
       // ходов пересчитываются уже по движку
       if (fen === fenKey() && S.analysis[fen] && S.analysis[fen].maia) {
@@ -2545,6 +2559,13 @@ button:disabled{opacity:.45}
     if (!move) return;
     var verify = afterData.verify || null;
     if (S.locked[idx]) return;        // категория уже окончательная
+    // тот же ход и те же оценки уже классифицированы: берём результат, без проверки жертвы
+    var rcKey = S.fens[idx] + '>' + S.fens[idx + 1] + '|' + S.moves[idx].uci + '|' + prevCategoryOf(idx) + '|' +
+      (before.maia.epBest !== undefined ? before.maia.epBest : before.maia.ep) + '|' +
+      (afterData.epBest !== undefined ? afterData.epBest : '') + '|' +
+      (afterData.ep !== undefined ? afterData.ep : '') + '|' + (S.outOfBook ? 1 : 0) + '|' +
+      ((before.pick && before.pick.replyTo) || (afterData.maia && afterData.maia.best && afterData.maia.best.uci) || '');
+    if (classResultCache[rcKey]) { setMark(idx, classResultCache[rcKey], true); return; }
     // ── оценка сыгранного хода берётся ИЗ ТОГО ЖЕ расчёта Stockfish, что и
     // лучший ход (MultiPV): тогда потеря считается без шума «двух поисков»,
     // иначе почти каждый ход выглядел «отличным».
@@ -2596,6 +2617,7 @@ button:disabled{opacity:.45}
     }); } catch (e) { key = null; }
     if (!key) return;
     if (sfB && sfA) sfClassCache[ckey] = key;
+    classResultCache[rcKey] = key;
     setMark(idx, key, true);         // окончательная оценка хода
   }
 
