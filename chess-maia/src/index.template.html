@@ -82,8 +82,8 @@ header{display:flex;align-items:center;gap:6px;height:38px;flex:0 0 auto;overflo
 .coord.on-l{color:var(--dark)}.coord.on-d{color:var(--light)}
 .coord.show{display:block}
 svg.arrows{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:3;overflow:visible}
-svg.arrows line{stroke:#ffd166;stroke-width:.16;stroke-linecap:round;opacity:.92}
-svg.arrows circle{fill:#ffd166;opacity:.92}
+svg.arrows line{stroke:#ffd166;stroke-width:.16;stroke-linecap:round;opacity:.45}
+svg.arrows circle{fill:#ffd166;opacity:.45}
 /* слой эффектов: летящая фигура, значки оценки */
 .fx{position:absolute;inset:0;pointer-events:none;z-index:6}
 .fly{position:absolute;left:0;top:0;will-change:transform;
@@ -1932,7 +1932,7 @@ button:disabled{opacity:.45}
     // поэтому расчёта раньше не было и классификация шла по Maia)
     if (useMaia && !sfFailed && (sf || sfNativeOk)) {
       try {
-        sfPrefetch(key, Math.max(200, Math.round(S.settings.budget * 0.9)), MPV);
+        sfPrefetch(key, Math.max(200, Math.round(S.settings.budget * 0.5)), MPV);
       } catch (e) { }
     }
     if (!useMaia && !sfFailed) {
@@ -2032,6 +2032,7 @@ button:disabled{opacity:.45}
   // результаты Stockfish по позициям: по ним классифицируем ходы (а не по Maia)
   var sfByFen = {};
   var sfPending = {};          // расчёт движка по позиции ещё идёт
+  var sfClassCache = {};       // категория хода по движку: не пересчитываем одно и то же
   function sfPrefetch(fen, ms, mpv) {
     if (sfCache.fen === fen && sfCache.ms >= ms && sfCache.mpv >= mpv && sfCache.promise) {
       return sfCache.promise;
@@ -2048,7 +2049,12 @@ button:disabled{opacity:.45}
       if (fen === fenKey() && S.analysis[fen] && S.analysis[fen].maia) {
         try { applyAnalysis(S.analysis[fen]); } catch (e) { }
       }
-      try { classifyReady(); } catch (e) { }
+      // пересчитываем только ходы, которых касается эта позиция (а не всю партию)
+      try {
+        for (var ti = 0; ti < S.moves.length; ti++) {
+          if (S.fens[ti] === fen || S.fens[ti + 1] === fen) tryClassifyPly(ti);
+        }
+      } catch (e) { }
     };
     pr.then(settle, function () { settle(null); });
     return pr;
@@ -2522,6 +2528,8 @@ button:disabled{opacity:.45}
     // Stockfish доступен на устройстве, но его расчёт ещё не пришёл — ждём.
     // Иначе категория по Maia зафиксируется навсегда (locked) и потом не исправится.
     if (!(sfB && sfA) && (sfNativeOk || sf) && !sfFailed) return;
+    var ckey = S.fens[idx] + '>' + S.fens[idx + 1] + '|' + prevCategoryOf(idx) + '|' + (S.outOfBook ? 1 : 0);
+    if (sfB && sfA && sfClassCache[ckey]) { setMark(idx, sfClassCache[ckey], true); return; }
     if (sfB && sfA) {
       var nLegal = 0;
       try { nLegal = legal(C.parseFen(S.fens[idx])).length; } catch (e) { nLegal = 0; }
@@ -2587,6 +2595,7 @@ button:disabled{opacity:.45}
       isMate: matedScore(posAfter) !== null
     }); } catch (e) { key = null; }
     if (!key) return;
+    if (sfB && sfA) sfClassCache[ckey] = key;
     setMark(idx, key, true);         // окончательная оценка хода
   }
 
