@@ -45,6 +45,7 @@ jobs:
           node tools/test_bot.js | tail -2
           node tools/test_flip.js | tail -2
           node tools/test_guard.js | tail -2
+          node tools/test_history.js | tail -2
 
       - name: Найти Android SDK
         run: |

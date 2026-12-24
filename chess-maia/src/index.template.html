@@ -272,12 +272,32 @@ button:disabled{opacity:.45}
   border-radius:8px;border:1px solid #ffffff22;background:var(--panel2);color:var(--text)}
 /* часы партии */
 .clockrow{display:none;gap:6px;justify-content:center;align-items:center;padding:3px 10px 0;
-  font-variant-numeric:tabular-nums}
+  flex:0 0 auto;font-variant-numeric:tabular-nums}
 .clockrow.on{display:flex}
-.clockrow .ck{font-size:12.5px;font-weight:800;color:#8d8983;background:var(--panel2);
-  border-radius:7px;padding:3px 9px;min-width:62px;text-align:center;border-bottom:2px solid #00000055}
-.clockrow .ck.act{background:var(--green);color:#1d1b19}
-.clockrow .ck.low{color:#ff7769}
+/* цвет текста часов не меняется при смене хода: активная сторона — цветная плашка */
+.clockrow .ck{font-size:13px;font-weight:800;color:#f0efed;background:var(--panel2);
+  border-radius:7px;padding:3px 9px;min-width:92px;text-align:center;border-bottom:2px solid #00000055;
+  opacity:.72;display:flex;flex-direction:column;align-items:center;line-height:1.15}
+.clockrow .ck small{font-size:10px;font-weight:700;color:#d6d2ca;letter-spacing:.2px}
+.clockrow .ck.act{background:#4f7a2b;opacity:1;box-shadow:0 0 0 1.5px #a6d46f inset}
+.clockrow .ck.low{color:#ffb1a8}
+.bic{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:6px;
+  color:#fff;font-size:11px;font-weight:800;line-height:1;vertical-align:middle;margin:0 1px;
+  border:1px solid rgba(0,0,0,.35)}
+.bic svg{width:70%;height:70%;display:block}
+.stat-line{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin:4px 0 8px;font-size:12.5px;color:#e8e4dc}
+.stat-line .cnt{font-weight:800;color:#fff;margin-right:6px}
+.stat-line .cnt-item{display:inline-flex;align-items:center;gap:3px}
+.histrow{align-items:flex-start;flex-wrap:wrap}
+.hinfo{flex:1 1 180px;min-width:0}
+.hinfo small{color:var(--dim);font-size:11px;word-break:break-word}
+.hname{font-size:13px;color:#fff}
+.hname-in{width:100%;box-sizing:border-box;font:inherit;font-size:13px;padding:6px 8px;border-radius:7px;
+  border:1px solid #ffffff33;background:var(--panel2);color:var(--text)}
+.hacts{display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-end}
+.hacts button{padding:5px 8px;font-size:11.5px;min-height:30px}
+.hacts button.danger{color:#ffb1a8}
+.hacts button.danger.sure{background:#7a2a22;color:#fff}
 .timegrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:4px 0 10px;
   max-height:36vh;overflow:auto}
 .timegrid button{padding:9px 2px;font-size:12px;flex-direction:row;justify-content:center;
@@ -308,7 +328,7 @@ button:disabled{opacity:.45}
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
-  <div class="clockrow" id="clockrow"><span class="ck" id="clkW">—</span><span class="ck" id="clkB">—</span></div>
+  <div class="clockrow" id="clockrow"><span class="ck" id="clkW"><small>Белые</small>—</span><span class="ck" id="clkB"><small>Чёрные</small>—</span></div>
   <div class="evalline" id="evalline">—</div>
   <div class="evalrow"><span class="evalnum" id="evalnum">0.0</span>
     <div class="evalwrap"><i id="evalwhite" style="width:50%"></i><span></span></div></div>
@@ -358,8 +378,14 @@ button:disabled{opacity:.45}
   <div id="histList" class="histlist"></div>
   <div class="histfoot">
     <button id="btnHistSave">Сохранить эту партию</button>
+    <button id="btnHistStat">Статистика партии</button>
     <button id="btnHistClose">Закрыть</button>
   </div>
+</div></div>
+<div class="hist" id="statBox"><div class="histbox">
+  <h3 id="statTitle">Статистика</h3>
+  <div id="statBody" class="histlist"></div>
+  <div class="histfoot"><button id="statClose">Закрыть</button></div>
 </div></div>
 
 <div class="rotate" id="rotate">
@@ -1018,9 +1044,12 @@ button:disabled{opacity:.45}
     var p = pos();
     var turn = p.turn > 0 ? 'w' : 'b';
     var w = $('clkW'), b = $('clkB');
-    // белые всегда слева, независимо от переворота доски
-    w.textContent = clockText(S.tc.w);
-    b.textContent = clockText(S.tc.b);
+    // белые всегда слева, независимо от переворота доски; в игре с ботом — «Вы» / «Бот»
+    var bot = !!(S.settings.bot && S.botSide);
+    var lw = bot ? (S.botSide === 'w' ? 'Бот' : 'Вы') : 'Белые';
+    var lb = bot ? (S.botSide === 'b' ? 'Бот' : 'Вы') : 'Чёрные';
+    w.innerHTML = '<small>' + lw + '</small>' + clockText(S.tc.w);
+    b.innerHTML = '<small>' + lb + '</small>' + clockText(S.tc.b);
     w.className = 'ck' + (turn === 'w' && !S.ended ? ' act' : '') + (S.tc.w < 20000 ? ' low' : '');
     b.className = 'ck' + (turn === 'b' && !S.ended ? ' act' : '') + (S.tc.b < 20000 ? ' low' : '');
   }
@@ -1364,18 +1393,45 @@ button:disabled{opacity:.45}
       var bag = p.turn > 0 ? byColor.w : byColor.b;
       bag[k] = (bag[k] || 0) + 1;
     }
+    return statLines(byColor, 'Значки белых', 'Значки чёрных');
+  }
+  // значок-иконка (без слов); цвет и форма — как на доске
+  function badgeIcon(key) {
+    var lab = AN.LABELS[key];
+    if (!lab) return '';
+    var inner = lab.svg ? lab.svg : esc(lab.sym || lab.short || '');
+    return '<span class="bic" style="background:' + lab.color + '" title="' + esc(lab.name) + '">' + inner + '</span>';
+  }
+  function esc(t) {
+    return String(t === undefined || t === null ? '' : t).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  // строки «значок × число» по сторонам
+  function statLines(byColor, nameW, nameB) {
     function line(name, bag) {
       var parts = [];
       for (var j = 0; j < SUMMARY_ORDER.length; j++) {
         var key = SUMMARY_ORDER[j];
         if (!bag[key]) continue;
-        var lab = AN.LABELS[key];
-        if (!lab) continue;
-        parts.push((lab.sym || lab.short) + ' ' + lab.short + ' × ' + bag[key]);
+        parts.push('<span class="cnt-item">' + badgeIcon(key) + '<span class="cnt">× ' + bag[key] + '</span></span>');
       }
-      return '<div class="ln"><b>' + name + ':</b> ' + (parts.join(' · ') || 'без значков') + '</div>';
+      return '<div class="stat-line"><b>' + name + ':</b> ' + (parts.join(' ') || 'без значков') + '</div>';
     }
-    return line('Значки белых', byColor.w) + line('Значки чёрных', byColor.b);
+    return line(nameW, byColor.w) + line(nameB, byColor.b);
+  }
+  // точность и счётчики значков — сохраняются вместе с партией
+  function currentStats() {
+    var byColor = { w: {}, b: {} };
+    for (var i = 0; i < S.moves.length; i++) {
+      var k = S.marks[i];
+      if (!k) continue;
+      var p;
+      try { p = C.parseFen(S.fens[i]); } catch (e) { continue; }
+      var bag = p.turn > 0 ? byColor.w : byColor.b;
+      bag[k] = (bag[k] || 0) + 1;
+    }
+    return { acc: { w: accuracyOf(1), b: accuracyOf(-1) }, bag: byColor, moves: S.moves.length };
   }
 
   // Автосохранение законченной партии — чтобы её было видно в «Партиях»
@@ -1389,7 +1445,9 @@ button:disabled{opacity:.45}
       text: S.moves.map(function (m) { return m.san; }).join(' '),
       moves: S.moves.map(function (m) { return { uci: m.uci, san: m.san }; }),
       result: title || '',
-      clock: clockOfGame(), bot: S.settings.bot || 0
+      marks: marksOfGame(),
+      clock: clockOfGame(), bot: S.settings.bot || 0,
+      stats: currentStats()
     });
     writeHist(list);
   }
@@ -2783,7 +2841,8 @@ button:disabled{opacity:.45}
       moves: S.moves.map(function (m) { return { uci: m.uci, san: m.san }; }),
       result: S.ended ? (S.resultText || '') : '',
       marks: marksOfGame(),
-      clock: clockOfGame(), bot: S.settings.bot || 0
+      clock: clockOfGame(), bot: S.settings.bot || 0,
+      stats: currentStats()
     });
     writeHist(list);
     S.histIdx = 0;                 // только что сохранённая партия — запись с индексом 0
@@ -2888,38 +2947,112 @@ button:disabled{opacity:.45}
     if (S.settings.live && !g.marks) requestAnalysis();
     quickEval(); classifyReady();
   }
+  // состояние списка: какая строка переименовывается и какая ждёт подтверждения удаления
+  var histEdit = { rename: -1, del: -1 };
+  function histTitle(g) {
+    if (g.name) return g.name;
+    var d = new Date(g.t);
+    return d.toLocaleDateString('ru-RU') + ' ' + d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+  }
   function showHistory() {
     var list = readHist(), box = $('histList');
-    if (!list.length) box.innerHTML = '<div class="histrow">Пока пусто — сохраните партию кнопкой ниже.</div>';
+    if (!list.length) box.innerHTML = '<div class=\"histrow\">Пока пусто — партии сохраняются сами после окончания или кнопкой ниже.</div>';
     else {
       box.innerHTML = list.map(function (g, i) {
         var d = new Date(g.t);
         var when = d.toLocaleDateString('ru-RU') + ' ' + d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-        var done = (g.marks ? ' · разобрана' : '') + ' · ' + clockLabel(g);
-        return '<div class="histrow"><span>' + when + done + '<br><small>' + g.text.slice(0, 60) +
-          (g.text.length > 60 ? '…' : '') + '</small></span>' +
-          '<button data-i="' + i + '">Открыть</button><button data-a="' + i + '">Разобрать</button></div>';
-      }).join('');
-      Array.prototype.forEach.call(box.querySelectorAll('button'), function (b) {
-        if (b.hasAttribute('data-a')) {
-          b.onclick = function () {
-            var ia = +b.getAttribute('data-a');
-            openGame(ia);
-            $('hist').classList.remove('on');
-            preAnalyzeCurrent();
-          };
+        var head = histEdit.rename === i
+          ? '<input class=\"hname-in\" id=\"hnameIn\" maxlength=\"60\" value=\"' + esc(histTitle(g)) + '\">'
+          : '<b class=\"hname\">' + esc(histTitle(g)) + '</b>';
+        var info = '<small>' + when + (g.result ? ' · ' + esc(g.result) : '') + ' · ' + esc(clockLabel(g)) +
+          (g.marks ? ' · разобрана' : '') + '</small><br><small>' + esc(g.text.slice(0, 70)) +
+          (g.text.length > 70 ? '…' : '') + '</small>';
+        var acts;
+        if (histEdit.rename === i) {
+          acts = '<button data-act=\"renameOk\" data-i=\"' + i + '\">Сохранить</button>' +
+                 '<button data-act=\"renameNo\" data-i=\"' + i + '\">Отмена</button>';
         } else {
-          b.onclick = function () { openGame(+b.getAttribute('data-i')); };
+          acts = '<button data-act=\"open\" data-i=\"' + i + '\">Открыть</button>' +
+                 '<button data-act=\"analyze\" data-i=\"' + i + '\">Разобрать</button>' +
+                 '<button data-act=\"stats\" data-i=\"' + i + '\">Статистика</button>' +
+                 '<button data-act=\"rename\" data-i=\"' + i + '\">Имя</button>' +
+                 '<button data-act=\"del\" data-i=\"' + i + '\" class=\"danger' + (histEdit.del === i ? ' sure' : '') + '\">' +
+                   (histEdit.del === i ? 'Точно удалить?' : 'Удалить') + '</button>';
         }
-      });
+        return '<div class=\"histrow\"><div class=\"hinfo\">' + head + '<div>' + info + '</div></div>' +
+          '<div class=\"hacts\">' + acts + '</div></div>';
+      }).join('');
     }
     $('hist').classList.add('on');
+    if (histEdit.rename >= 0) { var inp = $('hnameIn'); if (inp) { inp.focus(); inp.select(); } }
+  }
+  // единый обработчик строк: открыть, разобрать, статистика, имя, удаление
+  function bindHistList() {
+    var box = $('histList');
+    if (!box || box._bound) return;
+    box._bound = true;
+    box.onclick = function (e) {
+      var b = e.target.closest ? e.target.closest('button[data-act]') : null;
+      if (!b) return;
+      var act = b.getAttribute('data-act'), i = +b.getAttribute('data-i');
+      var list = readHist();
+      var g = list[i];
+      if (act === 'open') { openGame(i); return; }
+      if (act === 'analyze') { openGame(i); $('hist').classList.remove('on'); preAnalyzeCurrent(); return; }
+      if (act === 'stats') { showStats(g, histTitle(g)); return; }
+      if (act === 'rename') { histEdit = { rename: i, del: -1 }; showHistory(); return; }
+      if (act === 'renameNo') { histEdit.rename = -1; showHistory(); return; }
+      if (act === 'renameOk') {
+        var inp = $('hnameIn');
+        var name = inp ? inp.value.replace(/^\s+|\s+$/g, '').slice(0, 60) : '';
+        if (g) { g.name = name; writeHist(list); }
+        histEdit.rename = -1;
+        showHistory();
+        return;
+      }
+      if (act === 'del') {
+        if (histEdit.del !== i) { histEdit = { rename: -1, del: i }; showHistory(); return; }
+        list.splice(i, 1);
+        writeHist(list);
+        histEdit = { rename: -1, del: -1 };
+        showHistory();
+      }
+    };
+    // Enter сохраняет имя, Escape отменяет
+    box.onkeydown = function (e) {
+      if (histEdit.rename < 0) return;
+      if (e.key === 'Enter') { box.querySelector('[data-act=\"renameOk\"]').click(); }
+      else if (e.key === 'Escape') { histEdit.rename = -1; showHistory(); }
+    };
+  }
+  // окно статистики: точность сторон и значки иконками
+  function showStats(g, title) {
+    $('statTitle').textContent = title || 'Статистика';
+    var body = '';
+    if (!g || !g.stats) {
+      body = '<div class=\"histrow\">Для этой партии статистика не сохранена. Откройте её и нажмите «Разобрать».</div>';
+    } else {
+      var a = g.stats.acc || {};
+      var f = function (v) { return v === null || v === undefined ? '—' : fmtAcc(v) + '%'; };
+      body = '<div class=\"stat-line\"><b>Точность:</b> белые <b>' + f(a.w) + '</b> · чёрные <b>' + f(a.b) + '</b></div>' +
+        '<div class=\"stat-line\"><b>Ходов:</b> ' + Math.ceil((g.stats.moves || (g.moves ? g.moves.length : 0)) / 2) + '</div>' +
+        statLines(g.stats.bag || { w: {}, b: {} }, 'Белые', 'Чёрные');
+    }
+    $('statBody').innerHTML = '<div class=\"histrow\" style=\"display:block\">' + body + '</div>';
+    $('statBox').classList.add('on');
   }
   function openHistory() { showHistory(); }
   function bindHistory() {
     if (!$('hist') || !$('btnHistClose')) return;
     $('btnHistClose').onclick = function () { $('hist').classList.remove('on'); };
     $('btnHistSave').onclick = saveCurrentGame;
+    $('btnHistStat').onclick = function () {
+      var cur = { name: 'Текущая партия', stats: currentStats() };
+      showStats(cur, 'Текущая партия');
+    };
+    $('statClose').onclick = function () { $('statBox').classList.remove('on'); };
+    $('statBox').onclick = function (e) { if (e.target === $('statBox')) $('statBox').classList.remove('on'); };
+    bindHistList();
     $('hist').onclick = function (e) { if (e.target === $('hist')) $('hist').classList.remove('on'); };
   }
 
@@ -3393,6 +3526,7 @@ button:disabled{opacity:.45}
     hasWorker: function () { return !!worker; },
     sfDiag: sfDiag,
     sfSearch: sfSearch,
+    startTimedGame: function (b, i) { startTimedGame(b, i); },
     moveUci: function (uci) {
       var m = C.uciToMove(pos(), uci);
       if (!m) throw new Error('нелегальный ход ' + uci);

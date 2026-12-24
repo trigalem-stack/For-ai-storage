@@ -72,7 +72,7 @@ function ok(cond, name, extra) {
   ok(S.tc && S.tc.on && S.tc.base === 300000 && S.tc.inc === 3000, 'часы 5+3 включились',
     JSON.stringify({ base: S.tc && S.tc.base, inc: S.tc && S.tc.inc }));
   ok(d.getElementById('clockrow').classList.contains('on'), 'часы видны в шапке');
-  ok(d.getElementById('clkW').textContent === '5:00', 'белым показано 5:00', d.getElementById('clkW').textContent);
+  ok(d.getElementById('clkW').lastChild.textContent === '5:00', 'белым показано 5:00', d.getElementById('clkW').textContent);
 
   // ── прибавка времени после хода ──
   app.moveUci('e2e4');
