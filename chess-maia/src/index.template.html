@@ -3264,6 +3264,7 @@ button:disabled{opacity:.45}
     S.last = moves.length ? { from: 0, to: 0 } : null;
     S.histIdx = idx;
     $('hist').classList.remove('on');
+    hideStart();                       // партия открыта — показываем доску, а не меню
     save(); renderAll();
     // сохранённые значки — сразу; иначе разбор ходов подтянется по мере расчёта
     applySavedMarks(g.marks);
@@ -3368,7 +3369,8 @@ button:disabled{opacity:.45}
     $('statBody').innerHTML = '<div class=\"histrow\" style=\"display:block\">' + body + '</div>';
     $('statBox').classList.add('on');
   }
-  function openHistory() { showHistory(); }
+  // список партий всегда поверх главного меню: доска за ним не видна
+  function openHistory() { showStart(); showHistory(); }
   function bindHistory() {
     if (!$('hist') || !$('btnHistClose')) return;
     $('btnHistClose').onclick = function () { $('hist').classList.remove('on'); };
@@ -3663,7 +3665,7 @@ button:disabled{opacity:.45}
     $('smCont').onclick = function () { hideStart(); renderAll(); };
     $('smAnalysis').onclick = function () { enterEdit(); };
     $('smFen').onclick = function () { openFen(); };
-    $('smHist').onclick = function () { hideStart(); showHistory(); };
+    $('smHist').onclick = function () { showStart(); showHistory(); };
     $('smTotals').onclick = openTotals;
     $('totalsClose').onclick = function () { $('totalsBox').classList.remove('on'); };
     $('totalsBox').onclick = function (e) { if (e.target === $('totalsBox')) $('totalsBox').classList.remove('on'); };
@@ -3755,6 +3757,7 @@ button:disabled{opacity:.45}
     };
     $('menuHist').onclick = function () {
       $('menuOverlay').classList.remove('show');
+      showStart();
       showHistory();
     };
     $('menuFen').onclick = copyFen;

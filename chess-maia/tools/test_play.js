@@ -206,6 +206,19 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   d.getElementById('btnPromo').click(); await sleep(50);
   check('кнопка снова включает подсказку', S.settings.promoHint === 1 && d.getElementById('btnPromo').classList.contains('on'));
 
+  // 12. сохранённые партии: поверх главного меню, без доски; «Открыть» показывает партию
+  d.getElementById('btnMenu').click(); await sleep(100);
+  d.getElementById('smHist').click(); await sleep(100);
+  check('«Сохранённые партии» открываются поверх главного меню', d.getElementById('hist').classList.contains('on') && d.getElementById('startScreen').classList.contains('on'));
+  d.getElementById('btnHistClose').click(); await sleep(100);
+  check('закрытие списка возвращает в главное меню, а не в партию', !d.getElementById('hist').classList.contains('on') && d.getElementById('startScreen').classList.contains('on'));
+  app.newGame(); app.moveUci('e2e4'); await sleep(100);
+  d.getElementById('btnHistSave').click(); await sleep(100);
+  const openB = d.querySelector('#histList button[data-act="open"][data-i="0"]');
+  if (openB) openB.click();
+  await sleep(200);
+  check('«Открыть» показывает партию', !d.getElementById('startScreen').classList.contains('on') && !d.getElementById('hist').classList.contains('on'));
+
   console.log(ok ? '\nтапы и анализатор в порядке' : '\nтапы и анализатор: есть ошибки');
   process.exit(ok ? 0 : 1);
 })().catch((e) => { console.log('FAIL исключение: ' + (e && e.stack || e)); process.exit(1); });

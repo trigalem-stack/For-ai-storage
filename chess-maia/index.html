@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
-<meta name="app-build" content="2026-12-24-5d751ce">
+<meta name="app-build" content="2026-12-24-283789c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="portrait">
 <meta name="x5-orientation" content="portrait">
@@ -342,11 +342,11 @@ button:disabled{opacity:.45}
   <button class="smbtn" id="smHist">Сохранённые партии</button>
   <button class="smbtn" id="smTotals">Статистика</button>
   <button class="smbtn ghost" id="smSettings">Настройки</button>
-  <div class="ver">сборка <span id="smBuild">2026-12-24-5d751ce</span></div>
+  <div class="ver">сборка <span id="smBuild">2026-12-24-283789c</span></div>
 </div>
 <div id="app">
   <header>
-    <div class="brand">Trigchess <small>Stockfish · офлайн · <span id="build">2026-12-24-5d751ce</span></small></div>
+    <div class="brand">Trigchess <small>Stockfish · офлайн · <span id="build">2026-12-24-283789c</span></small></div>
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
@@ -2803,7 +2803,6 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
   // ---------- главный экран ----------
   function showStart() {
     var cont = $('smCont');
-    if (cont && !S.ended && S.moves.length) { /* партия идёт — можно продолжить */ }
     if (cont) cont.disabled = !S.moves.length || !!S.ended;
     // выход из анализа в меню: режим анализа снимаем, иначе партия продолжится без «Сдаться» и без поворота
     if (edit.on || S.inAnalysis) { edit.on = false; S.inAnalysis = false; S.noRotate = false; }
@@ -4852,6 +4851,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     S.last = moves.length ? { from: 0, to: 0 } : null;
     S.histIdx = idx;
     $('hist').classList.remove('on');
+    hideStart();                       // партия открыта — показываем доску, а не меню
     save(); renderAll();
     // сохранённые значки — сразу; иначе разбор ходов подтянется по мере расчёта
     applySavedMarks(g.marks);
@@ -4956,7 +4956,8 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     $('statBody').innerHTML = '<div class=\"histrow\" style=\"display:block\">' + body + '</div>';
     $('statBox').classList.add('on');
   }
-  function openHistory() { showHistory(); }
+  // список партий всегда поверх главного меню: доска за ним не видна
+  function openHistory() { showStart(); showHistory(); }
   function bindHistory() {
     if (!$('hist') || !$('btnHistClose')) return;
     $('btnHistClose').onclick = function () { $('hist').classList.remove('on'); };
@@ -5251,7 +5252,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     $('smCont').onclick = function () { hideStart(); renderAll(); };
     $('smAnalysis').onclick = function () { enterEdit(); };
     $('smFen').onclick = function () { openFen(); };
-    $('smHist').onclick = function () { hideStart(); showHistory(); };
+    $('smHist').onclick = function () { showStart(); showHistory(); };
     $('smTotals').onclick = openTotals;
     $('totalsClose').onclick = function () { $('totalsBox').classList.remove('on'); };
     $('totalsBox').onclick = function (e) { if (e.target === $('totalsBox')) $('totalsBox').classList.remove('on'); };
@@ -5343,6 +5344,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     };
     $('menuHist').onclick = function () {
       $('menuOverlay').classList.remove('show');
+      showStart();
       showHistory();
     };
     $('menuFen').onclick = copyFen;
