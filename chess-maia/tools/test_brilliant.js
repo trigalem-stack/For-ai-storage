@@ -131,5 +131,16 @@ check('жертва ферзём с матом при любой защите �
     after: { ep: 0.98, epBest: 0.98, cands: null, mate: false, mate1: false } }), 'best');
 }
 
+// ── ловушка: ладья оставляет ферзя; Qxb2 — мат в 1 (скрин Re1) ──
+{
+  const TRAP = '4r2k/pp3p1p/7P/4q3/8/1P6/1Q3PPP/3R2K1 w - - 0 1';
+  const pb = C.parseFen(TRAP), mv = C.uciToMove(pb, 'd1e1');
+  const base = { posBefore: pb, posAfter: C.makeMove(pb, mv), move: mv, moveUci: 'd1e1', isCapture: false, inBook: false, deep: true,
+    before: { ep: 0.5, epBest: 0.5, moves: 30, best: { uci: 'b2b8', ep: 0.5 }, cands: [{ uci: 'b2b8', ep: 0.5 }, { uci: 'd1e1', ep: 0.3 }] },
+    after: { ep: 0.4, epBest: 0.4, cands: null, mate: false, mate1: false } };
+  check('ловушка: после взятия ферзя — мат, бриллиант', AN.classify(Object.assign({}, base, { replyTo: 'e5b2' })), 'brilliant');
+  { const r = AN.classify(Object.assign({}, base, { replyTo: 'a7a6' })); check('ловушка: соперник не берёт (a6) — не бриллиант', r === 'brilliant' ? 'brilliant' : 'не бриллиант', 'не бриллиант'); }
+}
+
 console.log(fails ? 'ПРОВАЛОВ: ' + fails : 'правила бриллианта работают');
 process.exit(fails ? 1 : 0);

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
-<meta name="app-build" content="2026-12-24-95f2f5c">
+<meta name="app-build" content="2026-12-24-805ba9b">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="portrait">
 <meta name="x5-orientation" content="portrait">
@@ -293,11 +293,11 @@ button:disabled{opacity:.45}
   <button class="smbtn" id="smFen">Вставить FEN</button>
   <button class="smbtn" id="smHist">Сохранённые партии</button>
   <button class="smbtn ghost" id="smSettings">Настройки</button>
-  <div class="ver">сборка <span id="smBuild">2026-12-24-95f2f5c</span></div>
+  <div class="ver">сборка <span id="smBuild">2026-12-24-805ba9b</span></div>
 </div>
 <div id="app">
   <header>
-    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-24-95f2f5c</span></small></div>
+    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-24-805ba9b</span></small></div>
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
@@ -1530,6 +1530,24 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     // выигрыш «до мата» не ограничиваем: жертва при +7 тоже ценна.
     // Верхний предел выигрыша не ограничиваем: жертва при +15 — тоже жертва
     // (chess.com в таких позициях ставит «!!», если материал реально отдан).
+    // ── бриллиант-ловушка: отдал фигуру, и если соперник её берёт — мат ──
+    // Пример: ладья на e1 оставляет ферзя под боем; после Qxb2 белые ставят мат
+    // в 1. Проверяем: ответ соперника (replyTo) берёт отданную фигуру, и после
+    // этого ходящий ставит форсированный мат за ≤ 4 хода. Остальные ответы
+    // соперника этим правилом не оцениваются.
+    // Отданным считается фигура, которую соперник забирает ответом (≥ 3 пешек):
+    // это может быть и ферзь, оставленный под боем на другой клетке.
+    if (deep && input.replyTo && String(input.replyTo).length >= 4 && input.posAfter && root.Chess) {
+      try {
+        var replyMv = root.Chess.uciToMove(input.posAfter, String(input.replyTo).slice(0, 4));
+        var takenPc = replyMv ? Math.abs(input.posAfter.squares[replyMv.to] || 0) : 0;
+        if (replyMv && takenPc && (SEEVAL[takenPc] || 0) >= 300 &&
+            attackerWins(root.Chess.makeMove(input.posAfter, replyMv), 4, { left: 250000 })) {
+          return 'brilliant';
+        }
+      } catch (e) { /* ignore */ }
+    }
+
     // Ужесточено: жертва должна быть ходом №1 движка, потеря ≤ 0.05, отдано
     // ≥ 3 пешек, и ответ соперника на клетку жертвы ИЗВЕСТЕН (без догадок).
     var replyKnown = !!(input.replyTo && String(input.replyTo).length >= 4);
