@@ -235,12 +235,24 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   app.newGame(); await sleep(200);
   check('ходы в анализе не сохраняются в историю', readHistLen() === hA, 'было=' + hA + ' стало=' + readHistLen());
 
-  // 14. бот не бросает коня: запасной ход спасает фигуру, которую бьют пешкой
+  // 14. запасного хода без движка нет: бот ходит только по расчёту Stockfish
+  check('запасного хода без движка нет', app.botFallbackMove === undefined);
+
+  // 16. теория: из стартовой позиции в анализе и в новой партии после выхода из книги
   app.newGame();
-  app.enterEdit('4k3/8/5n2/6P1/8/8/8/4K3 b - - 0 1');
-  d.getElementById('editPlay').click(); await sleep(200);
-  const fb = app.botFallbackMove();
-  check('запасной ход не оставляет коня под боем', !!fb && fb.from === sq('f6'), fb ? 'из ' + fb.from : 'нет хода');
+  app.moveUci('h2h4');                       // вне книги
+  app.newGame();
+  app.moveUci('e2e4');
+  check('теория в новой партии после выхода из книги', app.marks()[0] === 'book', 'метка=' + app.marks()[0]);
+  app.enterEdit();
+  d.getElementById('editStart').click(); await sleep(200);
+  app.moveUci('e2e4');
+  check('теория в анализе из стартовой позиции', app.marks()[0] === 'book', 'метка=' + app.marks()[0]);
+  app.enterEdit();
+  d.getElementById('editStart').click(); await sleep(200);
+  app.enterEdit('4k3/8/8/8/8/8/4P3/4K3 w - - 0 1'); await sleep(200);
+  app.moveUci('e2e4');
+  check('изменённая позиция — без теории', app.marks()[0] !== 'book', 'метка=' + app.marks()[0]);
 
   // 15. «Отличный»/«Хороший» не выдаются, если фигуру можно забрать без компенсации
   {

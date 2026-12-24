@@ -54,7 +54,22 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   check('ход человека снова за белыми', app.engine && (w.__app.state.fens[2].split(' ')[1] === 'w'));
   app.undo();
   check('отмена откатывает один полуход (ход бота)', app.state.moves.length === 1, 'ходов=' + app.state.moves.length);
-  app.undo();
+  // после отмены хода бота он не переигрывает сам (ждёт человека)
+  await sleep(1200);
+  check('после отмены бот ждёт, не переигрывает сам', app.state.moves.length === 1, 'ходов=' + app.state.moves.length);
+  app.redo();
+  check('«Вернуть» возвращает ход бота', app.state.moves.length === 2, 'ходов=' + app.state.moves.length);
+  app.undo(); app.undo();
+  check('две отмены — пустая доска', app.state.moves.length === 0, 'ходов=' + app.state.moves.length);
+  // «Вернуть» на ход человека: теперь ход за ботом — он должен ответить (раньше зависал)
+  app.moveUci('d2d4');
+  const tr0 = Date.now();
+  while (app.state.moves.length < 2 && Date.now() - tr0 < 15000) await sleep(100);
+  app.undo(); app.undo();
+  app.redo();
+  const tr = Date.now();
+  while (app.state.moves.length < 2 && Date.now() - tr < 15000) await sleep(100);
+  check('«Вернуть» на ход человека — бот отвечает', app.state.moves.length === 2, 'ходов=' + app.state.moves.length);
   // бот белыми: ходит первым, сразу после новой партии
   app.state.settings.bot = 2; app.state.settings.botw = 1;
   app.newGame();

@@ -521,6 +521,10 @@ button:disabled{opacity:.45}
   'use strict';
   var C = window.Chess, K = window.Maia, EP = window.EP, AN = window.Analysis;
   var START = C.START_FEN;
+  // стартовая позиция (любой записи FEN): только от неё теория ещё возможна
+  function isStartFen(f) {
+    try { return C.toFen(C.parseFen(f)) === C.toFen(C.parseFen(START)); } catch (e) { return false; }
+  }
   var FILES = 'abcdefgh';
   var ROLE_CH = ['', 'P', 'N', 'B', 'R', 'Q', 'K'];
   var BUILD = (document.querySelector('meta[name="app-build"]') || {}).content || '';
@@ -1297,7 +1301,7 @@ button:disabled{opacity:.45}
     S.analysisMoves = false;
     S.moves = []; S.marks = {}; S.badges = {}; S.pending = {}; S.locked = {};
     S.redoStack = []; S.last = null; S.arrow = null; S.ended = false; S.resignedBy = null; S.thinking = false;
-    S.outOfBook = true; S.evalCpWhite = 0; S.engCheck = null; S.evalWait = false;
+    S.outOfBook = !isStartFen(full); S.evalCpWhite = 0; S.engCheck = null; S.evalWait = false;
     S.timeOut = null; S.histSaved = 0;
     if (!opts.keepClock) S.tc = null;
     legalCache.fen = null; statusCache.fen = null;
@@ -2769,25 +2773,12 @@ button:disabled{opacity:.45}
     { skill: 11, ms: 500 }, { skill: 14, ms: 700 }, { skill: 17, ms: 900 }, { skill: 20, ms: 1200 }
   ];
   var botSel = 0;
+  // после «Отменить», когда ход за ботом, бот ждёт: здесь запоминаем позицию,
+  // в которой он не должен ходить сам (иначе отложенный ход переиграл бы отменённый)
+  var botPausedFen = null;
   function botTurn() {
     if (!S.settings.bot || S.ended || !S.botSide || edit.on) return false;   // в анализаторе бот не ходит
     return (pos().turn > 0 ? 'w' : 'b') === S.botSide;
-  }
-  // ход бота, если движок не ответил: случайный легальный (взятия — чаще)
-  // запасной ход без движка: не отдаёт фигуру зря (AN.hangsMaterial), берёт выгодные взятия
-  function botFallbackMove() {
-    var ms = legal();
-    if (!ms.length) return null;
-    var p = pos(), best = null, bestScore = -1e9;
-    for (var i = 0; i < ms.length; i++) {
-      var m = ms[i], cap = 0;
-      if (p.squares[m.to]) cap = Math.round((AN.VAL[Math.abs(p.squares[m.to])] || 0) * 100);
-      var hang = 0;
-      try { hang = AN.hangsMaterial(p, m); } catch (e) { hang = 0; }
-      var score = cap - hang + Math.random() * 10;      // небольшой случайный выбор между равными
-      if (score > bestScore) { bestScore = score; best = m; }
-    }
-    return best;
   }
   // сильный ход: лучший ход движка, но если он бросает фигуру, а почти такой же ход
   // (≤ 60 сотых) её сохраняет — берём безопасный
@@ -2827,12 +2818,14 @@ button:disabled{opacity:.45}
     var m = u ? C.uciToMove(pos(), u) : null;
     return m || best;
   }
-  function botPlay(tries) {
+  function botPlay(tries, retries) {
     tries = tries || 0;
+    retries = retries || 0;
     if (!botTurn()) return;
+    if (botPausedFen && botPausedFen === fenKey()) return;
     var n = S.moves.length, key = fenKey();
-    // ход бота ждёт движок не дольше ~3 с: дальше ход будет запасным, а не зависанием
-    if ((sfBusy || sfNativeBusy) && tries < 20) { setTimeout(function () { botPlay(tries + 1); }, 150); return; }
+    // движок ещё считает прошлую позицию — ждём его, а не играем наугад
+    if ((sfBusy || sfNativeBusy) && tries < 20) { setTimeout(function () { botPlay(tries + 1, retries); }, 150); return; }
     var lvl = BOT_LEVELS[S.settings.bot - 1] || BOT_LEVELS[0];
     $('enginetext').innerHTML = '<em>Бот думает…</em>';
     var done = false, guard = 0;
@@ -2844,21 +2837,36 @@ button:disabled{opacity:.45}
       if (note) showToast(note);
       pushMove(mv);
     }
-    // страховка: если движок молчит дольше, чем нужно на ход, играем запасной ход
-    guard = setTimeout(function () { play(botFallbackMove(), 'Бот сыграл запасной ход: движок не ответил'); }, lvl.ms + 4000);
+    // запасного хода без движка больше нет: бот ходит только по расчёту Stockfish.
+    // Если расчёт затянулся — показываем это и ждём; если не ответил — пересчитываем.
+    guard = setTimeout(function () {
+      if (!done) $('enginetext').innerHTML = '<em>Stockfish думает дольше обычного…</em>';
+    }, lvl.ms + 4000);
+    function again(text) {
+      if (done) return;
+      done = true; clearTimeout(guard);
+      if (S.moves.length !== n || !botTurn()) return;
+      if (retries >= 30) {
+        $('enginetext').innerHTML = '<em>Stockfish не ответил — ход бота не сыгран. Отмените ход или начните новую партию</em>';
+        return;
+      }
+      $('enginetext').innerHTML = '<em>' + text + '</em>';
+      setTimeout(function () { if (botTurn() && S.moves.length === n) botPlay(0, retries + 1); }, 800);
+    }
     // бот играет безопасно: три линии, из них берётся ход, который не бросает фигуру
     var wishy = lvl.skill >= 14;
     sfSearch(key, lvl.ms, wishy ? 3 : 1, lvl.skill, true).then(function (res) {
       var mv = null;
       try { mv = res && res.best ? C.uciToMove(pos(), safeBotUci(res)) : null; } catch (e) { mv = null; }
       if (mv) play(mv, null);
-      else play(botFallbackMove(), 'Бот сыграл запасной ход');
+      else again('Stockfish не ответил — пересчитываем ход');
     }, function () {
-      play(botFallbackMove(), 'Бот сыграл запасной ход: Stockfish недоступен');
+      again('Stockfish недоступен — пробуем снова');
     });
   }
 
   function pushMove(m) {
+    botPausedFen = null;
     if (S.inAnalysis) S.analysisMoves = true;     // ходы в анализе — в историю не пишем сами
     var p = pos();
     var san = C.moveNumber(p, m);
@@ -2922,10 +2930,12 @@ button:disabled{opacity:.45}
     // анализ стартует после анимации: иначе воркер грузит процессор ровно
     // в те кадры, когда фигура летит, и движение подёргивается
     var delay = S.settings.anim ? S.settings.speed + 50 : 20;
+    var madeN = S.moves.length;
     setTimeout(function () {
       tryClassifyPly(madePly);      // на случай, если анализ пришёл позже
       if (S.settings.live) requestAnalysis();   // анализ в реальном времени (в настройках можно выключить)
-      if (botTurn()) botPlay();
+      // «Отменить» в окне анимации откатил этот ход — бот не должен переигрывать
+      if (botTurn() && S.moves.length === madeN) botPlay();
     }, delay);
   }
 
@@ -3287,7 +3297,7 @@ button:disabled{opacity:.45}
     }
     S.fens = fens; S.moves = moves;
     S.marks = {}; S.locked = {}; S.pending = {}; S.badges = {};
-    S.ended = false; S.resignedBy = null; S.redoStack = []; S.outOfBook = false;
+    S.ended = false; S.resignedBy = null; S.redoStack = []; S.outOfBook = !isStartFen(fens[0]);
     S.last = moves.length ? { from: 0, to: 0 } : null;
     S.histIdx = idx;
     S.analysisMoves = false;
@@ -3506,6 +3516,8 @@ button:disabled{opacity:.45}
     renderClock();
     S.fens = [START];
     S.moves = [];
+    botPausedFen = null;
+    S.outOfBook = false;          // новая партия из обычной позиции — теория снова доступна
     S.redoStack = [];
     S.marks = {};
     S.badges = {};
@@ -3544,12 +3556,16 @@ button:disabled{opacity:.45}
     turnHold = true;
     try { undoOne(); } finally { turnHold = false; }
     syncSide();
+    botPausedFen = botTurn() ? fenKey() : null;   // ход за ботом — он ждёт, не переигрывает сам
   }
 
   function redo() {
+    botPausedFen = null;
     turnHold = true;
     try { redoInner(); } finally { turnHold = false; }
     syncSide();
+    // после «Вернуть» ход может стать ходом бота — тогда он должен сыграть
+    if (botTurn()) setTimeout(function () { if (botTurn()) botPlay(); }, 300);
   }
   function redoInner() {
     if (!S.redoStack) S.redoStack = [];
@@ -3970,7 +3986,6 @@ button:disabled{opacity:.45}
     },
     newGame: newGame,
     enterEdit: function (f) { enterEdit(f); },
-    botFallbackMove: function () { return botFallbackMove(); },
     tryMove: function (f, t) { return tryMove(f, t); },
     preAnalyze: function () { preAnalyzeCurrent(); },
     saveGame: function () { saveCurrentGame(); },
