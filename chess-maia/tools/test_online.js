@@ -122,7 +122,7 @@ function storageOf(win) {
   a.online.create('Тест', 'w');
   await sleep(120);
   const code = a.state.online && a.state.online.code;
-  check('хост создал партию с кодом', !!code && code.length === 6, String(code));
+  check('хост занял место L01', code === 'L01', String(code));
   check('хост ждёт игрока (роль host, белые)', a.state.online.role === 'host' && a.state.online.color === 'w');
   check('партия попала в «Партии» с кодом', JSON.stringify(storageOf(A)).includes(code));
 
@@ -152,9 +152,26 @@ function storageOf(win) {
   await sleep(200);
   check('ход гостя дошёл до хоста', a.state.moves.length === 2 && a.state.moves[1].uci === 'e7e5', 'ходов=' + a.state.moves.length);
 
-  // ход хоста блокируется, если сейчас ходят чёрные (проверяем через tryMove)
+  // отмена — только с согласия соперника
   a.undo();
-  check('в онлайне «Отменить» не откатывает ходы', a.state.moves.length === 2, 'ходов=' + a.state.moves.length);
+  await sleep(150);
+  check('отмена ждёт согласия (ходов ещё 2, у гостя запрос)', a.state.moves.length === 2 && !!a.online.prop() && b.online.pendingAsk());
+  b.online.answer(true);
+  await sleep(250);
+  check('после согласия ход отменён у обоих', a.state.moves.length === 1 && b.state.moves.length === 1, 'хост=' + a.state.moves.length + ' гость=' + b.state.moves.length);
+  check('после отмены доступен «Вернуть» у инициатора', a.state.redoStack && a.state.redoStack.length === 1);
+  // возврат — тоже с согласия
+  a.redo();
+  await sleep(150);
+  b.online.answer(true);
+  await sleep(250);
+  check('возврат хода с согласия соперника', a.state.moves.length === 2 && b.state.moves.length === 2, 'хост=' + a.state.moves.length + ' гость=' + b.state.moves.length);
+  // ничья: отказ — партия продолжается
+  a.online.propose('draw');
+  await sleep(150);
+  b.online.answer(false);
+  await sleep(200);
+  check('отказ от ничьи — партия идёт', !a.state.ended && !b.state.ended && a.state.moves.length === 2 && !a.online.prop());
 
   // сохранение: запись партии с кодом у обоих
   check('хост сохранил онлайн-партию', JSON.stringify(storageOf(A)).includes(code));
@@ -163,7 +180,7 @@ function storageOf(win) {
   // обрыв связи: гость закрывает соединение и перезапускается; хост ждёт
   b.online.drop();
   await sleep(120);
-  check('хост видит обрыв в статусе', /прервалась/.test(a.online.status() || ''), String(a.online.status()));
+  check('хост видит обрыв в статусе', /отключился/.test(a.online.status() || ''), String(a.online.status()));
 
   const storeB = storageOf(B);
   const B2 = makeWin(storeB);    // «перезапуск» гостя
@@ -176,6 +193,31 @@ function storageOf(win) {
 
   // сохранение переживает перезапуск с той же позиции
   check('позиция совпадает у обоих', a.fen() === b2.fen(), a.fen() + ' | ' + b2.fen());
+
+  // сдача: соперник получает победу, сдавший — поражение; место на брокере освобождается
+  b2.online.resign();
+  b2.online.confirmAsk();
+  await sleep(200);
+  check('сдача: сдавший проиграл', /Вы сдались/.test(b2.online.status() || '') && b2.state.ended === true, String(b2.online.status()));
+  check('сдача: соперник выиграл', /Соперник сдался/.test(a.online.status() || '') && a.state.ended === true, String(a.online.status()));
+  await sleep(1600);
+  check('после итога место L01 освобождено на брокере', !hub.peers['trig-L01'] || hub.peers['trig-L01'].destroyed);
+
+  // открытые партии: два хоста занимают L01 и L02, третий игрок их видит
+  const D = makeWin();
+  await sleep(600);
+  D.__app.online.create('Вторая', 'b');
+  await sleep(120);
+  const E = makeWin();
+  await sleep(600);
+  E.__app.online.create('Третья', 'w');
+  await sleep(120);
+  check('второй хост занял L02, если L01 занято', E.__app.state.online.code === 'L02', String(E.__app.state.online.code));
+  const F = makeWin();
+  await sleep(600);
+  const found = await new Promise((resolve) => F.__app.online.scan((list, err) => resolve({ list, err })));
+  const names = (found.list || []).map((g) => g.name + '/' + g.code).sort().join(',');
+  check('список открытых партий показывает оба места', names === 'Вторая/L01,Третья/L02', names + (found.err ? ' (ошибка сети)' : ''));
 
   console.log(ok ? '\nонлайн работает' : '\nонлайн: есть ошибки');
   process.exit(ok ? 0 : 1);
