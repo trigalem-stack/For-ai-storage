@@ -262,11 +262,24 @@
   // Форсированный мат нападающего: ходящий (attacker) может за n своих ходов
   // поставить мат при любой защите. Защита перебирается полностью, атака — только
   // шахами. При нехватке бюджета возвращаем false (не угадываем).
+  // Кэш только ДОКАЗАННЫХ побед (мат за ≤ n ходов): ложного «да» не появится,
+  // а «нет» из-за нехватки бюджета не кэшируем. Бюджет помечает исчерпание.
   function attackerWins(pos, n, budget) {
+    var C = root.Chess;
+    if (budget.memo) {
+      var key = C.toFen(pos) + '|' + n;
+      if (budget.memo[key]) return true;
+    }
+    var won = attackerWinsRaw(pos, n, budget);
+    if (won && budget.memo) budget.memo[C.toFen(pos) + '|' + n] = true;
+    return won;
+  }
+
+  function attackerWinsRaw(pos, n, budget) {
     var C = root.Chess;
     var ms = C.legalMoves(pos);
     for (var i = 0; i < ms.length; i++) {
-      if (--budget.left < 0) return false;
+      if (--budget.left < 0) { budget.out = true; return false; }
       var nx = C.makeMove(pos, ms[i]);
       // Мат всегда даётся шахом — перебираем только шахи (это ускоряет перебор
       // в десятки раз и не даёт ложных «матов»: доказательство остаётся честным).
@@ -276,11 +289,20 @@
       if (n <= 1) continue;
       var all = true;
       for (var j = 0; j < bl.length; j++) {
-        if (--budget.left < 0) return false;
+        if (--budget.left < 0) { budget.out = true; return false; }
         var nn = C.makeMove(nx, bl[j]);
         if (!attackerWins(nn, n - 1, budget)) { all = false; break; }
       }
       if (all) return true;
+    }
+    return false;
+  }
+
+  // Мат за ≤ n ходов, поэтапно: сначала короткие маты (быстро и дёшево), затем глубже.
+  function matesWithin(pos, n, budget) {
+    for (var k = 1; k <= n; k++) {
+      if (attackerWins(pos, k, budget)) return true;
+      if (budget.out) return false;
     }
     return false;
   }
@@ -410,7 +432,7 @@
   }
 
   // Глубина перебора в ходах: мат/пат — 10 ходов, выигрышная позиция — 6.
-  var MATE_DEPTH = 10, WIN_DEPTH = 6;
+  var MATE_DEPTH = 10, WIN_DEPTH = 6, SAC_BUDGET = 1500000;
 
   function sacOutcomeVerified(pa, pb, bestEp) {
     var C = root.Chess;
@@ -420,9 +442,9 @@
     for (var i = 0; i < rs.length; i++) {
       // отдельный бюджет на каждый ответ соперника: иначе глубокий поиск
       // на первых ответах съедает перебор для остальных
-      var budget = { left: 300000 };
+      var budget = { left: SAC_BUDGET, memo: {}, out: false };
       var nx = C.makeMove(pa, rs[i]);
-      if (attackerWins(nx, MATE_DEPTH, budget)) continue;      // мат
+      if (matesWithin(nx, MATE_DEPTH, budget)) continue;       // мат
       var ms = C.legalMoves(nx);
       if (!ms.length) {
         if (!C.inCheck(nx) && bestEp <= 0.5) continue;         // пат — только из проигрыша
