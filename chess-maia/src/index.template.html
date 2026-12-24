@@ -387,6 +387,8 @@ button:disabled{opacity:.45}
     <h3>Новая партия</h3>
     <p>Контроль времени — как в настоящих шахматах. «Без часов» — обычная игра.</p>
     <div class="timegrid" id="menuTimes"></div>
+    <p>Соперник: вдвоём или бот Stockfish (1 — слабый, 8 — сильный)</p>
+    <div class="timegrid" id="menuBot"></div>
     <div class="row"><button id="menuStart" class="primary">Играть</button><button id="menuClose">Отмена</button></div>
     <div class="row"><button id="menuHist">Сохранённые партии</button><button id="menuFen">Скопировать FEN</button></div>
   </div>
@@ -407,6 +409,9 @@ button:disabled{opacity:.45}
     </div>
     <div class="setting"><span>Длительность хода</span>
       <span class="chips" id="setSpeed"><button data-v="100">Быстро</button><button data-v="150">Обычно</button><button data-v="220">Плавно</button><button data-v="320">Очень плавно</button></span>
+    </div>
+    <div class="setting"><span>Анализ в реальном времени</span>
+      <span class="chips" id="setLive"><button data-v="1">Вкл</button><button data-v="0">Выкл</button></span>
     </div>
     <div class="setting"><span>Стиль хода</span>
       <span class="chips" id="setStyle"><button data-v="arcade">Аркада</button><button data-v="classic">Классика</button></span>
@@ -522,7 +527,7 @@ button:disabled{opacity:.45}
   var SETTINGS_KEY = KEY + '.settings.v2';
 
   function settingsDefault() {
-    return { anim: 1, speed: 150, budget: 1000, marks: 1, arrow: 1, style: 'arcade' };
+    return { anim: 1, speed: 150, budget: 1000, marks: 1, arrow: 1, style: 'arcade', bot: 0, live: 1 };
   }
   function coerceSetting(name, raw) {
     if (raw === undefined || raw === null) return null;
@@ -536,6 +541,7 @@ button:disabled{opacity:.45}
     if (!isFinite(v)) return null;
     if (name === 'speed') return SPEEDS.indexOf(v) >= 0 ? v : null;
     if (name === 'budget') return BUDGETS.indexOf(v) >= 0 ? v : null;
+    if (name === 'bot') return (v >= 0 && v <= 8) ? v : null;   // 0 — без бота, 1–8 — уровень
     return (v === 0 || v === 1) ? v : null;
   }
   function normSettings(src) {
@@ -562,7 +568,7 @@ button:disabled{opacity:.45}
     document.documentElement.setAttribute('data-style', S.settings.style === 'classic' ? 'classic' : 'arcade');
     $('btnArrow').classList.toggle('on', !!S.settings.arrow);
     [['setAnim', 'anim'], ['setSpeed', 'speed'], ['setBudget', 'budget'], ['setMarks', 'marks'],
-     ['setArrow', 'arrow'], ['setStyle', 'style']].forEach(function (pair) {
+     ['setArrow', 'arrow'], ['setStyle', 'style'], ['setLive', 'live']].forEach(function (pair) {
       var box = $(pair[0]);
       if (!box) return;
       var btns = box.querySelectorAll('button');
@@ -1025,7 +1031,19 @@ button:disabled{opacity:.45}
     }).join('');
   }
 
+  function renderMenuBot() {
+    var box = $('menuBot');
+    if (!box) return;
+    var labels = ['Вдвоём'];
+    for (var i = 1; i <= 8; i++) labels.push('Бот ' + i);
+    box.innerHTML = labels.map(function (t, k) {
+      return '<button data-i="' + k + '"' + (k === botSel ? ' class="on"' : '') + '>' + t + '</button>';
+    }).join('');
+  }
+
   function openMenu() {
+    botSel = S.settings.bot || 0;
+    renderMenuBot();
     renderMenuTimes();
     $('menuOverlay').classList.add('show');
   }
@@ -1579,7 +1597,7 @@ button:disabled{opacity:.45}
   }
 
   // поиск на нативном движке: те же данные, что у воркера
-  function sfNativeSearch(fen, movetime, multipv) {
+  function sfNativeSearch(fen, movetime, multipv, skill) {
     return new Promise(function (resolve, reject) {
       var t0 = Date.now(), lines = [], best = null, done = false, buf = '';
       function finish() {
@@ -1629,6 +1647,7 @@ button:disabled{opacity:.45}
         setTimeout(tick, 40);
       }
       sfNativeSend('setoption name MultiPV value ' + (multipv || 1));
+      sfNativeSend('setoption name Skill Level value ' + (skill || 20));
       sfNativeSend('position fen ' + fen);
       sfNativeSend('go movetime ' + movetime);
       setTimeout(tick, 30);
@@ -1723,6 +1742,7 @@ button:disabled{opacity:.45}
       if (!sfMainUciOk) { sfQueue.unshift(mjob); setTimeout(drainQueue, 120); return; }
       sfBusy = true; sfMainJob = mjob; mjob.t0 = Date.now();
       sfMainSend('setoption name MultiPV value ' + mjob.multipv);
+      sfMainSend('setoption name Skill Level value ' + (mjob.skill || 20));
       sfMainSend('position fen ' + mjob.fen);
       // считаем коротко: этот вызов блокирует интерфейс, пока идёт поиск
       // поиск идёт своим циклом движка, ответ придёт в sfLineMain
@@ -1748,6 +1768,7 @@ button:disabled{opacity:.45}
     sfJob = job;
     job.t0 = Date.now();
     sf.postMessage('setoption name MultiPV value ' + job.multipv);
+    sf.postMessage('setoption name Skill Level value ' + (job.skill || 20));
     sf.postMessage('position fen ' + job.fen);
     sf.postMessage('go movetime ' + job.movetime);
     job.timer = setTimeout(function () {
@@ -1759,14 +1780,14 @@ button:disabled{opacity:.45}
     }, job.movetime + 3000);
   }
 
-  function sfSearch(fen, movetime, multipv) {
+  function sfSearch(fen, movetime, multipv, skill) {
     return new Promise(function (resolve, reject) {
       if (sfNativeOk) {
-        sfNativeSearch(fen, movetime, multipv || 1).then(resolve, reject);
+        sfNativeSearch(fen, movetime, multipv || 1, skill || 20).then(resolve, reject);
         return;
       }
       if (sfFailed) { reject(new Error('sf off')); return; }
-      sfQueue.push({ fen: fen, movetime: movetime, multipv: multipv || 1, lines: [], resolve: resolve, reject: reject });
+      sfQueue.push({ fen: fen, movetime: movetime, multipv: multipv || 1, skill: skill || 20, lines: [], resolve: resolve, reject: reject });
       drainQueue();
     });
   }
@@ -1997,6 +2018,7 @@ button:disabled{opacity:.45}
       uci = (pick.move && pick.move.uci) || (maia.best && maia.best.uci) || eng.best || null;
       if (!engineOn || sfFailed) { if (uci) S.fixedArrow = { fen: fkA, uci: uci }; }
     }
+    if (botTurn()) uci = null;        // на ходу бота стрелку не рисуем
     S.arrow = null;
     setArrowFromUci(uci);
     var txt;
@@ -2402,6 +2424,34 @@ button:disabled{opacity:.45}
   }
 
   // ---------- ходы ----------
+  // ---------- бот Stockfish: 8 уровней (сила и время на ход) ----------
+  var BOT_LEVELS = [
+    { skill: 0, ms: 120 }, { skill: 2, ms: 180 }, { skill: 5, ms: 260 }, { skill: 8, ms: 360 },
+    { skill: 11, ms: 500 }, { skill: 14, ms: 700 }, { skill: 17, ms: 900 }, { skill: 20, ms: 1200 }
+  ];
+  var botSel = 0;
+  function botTurn() {
+    if (!S.settings.bot || S.ended || !S.botSide) return false;
+    return (pos().turn > 0 ? 'w' : 'b') === S.botSide;
+  }
+  function botPlay(tries) {
+    tries = tries || 0;
+    if (!botTurn()) return;
+    var n = S.moves.length, key = fenKey();
+    // ход бота ждёт, пока движок освободится (анализ этой же позиции тоже в очереди)
+    if ((sfBusy || sfNativeBusy) && tries < 80) { setTimeout(function () { botPlay(tries + 1); }, 150); return; }
+    var lvl = BOT_LEVELS[S.settings.bot - 1] || BOT_LEVELS[0];
+    $('enginetext').innerHTML = '<em>Бот думает…</em>';
+    sfSearch(key, lvl.ms, 1, lvl.skill).then(function (res) {
+      if (S.moves.length !== n || !botTurn()) return;
+      var mv = res && res.best ? C.uciToMove(pos(), res.best) : null;
+      if (!mv) { $('enginetext').innerHTML = '<em>Бот не нашёл ход</em>'; return; }
+      pushMove(mv);
+    }, function () {
+      $('enginetext').innerHTML = '<em>Бот недоступен: Stockfish не запустился</em>';
+    });
+  }
+
   function pushMove(m) {
     var p = pos();
     var san = C.moveNumber(p, m);
@@ -2448,7 +2498,7 @@ button:disabled{opacity:.45}
       if (S.moves.length - 1 !== madePly) return;
       if (S.evalWait && S.moves.length - 1 === madePly) quickEval();
       if (S.settings.marks && !$('board').querySelector('.sq .mk')) renderBadges(true);
-      if (!S.arrow && !S.thinking && !S.ended) requestAnalysis();
+      if (S.settings.live && !S.arrow && !S.thinking && !S.ended) requestAnalysis();
     }, 2500);
     if (st.over) {
       // последний ход (часто мат) тоже должен получить категорию — сразу и окончательно
@@ -2462,7 +2512,8 @@ button:disabled{opacity:.45}
     var delay = S.settings.anim ? S.settings.speed + 50 : 20;
     setTimeout(function () {
       tryClassifyPly(madePly);      // на случай, если анализ пришёл позже
-      requestAnalysis();
+      if (S.settings.live) requestAnalysis();   // анализ в реальном времени (в настройках можно выключить)
+      if (botTurn()) botPlay();
     }, delay);
   }
 
@@ -2645,10 +2696,76 @@ button:disabled{opacity:.45}
       t: Date.now(),
       text: S.moves.map(function (m) { return m.san; }).join(' '),
       moves: S.moves.map(function (m) { return { uci: m.uci, san: m.san }; }),
-      result: S.ended ? (S.resultText || '') : ''
+      result: S.ended ? (S.resultText || '') : '',
+      marks: marksOfGame()
     });
     writeHist(list);
+    S.histIdx = 0;                 // только что сохранённая партия — запись с индексом 0
     showHistory();
+  }
+  // значки партии по ходам (null — ход ещё не разобран)
+  function marksOfGame() {
+    var out = S.moves.map(function (m, i) { return S.marks[i] || null; });
+    return out.some(function (k) { return !!k; }) ? out : null;
+  }
+  // значки из сохранённой партии ставятся сразу, без расчёта
+  function applySavedMarks(marks) {
+    if (!marks || !marks.length) return;
+    for (var i = 0; i < S.moves.length && i < marks.length; i++) {
+      if (marks[i] && AN.LABELS[marks[i]]) { S.marks[i] = marks[i]; S.locked[i] = true; }
+    }
+    var last = S.moves.length - 1;
+    if (last >= 0 && S.marks[last]) S.badges[last] = { sq: S.moves[last].to, key: S.marks[last] };
+  }
+  // предварительный разбор: все позиции партии за раз, затем значки готовы
+  function analysisFromRes(res) {
+    var ep = EP.winProb(res.cp);
+    var cands = res.lines.map(function (l) { return { uci: l.uci, ep: EP.winProb(l.cp) }; });
+    return {
+      maia: { ep: ep, epBest: ep, ms: res.ms, moves: res.lines.length, cands: cands,
+              best: { uci: (cands[0] && cands[0].uci) || res.best, ep: ep }, cp: res.cp, engineOnly: true, quick: false },
+      pick: { eng: { cp: res.cp, best: res.best, depth: res.depth, mateIn: EP.mateInfo(res.cp) },
+              move: { uci: res.best, ev: res.cp }, ms: res.ms, checked: res.lines.length || 1 },
+      full: true
+    };
+  }
+  var preToken = 0;
+  function preAnalyzeCurrent() {
+    var fens = S.fens.slice(), n = fens.length, idx = S.histIdx;
+    if (n < 2) return;
+    var pre = ++preToken;
+    S.thinking = true;
+    var i = 0;
+    // разбор идёт по снимку партии: если партию поменяли, разбор не пишет в чужую
+    function same() {
+      if (S.fens.length < n) return false;
+      for (var k = 0; k < n; k++) if (S.fens[k] !== fens[k]) return false;
+      return true;
+    }
+    function finish() {
+      S.thinking = false;
+      $('dot').classList.remove('think');
+      $('enginetext').innerHTML = '<em>Разбор партии готов</em>';
+      renderBadges(true);
+      if (idx !== null && idx !== undefined) {
+        var list = readHist();
+        if (list[idx]) { list[idx].marks = marksOfGame(); writeHist(list); }
+      }
+    }
+    function next() {
+      if (pre !== preToken) return;                  // запущен новый разбор
+      if (!same()) { S.thinking = false; return; }   // партию поменяли — разбор прерван
+      if (i >= n) { finish(); return; }
+      var fen = fens[i];
+      $('enginetext').innerHTML = '<em>Разбор партии: ' + (i + 1) + ' из ' + n + '</em>';
+      sfPrefetch(fen, 500, 3).then(function (res) {
+        if (pre !== preToken || !same()) return;
+        if (res && res.lines && res.lines.length) S.analysis[fen] = analysisFromRes(res);
+        if (i > 0) tryClassifyPly(i - 1);
+        i++; next();
+      }, function () { i++; next(); });
+    }
+    next();
   }
   function openGame(idx) {
     var g = readHist()[idx];
@@ -2665,10 +2782,14 @@ button:disabled{opacity:.45}
     S.marks = {}; S.locked = {}; S.pending = {}; S.badges = {};
     S.ended = false; S.redoStack = []; S.outOfBook = false;
     S.last = moves.length ? { from: 0, to: 0 } : null;
+    S.histIdx = idx;
     $('hist').classList.remove('on');
     save(); renderAll();
-    // разбор ходов подтянется заново — значки появятся по мере расчёта
-    requestAnalysis(); quickEval(); classifyReady();
+    // сохранённые значки — сразу; иначе разбор ходов подтянется по мере расчёта
+    applySavedMarks(g.marks);
+    renderBadges(true);
+    if (S.settings.live && !g.marks) requestAnalysis();
+    quickEval(); classifyReady();
   }
   function showHistory() {
     var list = readHist(), box = $('histList');
@@ -2677,12 +2798,22 @@ button:disabled{opacity:.45}
       box.innerHTML = list.map(function (g, i) {
         var d = new Date(g.t);
         var when = d.toLocaleDateString('ru-RU') + ' ' + d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-        return '<div class="histrow"><span>' + when + '<br><small>' + g.text.slice(0, 60) +
+        var done = g.marks ? ' · разобрана' : '';
+        return '<div class="histrow"><span>' + when + done + '<br><small>' + g.text.slice(0, 60) +
           (g.text.length > 60 ? '…' : '') + '</small></span>' +
-          '<button data-i="' + i + '">Открыть</button></div>';
+          '<button data-i="' + i + '">Открыть</button><button data-a="' + i + '">Разобрать</button></div>';
       }).join('');
       Array.prototype.forEach.call(box.querySelectorAll('button'), function (b) {
-        b.onclick = function () { openGame(+b.getAttribute('data-i')); };
+        if (b.hasAttribute('data-a')) {
+          b.onclick = function () {
+            var ia = +b.getAttribute('data-a');
+            openGame(ia);
+            $('hist').classList.remove('on');
+            preAnalyzeCurrent();
+          };
+        } else {
+          b.onclick = function () { openGame(+b.getAttribute('data-i')); };
+        }
       });
     }
     $('hist').classList.add('on');
@@ -2765,6 +2896,8 @@ button:disabled{opacity:.45}
     S.tc = null;
     S.timeOut = null;
     S.histSaved = 0;
+    S.botSide = S.settings.bot ? 'b' : null;   // человек играет белыми, бот — чёрными
+    S.histIdx = null;
     renderClock();
     S.fens = [START];
     S.moves = [];
@@ -2996,6 +3129,8 @@ button:disabled{opacity:.45}
       var t = TIMES[timeSel] || TIMES[0];
       $('menuOverlay').classList.remove('show');
       if (typeof exitEdit === 'function') exitEdit();
+      S.settings.bot = botSel;
+      saveSettings();
       startTimedGame(t.b, t.i);
       hideStart();
     };
@@ -3004,6 +3139,12 @@ button:disabled{opacity:.45}
       showHistory();
     };
     $('menuFen').onclick = copyFen;
+    $('menuBot').onclick = function (ev) {
+      var b = ev.target.closest('button');
+      if (!b) return;
+      botSel = +b.getAttribute('data-i') || 0;
+      renderMenuBot();
+    };
     $('menuTimes').onclick = function (ev) {
       var b = ev.target.closest('button');
       if (!b) return;
@@ -3029,7 +3170,7 @@ button:disabled{opacity:.45}
     $('endClose').onclick = function () { $('endOverlay').classList.remove('show'); };
 
     [['setAnim', 'anim'], ['setSpeed', 'speed'], ['setBudget', 'budget'], ['setMarks', 'marks'],
-     ['setArrow', 'arrow'], ['setStyle', 'style']].forEach(function (pair) {
+     ['setArrow', 'arrow'], ['setStyle', 'style'], ['setLive', 'live']].forEach(function (pair) {
       var box = $(pair[0]);
       if (!box) return;
       box.addEventListener('click', function (ev) {
@@ -3144,6 +3285,9 @@ button:disabled{opacity:.45}
       return true;
     },
     newGame: newGame,
+    preAnalyze: function () { preAnalyzeCurrent(); },
+    saveGame: function () { saveCurrentGame(); },
+    openGame: function (i) { openGame(i); },
     undo: undo,
     flip: flip,
     toggleArrow: toggleArrow,
