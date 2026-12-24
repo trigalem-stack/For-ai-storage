@@ -545,13 +545,11 @@ async function workerScenario(app) {
   app.moveUci('e2e4');
   await wait();
   {
-    // метка последнего хода — в строке над шкалой (рядом с ходом), не в строке подсказки
-    const tag = w.document.getElementById('evalline').querySelector('.lastmark') || { textContent: '' };
-    const hintTag = w.document.getElementById('evtag');
-    check('категория хода подписана у своего хода',
-      tag.textContent !== '' && hintTag.style.display === 'none' &&
+    const tag = w.document.getElementById('evtag');
+    check('категория хода подписана под доской',
+      tag.style.display !== 'none' &&
       /(Бриллиант|Замечательный|Лучший|Отличный|Хороший|Теория|Интересный|Неточность|Ошибка|Промах|Зевок|Вынужденный)/.test(tag.textContent),
-      JSON.stringify(tag.textContent));
+      JSON.stringify(tag.textContent) + ' display=' + tag.style.display);
   }
   {
     const EV = app.engine.Eval;

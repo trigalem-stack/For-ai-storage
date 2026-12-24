@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
-<meta name="app-build" content="2026-12-24-86cc8ad">
+<meta name="app-build" content="2026-12-24-be27833">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="portrait">
 <meta name="x5-orientation" content="portrait">
@@ -342,11 +342,11 @@ button:disabled{opacity:.45}
   <button class="smbtn" id="smHist">Сохранённые партии</button>
   <button class="smbtn" id="smTotals">Статистика</button>
   <button class="smbtn ghost" id="smSettings">Настройки</button>
-  <div class="ver">сборка <span id="smBuild">2026-12-24-86cc8ad</span></div>
+  <div class="ver">сборка <span id="smBuild">2026-12-24-be27833</span></div>
 </div>
 <div id="app">
   <header>
-    <div class="brand">Trigchess <small>Stockfish · офлайн · <span id="build">2026-12-24-86cc8ad</span></small></div>
+    <div class="brand">Trigchess <small>Stockfish · офлайн · <span id="build">2026-12-24-be27833</span></small></div>
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
@@ -4039,35 +4039,22 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
       else {
         var mover = C.parseFen(S.fens[last]).turn > 0 ? 'белые' : 'чёрные';
         line.innerHTML = '<b>' + S.moves[last].san + '</b> · ходили ' + mover + ' · оценка <b>' +
-          txt + '</b>' + lastMarkHtml();
+          txt + '</b>';
       }
     }
     $('evalwhite').style.width = (Math.max(0.02, Math.min(0.98, S.evalWhite)) * 100).toFixed(1) + '%';
   }
 
   // ---------- подпись категории хода ----------
-  // Метка — только для ПОСЛЕДНЕГО сыгранного хода и стоит в строке над шкалой рядом
-  // с ним. Раньше она стояла в строке подсказки и выглядела как оценка подсказки
-  // (ход «Re7 · Бриллиант» на деле был «Qe1!!» — метка относилась к другому ходу).
-  function lastMarkHtml() {
-    var last = S.moves.length - 1;
-    var key = last >= 0 ? S.marks[last] : null;
-    var lab = key && S.settings.marks && AN.LABELS[key];
-    if (!lab) return '';
-    return ' <span class="lastmark" style="background:' + lab.color + ';color:#14130f;border-radius:6px;padding:0 6px;font-weight:600" title="' + lab.name + '">' +
-      (lab.sym ? lab.sym + ' ' : '') + lab.short + '</span>';
-  }
   function renderMarkTag(key) {
-    // в строке подсказки метки больше нет
     var tag = $('evtag');
-    if (tag) tag.style.display = 'none';
-    var line = $('evalline');
-    if (line) {
-      var old = line.querySelector('.lastmark');
-      if (old) old.parentNode.removeChild(old);
-      var h = lastMarkHtml();
-      if (h) line.insertAdjacentHTML('beforeend', h);
-    }
+    var lab = key && AN.LABELS[key];
+    if (!lab || !S.settings.marks) { tag.style.display = 'none'; return; }
+    tag.style.display = 'inline-block';
+    tag.style.background = lab.color;
+    tag.style.color = '#14130f';
+    tag.textContent = (lab.sym ? lab.sym + ' ' : '') + lab.short;
+    tag.title = lab.name;
   }
 
   // ---------- согласие со Stockfish (короткая пометка в строке) ----------
