@@ -67,7 +67,7 @@ fs.copyFileSync(outIndex, path.join(assets, 'index.html'));
 // ---- zip для скачивания ----
 const dist = path.join(ROOT, 'dist');
 fs.mkdirSync(dist, { recursive: true });
-const stage = path.join(dist, 'maia1900-chess');
+const stage = path.join(dist, 'trigchess');
 fs.rmSync(stage, { recursive: true, force: true });
 fs.mkdirSync(stage, { recursive: true });
 fs.copyFileSync(outIndex, path.join(stage, 'index.html'));
@@ -75,7 +75,7 @@ for (const f of ['README.txt', 'LICENSE-Maia-GPL-3.0.txt', 'LICENSE-chess.txt'])
   const p = path.join(ROOT, 'docs', f);
   if (fs.existsSync(p)) fs.copyFileSync(p, path.join(stage, f));
 }
-const zipPath = path.join(dist, 'maia1900-chess.zip');
+const zipPath = path.join(dist, 'trigchess.zip');
 fs.rmSync(zipPath, { force: true });
-execFileSync('zip', ['-9', '-q', '-r', 'maia1900-chess.zip', 'maia1900-chess'], { cwd: dist });
+execFileSync('zip', ['-9', '-q', '-r', 'trigchess.zip', 'trigchess'], { cwd: dist });
 console.log('zip:', (fs.statSync(zipPath).size / 1048576).toFixed(2), 'МБ');

@@ -4,13 +4,13 @@
 #
 #   bash android/build_apk.sh
 #
-# Результат: dist/maia1900-chess.apk (приложение называется Trigchess)
+# Результат: dist/trigchess.apk
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(dirname "$HERE")"
 OUT_DIR="$ROOT/dist"
-OUT="$OUT_DIR/maia1900-chess.apk"   # имя файла прежнее: по нему ссылки в релизе
+OUT="$OUT_DIR/trigchess.apk"
 
 SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
 if [ -z "$SDK" ] || [ ! -d "$SDK" ]; then

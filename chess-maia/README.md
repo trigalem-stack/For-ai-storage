@@ -7,8 +7,8 @@
 
 ## Скачать
 
-* **APK**: [maia1900-chess.apk](https://github.com/trigalem-stack/For-ai-storage/releases/download/maia1900-chess-v1/maia1900-chess.apk)
-* **ZIP с html**: [maia1900-chess.zip](https://github.com/trigalem-stack/For-ai-storage/releases/download/maia1900-chess-v1/maia1900-chess.zip)
+* **APK**: [trigchess.apk](https://github.com/trigalem-stack/For-ai-storage/releases/download/maia1900-chess-v1/trigchess.apk)
+* **ZIP с html**: [trigchess.zip](https://github.com/trigalem-stack/For-ai-storage/releases/download/maia1900-chess-v1/trigchess.zip)
 * **Просто html**: [chess-maia/index.html](index.html) (2,3 МБ, открывается в любом браузере)
 
 ![доска](docs/board-preview.png)
@@ -67,8 +67,8 @@ Stockfish 19 — **99%** на одних и тех же числах (прове
 ## Сборка
 
 ```bash
-node build.mjs                 # -> index.html (один файл) + dist/maia1900-chess.zip
-bash android/build_apk.sh      # -> dist/maia1900-chess.apk (нужен Android SDK + JDK)
+node build.mjs                 # -> index.html (один файл) + dist/trigchess.zip
+bash android/build_apk.sh      # -> dist/trigchess.apk (нужен Android SDK + JDK)
 ```
 
 APK собирается и публикуется автоматически в GitHub Actions
