@@ -295,6 +295,7 @@ async function workerScenario(app) {
     const ghost = w.document.querySelector('.drag');
     const t1 = ghost && ghost.style.transform;
     dispatch(MOVE, b);
+    await sleep(40);                          // перерисовка призрака — раз в кадр
     const t2 = ghost && ghost.style.transform;
     check('перетаскиваемая фигура двигается через transform', !!ghost && /translate3d/.test(t1 || '') && t1 !== t2,
       (t1 || '-') + ' → ' + (t2 || '-'));

@@ -1,0 +1,94 @@
+// Касания: съедание фигуры бота, бот не ходит в анализаторе, ход человека в анализе.
+// Движок — тот же малый UCI-движок, что в test_ui (в jsdom настоящий Stockfish не запускается).
+const fs = require('fs');
+const path = require('path');
+let JSDOM, VirtualConsole;
+try { ({ JSDOM, VirtualConsole } = require('jsdom')); } catch (e) {
+  console.log('jsdom не установлен — пропускаем тест бота'); process.exit(0);
+}
+const htmlFile = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+const FAKE_SF = `document.currentScript._exports = function (cfg) {
+  var fen = null, mpv = 1;
+  function out(l) { setTimeout(function () { cfg.listener(l); }, 0); }
+  cfg.ccall = function (name, r, t, args) {
+    var cmd = String((args && args[0]) || '');
+    if (cmd === 'uci') { out('id name FakeSF'); out('uciok'); }
+    else if (cmd === 'isready') out('readyok');
+    else if (cmd.indexOf('setoption name MultiPV value') === 0) mpv = +cmd.split(' ').pop();
+    else if (cmd.indexOf('position fen ') === 0) fen = cmd.slice(13);
+    else if (cmd.indexOf('go') === 0) {
+      var C = window.Chess, pos = C.parseFen(fen), ms = C.legalMoves(pos), n = Math.min(mpv, ms.length);
+      if (!ms.length) { out('info depth 0 score cp 0 multipv 1 pv none'); out('bestmove (none)'); return; }
+      for (var i = 0; i < n; i++) out('info depth 4 score cp 0 multipv ' + (i + 1) + ' pv ' + C.moveToUci(ms[i]));
+      out('bestmove ' + C.moveToUci(ms[ms.length - 1]));
+    }
+  };
+  return Promise.resolve(cfg);
+};
+/*${' '.repeat(6000)}*/`;
+const html = htmlFile.replace(/(<script type="text\/plain" id="sfsrc">)[\s\S]*?(<\/script>)/, (m, a, b) => a + FAKE_SF + b);
+const vc = new VirtualConsole();
+const dom = new JSDOM(html, {
+  runScripts: 'dangerously', pretendToBeVisual: true, url: 'http://localhost/index.html', virtualConsole: vc,
+  beforeParse(win) {
+    try { win.localStorage.setItem('maia1900chess.v3.settings.v2', JSON.stringify({ bot: 0, live: 1 })); } catch (e) { }
+  }
+});
+const w = dom.window;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+(async () => {
+  await sleep(800);
+  const d = w.document, app = w.__app;
+  let ok = true;
+  const check = (name, cond, extra) => { console.log((cond ? 'OK   ' : 'FAIL ') + name + (extra ? ' — ' + extra : '')); if (!cond) ok = false; };
+  if (!app) { console.log('FAIL приложение не загрузилось'); process.exit(1); }
+  const board = d.getElementById('board');
+  board.getBoundingClientRect = () => ({ left: 0, top: 0, width: 800, height: 800, right: 800, bottom: 800 });
+  const center = (sq) => { const dom = app.domIndex(sq); return { x: (dom & 7) * 100 + 50, y: (dom >> 3) * 100 + 50 }; };
+  // в jsdom есть PointerEvent — как и на устройстве, приложение слушает pointer-события
+  const tap = (sq) => {
+    const c = center(sq);
+    const down = new w.Event('pointerdown', { bubbles: true, cancelable: true });
+    Object.defineProperty(down, 'clientX', { value: c.x });
+    Object.defineProperty(down, 'clientY', { value: c.y });
+    Object.defineProperty(down, 'button', { value: 0 });
+    board.dispatchEvent(down);
+    const up = new w.Event('pointerup', { bubbles: true, cancelable: true });
+    Object.defineProperty(up, 'clientX', { value: c.x });
+    Object.defineProperty(up, 'clientY', { value: c.y });
+    d.dispatchEvent(up);
+  };
+  const sq = (name) => (name.charCodeAt(1) - 49) * 8 + (name.charCodeAt(0) - 97);
+  const S = app.state;
+
+  // 1. бот чёрными: белый e4 берёт чёрную пешку d5 тапами (раньше тап по фигуре бота не работал)
+  S.settings.bot = 3; S.settings.botw = 0; S.settings.anim = 0;
+  app.newGame();
+  app.enterEdit('rnbqkbnr/ppp1pppp/8/3p4/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2');
+  app.state.settings.bot = 3;
+  d.getElementById('editPlay').click();
+  await sleep(150);
+  check('позиция загружена, ход белых', S.fens.length === 1 && S.fens[0].split(' ')[1] === 'w', S.fens[0]);
+  tap(sq('e4')); await sleep(60);
+  tap(sq('d5')); await sleep(200);
+  check('съедание фигуры бота тапами работает', S.moves.length >= 1 && S.moves[0].uci === 'e4d5', 'ходов=' + S.moves.length + ' ' + (S.moves[0] ? S.moves[0].uci : ''));
+
+  // 2. партия с ботом, потом анализ: бот не ходит, человек ходит обеими сторонами
+  app.newGame();
+  app.moveUci('e2e4');
+  const t0 = Date.now();
+  while (S.moves.length < 2 && Date.now() - t0 < 15000) await sleep(100);
+  check('бот ответил в партии', S.moves.length === 2, 'ходов=' + S.moves.length);
+  app.enterEdit();
+  await sleep(1500);
+  const before = S.moves.length;
+  app.moveUci('d2d4');          // человек ходит в анализе
+  await sleep(1500);
+  check('в анализе бот не ходит за соперника', S.moves.length === before + 1, 'ходов до=' + before + ' после=' + S.moves.length);
+  app.moveUci('d7d5');          // ход второй стороной тоже за человека
+  await sleep(1500);
+  check('в анализе ходим за обе стороны', S.moves.length === before + 2, 'ходов=' + S.moves.length);
+
+  console.log(ok ? '\nтапы и анализатор в порядке' : '\nтапы и анализатор: есть ошибки');
+  process.exit(ok ? 0 : 1);
+})().catch((e) => { console.log('FAIL исключение: ' + (e && e.stack || e)); process.exit(1); });

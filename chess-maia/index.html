@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
-<meta name="app-build" content="2026-12-24-990bee9">
+<meta name="app-build" content="2026-12-24-e980145">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="portrait">
 <meta name="x5-orientation" content="portrait">
@@ -326,11 +326,11 @@ button:disabled{opacity:.45}
   <button class="smbtn" id="smFen">Вставить FEN</button>
   <button class="smbtn" id="smHist">Сохранённые партии</button>
   <button class="smbtn ghost" id="smSettings">Настройки</button>
-  <div class="ver">сборка <span id="smBuild">2026-12-24-990bee9</span></div>
+  <div class="ver">сборка <span id="smBuild">2026-12-24-e980145</span></div>
 </div>
 <div id="app">
   <header>
-    <div class="brand">Trigchess <small>Stockfish · офлайн · <span id="build">2026-12-24-990bee9</span></small></div>
+    <div class="brand">Trigchess <small>Stockfish · офлайн · <span id="build">2026-12-24-e980145</span></small></div>
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
@@ -2854,6 +2854,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     if (typeof fitBoard === 'function') fitBoard();
     renderBoard();
     save();
+    if (botTurn()) setTimeout(function () { if (botTurn()) botPlay(); }, 300);
   }
 
   // Собрать FEN из массива клеток сами: движок к этому моменту может ругаться
@@ -3535,7 +3536,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     tries = tries || 0;
     var ms = Math.max(200, Math.round(S.settings.budget * 0.9));
     $('enginetext').innerHTML = '<em>Stockfish считает…</em>';
-    sfPrefetch(key, Math.min(ms, 800), 3).then(function (res) {
+    sfPrefetch(key, Math.min(ms, 500), 3).then(function (res) {
       if (token !== analysisToken) return;
       if (!res || !res.lines) throw new Error('пустой ответ');
       S.sfMode = true;
@@ -3545,7 +3546,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
       // сбрасываем кэш пустого ответа и пробуем ещё раз до трёх раз
       if (sfCache.fen === key) sfCache = { fen: null, ms: 0, mpv: 0, promise: null };
       sfPending[key] = false;
-      if (tries < 2) { setTimeout(function () { if (token === analysisToken) sfAnalyze(token, key, tries + 1); }, 250); return; }
+      if (tries < 1) { setTimeout(function () { if (token === analysisToken) sfAnalyze(token, key, tries + 1); }, 250); return; }
       S.thinking = false;
       $('dot').classList.remove('think');
       $('enginetext').innerHTML = 'Stockfish не ответил — оценка недоступна';
@@ -3565,12 +3566,13 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
       if (fen === cur) continue;
       var a = S.analysis[fen];
       if (a && a.full && a.maia && !a.quick) continue;
-      if ((bfTries[fen] || 0) >= 5) continue;
-      if (bfWhen[fen] && Date.now() - bfWhen[fen] < 1200) continue;
+      if ((bfTries[fen] || 0) >= 3) continue;
+      if (sfPending[fen]) continue;                       // уже считается
+      if (bfWhen[fen] && Date.now() - bfWhen[fen] < 2500) continue;
       bfTries[fen] = (bfTries[fen] || 0) + 1;
       bfWhen[fen] = Date.now();
       bfBusy = true;
-      var ms = Math.min(800, Math.max(250, Math.round(S.settings.budget * 0.9)));
+      var ms = Math.min(500, Math.max(250, Math.round(S.settings.budget * 0.9)));
       var target = fen;
       var fin = function (res) {
         bfBusy = false;
@@ -3676,6 +3678,8 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     if (sfCache.fen === fen && sfCache.ms >= ms && sfCache.mpv >= mpv && sfCache.promise) {
       return sfCache.promise;
     }
+    // та же позиция уже считается: ждём её, а не ставим второй поиск в очередь
+    if (sfPending[fen] && sfCache.fen === fen && sfCache.promise) return sfCache.promise;
     // позиция уже посчитана движком не меньше, чем нужно: отмена/возврат не ждут заново
     var have = sfByFen[fen];
     if (have && (have.reqMs || 0) >= ms && (have.reqMps || 0) >= mpv && !sfPending[fen]) {
@@ -4194,7 +4198,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
   ];
   var botSel = 0;
   function botTurn() {
-    if (!S.settings.bot || S.ended || !S.botSide) return false;
+    if (!S.settings.bot || S.ended || !S.botSide || edit.on) return false;   // в анализаторе бот не ходит
     return (pos().turn > 0 ? 'w' : 'b') === S.botSide;
   }
   // ход бота, если движок не ответил: случайный легальный (взятия — чаще)
@@ -4307,7 +4311,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
 
   // в игре с ботом: фигуры бота и ход бота недоступны
   function botBlocksSquare(sq) {
-    if (!S.settings.bot || !S.botSide) return false;
+    if (!S.settings.bot || !S.botSide || edit.on) return false;
     if (botTurn()) return true;
     var pc = pos().squares[sq];
     return !!pc && (pc > 0 ? 'w' : 'b') === S.botSide;
@@ -4375,14 +4379,16 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     if (e.button && e.button !== 0) return;
     if (promoOpen() || S.ended) return;
     var pt = ptOf(e);
+    measure();
     var sq = sqAt(pt.x, pt.y);
     if (sq < 0) return;
-    if (botBlocksSquare(sq)) { if (botTurn()) showToast('Сейчас ходит бот'); return; }
     if (e.cancelable !== false && e.preventDefault) e.preventDefault();
     // редактор: либо ставим фигуры, либо (режим «Ходы») играем как обычно
-    if (edit.on && !edit.play) { measure(); editPlace(sqAt(pt.x, pt.y)); return; }
+    if (edit.on && !edit.play) { editPlace(sq); return; }
     var p = pos(), pc = p.squares[sq];
+    // ход выбранной фигурой — в том числе взятие фигуры бота (проверка блока — ниже)
     if (S.sel >= 0 && S.sel !== sq && tryMove(S.sel, sq)) return;
+    if (botBlocksSquare(sq)) { if (botTurn()) showToast('Сейчас ходит бот'); return; }
     if (pc && (pc > 0) === (p.turn > 0)) {
       S.sel = sq;
       renderBoard();
@@ -4393,12 +4399,14 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     if (S.sel >= 0) { S.sel = -1; renderBoard(); }
   }
 
+  var moveRaf = 0, movePt = null;
   function onMove(e) {
     if (!pressed) return;
     var pt = ptOf(e);
     if (!pressed.moved && (Math.abs(pt.x - pressed.x0) > 4 || Math.abs(pt.y - pressed.y0) > 4)) {
       pressed.moved = true;
       var size = cellSize();
+      pressed.size = size;
       var g = document.createElement('div');
       g.className = 'drag';
       g.style.width = g.style.height = size + 'px';
@@ -4410,14 +4418,21 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     }
     if (pressed.moved) {
       if (e.cancelable !== false && e.preventDefault) e.preventDefault();
-      var gsz = pressed.ghost.offsetWidth || cellSize();
-      pressed.ghost.style.transform = 'translate3d(' + (pt.x - gsz / 2) + 'px,' + (pt.y - gsz / 2) + 'px,0)';
-      var over = sqAt(pt.x, pt.y);
-      if (over !== pressed.over) {
-        if (pressed.over >= 0) cells[domIndex(pressed.over)].el.classList.remove('hover');
-        if (over >= 0) cells[domIndex(over)].el.classList.add('hover');
-        pressed.over = over;
-      }
+      // перерисовываем не на каждое событие, а раз в кадр
+      movePt = pt;
+      if (!moveRaf) moveRaf = requestAnimationFrame(paintDrag);
+    }
+  }
+  function paintDrag() {
+    moveRaf = 0;
+    if (!pressed || !pressed.moved || !movePt || !pressed.ghost) return;
+    var gsz = pressed.size || cellSize();
+    pressed.ghost.style.transform = 'translate3d(' + (movePt.x - gsz / 2) + 'px,' + (movePt.y - gsz / 2) + 'px,0)';
+    var over = sqAt(movePt.x, movePt.y);
+    if (over !== pressed.over) {
+      if (pressed.over >= 0) cells[domIndex(pressed.over)].el.classList.remove('hover');
+      if (over >= 0) cells[domIndex(over)].el.classList.add('hover');
+      pressed.over = over;
     }
   }
 
@@ -4425,6 +4440,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     if (!pressed) return;
     var st = pressed;
     removeDocListeners();
+    if (moveRaf) { cancelAnimationFrame(moveRaf); moveRaf = 0; }
     if (st.ghost) st.ghost.remove();
     if (st.over >= 0) cells[domIndex(st.over)].el.classList.remove('hover');
     cells[domIndex(st.sq)].pc.classList.remove('off');
@@ -5209,6 +5225,8 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     sfDiag: sfDiag,
     sfSearch: sfSearch,
     turned: function () { return !!S.turned; },
+    editOn: function () { return !!edit.on; },
+    editPlay: function () { return !!edit.play; },
     backfill: function () { return backfill(); },
     redo: function () { redo(); },
     undo: function () { undo(); },
@@ -5220,7 +5238,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
       return true;
     },
     newGame: newGame,
-    enterEdit: function () { enterEdit(); },
+    enterEdit: function (f) { enterEdit(f); },
     tryMove: function (f, t) { return tryMove(f, t); },
     preAnalyze: function () { preAnalyzeCurrent(); },
     saveGame: function () { saveCurrentGame(); },
