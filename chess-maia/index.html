@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
-<meta name="app-build" content="2026-12-24-d2e1713">
+<meta name="app-build" content="2026-12-24-afd1a6f">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="portrait">
 <meta name="x5-orientation" content="portrait">
@@ -293,11 +293,11 @@ button:disabled{opacity:.45}
   <button class="smbtn" id="smFen">Вставить FEN</button>
   <button class="smbtn" id="smHist">Сохранённые партии</button>
   <button class="smbtn ghost" id="smSettings">Настройки</button>
-  <div class="ver">сборка <span id="smBuild">2026-12-24-d2e1713</span></div>
+  <div class="ver">сборка <span id="smBuild">2026-12-24-afd1a6f</span></div>
 </div>
 <div id="app">
   <header>
-    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-24-d2e1713</span></small></div>
+    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-24-afd1a6f</span></small></div>
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
@@ -1585,7 +1585,13 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     // соперника этим правилом не оцениваются.
     // ── бриллиант-жертва: соперник может забрать фигуру, но при любом ответе
     // ходящий выигрывает материал или ставит мат (проверка перебором) ──
-    if (deep && input.posAfter && threatGain(input.posAfter) >= 5 && forcedGainAfter(input.posAfter, input.posBefore)) {
+    // Жертва — это ход, который сам по себе материал НЕ выигрывает. Если ходящий
+    // забрал фигуру (например, съел ферзя), это взятие, а не жертва.
+    var moverSide = (input.posBefore && input.posBefore.turn > 0) ? 1 : -1;
+    var movedGain = (deep && input.posAfter && input.posBefore) ?
+      moverSide * (materialDiff(input.posAfter) - materialDiff(input.posBefore)) : 0;
+    if (deep && movedGain <= 0 && input.posAfter && threatGain(input.posAfter) >= 5 &&
+        forcedGainAfter(input.posAfter, input.posBefore)) {
       return 'brilliant';
     }
 

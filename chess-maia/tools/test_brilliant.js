@@ -149,5 +149,16 @@ check('ловушка без подсказки ответа — тоже бри
     after: { ep: 0.5, epBest: 0.5, cands: null, mate: false, mate1: false } }), 'great'); }
 }
 
+// ── взятие ферзя — не жертва (скрин: Rxd8 «бриллиант») ──
+{
+  const pb = C.parseFen('k2Q4/3r4/8/8/8/8/8/K2R4 b - - 0 1');
+  const mv = C.uciToMove(pb, 'd7d8');
+  const r = AN.classify({ posBefore: pb, posAfter: C.makeMove(pb, mv), move: mv, moveUci: 'd7d8',
+    isCapture: true, inBook: false, deep: true,
+    before: { ep: 0.9, epBest: 0.9, moves: 20, best: { uci: 'd7d8', ep: 0.9 }, cands: [{ uci: 'd7d8', ep: 0.9 }, { uci: 'a8b8', ep: 0.1 }] },
+    after: { ep: 0.2, epBest: 0.2, cands: null, mate: false, mate1: false } });
+  check('взятие ферзя ладьёй — не бриллиант', r === 'brilliant' ? 'brilliant' : 'не бриллиант', 'не бриллиант');
+}
+
 console.log(fails ? 'ПРОВАЛОВ: ' + fails : 'правила бриллианта работают');
 process.exit(fails ? 1 : 0);

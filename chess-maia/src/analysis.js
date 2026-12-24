@@ -516,7 +516,13 @@
     // соперника этим правилом не оцениваются.
     // ── бриллиант-жертва: соперник может забрать фигуру, но при любом ответе
     // ходящий выигрывает материал или ставит мат (проверка перебором) ──
-    if (deep && input.posAfter && threatGain(input.posAfter) >= 5 && forcedGainAfter(input.posAfter, input.posBefore)) {
+    // Жертва — это ход, который сам по себе материал НЕ выигрывает. Если ходящий
+    // забрал фигуру (например, съел ферзя), это взятие, а не жертва.
+    var moverSide = (input.posBefore && input.posBefore.turn > 0) ? 1 : -1;
+    var movedGain = (deep && input.posAfter && input.posBefore) ?
+      moverSide * (materialDiff(input.posAfter) - materialDiff(input.posBefore)) : 0;
+    if (deep && movedGain <= 0 && input.posAfter && threatGain(input.posAfter) >= 5 &&
+        forcedGainAfter(input.posAfter, input.posBefore)) {
       return 'brilliant';
     }
 
