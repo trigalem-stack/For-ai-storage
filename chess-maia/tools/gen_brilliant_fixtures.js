@@ -13,7 +13,7 @@ const harness = require('./classify-harness.js');
 
 const root = path.join(__dirname, '..');
 globalThis.window = globalThis;
-['engine.js', 'ep.js', 'analysis.js'].forEach((f) =>
+['engine.js', 'ep.js', 'reporter.js', 'analysis.js'].forEach((f) =>
   eval(fs.readFileSync(path.join(root, 'src', f), 'utf8')));
 const C = globalThis.Chess, E = globalThis.EP, AN = globalThis.Analysis;
 

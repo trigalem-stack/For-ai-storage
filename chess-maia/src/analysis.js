@@ -561,13 +561,17 @@
    *             не отыгрыш и не размен
    *   miss    — не наказал ошибку соперника: его ход был ошибкой/зевком,
    *             позиция была выигрышной (≥ 0.70), а после нашего хода — уже нет
-   *   иначе   — по потере ожидаемых очков: <0.02 отличный, <0.05 хороший,
-   *             <0.10 неточность, <0.20 ошибка, дальше зевок
+   *   иначе   — по потере ожидаемых очков (как WintrChess): <0.01 лучший,
+   *             <0.045 отличный, <0.08 хороший, <0.12 неточность,
+   *             <0.20 ошибка, дальше зевок
    */
   var CFG = {
     winning: 0.70,          // полоса «выигрыш»
     losing: 0.30,           // полоса «проигрыш»
-    excellent: 0.02, good: 0.05, inaccuracy: 0.10, mistake: 0.20,
+    // пороги потери ожидаемых очков — как в WintrChess (shared/lib/reporter):
+    // лучший <0.01, отличный <0.045, хороший <0.08, неточность <0.12;
+    // ошибка <0.20 и зевок — прежние (их пороги по требованию не меняем)
+    best: 0.01, excellent: 0.045, good: 0.08, inaccuracy: 0.12, mistake: 0.20,
     bestTie: 0.001,         // потеря, которая считается нулём
     greatGap: 0.20,         // отрыв хода №1 от второго для «замечательного»
     brill: { maxLoss: 0.02, minSacrifice: 2, minWinAfter: 0.45, maxWinBefore: 0.92 }
@@ -576,6 +580,7 @@
   function bandOf(ep) { return ep >= CFG.winning ? 2 : (ep <= CFG.losing ? 0 : 1); }
 
   function baseCategory(loss) {
+    if (loss < CFG.best) return 'best';
     if (loss < CFG.excellent) return 'excellent';
     if (loss < CFG.good) return 'good';
     if (loss < CFG.inaccuracy) return 'inaccuracy';
@@ -603,7 +608,7 @@
 
     var deep = !!input.deep;
     var afterEp = (after.ep === null || after.ep === undefined) ? 0.5 : after.ep;
-    var q = function (x) { return Math.round(x * 50) / 50; };   // сетка 0.02
+    var q = function (x) { return Math.round(x * 1000) / 1000; };   // сетка 0.001
     var played = q(1 - afterEp);
     var bestEp = (before.epBest === undefined || before.epBest === null) ? before.ep : before.epBest;
     if (bestEp === undefined || bestEp === null) return null;
@@ -725,7 +730,7 @@
     }
     // Фигура, которую можно забрать без компенсации, — не «отличный» и не «хороший»
     // ход (пример: конь без защиты, пешка его берёт). Пешки не считаем.
-    if ((cat === 'excellent' || cat === 'good') && input.posBefore && input.move) {
+    if ((cat === 'best' || cat === 'excellent' || cat === 'good') && input.posBefore && input.move) {
       var hang = 0;
       try { hang = hangsMaterial(input.posBefore, input.move); } catch (e) { hang = 0; }
       if (hang >= 250) return 'mistake';
@@ -927,7 +932,51 @@
   }
 
 
+  // Значки по правилам kibitz (src/reporter.js). Для каждого хода нужны оценки
+  // в сантипешках с точки зрения стороны, которая ходит в той позиции (cp), и
+  // линии движка до хода. Возвращает ключ значка приложения или null.
+  var WINTR_LABEL = {
+    best: 'best', excellent: 'excellent', okay: 'good', inaccuracy: 'inaccuracy',
+    mistake: 'mistake', blunder: 'blunder', critical: 'great', brilliant: 'brilliant',
+    forced: 'forced', theory: 'book', miss: 'miss'
+  };
+  function classifyWintr(ctx) {
+    var R = root.Reporter, C = root.Chess, EPm = root.EP;
+    if (!R || !C || !EPm || !ctx || !ctx.posBefore || !ctx.posAfter || !ctx.moveUci) return null;
+    var before = ctx.posBefore, after = ctx.posAfter;
+    var move = C.uciToMove(before, ctx.moveUci);
+    if (!move) return null;
+    var mover = before.turn;
+    // cp (сторона, которая ходит в позиции turn) -> оценка с точки зрения белых
+    function white(cp, turn) {
+      if (cp === undefined || cp === null || isNaN(cp)) return null;
+      var mi = EPm.mateInfo(cp);
+      if (mi) return { type: 'mate', value: mi.sign * turn * mi.moves };
+      return { type: 'centipawn', value: cp * turn };
+    }
+    var evalBefore = white(ctx.cpBefore, mover);
+    var evalAfter = white(ctx.cpAfter, after.turn);
+    if (!evalBefore || !evalAfter) return null;
+    var lines = [];
+    (ctx.lines || []).forEach(function (l) {
+      var e = white(l.cp, mover);
+      if (e && l.uci) lines.push({ uci: l.uci, evaluation: e });
+    });
+    var opp = ctx.opponentPrevCp === undefined ? undefined : white(ctx.opponentPrevCp, -mover);
+    var label = R.classify({
+      before: before, after: after, move: move,
+      topUci: lines.length ? lines[0].uci : null, playedUci: ctx.moveUci,
+      evalBefore: evalBefore, evalAfter: evalAfter,
+      secondEval: lines.length > 1 ? lines[1].evaluation : undefined,
+      lines: lines, opponentPrevEval: opp || undefined,
+      theory: !!ctx.theory
+    });
+    return WINTR_LABEL[label] || null;
+  }
+
   root.Analysis = {
+    classifyWintr: classifyWintr,
+    WINTR_LABEL: WINTR_LABEL,
     LABELS: LABELS,
     BOOK_LINES: BOOK_LINES,
     isBook: isBook,

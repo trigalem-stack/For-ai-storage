@@ -17,7 +17,7 @@ const ENGINE = path.join(root, 'vendor', 'stockfish-17-lite-single.js');
 
 globalThis.window = globalThis;
 [
-  ['engine.js'], ['ep.js'], ['analysis.js']
+  ['engine.js'], ['ep.js'], ['analysis.js'], ['reporter.js']
 ].forEach(([f]) => eval(fs.readFileSync(path.join(root, 'src', f), 'utf8')));
 const C = globalThis.Chess, E = globalThis.EP, AN = globalThis.Analysis;
 
@@ -97,9 +97,11 @@ function refLabel(bestEp, playedEp, isBest, prevRef, forced) {
     bestEp >= 0.70 && playedEp < 0.70 && !isBest;
   if (missedChance) return 'miss';
   if (isBest) return 'best';
-  if (loss < 0.02) return 'excellent';
-  if (loss < 0.05) return 'good';
-  if (loss < 0.10) return 'inaccuracy';
+  // пороги как в kibitz (shared/lib/reporter/classification/pointLoss.ts)
+  if (loss < 0.01) return 'best';
+  if (loss < 0.035) return 'excellent';
+  if (loss < 0.07) return 'good';
+  if (loss < 0.11) return 'inaccuracy';
   if (loss < 0.20) return 'mistake';
   return 'blunder';
 }
@@ -185,23 +187,13 @@ async function run(games, opts) {
       try {
         const posBefore = C.parseFen(fens[i]);
         const posAfter = C.parseFen(fens[i + 1]);
-        mine = AN.classify({
-          before: { ep: bestEp, epBest: bestEp, moves: C.legalMoves(posBefore).length,
-                    best: { uci: bestUci }, cands: candsB },
-          after: { ep: 1 - playedEp, epBest: E.winProb(our[i + 1].cp),
-                   cands: our[i + 1].cands.map((c) => ({ uci: c.uci, ep: E.winProb(c.cp) })),
-                   threat: AN.threatGain(posAfter), mate: false },
-          move: moves[i].move, moveUci: moves[i].uci, ply: i,
-          isCheck: C.inCheck(posAfter),
-          isCapture: !!posBefore.squares[moves[i].move.to] || !!moves[i].move.ep,
-          seeMove: posBefore.squares[moves[i].move.to]
-            ? Math.round(AN.VAL[Math.abs(posBefore.squares[moves[i].move.to])] * 100) : 0,
-          prevCategory: prevRefLbl,
-          posBefore: posBefore, posAfter: posAfter,
-          forced: C.legalMoves(posBefore).length === 1,
-          // как в приложении: лучший ответ соперника (replyTo) — по нему видно, принимает ли он жертву
-          replyTo: our[i + 1] && our[i + 1].best || null,
-          deep: true, isMate: false
+        // тот же путь, что в приложении: оценки в сантипешках + линии движка
+        mine = AN.classifyWintr({
+          posBefore: posBefore, posAfter: posAfter, moveUci: moves[i].uci,
+          cpBefore: our[i].cp, cpAfter: our[i + 1].cp,
+          lines: our[i].cands,
+          opponentPrevCp: i >= 1 ? our[i - 1].cp : undefined,
+          theory: AN.isBook(posBefore, moves[i].uci)
         }) || 'excellent';
       } catch (e) { mine = 'excellent'; if (opts.verbose) log('    !! classify упал: ' + (e && e.message || e)); }
 

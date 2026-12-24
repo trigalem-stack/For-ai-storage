@@ -347,7 +347,8 @@ async function workerScenario(app) {
     check('лучший ход — только ход №1 движка', mk(bestMove, 0.38) === 'best', mk(bestMove, 0.38));
     // сыгран g2g3 (0.61 против 0.62 у лучшего) — потеря 0.01, это «отличный»
     check('не первый ход движка без потери — отличный', mk(base, 0.39) === 'excellent', mk(base, 0.39));
-    check('хороший ход', mk(base, 0.42) === 'good', mk(base, 0.42));
+    // потеря 0.06 — «хороший» (порог WintrChess 0.08, отличный < 0.045)
+    check('хороший ход', mk(base, 0.44) === 'good', mk(base, 0.44));
     check('неточность', mk(base, 0.48) === 'inaccuracy', mk(base, 0.48));
     check('ошибка', mk(base, 0.55) === 'mistake', mk(base, 0.55));
     check('зевок', mk(base, 0.80) === 'blunder', mk(base, 0.80));

@@ -35,6 +35,7 @@ const parts = {
   '/*__PIECES__*/': read('pieces.js'),
   '/*__EP__*/': read('ep.js'),
   '/*__ANALYSIS__*/': read('analysis.js'),
+  '/*__REPORTER__*/': read('reporter.js'),
   // движок Stockfish: ссылки в его баннере/комментариях не должны светиться
   // как внешние — приложение обязано быть полностью офлайн
   '/*__STOCKFISH__*/': fs.readFileSync(path.join(ROOT, 'vendor', 'stockfish-17-lite-single.js'), 'utf8')

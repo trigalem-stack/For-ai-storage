@@ -10,7 +10,7 @@ const path = require('path');
 const fs = require('fs');
 const root = path.join(__dirname, '..');
 globalThis.window = globalThis;
-['engine.js', 'ep.js', 'analysis.js'].forEach((f) =>
+['engine.js', 'ep.js', 'reporter.js', 'analysis.js'].forEach((f) =>
   eval(fs.readFileSync(path.join(root, 'src', f), 'utf8')));
 const C = globalThis.Chess, AN = globalThis.Analysis;
 

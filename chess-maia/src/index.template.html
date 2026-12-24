@@ -515,12 +515,13 @@ button:disabled{opacity:.45}
 <script data-src="pieces">/*__PIECES__*/</script>
 <script data-src="ep">/*__EP__*/</script>
 <script data-src="analysis">/*__ANALYSIS__*/</script>
+<script data-src="reporter">/*__REPORTER__*/</script>
 <script type="text/plain" id="sfsrc">/*__STOCKFISH__*/</script>
 <script type="text/plain" id="sfwasm">/*__SFWASM__*/</script>
 <script>
 (function () {
   'use strict';
-  var C = window.Chess, K = window.Maia, EP = window.EP, AN = window.Analysis;
+  var C = window.Chess, K = window.Maia, EP = window.EP, AN = window.Analysis, RP = window.Reporter;
   var START = C.START_FEN;
   // стартовая позиция (любой записи FEN): только от неё теория ещё возможна
   function isStartFen(f) {
@@ -1025,7 +1026,7 @@ button:disabled{opacity:.45}
   // есть настоящий расчёт движка. Это честная оценка «насколько точно играли»,
   // а не выдуманное число: без расчёта ход просто не учитывается.
   function accuracyOf(color) {
-    var sum = 0, n = 0;
+    var accs = [];
     for (var i = 0; i < S.moves.length; i++) {
       var before = S.analysis[S.fens[i]];
       if (!before || before.quick || !before.maia || !before.maia.cands) continue;
@@ -1038,15 +1039,11 @@ button:disabled{opacity:.45}
       }
       if (played === null || played === undefined) continue;
       var best = before.maia.epBest === undefined ? before.maia.ep : before.maia.epBest;
-      // потеря в процентных пунктах ожидаемых очков
-      var lossPct = Math.max(0, (best - played) * 100);
-      // кривая, которой пользуются шахматные разборы (подгонка под chess.com):
-      // ровный ход ≈ 100%, потеря 10 п.п. ≈ 66%, потеря 25 п.п. ≈ 35%
-      var accMove = 103.1668 * Math.exp(-0.04354 * lossPct) - 3.1669;
-      sum += Math.max(0, Math.min(100, accMove)); n++;
+      // точность хода и партии — формулы kibitz (Reporter)
+      accs.push(RP.moveAccuracyLoss(Math.max(0, best - played)));
     }
-    if (!n) return null;
-    return Math.max(0, Math.min(100, Math.round((sum / n) * 10) / 10));
+    var g = RP.gameAccuracy(accs);
+    return g === null ? null : Math.round(g * 10) / 10;
   }
   function fmtAcc(v) {
     if (v === null) return '—';
@@ -1841,7 +1838,7 @@ button:disabled{opacity:.45}
   // данные анализа Stockfish в формате остальных движков
   function sfBuildData(res) {
       var ep = EP.winProb(res.cp);
-      var cands = res.lines.map(function (l) { return { uci: l.uci, ep: EP.winProb(l.cp) }; });
+      var cands = res.lines.map(function (l) { return { uci: l.uci, ep: EP.winProb(l.cp), cp: l.cp }; });
       // Строгое вето: если ход Маи не входит в расчёт Stockfish, или он теряет
       // заметно больше лучшего — играем лучший ход движка. Раньше неизвестный
       // движку ход проходил без проверки, и Мая отдавала ферзя (Ka3 при -7.0).
@@ -2351,24 +2348,14 @@ button:disabled{opacity:.45}
       // мат в один у соперника — статическая оценка этого не видит, а Stockfish
       // ещё считает: без этой проверки зевок мата выглядел «хорошим ходом»
       var epA = matedA !== null ? 0 : (EP.mateIn1(posAfter) ? 0.97 : EP.winProb(cpA));
-      var key = AN.classify({
-        before: { ep: epB, epBest: epB, moves: msBefore.length, cands: null },
-        after: { ep: epA, cands: null, threat: AN.threatGain(posAfter), mate: matedA !== null,
-                 mate1: EP.mateIn1(posAfter) !== null },
-        move: move,
-        moveUci: mv.uci,
-        ply: ply,
-        isCheck: C.inCheck(posAfter),
-        isCapture: !!posBefore.squares[move.to] || !!move.ep,
-        seeMove: move.to && posBefore.squares[move.to] ? Math.round(AN.VAL[Math.abs(posBefore.squares[move.to])] * 100) : 0,
-        posBefore: posBefore,
-        posAfter: posAfter,
-        prevCategory: prevCategoryOf(ply),
-        forced: msBefore.length === 1,
-        verify: null,
-        deep: false,
-        isMate: matedA !== null
-      });
+      var key = null;
+      try {
+        key = AN.classifyWintr({
+          posBefore: posBefore, posAfter: posAfter, moveUci: mv.uci,
+          cpBefore: cpB, cpAfter: EP.mateIn1(posAfter) ? EP.MATE - 1 : cpA,
+          lines: null, theory: !S.outOfBook && AN.isBook(posBefore, mv.uci)
+        });
+      } catch (e) { key = null; }
       if (!key) return;
       setMark(ply, key, !!lock);
     } catch (e) { /* классификация не должна ломать игру */ }
@@ -2379,7 +2366,7 @@ button:disabled{opacity:.45}
     var ep = EP.winProb(sf.cp);
     return {
       ep: ep, epBest: ep, moves: nLegal, cp: sf.cp,
-      cands: sf.lines.map(function (l) { return { uci: l.uci, ep: EP.winProb(l.cp) }; }),
+      cands: sf.lines.map(function (l) { return { uci: l.uci, ep: EP.winProb(l.cp), cp: l.cp }; }),
       best: { uci: sf.best || sf.lines[0].uci, ep: ep }
     };
   }
@@ -2388,7 +2375,7 @@ button:disabled{opacity:.45}
     var ep = EP.winProb(sfA.cp);
     return {
       ep: ep, epBest: ep, cp: sfA.cp, verify: (base && base.verify) || null,
-      cands: sfA.lines.map(function (l) { return { uci: l.uci, ep: EP.winProb(l.cp) }; }),
+      cands: sfA.lines.map(function (l) { return { uci: l.uci, ep: EP.winProb(l.cp), cp: l.cp }; }),
       maia: { best: { uci: sfA.best || sfA.lines[0].uci } },
       pick: { replyTo: sfA.best || null }
     };
@@ -2454,36 +2441,17 @@ button:disabled{opacity:.45}
       ? beforeMaia.ep : beforeMaia.epBest;
     if (playedEp === null) return;
     var key = null;
-    try { key = AN.classify({
-      // после пятого хода «теория» как категория не выдаётся: партия ушла из книги
-      posBefore: posBefore,
-      inBook: !S.outOfBook,
-      before: { ep: bestEpX, epBest: bestEpX, moves: beforeMaia.moves,
-                cands: beforeMaia.cands, best: beforeMaia.best },
-      after: {
-        ep: 1 - playedEp, epBest: afterData.epBest, cands: afterData.cands,
-        threat: AN.threatGain(posAfter),
-        mate: afterData.cp !== undefined && afterData.cp >= EP.MATE - 1000,
-        mate1: !!EP.mateIn1(posAfter)
-      },
-      move: move,
-      moveUci: mv.uci,
-      ply: idx,
-      isCheck: C.inCheck(posAfter),
-      isCapture: !!posBefore.squares[move.to] || !!move.ep,
-      seeMove: move.to && posBefore.squares[move.to] ? Math.round(AN.VAL[Math.abs(posBefore.squares[move.to])] * 100) : 0,
-      posBefore: posBefore,
-      posAfter: posAfter,
-      prevCategory: prevCategoryOf(idx),
-      // лучший ответ соперника — по нему видно, принимает ли он жертву
-      replyTo: (before.pick && before.pick.replyTo) ||
-               (afterData.pick && afterData.pick.replyTo) ||
-               (afterData.maia && afterData.maia.best && afterData.maia.best.uci) || null,
-      forced: legal(posBefore).length === 1,
-      verify: verify,
-      deep: true,
-      isMate: matedScore(posAfter) !== null
-    }); } catch (e) { key = null; }
+    try {
+      var prevPos = idx >= 1 ? S.analysis[S.fens[idx - 1]] : null;
+      var prevM = prevPos ? (prevPos.maia || prevPos) : null;
+      key = AN.classifyWintr({
+        posBefore: posBefore, posAfter: posAfter, moveUci: mv.uci,
+        cpBefore: beforeMaia.cp, cpAfter: afterData.cp,
+        lines: beforeMaia.cands,
+        opponentPrevCp: prevM ? prevM.cp : undefined,
+        theory: !S.outOfBook && AN.isBook(posBefore, mv.uci)
+      });
+    } catch (e) { key = null; }
     if (!key) return;
     if (sfB && sfA) sfClassCache[ckey] = key;
     classResultCache[rcKey] = key;
@@ -2990,7 +2958,7 @@ button:disabled{opacity:.45}
   // предварительный разбор: все позиции партии за раз, затем значки готовы
   function analysisFromRes(res) {
     var ep = EP.winProb(res.cp);
-    var cands = res.lines.map(function (l) { return { uci: l.uci, ep: EP.winProb(l.cp) }; });
+    var cands = res.lines.map(function (l) { return { uci: l.uci, ep: EP.winProb(l.cp), cp: l.cp }; });
     return {
       maia: { ep: ep, epBest: ep, ms: res.ms, moves: res.lines.length, cands: cands,
               best: { uci: (cands[0] && cands[0].uci) || res.best, ep: ep }, cp: res.cp, engineOnly: true, quick: false },

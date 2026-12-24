@@ -8,6 +8,7 @@ globalThis.window = globalThis;
 const path = require('path');
 require(path.join(__dirname, '..', 'src', 'engine.js'));
 require(path.join(__dirname, '..', 'src', 'ep.js'));
+require(path.join(__dirname, '..', 'src', 'reporter.js'));
 require(path.join(__dirname, '..', 'src', 'analysis.js'));
 
 const C = globalThis.Chess, AN = globalThis.Analysis;

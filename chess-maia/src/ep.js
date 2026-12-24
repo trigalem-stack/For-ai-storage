@@ -3,7 +3,7 @@
  *
  *  · MATE, winProb(), mateInfo() — перевод оценки Stockfish (сантипешки/мат)
  *    в ожидаемые очки 0…1 по формуле lichess/chess.com:
- *    EP = 1/(1+exp(-0.00368208 * cp)), мат -> 1/0.
+ *    EP = 1/(1+exp(-0.00368208 * cp)), мат -> 1/0 (как в kibitz).
  *  · evaluate(pos) — быстрая статическая оценка (материал + таблицы PeSTO,
  *    Ronald Friederich, chessprogramming.org) ТОЛЬКО для шкалы вверху, пока
  *    Stockfish считает: ходы она не выбирает.
