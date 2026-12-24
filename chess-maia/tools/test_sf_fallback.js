@@ -31,6 +31,7 @@ async function run(isolated, mode) {
       // jsdom не умеет blob-URL: в браузере это есть, здесь — заглушка
       if (!w.URL.createObjectURL) w.URL.createObjectURL = () => 'blob:jsdom-' + Math.random().toString(36).slice(2);
       if (isolated) {
+        w.__SF_MT__ = true;   // многопоточный включён флагом
         Object.defineProperty(w, 'crossOriginIsolated', { value: true });
         w.SharedArrayBuffer = SharedArrayBuffer;
       }

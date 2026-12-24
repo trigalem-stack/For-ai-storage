@@ -1718,7 +1718,8 @@ button:disabled{opacity:.45}
   var sfMulti = false, sfMultiFailed = false;
   function sfCanMulti() {
     try {
-      return !!(window.crossOriginIsolated && typeof SharedArrayBuffer !== 'undefined' && !sfMultiFailed);
+      // выключено по умолчанию: включается флагом window.__SF_MT__ = true
+      return !!(window.__SF_MT__ && window.crossOriginIsolated && typeof SharedArrayBuffer !== 'undefined' && !sfMultiFailed);
     } catch (e) { return false; }
   }
   function sfInit(multi) {
