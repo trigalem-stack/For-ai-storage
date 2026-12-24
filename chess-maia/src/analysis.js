@@ -476,16 +476,12 @@
   // Глубина перебора в ходах: мат/пат — 10 ходов, выигрышная позиция — 6.
   var MATE_DEPTH = 10, WIN_DEPTH = 6, SAC_BUDGET = 1500000, SAC_MS = 500;
 
-  // Сколько ответов соперника НЕ проигрывают: мат в MATE_DEPTH, пат (если мы
-  // проигрывали) или материал с перевесом после его взятия. Ход без таких ответов —
-  // жертва, которую не выдержать ни одним ходом (holding = 0).
-  function countHolding(pa, pb, bestEp) {
+  function sacOutcomeVerified(pa, pb, bestEp) {
     var C = root.Chess;
     var deadline = Date.now() + SAC_MS;
     var base = materialDiff(pb);
     var rs = C.legalMoves(pa);
-    if (!rs.length || rs.length > 40) return { total: rs.length, holding: 99 };
-    var holding = 0;
+    if (!rs.length || rs.length > 40) return false;
     for (var i = 0; i < rs.length; i++) {
       // отдельный бюджет на каждый ответ соперника: иначе глубокий поиск
       // на первых ответах съедает перебор для остальных
@@ -495,19 +491,14 @@
       var ms = C.legalMoves(nx);
       if (!ms.length) {
         if (!C.inCheck(nx) && bestEp <= 0.5) continue;         // пат — только из проигрыша
-        holding++; continue;
+        return false;
       }
       if (winsMaterialOrMate(nx, budget, base)) continue;      // материал с перевесом
       // пат, до которого нужно довести за MATE_DEPTH ходов — только из проигрыша
       if (bestEp <= 0.5 && stalemateForced(nx, MATE_DEPTH * 2, pb.turn, { left: 300000, deadline: deadline })) continue;
-      holding++;
+      return false;
     }
-    return { total: rs.length, holding: holding };
-  }
-
-  function sacOutcomeVerified(pa, pb, bestEp) {
-    var c = countHolding(pa, pb, bestEp);
-    return c.total > 0 && c.holding === 0;
+    return true;
   }
 
   // Бриллиант = жертва (не пешки, не равный размен), которая ведёт к победе,
@@ -530,13 +521,7 @@
       if (cost > -150) return false;
       // Победа по оценке движка засчитывается, только если жертва что-то меняет:
       // в почти выигранной позиции (≥ 0.98) любой ход тоже ведёт к победе.
-      // Ловушка: соперник почти всегда проигрывает, но защиту найти можно, и она
-      // одна-две-три из многих (бриллиант «сложный»): не больше трёх защит и не
-      // больше 1/8 всех ответов
-      var c = countHolding(input.posAfter, input.posBefore, bestEp);
-      if (c.total === 0) return false;
-      if (c.holding === 0) return true;
-      return c.holding <= 3 && c.holding * 8 <= c.total;
+      return sacOutcomeVerified(input.posAfter, input.posBefore, bestEp);
     } catch (e) { return false; }
   }
 
@@ -963,7 +948,6 @@
     freeTake: freeTake,
     hangsMaterial: hangsMaterial,
     stalemateTrap: stalemateTrap,
-    countHolding: countHolding,
     seeGain: seeGain,
     CFG: CFG,
     VAL: VAL,

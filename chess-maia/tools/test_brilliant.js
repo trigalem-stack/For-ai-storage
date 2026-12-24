@@ -194,8 +194,7 @@ check('то же, но движок ставит другой ход первы�
     after: { ep: 0.5, epBest: 0.5, cands: [{ uci: 'e7d7', ep: 0.5 }, { uci: 'c7d6', ep: 0.497 }], mate: false, mate1: false },
     replyTo: 'e7d7' };
   const got = AN.classify(inp);
-  // ловушка: 30 из 33 ответов чёрных проигрывают (мат или материал), держат 3 (Qe5, Rd7, Re1)
-  check('Rb2-b7: сложная ловушка (3 защиты из 33) — бриллиант', got === 'brilliant', true);
+  check('Rb7 с ответом Rd7 — не бриллиант (фейк Rxc7 Rxd1 отброшен)', got !== 'brilliant', true);
 }
 
 console.log(fails ? 'ПРОВАЛОВ: ' + fails : 'правила бриллианта работают');
