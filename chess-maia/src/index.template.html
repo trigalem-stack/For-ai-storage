@@ -1718,8 +1718,9 @@ button:disabled{opacity:.45}
   var sfMulti = false, sfMultiFailed = false;
   function sfCanMulti() {
     try {
-      // выключено по умолчанию: включается флагом window.__SF_MT__ = true
-      return !!(window.__SF_MT__ && window.crossOriginIsolated && typeof SharedArrayBuffer !== 'undefined' && !sfMultiFailed);
+      // 4 потока — если страница изолирована (APK с COOP/COEP) и есть SharedArrayBuffer.
+      // Иначе — однопоточный движок; при сбое многопоточного — тихий откат.
+      return !!(window.crossOriginIsolated && typeof SharedArrayBuffer !== 'undefined' && !sfMultiFailed);
     } catch (e) { return false; }
   }
   function sfInit(multi) {
@@ -1854,20 +1855,23 @@ button:disabled{opacity:.45}
     sf.postMessage('setoption name MultiPV value ' + job.multipv);
     sf.postMessage('setoption name Skill Level value ' + (job.skill || 20));
     sf.postMessage('position fen ' + job.fen);
-    sf.postMessage('go movetime ' + job.movetime);
+    // глубина 13 ходов; время — только страховка на медленном телефоне
+    var cap = Math.max(job.movetime || 0, 8000);
+    sf.postMessage('go depth ' + SF_DEPTH + ' movetime ' + cap);
     job.timer = setTimeout(function () {
       if (sfJob === job) {
         sfJob = null; sfBusy = false;
         job.reject(new Error('sf timeout'));
         drainQueue();
       }
-    }, job.movetime + 3000);
+    }, cap + 3000);
   }
 
   function sfDiag() {
     return { worker: !!sf, failed: sfFailed, uciOk: !!sfUciOk, queue: sfQueue.length, busy: sfBusy };
   }
 
+  var SF_DEPTH = 13;
   function sfSearch(fen, movetime, multipv, skill, front) {
     return new Promise(function (resolve, reject) {
       if (sfFailed) { reject(new Error('sf off')); return; }
