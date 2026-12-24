@@ -9,14 +9,14 @@ const { spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 
-const ENGINE = path.join(__dirname, '..', 'vendor', 'stockfish-19-asm.js');
+const ENGINE = path.join(__dirname, '..', 'vendor', 'stockfish-17-lite-single.js');
 let fails = 0;
 const ok = (name, cond, extra) => {
   console.log((cond ? 'OK   ' : 'FAIL ') + name + (extra !== undefined ? ' — ' + extra : ''));
   if (!cond) fails++;
 };
 
-if (!fs.existsSync(ENGINE)) { console.log('FAIL нет vendor/stockfish-19-asm.js'); process.exit(1); }
+if (!fs.existsSync(ENGINE)) { console.log('FAIL нет vendor/stockfish-17-lite-single.js'); process.exit(1); }
 
 // ── тот же разбор, что в интерфейсе ──
 const MATE_CP = 100000;

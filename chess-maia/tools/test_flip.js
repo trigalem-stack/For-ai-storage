@@ -7,26 +7,7 @@ try { ({ JSDOM, VirtualConsole } = require('jsdom')); } catch (e) {
   console.log('jsdom не установлен — пропускаем тест бота'); process.exit(0);
 }
 const htmlFile = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-const FAKE_SF = `document.currentScript._exports = function (cfg) {
-  var fen = null, mpv = 1;
-  function out(l) { setTimeout(function () { cfg.listener(l); }, 0); }
-  cfg.ccall = function (name, r, t, args) {
-    var cmd = String((args && args[0]) || '');
-    if (cmd === 'uci') { out('id name FakeSF'); out('uciok'); }
-    else if (cmd === 'isready') out('readyok');
-    else if (cmd.indexOf('setoption name MultiPV value') === 0) mpv = +cmd.split(' ').pop();
-    else if (cmd.indexOf('position fen ') === 0) fen = cmd.slice(13);
-    else if (cmd.indexOf('go') === 0) {
-      var C = window.Chess, pos = C.parseFen(fen), ms = C.legalMoves(pos), n = Math.min(mpv, ms.length);
-      if (!ms.length) { out('info depth 0 score cp 0 multipv 1 pv none'); out('bestmove (none)'); return; }
-      for (var i = 0; i < n; i++) out('info depth 4 score cp 0 multipv ' + (i + 1) + ' pv ' + C.moveToUci(ms[i]));
-      out('bestmove ' + C.moveToUci(ms[ms.length - 1]));
-    }
-  };
-  return Promise.resolve(cfg);
-};
-/*${' '.repeat(6000)}*/`;
-const html = htmlFile.replace(/(<script type="text\/plain" id="sfsrc">)[\s\S]*?(<\/script>)/, (m, a, b) => a + FAKE_SF + b);
+const html = require('./fake_sf').patchHtml(htmlFile, 0);
 const vc = new VirtualConsole();
 const dom = new JSDOM(html, {
   runScripts: 'dangerously', pretendToBeVisual: true, url: 'http://localhost/index.html', virtualConsole: vc,

@@ -34,13 +34,6 @@ public class MainActivity extends Activity {
     private volatile boolean pageReady = false;
     private volatile boolean fallbackTried = false;
 
-    // Нативный движок: отдельный процесс, собранный под arm64 (см.
-    // .github/workflows/native-engine.yml). Лежит в lib/arm64-v8a/libstockfish.so,
-    // система распаковывает его при установке, и оттуда его можно запускать.
-    // Именно он умеет настоящие потоки: страница просит Threads 4.
-    private Process sfProc = null;
-    private final StringBuilder sfOut = new StringBuilder();
-    private final StringBuilder sfErr = new StringBuilder();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -72,31 +65,6 @@ public class MainActivity extends Activity {
             }, "AndroidBridge");
         } catch (Throwable ignored) { }
 
-        startNativeEngine();
-        try {
-            web.addJavascriptInterface(new Object() {
-                @JavascriptInterface
-                public boolean ready() { return sfProc != null; }
-
-                @JavascriptInterface
-                public void send(String cmd) {
-                    try {
-                        if (sfProc == null) return;
-                        sfProc.getOutputStream().write((cmd + "\n").getBytes("UTF-8"));
-                        sfProc.getOutputStream().flush();
-                    } catch (Throwable ignored) { }
-                }
-
-                @JavascriptInterface
-                public String read() {
-                    synchronized (sfOut) {
-                        String s = sfOut.toString();
-                        sfOut.setLength(0);
-                        return s;
-                    }
-                }
-            }, "NativeSF");
-        } catch (Throwable ignored) { }
 
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -161,38 +129,6 @@ public class MainActivity extends Activity {
      * С base URL https://maia.local/ origin нормальный: Blob-воркеры работают,
      * localStorage тоже. Сети при этом нет — всё содержимое страницы внутри неё.
      */
-    /**
-     * Запускает нативный Stockfish отдельным процессом. Он в 20–40 раз быстрее
-     * asm.js-версии и, главное, умеет несколько потоков (Threads=4), поэтому
-     * ход продумывается быстрее и глубже.
-     */
-    private void startNativeEngine() {
-        try {
-            File bin = new File(getApplicationInfo().nativeLibraryDir, "libstockfish.so");
-            if (!bin.exists()) return;
-            ProcessBuilder pb = new ProcessBuilder(bin.getAbsolutePath());
-            pb.redirectErrorStream(false);
-            sfProc = pb.start();
-            Thread t = new Thread(new Runnable() {
-                @Override
-                public void run() {
-                    try {
-                        java.io.BufferedReader r = new java.io.BufferedReader(
-                            new java.io.InputStreamReader(sfProc.getInputStream(), "UTF-8"));
-                        String line;
-                        while ((line = r.readLine()) != null) {
-                            synchronized (sfOut) { sfOut.append(line).append('\n'); }
-                        }
-                    } catch (Throwable ignored) { }
-                }
-            });
-            t.setDaemon(true);
-            t.start();
-        } catch (Throwable t) {
-            sfProc = null;
-        }
-    }
-
     private void loadApp() {
         pageReady = false;
         web.loadUrl(APP_URL);
@@ -230,8 +166,6 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        try { if (sfProc != null) { sfProc.destroy(); } } catch (Throwable ignored) { }
-        sfProc = null;
     }
 
     @Override

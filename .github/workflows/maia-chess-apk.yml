@@ -68,24 +68,6 @@ jobs:
             echo "ключа пока нет — будет создан при сборке и сохранён в релизе"
           fi
 
-      - name: Собрать нативный движок (arm64, настоящие потоки)
-        timeout-minutes: 15
-        run: |
-          set -e
-          NDK="${ANDROID_NDK_LATEST_HOME:-}"
-          if [ -z "$NDK" ] || [ ! -d "$NDK" ]; then
-            NDK=$(ls -d "$ANDROID_HOME/ndk"/* 2>/dev/null | sort -V | tail -1)
-          fi
-          TC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
-          curl -sSL -o /tmp/sf.tar.gz https://github.com/official-stockfish/Stockfish/archive/refs/tags/sf_11.tar.gz
-          mkdir -p /tmp/sf && tar xzf /tmp/sf.tar.gz -C /tmp/sf --strip-components=1
-          cd /tmp/sf/src
-          "$TC/aarch64-linux-android21-clang++" -std=c++11 -O3 -pthread -DNDEBUG \
-            -fno-exceptions -fno-rtti -static -o /tmp/stockfish $(ls *.cpp syzygy/*.cpp)
-          "$TC/llvm-strip" --strip-all /tmp/stockfish -o /tmp/stockfish-arm64
-          ls -l /tmp/stockfish-arm64
-          echo "STOCKFISH_ARM64=/tmp/stockfish-arm64" >> "$GITHUB_ENV"
-
       - name: Собрать APK
         env:
           VERSION_CODE: ${{ github.run_number }}
@@ -112,8 +94,6 @@ jobs:
           LIST="$(unzip -l "$APK" | grep -E 'lib/|assets/' | awk '{print $4}' | tr '\n' ' ' | cut -c1-800)"
           echo "::warning title=APK-листинг::${LIST}"
           unzip -l "$APK" | grep -q 'classes.dex'
-          unzip -l "$APK" | grep -q 'lib/arm64-v8a/libstockfish.so' && \
-            echo "нативный движок внутри APK" || echo "ВНИМАНИЕ: нативного движка нет" 
           echo "HTML: $(grep -o 'app-build. content=.\S*' chess-maia/index.html | head -1)"
           echo "APK : $(unzip -p "$APK" assets/index.html | grep -o 'app-build. content=.\S*' | head -1)"
           ls -la chess-maia/dist

@@ -516,6 +516,7 @@ button:disabled{opacity:.45}
 <script data-src="ep">/*__EP__*/</script>
 <script data-src="analysis">/*__ANALYSIS__*/</script>
 <script type="text/plain" id="sfsrc">/*__STOCKFISH__*/</script>
+<script type="text/plain" id="sfwasm">/*__SFWASM__*/</script>
 <script>
 (function () {
   'use strict';
@@ -1694,301 +1695,75 @@ button:disabled{opacity:.45}
     return parts.join('\n');
   }
 
-  // ---------- Stockfish: настоящий движок вместо самодельного ----------
+  // ---------- Stockfish 17 (WintrChess, lite, однопоточный) ----------
+  // Движок работает в Blob-воркере. WASM встроен в HTML base64 и передаётся
+  // через фрагмент адреса воркера (так устроен загрузчик сборки). Потоков
+  // один: сборка lite-single многопоточной не бывает.
   var sf = null, sfFailed = false, sfQueue = [], sfBusy = false, sfJob = null, sfUciOk = false;
   var MATE_CP = 100000;
-  // Резервный режим: движок в главном потоке. Нужен там, где браузер запрещает
-  // Blob-воркеры — а он их запрещает на file:// (обычный HTML-файл, открытый с
-  // диска) и в WebView без нормального origin. Без этого Stockfish молча не
-  // запускался, и разметка считалась «на глазок» по статической оценке.
-  var sfMain = null, sfMainReady = false, sfMainDead = false, sfMainStarting = false, sfMainQueue = [], sfMainUciOk = false;
-  var sfMainJob = null;
+  var sfInitTimer = null;
 
   function sfSource() {
     var el = document.getElementById('sfsrc');
     return el ? (el.textContent || '') : '';
   }
-
-  // выполняем исходник движка как обычный <script>: тогда document.currentScript
-  // указывает на него, и движок отдаёт наружу фабрику (см. хвост сборки)
-  function sfFactoryFromSource() {
-    var src = sfSource();
-    if (!src || src.length < 5000) return null;
-    var el = document.createElement('script');
-    el.textContent = src;
-    document.head.appendChild(el);
-    return el._exports || null;
-  }
-
-  function sfInitMain() {
-    if (sfMain || sfMainDead || sfMainStarting) return !!(sfMain || sfMainStarting);
-    sfMainStarting = true;
-    try {
-      var factory = sfFactoryFromSource();
-      if (typeof factory !== 'function') { sfMainDead = true; sfMainStarting = false; return false; }
-      var cfg = { listener: function (line) { sfLineMain(String(line)); } };
-      var started = factory(cfg);
-      if (!started || !started.then) { sfMainDead = true; sfMainStarting = false; return false; }
-      // init асинхронный: ждём, пока движок выставит ccall, и только потом
-      // здороваемся по UCI (так же работает и воркер, только там всё проще)
-      var tries = 0;
-      function waitReady() {
-        if (typeof cfg.ccall === 'function') {
-          sfMain = cfg; sfMainReady = true; sfMainDead = false; sfMainStarting = false;
-          sfMainSend('uci');
-          return;
-        }
-        if (++tries > 400) { sfMainDead = true; sfMainStarting = false; return; }
-        setTimeout(waitReady, 30);
-      }
-      started.then(waitReady).catch(function () { sfMainDead = true; sfMainStarting = false; });
-      return true;
-    } catch (e) { sfMainDead = true; sfMainStarting = false; return false; }
-  }
-
-  // в главном потоке команды подаются напрямую в движок через ccall('command')
-  function sfMainSend(cmd) {
-    if (!sfMain) return;
-    try { sfMain.ccall('command', null, ['string'], [cmd]); } catch (e) { sfMainDead = true; }
-  }
-
-  // разбор вывода движка, работающего в главном потоке
-  function sfLineMain(line) {
-    if (!line) return;
-    if (line === 'uciok') {
-      sfUciOk = true; sfMainUciOk = true;
-      var q0 = sfMainQueue.splice(0);
-      for (var qi = 0; qi < q0.length; qi++) sfMainSend(q0[qi]);
-      drainQueue();
-      return;
-    }
-    var job = sfMainJob;
-    if (!job) return;
-    if (line.indexOf('info ') === 0) {
-      if (line.indexOf(' score ') < 0 || line.indexOf(' pv ') < 0) return;
-      var md = line.match(/ depth (\d+)/), sc = line.match(/ score (cp|mate) (-?\d+)/);
-      var mp = line.match(/ multipv (\d+)/), pv = line.match(/ pv (.+)$/);
-      if (!sc || !pv) return;
-      var idx = mp ? (+mp[1] - 1) : 0;
-      job.lines[idx] = {
-        depth: md ? +md[1] : 0,
-        cp: sc[1] === 'cp' ? +sc[2] : (sc[2] > 0 ? MATE_CP - Math.abs(+sc[2]) * 2 : -MATE_CP + Math.abs(+sc[2]) * 2),
-        mate: sc[1] === 'mate' ? +sc[2] : null,
-        uci: pv[1].trim().split(/\s+/)[0],
-        pv: pv[1].trim().split(/\s+/)
-      };
-      return;
-    }
-    if (line.indexOf('bestmove') === 0) {
-      var best = line.split(/\s+/)[1];
-      var lines = [];
-      for (var i = 0; i < job.lines.length; i++) if (job.lines[i]) lines.push(job.lines[i]);
-      lines.sort(function (a, b) { return b.cp - a.cp; });
-      var top = lines[0] || { cp: 0, depth: 0, uci: best };
-      var j = job; sfMainJob = null; sfBusy = false;
-      clearTimeout(j.timer);
-      j.resolve({
-        cp: top.cp, mate: top.mate, best: best && best !== '(none)' ? best : top.uci,
-        depth: top.depth, lines: lines, ms: Date.now() - j.t0
-      });
-      drainQueue();
-    }
-  }
-
-  // Резервный режим опасен тем, что движок живёт в той же странице: его
-  // внутренняя ошибка прилетает не в наш try/catch, а в window.onerror.
-  // Ловим её, снимаем зависший заказ и честно переключаемся на «без движка».
-  if (typeof window !== 'undefined' && window.addEventListener) {
-    window.addEventListener('error', function (ev) {
-      if (!sfMainJob && !sfMain) return;
-      var msg = (ev && ev.message) || '';
-      if (!/wasm|\.js|engine|Stockfish/i.test(msg) && !sfMainJob) return;
-      sfMainDead = true;
-      if (sfMainJob) {
-        var j = sfMainJob; sfMainJob = null; sfBusy = false;
-        clearTimeout(j.timer);
-        try { j.reject(new Error('sf main error')); } catch (e) { }
-      }
-      try { $('enginetext').textContent = 'Stockfish недоступен — считаю без него'; } catch (e) { }
-    });
-  }
-
-  function sfDiag() {
-    return {
-      worker: !!sf, failed: sfFailed, uciOk: !!sfUciOk,
-      main: !!sfMain, mainReady: sfMainReady, mainStarting: sfMainStarting,
-      mainDead: sfMainDead, mainUciOk: sfMainUciOk, queue: sfQueue.length, busy: sfBusy
-    };
-  }
-
-  // ---------- нативный Stockfish (APK): отдельный процесс, 4 потока ----------
-  // В APK рядом лежит настоящий собранный под arm64 движок. Он в разы быстрее
-  // asm.js и умеет потоки, поэтому именно ему отдаём счёт, когда он доступен.
-  var sfNativeOk = false, sfNativeBusy = false;
-  function sfNativeReady() {
-    try { return !!(window.NativeSF && NativeSF.ready && NativeSF.ready()); } catch (e) { return false; }
-  }
-  function sfNativeSend(cmd) {
-    try { NativeSF.send(cmd); } catch (e) { }
-  }
-  function sfNativeRead() {
-    try { return NativeSF.read() || ''; } catch (e) { return ''; }
-  }
-
-  function sfInitNative() {
-    if (!sfNativeReady()) return false;
-    var t0 = Date.now(), buf = '', ready = false;
-    function tick() {
-      buf += sfNativeRead();
-      if (!ready && buf.indexOf('uciok') >= 0) {
-        ready = true;
-        sfNativeSend('setoption name Threads value 4');   // четыре настоящих потока
-        sfNativeSend('setoption name Hash value 64');
-        sfNativeSend('ucinewgame');
-        sfNativeSend('isready');
-        sfNativeOk = true;
-        sfUciOk = true;
-        drainQueue();
-      }
-      if (!ready && Date.now() - t0 > 6000) { sfNativeOk = false; return; }
-      if (!sfNativeOk && !ready) { setTimeout(tick, 60); return; }
-      setTimeout(tick, 80);      // держим чтение, чтобы не копился мусор
-    }
-    sfNativeSend('uci');
-    setTimeout(tick, 60);
-    return true;
-  }
-
-  // поиск на нативном движке: те же данные, что у воркера
-  // поиски идут строго по очереди: новый запрос не должен читать вывод старого
-  function nativeWait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
-  // очередь: позицию, которую видит игрок, считаем первой — фоновые разборы ждут её
-  var sfNativeQ = [], sfNativeRunning = false;
-  function sfNativeSearch(fen, movetime, multipv, skill, front) {
-    return new Promise(function (resolve, reject) {
-      var job = { fen: fen, movetime: movetime, multipv: multipv, skill: skill, resolve: resolve, reject: reject };
-      if (front) sfNativeQ.unshift(job); else sfNativeQ.push(job);
-      sfNativeKick();
-    });
-  }
-  function sfNativeKick() {
-    if (sfNativeRunning || !sfNativeQ.length) return;
-    var j = sfNativeQ.shift();
-    sfNativeRunning = true;
-    Promise.resolve().then(function () {
-      sfNativeSend('stop');                  // прервать прошлый поиск, если он ещё идёт
-      return nativeWait(80);
-    }).then(function () {
-      sfNativeRead();                        // выбросить хвост прошлого поиска
-      return sfNativeSearchNow(j.fen, j.movetime, j.multipv, j.skill);
-    }).then(j.resolve, j.reject).then(function () {
-      sfNativeRunning = false;
-      sfNativeKick();
-    });
-  }
-  function sfNativeSearchNow(fen, movetime, multipv, skill) {
-    return new Promise(function (resolve, reject) {
-      var t0 = Date.now(), lines = [], best = null, done = false, buf = '';
-      function finish() {
-        if (done) return;
-        done = true;
-        if (!lines.length && !best) { reject(new Error('sf native')); return; }
-        var top = lines[0] || { cp: 0, depth: 0, uci: best };
-        lines.sort(function (a, b) { return b.cp - a.cp; });
-        top = lines[0] || top;
-        resolve({
-          cp: top.cp, mate: top.mate, best: best || top.uci,
-          depth: top.depth, lines: lines, ms: Date.now() - t0
-        });
-      }
-      // страховка: движок не ответил bestmove — отдаём то, что успели посчитать
-      setTimeout(function () { finish(); }, Math.max(1200, movetime * 2 + 1000));
-      function line(l) {
-        if (l.indexOf('info ') === 0 && l.indexOf(' score ') >= 0 && l.indexOf(' pv ') >= 0) {
-          var md = l.match(/ depth (\d+)/), sc = l.match(/ score (cp|mate) (-?\d+)/);
-          var mp = l.match(/ multipv (\d+)/), pv = l.match(/ pv (.+)$/);
-          if (!sc || !pv) return;
-          var idx = mp ? (+mp[1] - 1) : 0;
-          lines[idx] = {
-            depth: md ? +md[1] : 0,
-            cp: sc[1] === 'cp' ? +sc[2] : (sc[2] > 0 ? MATE_CP - Math.abs(+sc[2]) * 2 : -MATE_CP + Math.abs(+sc[2]) * 2),
-            mate: sc[1] === 'mate' ? +sc[2] : null,
-            uci: pv[1].trim().split(/\s+/)[0]
-          };
-          return;
-        }
-        if (l.indexOf('bestmove') === 0) {
-          var bm = l.split(/\s+/)[1];
-          if (bm && bm !== '(none)') best = bm;
-          finish();
-        }
-      }
-      function tick() {
-        buf += sfNativeRead();
-        var i;
-        while ((i = buf.indexOf('\n')) >= 0) {
-          var l = buf.slice(0, i).trim();
-          buf = buf.slice(i + 1);
-          if (l && !done) line(l);
-        }
-        if (done) return;
-        if (Date.now() - t0 > movetime + 7000) { finish(); return; }
-        setTimeout(tick, 40);
-      }
-      sfNativeSend('setoption name MultiPV value ' + (multipv || 1));
-      sfNativeSend('setoption name Skill Level value ' + (skill || 20));
-      sfNativeSend('position fen ' + fen);
-      sfNativeSend('go movetime ' + movetime);
-      setTimeout(tick, 30);
-    });
+  function sfWasmBytes() {
+    var el = document.getElementById('sfwasm');
+    var b64 = el ? (el.textContent || '').trim() : '';
+    if (!b64) return null;
+    var bin = atob(b64), u8 = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    return u8;
   }
 
   function sfInit() {
-    if (sf || sfFailed || sfMain || sfMainStarting || sfNativeOk) return;
+    if (sf || sfFailed) return;
     try {
-      var src = sfSource();
-      if (!src || src.length < 5000) { sfFailed = true; return; }
-      // в воркере сначала определим onmessage — иначе движок не включит режим воркера
+      var src = sfSource(), wasm = sfWasmBytes();
+      if (!src || src.length < 5000 || !wasm) { sfFailed = true; return; }
+      var wasmUrl = URL.createObjectURL(new Blob([wasm], { type: 'application/wasm' }));
+      // сначала пустой onmessage: движок увидит, что он в воркере
       var boot = 'self.onmessage=function(){};\n' + src + '\n;try{self.postMessage("__boot__");}catch(e){}';
       var url = URL.createObjectURL(new Blob([boot], { type: 'application/javascript' }));
-      sf = new Worker(url);
+      sf = new Worker(url + '#' + encodeURIComponent(wasmUrl) + ',worker');
       sf.onmessage = function (ev) {
         var line = ev.data;
         if (typeof line !== 'string') line = (line && line.data) || '';
         sfLine(String(line));
       };
-      sf.onerror = function () {
-        if (sfInitMain()) { sfUciOk = true; if (sf) { try { sf.terminate(); } catch (e) { } } sf = null; return; }
-        sfFailed = true;
-        var j = sfJob; sfJob = null; sfBusy = false;
-        if (j) j.reject(new Error('sf error'));
-        if (sf) { try { sf.terminate(); } catch (e) { } }
-        sf = null;
-        drainQueue();
-      };
-      // потоки в asm.js-сборке недоступны (нет SharedArrayBuffer): считаем
-      // одним ядром — это прописано явно, чтобы поведение не зависело от сборки
-      try { sf.postMessage('setoption name Threads value 1'); } catch (e) { }
+      sf.onerror = function () { sfDie(); };
       sf.postMessage('uci');
-      setTimeout(function () {
-        if (sf && !sfUciOk) {
-          try { sf.terminate(); } catch (e) { }
-          sf = null;
-          if (sfInitMain()) { sfUciOk = true; return; }   // воркер молчит — считаем в странице
-          sfFailed = true;
-        }
-      }, 4000);
+      // холодный старт (загрузка WASM): если UCI не ответил — движка нет
+      sfInitTimer = setTimeout(function () {
+        if (sf && !sfUciOk) sfDie();
+      }, 20000);
     } catch (e) {
-      // воркеры запрещены (file:// и т.п.) — запускаем движок в самой странице
-      sf = null;
-      if (!sfInitMain()) { sfFailed = true; }
+      sfDie();
     }
   }
 
+  // движок недоступен: отменяем всё, что ждёт, и больше не пытаемся
+  function sfDie() {
+    sfFailed = true;
+    clearTimeout(sfInitTimer);
+    if (sf) { try { sf.terminate(); } catch (e) { } }
+    sf = null; sfUciOk = false;
+    var j = sfJob; sfJob = null; sfBusy = false;
+    if (j) { clearTimeout(j.timer); j.reject(new Error('sf error')); }
+    var dead = sfQueue.splice(0);
+    for (var i = 0; i < dead.length; i++) dead[i].reject(new Error('sf off'));
+  }
+
+  // разбор строк движка: UCI-ответы текущего задания
   function sfLine(line) {
-    if (!line) return;
-    if (line === 'uciok') { sfUciOk = true; return; }
-    if (line === '__boot__') return;
+    if (!line || line === '__boot__') return;
+    if (line === 'uciok') {
+      sfUciOk = true;
+      clearTimeout(sfInitTimer);
+      if (sf) { sf.postMessage('setoption name Threads value 1'); sf.postMessage('isready'); }
+      drainQueue();
+      return;
+    }
     var job = sfJob;
     if (!job) return;
     if (line.indexOf('info ') === 0) {
@@ -1997,24 +1772,24 @@ button:disabled{opacity:.45}
       var mp = line.match(/ multipv (\d+)/), pv = line.match(/ pv (.+)$/);
       if (!sc || !pv) return;
       var idx = mp ? (+mp[1] - 1) : 0;
+      var moves = pv[1].trim().split(/\s+/);
       job.lines[idx] = {
         depth: md ? +md[1] : 0,
         cp: sc[1] === 'cp' ? +sc[2] : (sc[2] > 0 ? MATE_CP - Math.abs(+sc[2]) * 2 : -MATE_CP + Math.abs(+sc[2]) * 2),
         mate: sc[1] === 'mate' ? +sc[2] : null,
-        uci: pv[1].trim().split(/\s+/)[0],
-        pv: pv[1].trim().split(/\s+/)
+        uci: moves[0],
+        pv: moves
       };
       return;
     }
     if (line.indexOf('bestmove') === 0) {
-      sfJob = null;
-      sfBusy = false;
+      sfJob = null; sfBusy = false;
+      clearTimeout(job.timer);
       var best = line.split(/\s+/)[1];
       var lines = [];
       for (var i = 0; i < job.lines.length; i++) if (job.lines[i]) lines.push(job.lines[i]);
       lines.sort(function (a, b) { return b.cp - a.cp; });
-      var top = lines[0] || { cp: 0, depth: 0, uci: best };
-      clearTimeout(job.timer);
+      var top = lines[0] || { cp: 0, depth: 0, uci: best, mate: null };
       job.resolve({
         cp: top.cp, mate: top.mate, best: best && best !== '(none)' ? best : top.uci,
         depth: top.depth, lines: lines, ms: Date.now() - job.t0
@@ -2025,34 +1800,14 @@ button:disabled{opacity:.45}
 
   function drainQueue() {
     if (sfBusy || !sfQueue.length) return;
-    // режим «движок в главном потоке»
-    if (!sf && sfMain) {
-      var mjob = sfQueue.shift();
-      if (!sfMainUciOk) { sfQueue.unshift(mjob); setTimeout(drainQueue, 120); return; }
-      sfBusy = true; sfMainJob = mjob; mjob.t0 = Date.now();
-      sfMainSend('setoption name MultiPV value ' + mjob.multipv);
-      sfMainSend('setoption name Skill Level value ' + (mjob.skill || 20));
-      sfMainSend('position fen ' + mjob.fen);
-      // считаем коротко: этот вызов блокирует интерфейс, пока идёт поиск
-      // поиск идёт своим циклом движка, ответ придёт в sfLineMain
-      sfMainSend('go movetime ' + Math.min(mjob.movetime, 3000));
-      mjob.timer = setTimeout(function () {
-        if (sfMainJob === mjob) {
-          sfMainJob = null; sfBusy = false;
-          mjob.reject(new Error('sf main timeout'));
-          drainQueue();
-        }
-      }, 6000);
-      return;
-    }
     if (!sf) {
       sfInit();
-      if (!sf && !sfMain && !sfMainDead) { setTimeout(drainQueue, 150); return; }   // движок ещё поднимается
-      if (!sf) { var dead = sfQueue.splice(0); for (var i = 0; i < dead.length; i++) dead[i].reject(new Error('sf')); }
+      if (sfFailed) { var dead = sfQueue.splice(0); for (var i = 0; i < dead.length; i++) dead[i].reject(new Error('sf')); }
+      else setTimeout(drainQueue, 150);     // движок ещё поднимается
       return;
     }
+    if (!sfUciOk) { setTimeout(drainQueue, 120); return; }
     var job = sfQueue.shift();
-    if (!sfUciOk) { sfQueue.unshift(job); setTimeout(drainQueue, 120); return; }
     sfBusy = true;
     sfJob = job;
     job.t0 = Date.now();
@@ -2069,12 +1824,12 @@ button:disabled{opacity:.45}
     }, job.movetime + 3000);
   }
 
+  function sfDiag() {
+    return { worker: !!sf, failed: sfFailed, uciOk: !!sfUciOk, queue: sfQueue.length, busy: sfBusy };
+  }
+
   function sfSearch(fen, movetime, multipv, skill, front) {
     return new Promise(function (resolve, reject) {
-      if (sfNativeOk) {
-        sfNativeSearch(fen, movetime, multipv || 1, skill || 20, front).then(resolve, reject);
-        return;
-      }
       if (sfFailed) { reject(new Error('sf off')); return; }
       var job = { fen: fen, movetime: movetime, multipv: multipv || 1, skill: skill || 20, lines: [], resolve: resolve, reject: reject };
       // ход бота — впереди очереди анализа, иначе он ждёт разбор партии
@@ -2132,7 +1887,7 @@ button:disabled{opacity:.45}
   var bfBusy = false, bfTries = {}, bfWhen = {};
   function backfill() {
     if (bfBusy || S.thinking || !S.moves.length) return;
-    if (sfFailed && !sfNativeOk) return;
+    if (sfFailed) return;
     var cur = fenKey();
     for (var i = S.fens.length - 1; i >= 0; i--) {
       var fen = S.fens[i];
@@ -2163,7 +1918,6 @@ button:disabled{opacity:.45}
     }
   }
   function warmUp() {
-    try { if (sfInitNative()) return; } catch (e) { }
     try { sfInit(); } catch (e) { }
   }
 
@@ -2207,7 +1961,7 @@ button:disabled{opacity:.45}
     S.engineMs = Math.max(250, Math.round(S.settings.budget * 0.9));
     if (!sfFailed) {
       sfInit();
-      if (sf || sfMain || sfMainStarting || sfNativeOk) { sfAnalyze(token, key); return; }
+      if (sf) { sfAnalyze(token, key); return; }
     }
     S.thinking = false;
     $('dot').classList.remove('think');
@@ -2265,7 +2019,7 @@ button:disabled{opacity:.45}
     }
     var guardMs = Math.max(1500, ms * 2 + 1500);
     var pr = Promise.race([
-      sfSearch(fen, ms, mpv, undefined, !!sfNativeOk && fen === fenKey()),   // приоритет — только у нативного движка
+      sfSearch(fen, ms, mpv, undefined, false),
       new Promise(function (res) { setTimeout(function () { res(null); }, guardMs); })
     ]);
     sfCache = { fen: fen, ms: ms, mpv: mpv, promise: pr };
@@ -2341,7 +2095,7 @@ button:disabled{opacity:.45}
     var fkA = fenKey();
     var sfNow = sfByFen[fkA];
     var uci;
-    var engineOn = !!(sfNativeOk || sf);
+    var engineOn = !!sf;
     if (S.fixedArrow && S.fixedArrow.fen === fkA) {
       uci = S.fixedArrow.uci;
     } else if (sfNow && sfNow.best) {
@@ -2825,7 +2579,7 @@ button:disabled{opacity:.45}
     if (botPausedFen && botPausedFen === fenKey()) return;
     var n = S.moves.length, key = fenKey();
     // движок ещё считает прошлую позицию — ждём его, а не играем наугад
-    if ((sfBusy || sfNativeBusy) && tries < 20) { setTimeout(function () { botPlay(tries + 1, retries); }, 150); return; }
+    if (sfBusy && tries < 20) { setTimeout(function () { botPlay(tries + 1, retries); }, 150); return; }
     var lvl = BOT_LEVELS[S.settings.bot - 1] || BOT_LEVELS[0];
     $('enginetext').innerHTML = '<em>Бот думает…</em>';
     var done = false, guard = 0;

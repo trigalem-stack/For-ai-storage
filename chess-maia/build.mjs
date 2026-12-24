@@ -37,8 +37,10 @@ const parts = {
   '/*__ANALYSIS__*/': read('analysis.js'),
   // движок Stockfish: ссылки в его баннере/комментариях не должны светиться
   // как внешние — приложение обязано быть полностью офлайн
-  '/*__STOCKFISH__*/': fs.readFileSync(path.join(ROOT, 'vendor', 'stockfish-19-asm.js'), 'utf8')
-    .replace(/https:\/\//g, 'stockfish:\/\/')
+  '/*__STOCKFISH__*/': fs.readFileSync(path.join(ROOT, 'vendor', 'stockfish-17-lite-single.js'), 'utf8')
+    .replace(/https:\/\//g, 'stockfish:\/\/'),
+  // WASM движка: base64, грузится в воркер как blob (см. sfWasmBytes)
+  '/*__SFWASM__*/': fs.readFileSync(path.join(ROOT, 'vendor', 'stockfish-17-lite-single.wasm')).toString('base64')
 };
 for (const [needle, code] of Object.entries(parts)) {
   if (!html.includes(needle)) throw new Error('в шаблоне нет метки ' + needle);

@@ -13,7 +13,7 @@ const path = require('path');
 const fs = require('fs');
 
 const root = path.join(__dirname, '..');
-const ENGINE = path.join(root, 'vendor', 'stockfish-19-asm.js');
+const ENGINE = path.join(root, 'vendor', 'stockfish-17-lite-single.js');
 
 globalThis.window = globalThis;
 [
