@@ -42,6 +42,7 @@ jobs:
           npm i jsdom --no-audit --no-fund --silent
           node tools/test_ui.js | tail -4
           node tools/test_menu.js | tail -3
+          node tools/test_sf_fallback.js | tail -3
           node tools/test_bot.js | tail -2
           node tools/test_flip.js | tail -2
           node tools/test_guard.js | tail -2
@@ -83,6 +84,14 @@ jobs:
             echo "::error title=Сборка APK упала::$(tail -c 1500 /tmp/apk.log | tr '\n' ' ')"
             exit $RC
           fi
+
+      - name: Проверить многопоточный движок в APK
+        run: |
+          set -e
+          APK=chess-maia/dist/trigchess.apk
+          unzip -l "$APK" | grep -q 'assets/engines/stockfish-17.1-lite.js'
+          unzip -l "$APK" | grep -q 'assets/engines/stockfish-17.1-lite.wasm'
+          echo "engines OK"
 
       - name: Проверить содержимое APK
         continue-on-error: true
