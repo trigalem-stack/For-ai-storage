@@ -449,6 +449,13 @@
     var bestEp = (before.epBest === undefined || before.epBest === null) ? before.ep : before.epBest;
     if (bestEp === undefined || bestEp === null) return null;
     var loss = Math.max(0, q(bestEp) - played);
+    // Жертва — ход, который сам по себе материал НЕ выигрывает. Если ходящий
+    // забрал фигуру (съел ладью или ферзя), это взятие, а не жертва: ни одно
+    // правило «бриллианта» за жертву такой ход не получает.
+    var moverSide = (input.posBefore && input.posBefore.turn > 0) ? 1 : -1;
+    var movedGain = (deep && input.posAfter && input.posBefore) ?
+      moverSide * (materialDiff(input.posAfter) - materialDiff(input.posBefore)) : 0;
+    var notGaining = movedGain <= 0;
 
     if (input.isMate) return 'best';
     if (input.inBook !== false && isBook(input.posBefore, input.moveUci)) return 'book';
@@ -459,7 +466,7 @@
     // любое взятие даёт пат. Оценка движка тут не меняется, поэтому смотрим
     // на правило шахмат, а не на сантипешки. До хода позиция должна быть не
     // лучше равной — у выигрывающей стороны такие «ловушки» смысла не имеют.
-    if (deep && bestEp <= 0.5 && stalemateTrap(input.posAfter, input.move)) return 'brilliant';
+    if (deep && notGaining && bestEp <= 0.5 && stalemateTrap(input.posAfter, input.move)) return 'brilliant';
 
     var bestUci = before.best ? before.best.uci : null;
     var isFirstLine = !!(bestUci && input.moveUci && bestUci === input.moveUci);
@@ -486,7 +493,7 @@
     // Оценка движка на коротком поиске это может не видеть (−5.6 при мате в 4),
     // поэтому проверяем мат перебором. Только для настоящей жертвы (SEE ≤ −3 пешек):
     // взятие чужой фигуры этим правилом не засчитывается.
-    if (deep && seeSac <= -300 && input.posAfter && forcedMateAfter(input.posAfter, 4)) {
+    if (deep && notGaining && seeSac <= -300 && input.posAfter && forcedMateAfter(input.posAfter, 4)) {
       return 'brilliant';
     }
 
@@ -516,21 +523,16 @@
     // соперника этим правилом не оцениваются.
     // ── бриллиант-жертва: соперник может забрать фигуру, но при любом ответе
     // ходящий выигрывает материал или ставит мат (проверка перебором) ──
-    // Жертва — это ход, который сам по себе материал НЕ выигрывает. Если ходящий
-    // забрал фигуру (например, съел ферзя), это взятие, а не жертва.
-    var moverSide = (input.posBefore && input.posBefore.turn > 0) ? 1 : -1;
-    var movedGain = (deep && input.posAfter && input.posBefore) ?
-      moverSide * (materialDiff(input.posAfter) - materialDiff(input.posBefore)) : 0;
     // Движок должен ставить этот ход в число лучших (первая линия или потеря ≤ 0.05):
     // проверка перебором подтверждает жертву, но не заменяет оценку движка.
-    if (deep && movedGain <= 0 && (isFirstLine || loss <= 0.05) && input.posAfter &&
+    if (deep && notGaining && (isFirstLine || loss <= 0.05) && input.posAfter &&
         threatGain(input.posAfter) >= 5 && forcedGainAfter(input.posAfter, input.posBefore)) {
       return 'brilliant';
     }
 
     // Отданным считается фигура, которую соперник забирает ответом (≥ 3 пешек):
     // это может быть и ферзь, оставленный под боем на другой клетке.
-    if (deep && input.replyTo && String(input.replyTo).length >= 4 && input.posAfter && root.Chess) {
+    if (deep && notGaining && input.replyTo && String(input.replyTo).length >= 4 && input.posAfter && root.Chess) {
       try {
         var replyMv = root.Chess.uciToMove(input.posAfter, String(input.replyTo).slice(0, 4));
         var takenPc = replyMv ? Math.abs(input.posAfter.squares[replyMv.to] || 0) : 0;
@@ -544,7 +546,7 @@
     // Ужесточено: жертва должна быть ходом №1 движка, потеря ≤ 0.05, отдано
     // ≥ 3 пешек, и ответ соперника на клетку жертвы ИЗВЕСТЕН (без догадок).
     var replyKnown = !!(input.replyTo && String(input.replyTo).length >= 4);
-    if (deep && isFirstLine && replyKnown && loss <= 0.05 && seeSac <= -150 && accepts &&
+    if (deep && notGaining && isFirstLine && replyKnown && loss <= 0.05 && seeSac <= -150 && accepts &&
         played >= CFG.brill.minWinAfter) {
       return 'brilliant';
     }
