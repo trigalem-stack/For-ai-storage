@@ -1163,6 +1163,7 @@ button:disabled{opacity:.45}
     cellSizeReset();
     if (typeof fitBoard === 'function') fitBoard();
     renderBoard();
+    save();
   }
 
   function exitEdit() {
@@ -1171,6 +1172,7 @@ button:disabled{opacity:.45}
     cellSizeReset();
     if (typeof fitBoard === 'function') fitBoard();
     renderBoard();
+    save();
   }
 
   // Собрать FEN из массива клеток сами: движок к этому моменту может ругаться
