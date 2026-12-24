@@ -183,7 +183,7 @@ html[data-style="arcade"] .cap{animation:capPop var(--anim) ease-out both}
 .movelist b{color:var(--text);font-weight:600}
 .movelist .num{color:#77736d}
 .movelist .mark{font-weight:800;font-size:11px;vertical-align:top}
-.controls{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;flex:0 0 auto}
+.controls{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;flex:0 0 auto}
 .controls button{font-size:10.5px;padding:5px 1px}
 button{font:inherit;font-size:11.5px;color:var(--text);background:var(--panel2);border:0;
   border-bottom:2px solid #00000055;border-radius:8px;padding:6px 3px;display:flex;flex-direction:column;
@@ -391,6 +391,7 @@ button:disabled{opacity:.45}
     <button id="btnRedo"><span class="ic">↷</span>Вернуть</button>
     <button id="btnHist"><span class="ic">💾</span>Партии</button>
     <button id="btnArrow" class="on"><span class="ic">➤</span>Стрелка</button>
+    <button id="btnPromo" class="on" title="Подсказка: в кого превратится пешка"><span class="ic">♛</span>Превращение</button>
     <button id="btnFen"><span class="ic">⧉</span>FEN</button>
     <button id="btnMenu"><span class="ic">☰</span>Меню</button>
   </div>
@@ -542,7 +543,7 @@ button:disabled{opacity:.45}
     badges: {},           // ply (номер полухода) -> {sq, key}
     pending: {},          // ply -> true, пока ход считается движком
     locked: {},           // ply -> true, категория окончательная и больше не меняется
-    settings: { anim: 1, speed: 150, budget: 1000, marks: 1, arrow: 1, style: 'arcade' },
+    settings: { anim: 1, speed: 150, budget: 1000, marks: 1, arrow: 1, style: 'arcade', promoHint: 1 },
     tc: null,             // контроль времени: {base, inc, w, b, on, last} в миллисекундах
     timeOut: null,        // 'w' / 'b' — у кого упал флаг
     histSaved: 0          // сколько ходов было в момент автосохранения партии
@@ -647,6 +648,7 @@ button:disabled{opacity:.45}
     document.documentElement.style.setProperty('--anim', S.settings.speed + 'ms');
     document.documentElement.setAttribute('data-style', S.settings.style === 'classic' ? 'classic' : 'arcade');
     $('btnArrow').classList.toggle('on', !!S.settings.arrow);
+    if ($('btnPromo')) $('btnPromo').classList.toggle('on', S.settings.promoHint !== 0);
     [['setAnim', 'anim'], ['setSpeed', 'speed'], ['setBudget', 'budget'], ['setMarks', 'marks'],
      ['setArrow', 'arrow'], ['setStyle', 'style'], ['setLive', 'live']].forEach(function (pair) {
       var box = $(pair[0]);
@@ -1141,6 +1143,8 @@ button:disabled{opacity:.45}
   // чтобы прокрутка вкладки не «съедала» время рывком.
   function tickClock() {
     if (!S.tc || !S.tc.on || S.ended || S.timeOut) return;
+    // пока открыто главное меню, время не идёт: иначе партия может закончиться по времени без доски
+    if ($('startScreen') && $('startScreen').classList.contains('on')) { S.tc.last = Date.now(); return; }
     var p = pos(), key = p.turn > 0 ? 'w' : 'b', now = Date.now();
     var dt = now - (S.tc.last || now);
     if (dt < 0) dt = 0;
@@ -1212,12 +1216,14 @@ button:disabled{opacity:.45}
   // ---------- главный экран ----------
   function showStart() {
     var cont = $('smCont');
-    if (cont) cont.disabled = !S.moves.length;
+    if (cont) cont.disabled = !S.moves.length || !!S.ended;
+    // выход из анализа в меню: режим анализа снимаем, иначе партия продолжится без «Сдаться» и без поворота
+    if (edit.on || S.inAnalysis) { edit.on = false; S.inAnalysis = false; S.noRotate = false; }
     $('startScreen').classList.add('on');
     $('editbar').classList.remove('on');
     edit.on = false;
   }
-  function hideStart() { $('startScreen').classList.remove('on'); }
+  function hideStart() { $('startScreen').classList.remove('on'); if (S.tc) S.tc.last = Date.now(); }
   // общая статистика: все законченные партии (мат, пат, ничья, сдача, время)
   function totalsStats() {
     var list = readHist().filter(function (r) { return r && r.result; });
@@ -2974,7 +2980,9 @@ button:disabled{opacity:.45}
     promoToken++;
     var hint = $('promoHint');
     if (hint) hint.innerHTML = '';
-    try { promoHints(cands, promoToken); } catch (e) { /* подсказка не должна мешать выбору */ }
+    if (S.settings.promoHint !== 0) {
+      try { promoHints(cands, promoToken); } catch (e) { /* подсказка не должна мешать выбору */ }
+    }
     var order = [5, 4, 3, 2];
     for (var i = 0; i < order.length; i++) {
       var promo = order[i], m = null;
@@ -3442,6 +3450,22 @@ button:disabled{opacity:.45}
 
   // ---------- кнопки ----------
   function newGame() {
+    // незаконченная партия не пропадает: уходит в «Партии» без результата
+    try {
+      if (S.moves.length && !S.ended && !edit.on) {
+        var text = S.moves.map(function (m) { return m.san; }).join(' ');
+        var list = readHist();
+        if (!(list[0] && !list[0].result && list[0].text === text)) {
+          list.unshift({
+            t: Date.now(), start: S.fens[0], text: text,
+            moves: S.moves.map(function (m) { return { uci: m.uci, san: m.san }; }),
+            result: '', marks: marksOfGame(), clock: clockOfGame(), bot: S.settings.bot || 0,
+            stats: currentStats()
+          });
+          writeHist(list);
+        }
+      }
+    } catch (e) { /* сохранение не должно мешать новой партии */ }
     analysisToken++;
     if (typeof exitEdit === 'function') exitEdit();
     S.tc = null;
@@ -3764,6 +3788,12 @@ button:disabled{opacity:.45}
     $('btnHist').onclick = openHistory;
     bindHistory();
     $('btnArrow').onclick = toggleArrow;
+    $('btnPromo').onclick = function () {
+      S.settings.promoHint = S.settings.promoHint === 0 ? 1 : 0;
+      saveSettings();
+      if (S.settings.promoHint === 0 && $('promoHint')) $('promoHint').innerHTML = '';
+      showToast(S.settings.promoHint === 0 ? 'Подсказка превращения выключена' : 'Подсказка превращения включена');
+    };
     $('btnSettings').onclick = function () { $('settingsOverlay').classList.add('show'); };
     $('settingsClose').onclick = function () { $('settingsOverlay').classList.remove('show'); };
     $('endNew').onclick = function () {

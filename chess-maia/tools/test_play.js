@@ -58,6 +58,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     Object.defineProperty(up, 'clientY', { value: c.y });
     d.dispatchEvent(up);
   };
+  const readHistLen = () => { try { return JSON.parse(w.localStorage.getItem('maia1900chess.history') || '[]').length; } catch (e) { return -1; } };
   const sq = (name) => (name.charCodeAt(1) - 49) * 8 + (name.charCodeAt(0) - 97);
   const S = app.state;
 
@@ -171,6 +172,39 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const ph = d.getElementById('promoHint').textContent;
   check('подсказка говорит о пате при превращении в ферзя', /ферзь[^·]*пат/.test(ph), ph);
   d.querySelector('#promoBtns button').click(); await sleep(100);
+
+  // 11. выход и вход в партию
+  // a) закончилась партия — «Продолжить партию» недоступна
+  check('после сдачи «Продолжить партию» недоступна', d.getElementById('smCont').disabled === true);
+  // b) «Меню» из анализа: партия продолжается с «Сдаться» и без анализа
+  S.settings.bot = 0;
+  app.newGame();
+  app.moveUci('e2e4'); await sleep(200);
+  app.enterEdit(); await sleep(200);
+  d.getElementById('btnMenu').click(); await sleep(150);
+  d.getElementById('smCont').click(); await sleep(200);
+  check('из анализа через меню партия продолжается со «Сдаться»', d.getElementById('resBot').style.display !== 'none' && !app.state.inAnalysis);
+  // c) часы не идут, пока открыто меню
+  app.newGame(); app.startTimedGame(60, 0); await sleep(150);
+  d.getElementById('btnMenu').click(); await sleep(50);
+  const tw0 = S.tc.w; await sleep(1200);
+  check('часы стоят, пока открыто меню', Math.abs(S.tc.w - tw0) < 100, 'до=' + tw0 + ' после=' + S.tc.w);
+  d.getElementById('smCont').click(); await sleep(100);
+  // d) новая партия не стирает незаконченную
+  app.newGame(); app.moveUci('e2e4'); await sleep(150);
+  const histBefore = readHistLen();
+  app.newGame(); await sleep(100);
+  check('незаконченная партия сохраняется в «Партиях» при новой', readHistLen() === histBefore + 1, 'было=' + histBefore + ' стало=' + readHistLen());
+  // e) кнопка подсказки превращения переключается и гасит подсказку
+  d.getElementById('btnPromo').click(); await sleep(50);
+  check('подсказка превращения выключена кнопкой', S.settings.promoHint === 0 && !d.getElementById('btnPromo').classList.contains('on'));
+  app.enterEdit('7k/6P1/5K2/8/8/8/8/8 w - - 0 1');
+  d.getElementById('editPlay').click(); await sleep(200);
+  tap(sq('g7')); await sleep(60); tap(sq('g8')); await sleep(200);
+  check('при выключенной подсказке её нет', d.getElementById('promoOverlay').classList.contains('show') && d.getElementById('promoHint').textContent === '');
+  d.querySelector('#promoBtns button').click(); await sleep(100);
+  d.getElementById('btnPromo').click(); await sleep(50);
+  check('кнопка снова включает подсказку', S.settings.promoHint === 1 && d.getElementById('btnPromo').classList.contains('on'));
 
   console.log(ok ? '\nтапы и анализатор в порядке' : '\nтапы и анализатор: есть ошибки');
   process.exit(ok ? 0 : 1);

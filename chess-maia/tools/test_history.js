@@ -86,7 +86,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await sleep(200);
   $('btnHistSave').click();
   await sleep(100);
-  check('сохранена вторая партия', records().length === 1);
+  // незаконченная партия перед новой сохраняется сама (1), текущая — вручную (2)
+  check('сохранена вторая партия', records().length === 2);
   check('кнопка статистики есть', clickAct('stats', 0));
   const body = $('statBody').innerHTML;
   check('статистика открыта', $('statBox').classList.contains('on'));
