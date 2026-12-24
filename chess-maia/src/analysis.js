@@ -410,7 +410,7 @@
     losing: 0.30,           // полоса «проигрыш»
     excellent: 0.02, good: 0.05, inaccuracy: 0.10, mistake: 0.20,
     bestTie: 0.001,         // потеря, которая считается нулём
-    greatGap: 0.15,         // отрыв хода №1 от второго для «замечательного»
+    greatGap: 0.20,         // отрыв хода №1 от второго для «замечательного»
     brill: { maxLoss: 0.02, minSacrifice: 2, minWinAfter: 0.45, maxWinBefore: 0.92 }
   };
 
@@ -521,8 +521,10 @@
     var moverSide = (input.posBefore && input.posBefore.turn > 0) ? 1 : -1;
     var movedGain = (deep && input.posAfter && input.posBefore) ?
       moverSide * (materialDiff(input.posAfter) - materialDiff(input.posBefore)) : 0;
-    if (deep && movedGain <= 0 && input.posAfter && threatGain(input.posAfter) >= 5 &&
-        forcedGainAfter(input.posAfter, input.posBefore)) {
+    // Движок должен ставить этот ход в число лучших (первая линия или потеря ≤ 0.05):
+    // проверка перебором подтверждает жертву, но не заменяет оценку движка.
+    if (deep && movedGain <= 0 && (isFirstLine || loss <= 0.05) && input.posAfter &&
+        threatGain(input.posAfter) >= 5 && forcedGainAfter(input.posAfter, input.posBefore)) {
       return 'brilliant';
     }
 

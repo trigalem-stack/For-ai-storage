@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
-<meta name="app-build" content="2026-12-24-afd1a6f">
+<meta name="app-build" content="2026-12-24-1cb7c8b">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="portrait">
 <meta name="x5-orientation" content="portrait">
@@ -293,11 +293,11 @@ button:disabled{opacity:.45}
   <button class="smbtn" id="smFen">Вставить FEN</button>
   <button class="smbtn" id="smHist">Сохранённые партии</button>
   <button class="smbtn ghost" id="smSettings">Настройки</button>
-  <div class="ver">сборка <span id="smBuild">2026-12-24-afd1a6f</span></div>
+  <div class="ver">сборка <span id="smBuild">2026-12-24-1cb7c8b</span></div>
 </div>
 <div id="app">
   <header>
-    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-24-afd1a6f</span></small></div>
+    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-24-1cb7c8b</span></small></div>
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
@@ -1479,7 +1479,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     losing: 0.30,           // полоса «проигрыш»
     excellent: 0.02, good: 0.05, inaccuracy: 0.10, mistake: 0.20,
     bestTie: 0.001,         // потеря, которая считается нулём
-    greatGap: 0.15,         // отрыв хода №1 от второго для «замечательного»
+    greatGap: 0.20,         // отрыв хода №1 от второго для «замечательного»
     brill: { maxLoss: 0.02, minSacrifice: 2, minWinAfter: 0.45, maxWinBefore: 0.92 }
   };
 
@@ -1590,8 +1590,10 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     var moverSide = (input.posBefore && input.posBefore.turn > 0) ? 1 : -1;
     var movedGain = (deep && input.posAfter && input.posBefore) ?
       moverSide * (materialDiff(input.posAfter) - materialDiff(input.posBefore)) : 0;
-    if (deep && movedGain <= 0 && input.posAfter && threatGain(input.posAfter) >= 5 &&
-        forcedGainAfter(input.posAfter, input.posBefore)) {
+    // Движок должен ставить этот ход в число лучших (первая линия или потеря ≤ 0.05):
+    // проверка перебором подтверждает жертву, но не заменяет оценку движка.
+    if (deep && movedGain <= 0 && (isFirstLine || loss <= 0.05) && input.posAfter &&
+        threatGain(input.posAfter) >= 5 && forcedGainAfter(input.posAfter, input.posBefore)) {
       return 'brilliant';
     }
 

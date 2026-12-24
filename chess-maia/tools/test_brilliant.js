@@ -136,17 +136,18 @@ check('жертва ферзём с матом при любой защите �
   const TRAP = '4r2k/pp3p1p/7P/4q3/8/1P6/1Q3PPP/3R2K1 w - - 0 1';
   const pb = C.parseFen(TRAP), mv = C.uciToMove(pb, 'd1e1');
   const base = { posBefore: pb, posAfter: C.makeMove(pb, mv), move: mv, moveUci: 'd1e1', isCapture: false, inBook: false, deep: true,
-    before: { ep: 0.5, epBest: 0.5, moves: 30, best: { uci: 'b2b8', ep: 0.5 }, cands: [{ uci: 'b2b8', ep: 0.5 }, { uci: 'd1e1', ep: 0.3 }] },
+    before: { ep: 0.5, epBest: 0.5, moves: 30, best: { uci: 'd1e1', ep: 0.5 }, cands: [{ uci: 'd1e1', ep: 0.5 }, { uci: 'b2b8', ep: 0.3 }] },
     after: { ep: 0.4, epBest: 0.4, cands: null, mate: false, mate1: false } };
   check('ловушка: после взятия ферзя — мат, бриллиант', AN.classify(Object.assign({}, base, { replyTo: 'e5b2' })), 'brilliant');
   check('ловушка: соперник берёт не ферзя (a6) — при любом ответе белые выигрывают материал', AN.classify(Object.assign({}, base, { replyTo: 'a7a6' })), 'brilliant');
 check('ловушка без подсказки ответа — тоже бриллиант (перебор всех ответов)', AN.classify(base), 'brilliant');
+check('то же, но движок ставит другой ход первым — не бриллиант', AN.classify(Object.assign({}, base, { before: { ep: 0.9, epBest: 0.9, moves: 30, best: { uci: 'b2b8', ep: 0.9 }, cands: [{ uci: 'b2b8', ep: 0.9 }, { uci: 'd1e1', ep: 0.5 }] } })) === 'brilliant' ? 'brilliant' : 'не бриллиант', 'не бриллиант');
 // негатив: ферзь висит, но соперник просто уводит его — выигрыша нет
 { const pq = C.parseFen('4k3/8/8/8/4p3/8/8/3QK3 w - - 0 1'), mq = C.uciToMove(pq, 'd1d3');
   check('висящий ферзь без выигрыша в ответ — не бриллиант', AN.classify({ posBefore: pq, posAfter: C.makeMove(pq, mq), move: mq,
     moveUci: 'd1d3', isCapture: false, inBook: false, deep: true,
     before: { ep: 0.55, epBest: 0.56, moves: 24, best: { uci: 'd1d3', ep: 0.56 }, cands: [{ uci: 'd1d3', ep: 0.56 }, { uci: 'd1e2', ep: 0.4 }] },
-    after: { ep: 0.5, epBest: 0.5, cands: null, mate: false, mate1: false } }), 'great'); }
+    after: { ep: 0.5, epBest: 0.5, cands: null, mate: false, mate1: false } }) === 'brilliant' ? 'brilliant' : 'не бриллиант', 'не бриллиант'); }
 }
 
 // ── взятие ферзя — не жертва (скрин: Rxd8 «бриллиант») ──
