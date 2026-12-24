@@ -66,6 +66,12 @@ console.log('index.html:', (fs.statSync(outIndex).size / 1048576).toFixed(2), '�
 const assets = path.join(ROOT, 'android', 'assets');
 fs.mkdirSync(assets, { recursive: true });
 fs.copyFileSync(outIndex, path.join(assets, 'index.html'));
+// многопоточный Stockfish (4 потока) — отдельными файлами, только для APK:
+// страница из assets с COOP/COEP может поднять SharedArrayBuffer
+fs.mkdirSync(path.join(assets, 'engines'), { recursive: true });
+for (const f of ['stockfish-17.1-lite.js', 'stockfish-17.1-lite.wasm']) {
+  fs.copyFileSync(path.join(ROOT, 'vendor', f), path.join(assets, 'engines', f));
+}
 
 // ---- zip для скачивания ----
 const dist = path.join(ROOT, 'dist');

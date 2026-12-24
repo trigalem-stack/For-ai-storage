@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
-<meta name="app-build" content="2026-12-24-884da38">
+<meta name="app-build" content="2026-12-24-aefb0ac">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="portrait">
 <meta name="x5-orientation" content="portrait">
@@ -342,11 +342,11 @@ button:disabled{opacity:.45}
   <button class="smbtn" id="smHist">Сохранённые партии</button>
   <button class="smbtn" id="smTotals">Статистика</button>
   <button class="smbtn ghost" id="smSettings">Настройки</button>
-  <div class="ver">сборка <span id="smBuild">2026-12-24-884da38</span></div>
+  <div class="ver">сборка <span id="smBuild">2026-12-24-aefb0ac</span></div>
 </div>
 <div id="app">
   <header>
-    <div class="brand">Trigchess <small>Stockfish · офлайн · <span id="build">2026-12-24-884da38</span></small></div>
+    <div class="brand">Trigchess <small>Stockfish · офлайн · <span id="build">2026-12-24-aefb0ac</span></small></div>
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
@@ -3870,8 +3870,48 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     return u8;
   }
 
-  function sfInit() {
+  // Многопоточный движок (4 потока) — только когда страница изолирована (APK
+  // с COOP/COEP): нужен SharedArrayBuffer. Иначе — однопоточный, как раньше.
+  var sfMulti = false, sfMultiFailed = false;
+  function sfCanMulti() {
+    try {
+      return !!(window.crossOriginIsolated && typeof SharedArrayBuffer !== 'undefined' && !sfMultiFailed);
+    } catch (e) { return false; }
+  }
+  function sfInit(multi) {
     if (sf || sfFailed) return;
+    if (multi === undefined) multi = sfCanMulti();
+    if (multi) { sfStartMulti(); return; }
+    sfStartSingle();
+  }
+  function sfStartMulti() {
+    try {
+      sfMulti = true;
+      sf = new Worker('engines/stockfish-17.1-lite.js');
+      sf.onmessage = function (ev) {
+        var line = ev.data;
+        if (typeof line !== 'string') line = (line && line.data) || '';
+        sfLine(String(line));
+      };
+      sf.onerror = function () { sfFallback(); };
+      sf.postMessage('uci');
+      sfInitTimer = setTimeout(function () {
+        if (sf && !sfUciOk) sfFallback();
+      }, 20000);
+    } catch (e) {
+      sfFallback();
+    }
+  }
+  // многопоточный не поднялся до uciok — тихо переходим на однопоточный
+  function sfFallback() {
+    if (sfUciOk || !sfMulti) { sfDie(); return; }
+    sfMultiFailed = true;
+    clearTimeout(sfInitTimer);
+    if (sf) { try { sf.terminate(); } catch (e) { } }
+    sf = null; sfMulti = false; sfUciOk = false;
+    sfInit(false);
+  }
+  function sfStartSingle() {
     try {
       var src = sfSource(), wasm = sfWasmBytes();
       if (!src || src.length < 5000 || !wasm) { sfFailed = true; return; }
@@ -3914,7 +3954,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     if (line === 'uciok') {
       sfUciOk = true;
       clearTimeout(sfInitTimer);
-      if (sf) { sf.postMessage('setoption name Threads value 1'); sf.postMessage('isready'); }
+      if (sf) { sf.postMessage('setoption name Threads value ' + (sfMulti ? 4 : 1)); sf.postMessage('isready'); }
       drainQueue();
       return;
     }

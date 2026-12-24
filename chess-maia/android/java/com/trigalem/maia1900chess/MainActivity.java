@@ -104,12 +104,24 @@ public class MainActivity extends Activity {
             String path = url.substring(APP_ORIGIN.length());
             int q = path.indexOf('?');
             if (q >= 0) path = path.substring(0, q);
+            // COOP/COEP: страница изолирована по origin, поэтому доступен
+            // SharedArrayBuffer и многопоточный Stockfish (без этого — однопоточный)
+            java.util.Map<String, String> h = new java.util.HashMap<String, String>();
+            h.put("Access-Control-Allow-Origin", APP_ORIGIN);
+            h.put("Cross-Origin-Opener-Policy", "same-origin");
+            h.put("Cross-Origin-Embedder-Policy", "require-corp");
+            h.put("Cross-Origin-Resource-Policy", "same-origin");
             if (path.isEmpty() || path.equals("index.html")) {
                 InputStream in = getAssets().open("index.html");
-                java.util.Map<String, String> h = new java.util.HashMap<String, String>();
-                h.put("Access-Control-Allow-Origin", APP_ORIGIN);
                 h.put("Cache-Control", "no-store");
                 return new WebResourceResponse("text/html", "utf-8", 200, "OK", h, in);
+            }
+            // файлы движка: engines/<имя>.js / .wasm (только простые имена, без «..»)
+            if (path.startsWith("engines/") && path.matches("engines/[a-z0-9._-]+\\.(js|wasm)")) {
+                InputStream in = getAssets().open(path);
+                String mime = path.endsWith(".wasm") ? "application/wasm" : "application/javascript";
+                h.put("Cache-Control", "no-store");
+                return new WebResourceResponse(mime, null, 200, "OK", h, in);
             }
         } catch (Throwable ignored) { }
         return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found",
