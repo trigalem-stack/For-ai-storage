@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
-<meta name="app-build" content="2026-12-24-6b30ee4">
+<meta name="app-build" content="2026-12-24-8502483">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="portrait">
 <meta name="x5-orientation" content="portrait">
@@ -286,6 +286,21 @@ button:disabled{opacity:.45}
 .clockrow .ck.act{background:#4f7a2b;opacity:1;box-shadow:0 0 0 1.5px #a6d46f inset}
 .clockrow .ck{transition:transform var(--rt,0ms) ease-in-out}
 .clockrow .ck.turned{transform:rotate(180deg)}
+.resbtn{font-size:12px;font-weight:800;color:#fff;background:#6b2f2a;border:1px solid #00000066;border-radius:7px;
+  padding:4px 10px;min-width:0;transition:transform var(--rt,0ms) ease-in-out;font-family:inherit}
+.resbtn.turned{transform:rotate(180deg)}
+.resbtn:active{background:#8a3c35}
+.smstat{margin:0 0 12px;padding:12px 14px;border-radius:12px;background:var(--panel2);text-align:left;width:min(92vw,360px)}
+.smstat-h{font-size:12px;font-weight:800;color:#c9c5bd;letter-spacing:.3px;margin-bottom:6px}
+.smstat-row{display:flex;gap:18px;align-items:flex-end;flex-wrap:wrap}
+.smstat-row>div{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.smstat-row b{font-size:22px;color:#f0efed;margin-right:4px}
+.smstat-row span{font-size:12px;color:#c9c5bd}
+.smstat-sub{font-size:12px;color:#b8b4ac;margin-top:6px}
+.sgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.scard{background:var(--panel2);border-radius:10px;padding:8px 6px;text-align:center}
+.scard b{display:block;font-size:18px;color:#f0efed}
+.scard small{font-size:11px;color:#c9c5bd}
 .clockrow .ck.low{color:#ffb1a8}
 .bic{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:6px;
   color:#fff;font-size:11px;font-weight:800;line-height:1;vertical-align:middle;margin:0 1px;
@@ -320,21 +335,22 @@ button:disabled{opacity:.45}
 <div class="screen on" id="startScreen">
   <div class="logo">♞ Trigchess</div>
   <div class="sub">Stockfish · офлайн</div>
+  <div class="smstat" id="smStat"></div>
   <button class="smbtn primary" id="smNew">Новая партия</button>
   <button class="smbtn" id="smCont">Продолжить партию</button>
   <button class="smbtn" id="smAnalysis">Анализ позиции</button>
   <button class="smbtn" id="smFen">Вставить FEN</button>
   <button class="smbtn" id="smHist">Сохранённые партии</button>
   <button class="smbtn ghost" id="smSettings">Настройки</button>
-  <div class="ver">сборка <span id="smBuild">2026-12-24-6b30ee4</span></div>
+  <div class="ver">сборка <span id="smBuild">2026-12-24-8502483</span></div>
 </div>
 <div id="app">
   <header>
-    <div class="brand">Trigchess <small>Stockfish · офлайн · <span id="build">2026-12-24-6b30ee4</span></small></div>
+    <div class="brand">Trigchess <small>Stockfish · офлайн · <span id="build">2026-12-24-8502483</span></small></div>
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
-  <div class="clockrow" id="clockrow"><span class="ck" id="clkW"><small>Белые</small>—</span><span class="ck" id="clkB"><small>Чёрные</small>—</span></div>
+  <div class="clockrow" id="clockrow"><span class="ck" id="clkW"><small>Белые</small>—</span><span class="ck" id="clkB"><small>Чёрные</small>—</span><button class="resbtn" id="resTop" data-side="b">Сдаться</button></div>
   <div class="evalline" id="evalline">—</div>
   <div class="evalrow"><span class="evalnum" id="evalnum">0.0</span>
     <div class="evalwrap"><i id="evalwhite" style="width:50%"></i><span></span></div></div>
@@ -361,7 +377,7 @@ button:disabled{opacity:.45}
       <div class="fx" id="fx"></div>
     </div>
   </div>
-  <div class="clockrow" id="clockBot"></div>
+  <div class="clockrow" id="clockBot"><button class="resbtn" id="resBot" data-side="w">Сдаться</button></div>
   <div class="engineline">
     <span class="dot" id="dot"></span>
     <div class="txt" id="enginetext">Загрузка Stockfish…</div>
@@ -441,6 +457,13 @@ button:disabled{opacity:.45}
     </div>
     <div class="row"><button id="menuStart" class="primary">Играть</button><button id="menuClose">Отмена</button></div>
     <div class="row"><button id="menuHist">Сохранённые партии</button><button id="menuFen">Скопировать FEN</button></div>
+  </div>
+</div>
+<div class="overlay" id="resignOverlay">
+  <div class="card">
+    <h3>Сдаться?</h3>
+    <p id="resignText">—</p>
+    <div class="row"><button id="resignOk" class="primary">Подтвердить</button><button id="resignNo">Отмена</button></div>
   </div>
 </div>
 <div class="overlay" id="endOverlay">
@@ -2086,6 +2109,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     fens: [START],
     moves: [],            // {uci, san, from, to, key, color}
     flipped: false,
+    noRotate: false, inAnalysis: false, resignedBy: null,
     sel: -1,
     last: null,
     arrow: null,
@@ -2555,7 +2579,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
   // ---------- статус/ходы ----------
   function renderStatus() {
     var st = gameStatus();
-    S.ended = !!st.over;
+    S.ended = !!st.over || !!S.resignedBy;     // сдача тоже заканчивает партию
     var p = pos();
     var el = $('status');
     var who = p.turn > 0 ? 'белых' : 'чёрных';
@@ -2630,28 +2654,68 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
   }
 
   // Часы показываются только когда контроль выбран
+  function inGame() { return !edit.on && !S.inAnalysis; }
+  // снизу — тот, чей ход (в игре с ботом — игрок); сверху — соперник; «Поворот» меняет местами
+  function bottomSide() {
+    var bot = !!(S.settings.bot && S.botSide);
+    var sd = bot ? (S.botSide === 'w' ? 'b' : 'w') : (pos().turn > 0 ? 'w' : 'b');
+    return S.flipped ? (sd === 'w' ? 'b' : 'w') : sd;
+  }
   function renderClock() {
     var row = $('clockrow'), rowB = $('clockBot');
     if (!row || !rowB) return;
-    if (!S.tc || !S.tc.on) { row.classList.remove('on'); rowB.classList.remove('on'); return; }
-    row.classList.add('on');
-    rowB.classList.add('on');
-    var p = pos();
-    var turn = p.turn > 0 ? 'w' : 'b';
-    var w = $('clkW'), b = $('clkB');
-    // сверху — сторона у верхнего края доски, снизу — у нижнего; при повороте часы меняются местами
-    var whiteAtBottom = !S.flipped;
-    row.appendChild(whiteAtBottom ? b : w);
-    rowB.appendChild(whiteAtBottom ? w : b);
-    // в игре с ботом — «Вы» / «Бот», вдвоём — «Белые» / «Чёрные»
+    var game = inGame();
+    row.classList.toggle('on', game);
+    rowB.classList.toggle('on', game);
+    if (!game) return;
+    var w = $('clkW'), b = $('clkB'), rT = $('resTop'), rB = $('resBot');
     var bot = !!(S.settings.bot && S.botSide);
+    var timed = !!(S.tc && S.tc.on);
+    var bottom = bottomSide(), top = bottom === 'w' ? 'b' : 'w';
+    var clk = { w: w, b: b };
+    // сверху — соперник, снизу — тот, чей ход; кнопка «Сдаться» стоит рядом со своими часами
+    rowB.appendChild(clk[bottom]); rowB.appendChild(rB);
+    row.appendChild(clk[top]); row.appendChild(rT);
+    rB.dataset.side = bottom; rT.dataset.side = top;
+    rT.style.display = bot || S.ended ? 'none' : '';
+    rB.style.display = S.ended ? 'none' : '';
+    w.style.display = timed ? '' : 'none';
+    b.style.display = timed ? '' : 'none';
+    // в игре с ботом — «Вы» / «Бот», вдвоём — «Белые» / «Чёрные»
     var lw = bot ? (S.botSide === 'w' ? 'Бот' : 'Вы') : 'Белые';
     var lb = bot ? (S.botSide === 'b' ? 'Бот' : 'Вы') : 'Чёрные';
-    w.innerHTML = '<small>' + lw + '</small>' + clockText(S.tc.w);
-    b.innerHTML = '<small>' + lb + '</small>' + clockText(S.tc.b);
+    if (timed) {
+      w.innerHTML = '<small>' + lw + '</small>' + clockText(S.tc.w);
+      b.innerHTML = '<small>' + lb + '</small>' + clockText(S.tc.b);
+    }
+    var turn = pos().turn > 0 ? 'w' : 'b';
     var tn = S.turned ? ' turned' : '';
-    w.className = 'ck' + (turn === 'w' && !S.ended ? ' act' : '') + (S.tc.w < 20000 ? ' low' : '') + tn;
-    b.className = 'ck' + (turn === 'b' && !S.ended ? ' act' : '') + (S.tc.b < 20000 ? ' low' : '') + tn;
+    w.className = 'ck' + (timed && turn === 'w' && !S.ended ? ' act' : '') + (timed && S.tc.w < 20000 ? ' low' : '') + tn;
+    b.className = 'ck' + (timed && turn === 'b' && !S.ended ? ' act' : '') + (timed && S.tc.b < 20000 ? ' low' : '') + tn;
+    rT.className = 'resbtn' + tn;
+    rB.className = 'resbtn' + tn;
+  }
+
+  // «Сдаться»: сначала спрашиваем, чей цвет сдаётся
+  var resignSide = null;
+  function askResign(side) {
+    if (S.ended || !inGame() || !side) return;
+    resignSide = side;
+    var bot = !!(S.settings.bot && S.botSide);
+    var who = side === 'w' ? 'белые' : 'чёрные';
+    var extra = bot ? (side === S.botSide ? ' (бот)' : ' (вы)') : '';
+    $('resignText').innerHTML = 'Сдаются <b>' + who + '</b>' + extra + '?';
+    $('resignOverlay').classList.add('show');
+  }
+  function doResign() {
+    var side = resignSide;
+    resignSide = null;
+    $('resignOverlay').classList.remove('show');
+    if (!side || S.ended) return;
+    var title = (side === 'w' ? 'Белые' : 'Чёрные') + ' сдались — победа ' + (side === 'w' ? 'чёрных' : 'белых');
+    S.resultText = title;
+    S.resignedBy = side;
+    showEnd({ title: title });
   }
 
   // Тик часов: время списывается у того, чей ход. Дельту считаем по Date.now,
@@ -2731,10 +2795,38 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     var cont = $('smCont');
     if (cont) cont.disabled = !S.moves.length;
     $('startScreen').classList.add('on');
+    try { renderStartStats(); } catch (e) { /* итоги не должны ломать меню */ }
     $('editbar').classList.remove('on');
     edit.on = false;
   }
   function hideStart() { $('startScreen').classList.remove('on'); }
+  // итоги: сколько партий доиграно до конца (мат, пат, ничья, сдача, время) и сколько в них бриллиантов
+  function renderStartStats() {
+    var box = $('smStat');
+    if (!box) return;
+    var list = readHist().filter(function (r) { return r && r.result; });
+    var bw = 0, bb = 0;
+    for (var i = 0; i < list.length; i++) {
+      var r = list[i];
+      if (r.stats && r.stats.bag) {
+        bw += (r.stats.bag.w && r.stats.bag.w.brilliant) || 0;
+        bb += (r.stats.bag.b && r.stats.bag.b.brilliant) || 0;
+      } else if (r.marks) {
+        for (var k = 0; k < r.marks.length; k++) {
+          if (r.marks[k] !== 'brilliant') continue;
+          if (k % 2 === 0) bw++; else bb++;
+        }
+      }
+    }
+    if (!list.length) {
+      box.innerHTML = '<div class="smstat-h">Итоги</div><div class="smstat-sub">Законченных партий пока нет</div>';
+      return;
+    }
+    box.innerHTML = '<div class="smstat-h">Итоги законченных партий</div>' +
+      '<div class="smstat-row"><div><b>' + list.length + '</b><span>' + plural(list.length, 'партия', 'партии', 'партий') + '</span></div>' +
+      '<div>' + badgeIcon('brilliant') + '<b>' + (bw + bb) + '</b><span>' + plural(bw + bb, 'бриллиант', 'бриллианта', 'бриллиантов') + '</span></div></div>' +
+      '<div class="smstat-sub">белые ' + bw + ' · чёрные ' + bb + '</div>';
+  }
 
   // ---------- FEN: вставка и загрузка ----------
   // Принимаем и полный FEN, и «доску без полей» — тогда остальное дополняется.
@@ -2751,7 +2843,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     analysisToken++;
     S.fens = [full];
     S.moves = []; S.marks = {}; S.badges = {}; S.pending = {}; S.locked = {};
-    S.redoStack = []; S.last = null; S.arrow = null; S.ended = false; S.thinking = false;
+    S.redoStack = []; S.last = null; S.arrow = null; S.ended = false; S.resignedBy = null; S.thinking = false;
     S.outOfBook = true; S.evalCpWhite = 0; S.engCheck = null; S.evalWait = false;
     S.timeOut = null; S.histSaved = 0;
     if (!opts.keepClock) S.tc = null;
@@ -2837,6 +2929,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     if ($('editMoves')) $('editMoves').classList.remove('on');
     hideEnd();
     edit.on = true;
+    S.noRotate = true; S.inAnalysis = true;
     applyFen(fen || (S.moves.length ? fenKey() : START), { silent: true });
     setTurned(false, false);           // в анализе фигуры не поворачиваются
     edit.turn = pos().turn > 0 ? 1 : -1;
@@ -2860,6 +2953,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
 
   function exitEdit() {
     edit.on = false;
+    S.noRotate = false; S.inAnalysis = false;
     $('editbar').classList.remove('on');
     cellSizeReset();
     if (typeof fitBoard === 'function') fitBoard();
@@ -3046,7 +3140,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
       t: Date.now(),
       text: S.moves.map(function (m) { return m.san; }).join(' '),
       moves: S.moves.map(function (m) { return { uci: m.uci, san: m.san }; }),
-      result: title || '',
+      result: title || 'Партия завершена',
       marks: marksOfGame(),
       clock: clockOfGame(), bot: S.settings.bot || 0,
       stats: currentStats()
@@ -3310,19 +3404,30 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
 
   // поиск на нативном движке: те же данные, что у воркера
   // поиски идут строго по очереди: новый запрос не должен читать вывод старого
-  var sfNativeChain = Promise.resolve();
   function nativeWait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
-  function sfNativeSearch(fen, movetime, multipv, skill) {
-    var run = function () {
+  // очередь: позицию, которую видит игрок, считаем первой — фоновые разборы ждут её
+  var sfNativeQ = [], sfNativeRunning = false;
+  function sfNativeSearch(fen, movetime, multipv, skill, front) {
+    return new Promise(function (resolve, reject) {
+      var job = { fen: fen, movetime: movetime, multipv: multipv, skill: skill, resolve: resolve, reject: reject };
+      if (front) sfNativeQ.unshift(job); else sfNativeQ.push(job);
+      sfNativeKick();
+    });
+  }
+  function sfNativeKick() {
+    if (sfNativeRunning || !sfNativeQ.length) return;
+    var j = sfNativeQ.shift();
+    sfNativeRunning = true;
+    Promise.resolve().then(function () {
       sfNativeSend('stop');                  // прервать прошлый поиск, если он ещё идёт
-      return nativeWait(80).then(function () {
-        sfNativeRead();                      // выбросить хвост прошлого поиска
-        return sfNativeSearchNow(fen, movetime, multipv, skill);
-      });
-    };
-    var p = sfNativeChain.then(run, run);
-    sfNativeChain = p.then(function () { }, function () { });
-    return p;
+      return nativeWait(80);
+    }).then(function () {
+      sfNativeRead();                        // выбросить хвост прошлого поиска
+      return sfNativeSearchNow(j.fen, j.movetime, j.multipv, j.skill);
+    }).then(j.resolve, j.reject).then(function () {
+      sfNativeRunning = false;
+      sfNativeKick();
+    });
   }
   function sfNativeSearchNow(fen, movetime, multipv, skill) {
     return new Promise(function (resolve, reject) {
@@ -3510,7 +3615,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
   function sfSearch(fen, movetime, multipv, skill, front) {
     return new Promise(function (resolve, reject) {
       if (sfNativeOk) {
-        sfNativeSearch(fen, movetime, multipv || 1, skill || 20).then(resolve, reject);
+        sfNativeSearch(fen, movetime, multipv || 1, skill || 20, front).then(resolve, reject);
         return;
       }
       if (sfFailed) { reject(new Error('sf off')); return; }
@@ -3701,9 +3806,9 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
       }, 0);
       return Promise.resolve(have);
     }
-    var guardMs = Math.max(1200, ms * 2 + 1000);
+    var guardMs = Math.max(1500, ms * 2 + 1500);
     var pr = Promise.race([
-      sfSearch(fen, ms, mpv),
+      sfSearch(fen, ms, mpv, undefined, !!sfNativeOk && fen === fenKey()),   // приоритет — только у нативного движка
       new Promise(function (res) { setTimeout(function () { res(null); }, guardMs); })
     ]);
     sfCache = { fen: fen, ms: ms, mpv: mpv, promise: pr };
@@ -3711,6 +3816,8 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     sfPending[fen] = true;
     var settle = function (res) {
       sfPending[fen] = false;
+      // пустой ответ не кэшируем: иначе следующая попытка сразу получит тот же пустой результат
+      if (!(res && res.lines && res.lines.length) && sfCache.fen === fen) sfCache = { fen: null, ms: 0, mpv: 0, promise: null };
       if (res && res.lines && res.lines.length) {
         res.reqMs = ms; res.reqMps = mpv;
         sfByFen[fen] = res;
@@ -4545,7 +4652,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
       t: Date.now(),
       text: S.moves.map(function (m) { return m.san; }).join(' '),
       moves: S.moves.map(function (m) { return { uci: m.uci, san: m.san }; }),
-      result: S.ended ? (S.resultText || '') : '',
+      result: S.ended ? (S.resultText || 'Партия завершена') : '',
       marks: marksOfGame(),
       clock: clockOfGame(), bot: S.settings.bot || 0,
       stats: currentStats()
@@ -4642,7 +4749,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     }
     S.fens = fens; S.moves = moves;
     S.marks = {}; S.locked = {}; S.pending = {}; S.badges = {};
-    S.ended = false; S.redoStack = []; S.outOfBook = false;
+    S.ended = false; S.resignedBy = null; S.redoStack = []; S.outOfBook = false;
     S.last = moves.length ? { from: 0, to: 0 } : null;
     S.histIdx = idx;
     $('hist').classList.remove('on');
@@ -4740,8 +4847,11 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     } else {
       var a = g.stats.acc || {};
       var f = function (v) { return v === null || v === undefined ? '—' : fmtAcc(v) + '%'; };
-      body = '<div class=\"stat-line\"><b>Точность:</b> белые <b>' + f(a.w) + '</b> · чёрные <b>' + f(a.b) + '</b></div>' +
-        '<div class=\"stat-line\"><b>Ходов:</b> ' + Math.ceil((g.stats.moves || (g.moves ? g.moves.length : 0)) / 2) + '</div>' +
+      var mv = Math.ceil((g.stats.moves || (g.moves ? g.moves.length : 0)) / 2);
+      body = '<div class="sgrid">' +
+        '<div class="scard"><small>Точность белых</small><b>' + f(a.w) + '</b></div>' +
+        '<div class="scard"><small>Точность чёрных</small><b>' + f(a.b) + '</b></div>' +
+        '<div class="scard"><small>Ходов</small><b>' + mv + '</b></div></div>' +
         statLines(g.stats.bag || { w: {}, b: {} }, 'Белые', 'Чёрные');
     }
     $('statBody').innerHTML = '<div class=\"histrow\" style=\"display:block\">' + body + '</div>';
@@ -4768,7 +4878,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     savePending = false;
     try {
       localStorage.setItem(KEY, JSON.stringify({
-        fens: S.fens, moves: S.moves, flipped: S.flipped, marks: S.marks,
+        fens: S.fens, moves: S.moves, flipped: S.flipped, marks: S.marks, resignedBy: S.resignedBy,
         tc: S.tc, timeOut: S.timeOut, botSide: S.botSide || null, bot: S.settings.bot || 0,
         edit: edit.on ? { on: true, play: !!edit.play, piece: edit.piece } : null
       }));
@@ -4812,6 +4922,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
       S.fens = d.fens;
       S.moves = Array.isArray(d.moves) ? d.moves : [];
       S.flipped = !!d.flipped;
+      S.resignedBy = d.resignedBy || null;
       S.marks = d.marks || {};
       S.redoStack = [];
       S.tc = (d.tc && typeof d.tc === 'object' && d.tc.on) ? d.tc : null;
@@ -4846,7 +4957,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     S.sel = -1;
     S.last = null;
     S.arrow = null;
-    S.ended = false;
+    S.ended = false; S.resignedBy = null;
     S.evalWhite = 0.5;
     S.engCheck = null;
     S.thinking = false;
@@ -4896,7 +5007,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     S.moves.push({ uci: item.uci, san: item.san || C.moveNumber(p, mv), from: mv.from, to: mv.to });
     S.fens.push(C.toFen(next));
     S.last = { from: mv.from, to: mv.to };
-    S.ended = false;
+    S.ended = false; S.resignedBy = null;
     S.sel = -1;
     save();
     renderAll();
@@ -4914,7 +5025,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     S.moves.pop();
     S.fens.pop();
     S.sel = -1;
-    S.ended = false;
+    S.ended = false; S.resignedBy = null;
     S.arrow = null;
     S.badges = {};
     S.last = null;
@@ -4947,7 +5058,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
   // только вдвоём; в игре с ботом не поворачивается. Ориентация доски меняется кнопкой «Поворот».
   var turnHold = false;
   function wantTurned() {
-    return !S.settings.bot && !edit.on && pos().turn < 0;
+    return !S.settings.bot && !edit.on && !S.noRotate && pos().turn < 0;
   }
   function setTurned(on, animate) {
     var b = $('board');
@@ -5015,6 +5126,10 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     if (!HAS_POINTER) $('board').addEventListener('mousedown', onDown);
     $('btnNew').onclick = showStart;
     $('btnMenu').onclick = showStart;
+    $('resTop').onclick = function () { askResign(this.dataset.side); };
+    $('resBot').onclick = function () { askResign(this.dataset.side); };
+    $('resignOk').onclick = doResign;
+    $('resignNo').onclick = function () { resignSide = null; $('resignOverlay').classList.remove('show'); };
 
     // главный экран
     $('smNew').onclick = function () { openMenu(); };
@@ -5085,6 +5200,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     $('editPlay').onclick = function () {
       if (!editKingsOk()) { showToast('Поставьте на доску обоих королей'); return; }
       exitEdit();
+      S.noRotate = true; S.inAnalysis = false;     // игра с позиции: без поворота фигур
       S.moves = []; S.marks = {}; S.badges = {}; S.pending = {}; S.locked = {};
       S.tc = null; S.timeOut = null; S.histSaved = 0;
       S.fens = [S.fens[S.fens.length - 1]];
@@ -5216,7 +5332,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     if (S.ended && !S.editSaved) {
       S.fens = [START]; S.moves = []; S.marks = {}; S.pending = {}; S.locked = {}; S.outOfBook = false;
       S.redoStack = [];
-      S.last = null; S.sel = -1; S.ended = false;
+      S.last = null; S.sel = -1; S.ended = false; S.resignedBy = null;
       legalCache.fen = null; statusCache.fen = null;
       renderAll();
     }

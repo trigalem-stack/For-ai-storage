@@ -113,6 +113,30 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const ar = S.arrow;
   check('стрелка-подсказка показана и легальна', !!ar && !!app.moveUci && !!ar.uci && ar.uci.length >= 4, 'arrow=' + (ar && ar.uci));
 
+  // 6. «Играть отсюда» из анализа: доска не поворачивается
+  S.settings.bot = 0;
+  app.newGame();
+  app.moveUci('e2e4'); await sleep(300);
+  app.enterEdit(); await sleep(300);
+  app.moveUci('d7d5'); await sleep(200);
+  d.getElementById('editPlay').click(); await sleep(400);
+  check('после «Играть отсюда» фигуры не поворачиваются', app.turned() === false, 'turned=' + app.turned());
+
+  // 7. «Сдаться»: спрашиваем цвет, подтверждение завершает партию и попадает в итоги
+  app.newGame();
+  app.moveUci('e2e4'); await sleep(300);
+  check('кнопка «Сдаться» видна вдвоём', d.getElementById('resBot').style.display !== 'none' && d.getElementById('resTop').style.display !== 'none');
+  d.getElementById('resTop').click(); await sleep(100);
+  check('окно сдачи называет цвет', d.getElementById('resignOverlay').classList.contains('show') && /белые/.test(d.getElementById('resignText').textContent), d.getElementById('resignText').textContent);
+  d.getElementById('resignNo').click(); await sleep(100);
+  check('отмена не завершает партию', !S.ended);
+  d.getElementById('resBot').click(); await sleep(100);
+  d.getElementById('resignOk').click(); await sleep(300);
+  check('подтверждение завершает партию', S.ended === true && /сдались/.test(S.resultText || ''), 'ended=' + S.ended + ' ' + S.resultText + ' hist=' + (w.localStorage.length));
+  d.getElementById('btnMenu').click();
+  await sleep(200);
+  check('в главном меню есть итоги законченных партий', /Итоги законченных партий/.test(d.getElementById('smStat').textContent), d.getElementById('smStat').textContent.slice(0, 80));
+
   console.log(ok ? '\nтапы и анализатор в порядке' : '\nтапы и анализатор: есть ошибки');
   process.exit(ok ? 0 : 1);
 })().catch((e) => { console.log('FAIL исключение: ' + (e && e.stack || e)); process.exit(1); });

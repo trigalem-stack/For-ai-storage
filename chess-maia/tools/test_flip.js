@@ -81,7 +81,7 @@ const waitTurn = async () => { await sleep(700); };
   check('часы: белые внизу, чёрные вверху', rowBot.contains(cW) && rowTop.contains(cB));
   app.moveUci('e2e4'); await waitTurn();
   check('часы: после хода белых оба окна повёрнуты к чёрным', cB.classList.contains('turned') && cW.classList.contains('turned'));
-  check('часы стоят на месте (не переставляются)', rowBot.contains(cW) && rowTop.contains(cB));
+  check('часы переставились: внизу тот, чей ход (чёрные), вверху белые', rowBot.contains(cB) && rowTop.contains(cW));
   // 5. отмена/возврат: один полуход, фигуры и часы к тому, кто ходит
   app.undo(); await waitTurn();
   check('отмена хода: ходов 0 и фигуры к белым', app.state.moves.length === 0 && app.turned() === false && !cB.classList.contains('turned'),
