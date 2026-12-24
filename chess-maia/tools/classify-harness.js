@@ -137,7 +137,7 @@ async function run(games, opts) {
   const dist = {};
   const rows = [];
   for (const g of games) {
-    let p = C.parseFen(C.START_FEN);
+    let p = C.parseFen(g.start || C.START_FEN);   // g.start — произвольная позиция (FEN)
     const fens = [C.toFen(p)], moves = [];
     for (const u of g.moves || []) {
       const m = C.uciToMove(p, u);
@@ -199,6 +199,8 @@ async function run(games, opts) {
           prevCategory: prevRefLbl,
           posBefore: posBefore, posAfter: posAfter,
           forced: C.legalMoves(posBefore).length === 1,
+          // как в приложении: лучший ответ соперника (replyTo) — по нему видно, принимает ли он жертву
+          replyTo: our[i + 1] && our[i + 1].best || null,
           deep: true, isMate: false
         }) || 'excellent';
       } catch (e) { mine = 'excellent'; if (opts.verbose) log('    !! classify упал: ' + (e && e.message || e)); }

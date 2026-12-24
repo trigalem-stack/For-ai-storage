@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
-<meta name="app-build" content="2026-12-24-ba216c5">
+<meta name="app-build" content="2026-12-24-c63f5bb">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="portrait">
 <meta name="x5-orientation" content="portrait">
@@ -293,11 +293,11 @@ button:disabled{opacity:.45}
   <button class="smbtn" id="smFen">Вставить FEN</button>
   <button class="smbtn" id="smHist">Сохранённые партии</button>
   <button class="smbtn ghost" id="smSettings">Настройки</button>
-  <div class="ver">сборка <span id="smBuild">2026-12-24-ba216c5</span></div>
+  <div class="ver">сборка <span id="smBuild">2026-12-24-c63f5bb</span></div>
 </div>
 <div id="app">
   <header>
-    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-24-ba216c5</span></small></div>
+    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-24-c63f5bb</span></small></div>
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
@@ -4167,6 +4167,8 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
   // параллельно с сетью Маи: раньше они ждали друг друга, и ход занимал
   // полторы секунды вместо одной.
   var sfCache = { fen: null, ms: 0, mpv: 0, promise: null };
+  // результаты Stockfish по позициям: по ним классифицируем ходы (а не по Maia)
+  var sfByFen = {};
   function sfPrefetch(fen, ms, mpv) {
     if (sfCache.fen === fen && sfCache.ms >= ms && sfCache.mpv >= mpv && sfCache.promise) {
       return sfCache.promise;
@@ -4174,6 +4176,15 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     var pr = sfSearch(fen, ms, mpv);
     sfCache = { fen: fen, ms: ms, mpv: mpv, promise: pr };
     pr.catch(function () { });
+    pr.then(function (res) {
+      if (res && res.lines && res.lines.length) {
+        sfByFen[fen] = res;
+        // стрелку, выбранную Маей, сверяем с расчётом движка, когда он пришёл
+        if (fen === fenKey() && !S.thinking && S.analysis[fen] && S.analysis[fen].maia) {
+          try { applyAnalysis(S.analysis[fen]); } catch (e) { }
+        }
+      }
+    }, function () { });
     return pr;
   }
 
@@ -4326,6 +4337,17 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     }
     // стрелка: ровно один готовый ход — его выбрала нейросеть Маи
     var uci = (pick.move && pick.move.uci) || (maia.best && maia.best.uci) || eng.best || null;
+    // вето движка: ход Маи, который движок видит хуже лучшего более чем на 3 п.п.,
+    // заменяем лучшим ходом Stockfish (раньше на этом пути стрелку не проверяли)
+    var sfNow = sfByFen[fenKey()];
+    if (sfNow && sfNow.best && uci && uci !== sfNow.best) {
+      var evNow = null;
+      for (var vi = 0; vi < sfNow.lines.length; vi++) {
+        if (sfNow.lines[vi].uci === uci) { evNow = EP.winProb(sfNow.lines[vi].cp); break; }
+      }
+      var bestNow = EP.winProb(sfNow.cp);
+      if (evNow === null || bestNow - evNow > 0.03) uci = sfNow.best;
+    }
     S.arrow = null;
     setArrowFromUci(uci);
     var txt;
@@ -4587,6 +4609,26 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     } catch (e) { /* классификация не должна ломать игру */ }
   }
 
+  // расчёт Stockfish в том виде, в каком его читает классификация
+  function sfAsAnalysis(sf, nLegal) {
+    var ep = EP.winProb(sf.cp);
+    return {
+      ep: ep, epBest: ep, moves: nLegal, cp: sf.cp,
+      cands: sf.lines.map(function (l) { return { uci: l.uci, ep: EP.winProb(l.cp) }; }),
+      best: { uci: sf.best || sf.lines[0].uci, ep: ep }
+    };
+  }
+  // позиция после хода: ep — для того, кто ходит теперь (соперника)
+  function sfAfterData(sfA, base) {
+    var ep = EP.winProb(sfA.cp);
+    return {
+      ep: ep, epBest: ep, cp: sfA.cp, verify: (base && base.verify) || null,
+      cands: sfA.lines.map(function (l) { return { uci: l.uci, ep: EP.winProb(l.cp) }; }),
+      maia: { best: { uci: sfA.best || sfA.lines[0].uci } },
+      pick: { replyTo: sfA.best || null }
+    };
+  }
+
   function classifyLastMove(afterData, ply) {
     // настройка «Оценка ходов» управляет только показом: сама классификация
     // считается всегда, чтобы включение галочки сразу показывало значки
@@ -4596,6 +4638,16 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     // позиции ДО хода ещё нет, статическая оценка его не заменит: из неё
     // получается «отличный ход» почти для чего угодно. Ждём точку ожидания.
     var before = S.analysis[S.fens[idx]];
+    // Главный источник — расчёт Stockfish по обеим позициям. Список ходов Maia
+    // не годится для «первой линии»: она часто ставит ход, который движок
+    // считает плохим (так Rd8 в позиции с Rxh4 получал «отличный»).
+    var sfB = sfByFen[S.fens[idx]], sfA = sfByFen[S.fens[idx + 1]];
+    if (sfB && sfA) {
+      var nLegal = 0;
+      try { nLegal = legal(C.parseFen(S.fens[idx])).length; } catch (e) { nLegal = 0; }
+      before = { quick: false, maia: sfAsAnalysis(sfB, nLegal), pick: null };
+      afterData = sfAfterData(sfA, afterData);
+    }
     if (!before || before.quick || !before.maia) return;
     if (afterData.ep === null || afterData.ep === undefined) return;
     var mv = S.moves[idx];
