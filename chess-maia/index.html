@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
-<meta name="app-build" content="2026-12-24-c63f5bb">
+<meta name="app-build" content="2026-12-24-4e0f259">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="portrait">
 <meta name="x5-orientation" content="portrait">
@@ -293,11 +293,11 @@ button:disabled{opacity:.45}
   <button class="smbtn" id="smFen">Вставить FEN</button>
   <button class="smbtn" id="smHist">Сохранённые партии</button>
   <button class="smbtn ghost" id="smSettings">Настройки</button>
-  <div class="ver">сборка <span id="smBuild">2026-12-24-c63f5bb</span></div>
+  <div class="ver">сборка <span id="smBuild">2026-12-24-4e0f259</span></div>
 </div>
 <div id="app">
   <header>
-    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-24-c63f5bb</span></small></div>
+    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-24-4e0f259</span></small></div>
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
@@ -4068,7 +4068,9 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     // Движок начинает считать одновременно с сетью — но только в режиме
     // воркера. В резервном режиме (движок в самой странице) он один на всё,
     // и два поиска подряд его ломают, поэтому там всё идёт по очереди.
-    if (useMaia && !sfFailed && sf) {
+    // Stockfish считает параллельно с Maia и в нативном APK (там переменной sf нет,
+    // поэтому расчёта раньше не было и классификация шла по Maia)
+    if (useMaia && !sfFailed && (sf || sfNativeOk)) {
       try {
         sfPrefetch(key, Math.max(200, Math.round(S.settings.budget * 0.9)), MPV);
       } catch (e) { }
