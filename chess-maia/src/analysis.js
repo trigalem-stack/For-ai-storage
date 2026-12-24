@@ -366,6 +366,70 @@
     } catch (e) { return false; }
   }
 
+  // Жертва по правилу: после хода соперник может забрать НЕ пешку (и не короля)
+  // так, что по SEE это выгодно ему (≥ 3 пешек). Равный размен (ферзь на ферзя,
+  // ладья на ладью при защите) сюда не попадает. Пешки не считаются.
+  function hangingNonPawnGain(pos) {
+    var C = root.Chess, best = { gain: 0, move: null };
+    var ms = C.legalMoves(pos);
+    for (var i = 0; i < ms.length; i++) {
+      var m = ms[i];
+      if (m.ep) continue;
+      var victim = Math.abs(pos.squares[m.to] || 0);
+      if (victim === 0 || victim === 1 || victim === 6) continue;   // пусто / пешка / король
+      var g = seeGain(pos, m);
+      if (g > best.gain) best = { gain: g, move: m };
+    }
+    return best;
+  }
+
+  // Проверка перебором: при ЛЮБОМ ответе соперника ходящий (мover) приходит
+  // к одному из трёх исходов — мат в ≤ 4, пат (если он проигрывал до хода),
+  // либо материал с перевесом ≥ 3 пешек относительно позиции ДО жертвы.
+  function sacOutcomeVerified(pa, pb, bestEp) {
+    var C = root.Chess;
+    var budget = { left: 300000 };
+    var base = materialDiff(pb);
+    var rs = C.legalMoves(pa);
+    if (!rs.length || rs.length > 40) return false;
+    for (var i = 0; i < rs.length; i++) {
+      var nx = C.makeMove(pa, rs[i]);
+      if (attackerWins(nx, 4, budget)) continue;               // мат
+      var ms = C.legalMoves(nx);
+      if (!ms.length) {
+        if (!C.inCheck(nx) && bestEp <= 0.5) continue;         // пат — только из проигрыша
+        return false;
+      }
+      if (winsMaterialOrMate(nx, budget, base)) continue;      // материал с перевесом
+      return false;
+    }
+    return true;
+  }
+
+  // Бриллиант = жертва (не пешки, не равный размен), которая ведёт к победе,
+  // пату (если проигрывали) или мату. Ход движка — первая линия или потеря ≤ 0.05.
+  // Победа по оценке движка: ход после защиты соперника ≥ 0.70.
+  // Иначе — проверка перебором по всем ответам соперника.
+  function sacrificeBrilliant(input, bestEp, loss, played, isFirstLine) {
+    var C = root.Chess;
+    if (!C || !input.posAfter || !input.posBefore) return false;
+    if (!(isFirstLine || loss <= 0.05)) return false;
+    try {
+      // жертва = соперник забирает не пешку и по SEE выгодно (≥ 1.5 пешки),
+      // а ходящий после этого реально ТЕРЯЕТ материал. Взятие с перевесом
+      // (съел ферзя, потом отдал ладью) и равный размен — не жертва.
+      var hang = hangingNonPawnGain(input.posAfter);
+      if (!hang.move || hang.gain < 150) return false;
+      var side = input.posBefore.turn > 0 ? 1 : -1;
+      var cost = side * (materialDiff(root.Chess.makeMove(input.posAfter, hang.move)) - materialDiff(input.posBefore));
+      if (cost > -150) return false;
+      // Победа по оценке движка засчитывается, только если жертва что-то меняет:
+      // в почти выигранной позиции (≥ 0.98) любой ход тоже ведёт к победе.
+      if (played >= CFG.winning && bestEp < 0.98) return true;
+      return sacOutcomeVerified(input.posAfter, input.posBefore, bestEp);
+    } catch (e) { return false; }
+  }
+
   function posAfterOr(input) { return input.posAfter || null; }
 
   // похоже ли на нормальный дебютный ход: пешки в центр, кони и слоны с
@@ -461,13 +525,6 @@
     if (input.inBook !== false && isBook(input.posBefore, input.moveUci)) return 'book';
     if (after.mate1 && !input.isMate) return 'blunder';      // подставил мат в 1
 
-    // ── бриллиант за ловушку с патом ──
-    // Пример: проигрывающая сторона ставит ладью под бой рядом с королём, и
-    // любое взятие даёт пат. Оценка движка тут не меняется, поэтому смотрим
-    // на правило шахмат, а не на сантипешки. До хода позиция должна быть не
-    // лучше равной — у выигрывающей стороны такие «ловушки» смысла не имеют.
-    if (deep && notGaining && bestEp <= 0.5 && stalemateTrap(input.posAfter, input.move)) return 'brilliant';
-
     var bestUci = before.best ? before.best.uci : null;
     var isFirstLine = !!(bestUci && input.moveUci && bestUci === input.moveUci);
 
@@ -484,84 +541,8 @@
     if (deep && input.prevCategory && (input.prevCategory === 'mistake' || input.prevCategory === 'blunder') &&
         bestEp >= CFG.winning && played < CFG.winning && !isFirstLine) return 'miss';
 
-    // ── бриллиант: решает движок (ход №1) + детерминированная жертва по SEE ──
-    var seeSac = 0;
-    if (input.posBefore && input.move) {
-      try { seeSac = seeGain(input.posBefore, input.move); } catch (e) { seeSac = 0; }
-    }
-    // ── бриллиант за жертву с матом: отдал фигуру — и при ЛЮБОЙ защите мат ──
-    // Оценка движка на коротком поиске это может не видеть (−5.6 при мате в 4),
-    // поэтому проверяем мат перебором. Только для настоящей жертвы (SEE ≤ −3 пешек):
-    // взятие чужой фигуры этим правилом не засчитывается.
-    if (deep && notGaining && seeSac <= -300 && input.posAfter && forcedMateAfter(input.posAfter, 4)) {
-      return 'brilliant';
-    }
-
-    // «Принимает ли соперник»: если ответ движка известен и идёт на клетку
-    // жертвы — да. Если ответ неизвестен, но по SEE отдано ≥ 1.5 пешки —
-    // тоже да: значит фигуру действительно можно забрать.
-    var accepts = false;
-    if (seeSac <= -150) {
-      accepts = true;
-      if (input.replyTo && input.move && root.Chess && root.Chess.sqName) {
-        var toSq = root.Chess.sqName(input.move.to);
-        var rep = String(input.replyTo);
-        if (rep.length >= 4) accepts = rep.slice(2, 4) === toSq;
-      }
-    }
-    // Жертва должна быть настоящей (SEE), позиция после — не хуже равной.
-    // Раньше требовалось «ход №1 и потеря ≤ 0.02»: из-за этого жертва ладьи
-    // в выигрышной позиции получала «неточность» (движок на телефоне шумит на
-    // 1–2 десятых), хотя на chess.com это бриллиант. Допуск потери — 0.05,
-    // выигрыш «до мата» не ограничиваем: жертва при +7 тоже ценна.
-    // Верхний предел выигрыша не ограничиваем: жертва при +15 — тоже жертва
-    // (chess.com в таких позициях ставит «!!», если материал реально отдан).
-    // ── бриллиант-ловушка: отдал фигуру, и если соперник её берёт — мат ──
-    // Пример: ладья на e1 оставляет ферзя под боем; после Qxb2 белые ставят мат
-    // в 1. Проверяем: ответ соперника (replyTo) берёт отданную фигуру, и после
-    // этого ходящий ставит форсированный мат за ≤ 4 хода. Остальные ответы
-    // соперника этим правилом не оцениваются.
-    // ── бриллиант-жертва: соперник может забрать фигуру, но при любом ответе
-    // ходящий выигрывает материал или ставит мат (проверка перебором) ──
-    // Движок должен ставить этот ход в число лучших (первая линия или потеря ≤ 0.05):
-    // проверка перебором подтверждает жертву, но не заменяет оценку движка.
-    if (deep && notGaining && (isFirstLine || loss <= 0.05) && input.posAfter &&
-        threatGain(input.posAfter) >= 5 && forcedGainAfter(input.posAfter, input.posBefore)) {
-      return 'brilliant';
-    }
-
-    // Отданным считается фигура, которую соперник забирает ответом (≥ 3 пешек):
-    // это может быть и ферзь, оставленный под боем на другой клетке.
-    if (deep && notGaining && input.replyTo && String(input.replyTo).length >= 4 && input.posAfter && root.Chess) {
-      try {
-        var replyMv = root.Chess.uciToMove(input.posAfter, String(input.replyTo).slice(0, 4));
-        var takenPc = replyMv ? Math.abs(input.posAfter.squares[replyMv.to] || 0) : 0;
-        if (replyMv && takenPc && (SEEVAL[takenPc] || 0) >= 300 &&
-            attackerWins(root.Chess.makeMove(input.posAfter, replyMv), 4, { left: 250000 })) {
-          return 'brilliant';
-        }
-      } catch (e) { /* ignore */ }
-    }
-
-    // Ужесточено: жертва должна быть ходом №1 движка, потеря ≤ 0.05, отдано
-    // ≥ 3 пешек, и ответ соперника на клетку жертвы ИЗВЕСТЕН (без догадок).
-    var replyKnown = !!(input.replyTo && String(input.replyTo).length >= 4);
-    if (deep && notGaining && isFirstLine && replyKnown && loss <= 0.05 && seeSac <= -150 && accepts &&
-        played >= CFG.brill.minWinAfter) {
-      return 'brilliant';
-    }
-
-    // ── бриллиант за единственную защиту: взятие под шахом ──
-    // chess.com в таких позициях ставит «!!», хотя жертвы по SEE нет: шах,
-    // единственное взятие, и любой другой ход резко хуже. Условия жёсткие,
-    // чтобы значок не появлялся на обычном размене под шахом.
-    var inCheckBefore = false;
-    try { inCheckBefore = !!(input.posBefore && root.Chess && root.Chess.inCheck(input.posBefore)); } catch (e) { inCheckBefore = false; }
-    // Только если до хода ходящий не проигрывал: взятие шахующей фигуры у
-    // проигравшей стороны — необходимость, а не «бриллиант» (Rxd8 на скрине).
-    if (deep && isFirstLine && loss <= 0.02 && inCheckBefore && input.isCapture &&
-        bestEp >= 0.5 && played >= 0.45 && bestEp < CFG.brill.maxWinBefore &&
-        second !== null && (bestEp - second) >= 0.15) return 'brilliant';
+    // ── бриллиант: жертва, которая ведёт к победе, пату или мату ──
+    if (deep && sacrificeBrilliant(input, bestEp, loss, played, isFirstLine)) return 'brilliant';
 
     // ── замечательный: единственный ход, который держит игру ──
     // chess.com выдаёт его, когда ход резко лучше всех остальных. Раньше
