@@ -36,8 +36,8 @@ const dom = new JSDOM(html, {
 });
 const w = dom.window;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-// поворот стартует после анимации хода (speed + 40 мс) и длится до 700 мс: ждём с запасом
-const waitTurn = async () => { await sleep(1300); };
+// поворот стартует после анимации хода (speed + 40 мс) и длится до 600 мс: ждём с запасом
+const waitTurn = async () => { await sleep(700); };
 (async () => {
   await sleep(1000);
   const app = w.__app;
@@ -46,52 +46,50 @@ const waitTurn = async () => { await sleep(1300); };
   check('приложение запустилось', !!app);
   if (!app) process.exit(1);
 
-  // 1. вдвоём: после хода белых доска повёрнута к чёрным, после хода чёрных — обратно
+  // 1. вдвоём: доска стоит на месте; после хода белых фигуры повёрнуты к чёрным, после хода чёрных — обратно
   app.state.settings.bot = 0;
   app.newGame();
-  app.state.flipped = false;
   app.moveUci('e2e4'); await waitTurn();
-  check('вдвоём: после хода белых доска повёрнута к чёрным', app.state.flipped === true, 'flipped=' + app.state.flipped);
+  check('вдвоём: после хода белых фигуры повёрнуты к чёрным', app.turned() === true && w.document.getElementById('board').classList.contains('turned'));
+  check('вдвоём: доска (flipped) не переворачивается', app.state.flipped === false, 'flipped=' + app.state.flipped);
   app.moveUci('e7e5'); await waitTurn();
-  check('вдвоём: после хода чёрных доска снова к белым', app.state.flipped === false, 'flipped=' + app.state.flipped);
+  check('вдвоём: после хода чёрных фигуры снова к белым', app.turned() === false && !w.document.getElementById('board').classList.contains('turned'));
 
-  // 2. игра с ботом: доска не поворачивается
+  // 2. игра с ботом: ничего не поворачивается
   app.state.settings.bot = 3; app.state.settings.botw = 0;
   app.newGame();
-  app.state.flipped = false;
   app.moveUci('e2e4'); await waitTurn();
   const t0 = Date.now();
   while (app.state.moves.length < 2 && Date.now() - t0 < 15000) await sleep(100);
   check('с ботом: ход бота сделан', app.state.moves.length === 2, 'ходов=' + app.state.moves.length);
-  check('с ботом: доска не поворачивается', app.state.flipped === false, 'flipped=' + app.state.flipped);
+  check('с ботом: фигуры не поворачиваются', app.turned() === false && app.state.flipped === false);
 
-  // 3. анализ позиции: доска не поворачивается
+  // 3. анализ позиции: ничего не поворачивается
   app.state.settings.bot = 0;
   app.newGame();
   app.enterEdit();
-  app.state.flipped = false;
   app.moveUci('e2e4'); await waitTurn();
   check('в анализе ход сделан', app.state.moves.length === 1, 'ходов=' + app.state.moves.length);
-  check('в анализе доска не поворачивается', app.state.flipped === false, 'flipped=' + app.state.flipped);
+  check('в анализе фигуры не поворачиваются', app.turned() === false);
 
-  // 4. часы вдвоём: снизу — сторона у нижнего края доски; при повороте меняются местами
+  // 4. часы вдвоём: стоят по сторонам доски (белые внизу), поворачиваются вместе с фигурами
   app.state.settings.bot = 0;
   app.startTimedGame(180, 0);
-  app.state.flipped = false;
   await sleep(150);
   const rowTop = w.document.getElementById('clockrow'), rowBot = w.document.getElementById('clockBot');
   const cW = w.document.getElementById('clkW'), cB = w.document.getElementById('clkB');
   check('часы: белые внизу, чёрные вверху', rowBot.contains(cW) && rowTop.contains(cB));
   app.moveUci('e2e4'); await waitTurn();
-  check('часы поменялись местами после поворота', rowTop.contains(cW) && rowBot.contains(cB));
-  // 5. отмена — один полуход, доска и часы возвращаются к ходу белых
+  check('часы: после хода белых оба окна повёрнуты к чёрным', cB.classList.contains('turned') && cW.classList.contains('turned'));
+  check('часы стоят на месте (не переставляются)', rowBot.contains(cW) && rowTop.contains(cB));
+  // 5. отмена/возврат: один полуход, фигуры и часы к тому, кто ходит
   app.undo(); await waitTurn();
-  check('отмена хода: ходов 0 и белые снова внизу', app.state.moves.length === 0 && rowBot.contains(cW) && app.state.flipped === false,
-    'ходов=' + app.state.moves.length + ' flipped=' + app.state.flipped);
+  check('отмена хода: ходов 0 и фигуры к белым', app.state.moves.length === 0 && app.turned() === false && !cB.classList.contains('turned'),
+    'ходов=' + app.state.moves.length);
   app.redo(); await waitTurn();
-  check('возврат хода: ход сделан, доска к чёрным', app.state.moves.length === 1 && app.state.flipped === true,
-    'ходов=' + app.state.moves.length + ' flipped=' + app.state.flipped);
+  check('возврат хода: ход сделан, фигуры к чёрным', app.state.moves.length === 1 && app.turned() === true,
+    'ходов=' + app.state.moves.length);
 
-  console.log(ok ? '\nповорот доски работает' : '\nповорот доски: есть ошибки');
+  console.log(ok ? '\nповорот фигур и часов работает' : '\nповорот: есть ошибки');
   process.exit(ok ? 0 : 1);
 })().catch((e) => { console.log('FAIL исключение: ' + (e && e.stack || e)); process.exit(1); });
