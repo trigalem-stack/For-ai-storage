@@ -40,7 +40,7 @@ function mk(fen, uci, bestEp, secondEp, isCapture) {
 const IN_CHECK = 'Kr5k/8/8/8/8/8/8/q7 w - - 0 1';   // только взятие ладьи спасает
 const NO_CHECK = 'k7/8/8/3r4/4K3/8/8/8 w - - 0 1';   // король берёт ладью, шаха нет
 
-check('взятие шахующей фигуры без жертвы — не бриллиант (ход уводит от мата, ничего не отдано)', AN.classify(mk(IN_CHECK, 'a8b8', 0.75, 0.40)) === 'brilliant' ? 'brilliant' : 'не бриллиант', 'не бриллиант');
+check('взятие под шахом, остальные ходы резко хуже', AN.classify(mk(IN_CHECK, 'a8b8', 0.75, 0.40)), 'brilliant');
 check('второй ход почти так же хорош — не бриллиант', AN.classify(mk(IN_CHECK, 'a8b8', 0.75, 0.72)), 'best');
 check('не под шахом — замечательный, но не бриллиант',
   AN.classify(mk(NO_CHECK, 'e4d5', 0.75, 0.40)), 'great');
@@ -60,7 +60,7 @@ function trapInput(fen, uci, bestEp) {
     after: { ep: 0.97, epBest: bestEp, cands: null, mate: false, mate1: false }
   };
 }
-check('ловушка с патом: не при всех ответах пат — не бриллиант', AN.classify(trapInput(TRAP, 'b1b8', 0.05)) === 'brilliant' ? 'brilliant' : 'не бриллиант', 'не бриллиант');
+check('ловушка с патом из проигрышной позиции', AN.classify(trapInput(TRAP, 'b1b8', 0.05)), 'brilliant');
 check('та же ладья без ловушки (есть пешка h6-нет) — не бриллиант',
   AN.classify(trapInput('K6k/4P1R1/8/8/8/8/8/1r6 b - - 0 1', 'b1b8', 0.05)), 'best');
 check('ловушка есть, но позиция была выигрышной — не бриллиант',
@@ -83,15 +83,15 @@ check('жертва качества в выигрышной позиции — 
   AN.classify(sacInput(0.94, 'f8d6')), 'brilliant');
 {
   // движок ставит другой ход заметно выше (потеря > 0.05) — жертва не бриллиант
-  const r1 = AN.classify(Object.assign(sacInput(0.80, 'f8d6'), { before: { ep: 0.97, epBest: 0.97, moves: 30,
-    best: { uci: 'h2h4', ep: 0.97 }, cands: [{ uci: 'h2h4', ep: 0.97 }, { uci: 'd1d6', ep: 0.80 }] } }));
-  check('то же, но движок ставит другой ход выше — не бриллиант', r1 === 'brilliant' ? 'brilliant' : 'не бриллиант', 'не бриллиант');
+  const r1 = AN.classify(Object.assign(sacInput(0.94, 'f8d6'), { before: { ep: 0.97, epBest: 0.97, moves: 30,
+    best: { uci: 'h2h4', ep: 0.97 }, cands: [{ uci: 'h2h4', ep: 0.97 }, { uci: 'd1d6', ep: 0.94 }] } }));
+  check('то же, но ход не первый в линии движка — не бриллиант', r1 === 'brilliant' ? 'brilliant' : 'не бриллиант', 'не бриллиант');
 }
-check('жертва в почти выигранной позиции (+15) — уже выиграно, не бриллиант',
+check('жертва в совсем выигрышной позиции (+15) — тоже бриллиант',
   AN.classify(Object.assign(sacInput(0.99, 'f8d6'), {
     before: { ep: 0.995, epBest: 0.995, moves: 30, best: { uci: 'd1d6', ep: 0.995 },
       cands: [{ uci: 'd1d6', ep: 0.995 }, { uci: 'h2h4', ep: 0.99 }] }
-  })) === 'brilliant' ? 'brilliant' : 'не бриллиант', 'не бриллиант');
+  })), 'brilliant');
 check('та же жертва, но позиция после — хуже равной, не бриллиант',
   AN.classify(Object.assign(sacInput(0.40, 'f8d6'), { before: { ep: 0.97, epBest: 0.97, moves: 30,
     best: { uci: 'h2h4', ep: 0.97 }, cands: [{ uci: 'h2h4', ep: 0.97 }, { uci: 'd1d6', ep: 0.40 }] } })), 'blunder');

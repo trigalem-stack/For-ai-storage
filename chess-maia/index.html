@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
-<meta name="app-build" content="2026-12-24-4f7a243">
+<meta name="app-build" content="2026-12-24-5afbdd7">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="portrait">
 <meta name="x5-orientation" content="portrait">
@@ -293,11 +293,11 @@ button:disabled{opacity:.45}
   <button class="smbtn" id="smFen">Вставить FEN</button>
   <button class="smbtn" id="smHist">Сохранённые партии</button>
   <button class="smbtn ghost" id="smSettings">Настройки</button>
-  <div class="ver">сборка <span id="smBuild">2026-12-24-4f7a243</span></div>
+  <div class="ver">сборка <span id="smBuild">2026-12-24-5afbdd7</span></div>
 </div>
 <div id="app">
   <header>
-    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-24-4f7a243</span></small></div>
+    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-24-5afbdd7</span></small></div>
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
@@ -1328,6 +1328,26 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     } catch (e) { return false; }
   }
 
+  // Ловушка с патом: сторона отдаёт фигуру, но ЛЮБОЕ взятие этой фигуры
+  // ведёт к пату (ничьей). Движок такую «жертву» по оценке не видит, поэтому
+  // проверяем правило напрямую по правилам шахмат.
+  function stalemateTrap(posAfter, move) {
+    var C = root.Chess;
+    if (!C || !posAfter || !move) return false;
+    try {
+      var sq = move.to;
+      if (!posAfter.squares[sq]) return false;         // брать уже нечего
+      var ms = C.legalMoves(posAfter), tried = 0, stale = 0;
+      for (var i = 0; i < ms.length; i++) {
+        if (ms[i].to !== sq) continue;
+        tried++;
+        var nx = C.makeMove(posAfter, ms[i]);
+        if (!C.legalMoves(nx).length && !C.inCheck(nx)) stale++;
+      }
+      return tried > 0 && stale === tried;
+    } catch (e) { return false; }
+  }
+
   // Форсированный мат нападающего: ходящий (attacker) может за n своих ходов
   // поставить мат при любой защите. Защита перебирается полностью, атака — только
   // шахами. При нехватке бюджета возвращаем false (не угадываем).
@@ -1382,12 +1402,13 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     var C = root.Chess;
     if (!C || !posAfter) return false;
     try {
-      var budget = { left: 250000 };
       var rs = C.legalMoves(posAfter);
       if (!rs.length) return false;
       for (var i = 0; i < rs.length; i++) {
+        // отдельный бюджет на каждый ответ соперника (см. sacOutcomeVerified)
+        var budget = { left: SAC_BUDGET, memo: {}, out: false };
         var nx = C.makeMove(posAfter, rs[i]);
-        if (!attackerWins(nx, n, budget)) return false;
+        if (!matesWithin(nx, n, budget)) return false;
       }
       return true;
     } catch (e) { return false; }
@@ -1534,7 +1555,8 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
   function sacrificeBrilliant(input, bestEp, loss, played, isFirstLine) {
     var C = root.Chess;
     if (!C || !input.posAfter || !input.posBefore) return false;
-    if (!(isFirstLine || loss <= 0.05)) return false;
+    // как в прежней (стабильной) версии: ход — первая линия движка и потеря ≤ 0.05
+    if (!(isFirstLine && loss <= 0.05)) return false;
     try {
       // жертва = соперник забирает не пешку и по SEE выгодно (≥ 1.5 пешки),
       // а ходящий после этого реально ТЕРЯЕТ материал. Взятие с перевесом
@@ -1546,7 +1568,6 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
       if (cost > -150) return false;
       // Победа по оценке движка засчитывается, только если жертва что-то меняет:
       // в почти выигранной позиции (≥ 0.98) любой ход тоже ведёт к победе.
-      if (played >= CFG.winning && bestEp < 0.98) return true;
       return sacOutcomeVerified(input.posAfter, input.posBefore, bestEp);
     } catch (e) { return false; }
   }
@@ -1663,6 +1684,64 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
         bestEp >= CFG.winning && played < CFG.winning && !isFirstLine) return 'miss';
 
     // ── бриллиант: жертва, которая ведёт к победе, пату или мату ──
+    // ── бриллиант за ловушку с патом ──
+    // Пример: проигрывающая сторона ставит ладью под бой рядом с королём, и
+    // любое взятие даёт пат. Оценка движка тут не меняется, поэтому смотрим
+    // на правило шахмат, а не на сантипешки. До хода позиция должна быть не
+    // лучше равной — у выигрывающей стороны такие «ловушки» смысла не имеют.
+    if (deep && bestEp <= 0.5 && stalemateTrap(input.posAfter, input.move)) return 'brilliant';
+
+    // ── бриллиант: решает движок (ход №1) + детерминированная жертва по SEE ──
+    var seeSac = 0;
+    if (input.posBefore && input.move) {
+      try { seeSac = seeGain(input.posBefore, input.move); } catch (e) { seeSac = 0; }
+    }
+    // ── бриллиант за жертву с матом: отдал фигуру — и при ЛЮБОЙ защите мат ──
+    // Оценка движка на коротком поиске это может не видеть (−5.6 при мате в 4),
+    // поэтому проверяем мат перебором. Только для настоящей жертвы (SEE ≤ −3 пешек):
+    // взятие чужой фигуры этим правилом не засчитывается.
+    if (deep && seeSac <= -300 && input.posAfter && forcedMateAfter(input.posAfter, MATE_DEPTH)) {
+      return 'brilliant';
+    }
+
+    // «Принимает ли соперник»: если ответ движка известен и идёт на клетку
+    // жертвы — да. Если ответ неизвестен, но по SEE отдано ≥ 1.5 пешки —
+    // тоже да: значит фигуру действительно можно забрать.
+    var accepts = false;
+    if (seeSac <= -150) {
+      accepts = true;
+      if (input.replyTo && input.move && root.Chess && root.Chess.sqName) {
+        var toSq = root.Chess.sqName(input.move.to);
+        var rep = String(input.replyTo);
+        if (rep.length >= 4) accepts = rep.slice(2, 4) === toSq;
+      }
+    }
+    // Жертва должна быть настоящей (SEE), позиция после — не хуже равной.
+    // Раньше требовалось «ход №1 и потеря ≤ 0.02»: из-за этого жертва ладьи
+    // в выигрышной позиции получала «неточность» (движок на телефоне шумит на
+    // 1–2 десятых), хотя на chess.com это бриллиант. Допуск потери — 0.05,
+    // выигрыш «до мата» не ограничиваем: жертва при +7 тоже ценна.
+    // Верхний предел выигрыша не ограничиваем: жертва при +15 — тоже жертва
+    // (chess.com в таких позициях ставит «!!», если материал реально отдан).
+    // Ужесточено: жертва должна быть ходом №1 движка, потеря ≤ 0.05, отдано
+    // ≥ 3 пешек, и ответ соперника на клетку жертвы ИЗВЕСТЕН (без догадок).
+    var replyKnown = !!(input.replyTo && String(input.replyTo).length >= 4);
+    if (deep && isFirstLine && replyKnown && loss <= 0.05 && seeSac <= -150 && accepts &&
+        played >= CFG.brill.minWinAfter) {
+      return 'brilliant';
+    }
+
+    // ── бриллиант за единственную защиту: взятие под шахом ──
+    // chess.com в таких позициях ставит «!!», хотя жертвы по SEE нет: шах,
+    // единственное взятие, и любой другой ход резко хуже. Условия жёсткие,
+    // чтобы значок не появлялся на обычном размене под шахом.
+    var inCheckBefore = false;
+    try { inCheckBefore = !!(input.posBefore && root.Chess && root.Chess.inCheck(input.posBefore)); } catch (e) { inCheckBefore = false; }
+    if (deep && isFirstLine && loss <= 0.02 && inCheckBefore && input.isCapture &&
+        played >= 0.45 && bestEp < CFG.brill.maxWinBefore &&
+        second !== null && (bestEp - second) >= 0.15) return 'brilliant';
+
+    // ловушки по перебору (Re1 и т.п.): только первая линия движка и потеря ≤ 0.05
     if (deep && sacrificeBrilliant(input, bestEp, loss, played, isFirstLine)) return 'brilliant';
 
     // ── замечательный: единственный ход, который держит игру ──
