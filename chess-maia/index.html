@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
-<meta name="app-build" content="2026-12-24-38ba4ca">
+<meta name="app-build" content="2026-12-24-9f375f1">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="portrait">
 <meta name="x5-orientation" content="portrait">
@@ -293,11 +293,11 @@ button:disabled{opacity:.45}
   <button class="smbtn" id="smFen">Вставить FEN</button>
   <button class="smbtn" id="smHist">Сохранённые партии</button>
   <button class="smbtn ghost" id="smSettings">Настройки</button>
-  <div class="ver">сборка <span id="smBuild">2026-12-24-38ba4ca</span></div>
+  <div class="ver">сборка <span id="smBuild">2026-12-24-9f375f1</span></div>
 </div>
 <div id="app">
   <header>
-    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-24-38ba4ca</span></small></div>
+    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-24-9f375f1</span></small></div>
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
@@ -1461,8 +1461,10 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     // в выигрышной позиции получала «неточность» (движок на телефоне шумит на
     // 1–2 десятых), хотя на chess.com это бриллиант. Допуск потери — 0.05,
     // выигрыш «до мата» не ограничиваем: жертва при +7 тоже ценна.
+    // Верхний предел выигрыша не ограничиваем: жертва при +15 — тоже жертва
+    // (chess.com в таких позициях ставит «!!», если материал реально отдан).
     if (deep && loss <= 0.10 && seeSac <= -150 && accepts &&
-        played >= CFG.brill.minWinAfter && bestEp < 0.98) {
+        played >= CFG.brill.minWinAfter) {
       return 'brilliant';
     }
 
@@ -3063,6 +3065,7 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     needRender = false;
     try { renderBoard(); } catch (e) { /* позиция может быть нестандартной */ }
     try { renderStatus(); } catch (e) { /* ignore */ }
+    save();
   }
 
   function setEditTurn(turn) {
@@ -3077,6 +3080,7 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     renderPalette();
     renderBoard();
     renderStatus();
+    save();
   }
 
   function hideEnd() { $('endOverlay').classList.remove('show'); }
@@ -4690,7 +4694,8 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     try {
       localStorage.setItem(KEY, JSON.stringify({
         fens: S.fens, moves: S.moves, flipped: S.flipped, marks: S.marks,
-        tc: S.tc, timeOut: S.timeOut
+        tc: S.tc, timeOut: S.timeOut,
+        edit: edit.on ? { on: true, play: !!edit.play, piece: edit.piece } : null
       }));
     } catch (e) { /* ignore */ }
   }
@@ -4737,6 +4742,7 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
       S.tc = (d.tc && typeof d.tc === 'object' && d.tc.on) ? d.tc : null;
       if (S.tc) S.tc.last = Date.now();          // паузу между запусками не отнимаем
       S.timeOut = d.timeOut || null;
+      S.editSaved = d.edit || null;      // режим «Анализ позиции» переживёт перезапуск
       S.histSaved = S.moves.length;              // партию уже сохранили
     } catch (e) {
       S.fens = [START]; S.moves = []; S.flipped = false; S.marks = {}; S.redoStack = [];
@@ -4999,6 +5005,7 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     setInterval(tickClock, 250);
     renderClock();
     showStart();
+    if (S.editSaved) { try { enterEdit(fenKey()); if (S.editSaved.play) { edit.play = true; $('editMoves').classList.add('on'); } } catch (e) { /* ignore */ } }
     $('btnFlip').onclick = flip;
     $('btnUndo').onclick = undo;
     $('btnRedo').onclick = redo;

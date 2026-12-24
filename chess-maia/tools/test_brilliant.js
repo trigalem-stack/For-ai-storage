@@ -81,6 +81,11 @@ function sacInput(playedEp, replyTo) {
 }
 check('жертва качества в выигрышной позиции — бриллиант',
   AN.classify(sacInput(0.94, 'f8d6')), 'brilliant');
+check('жертва в совсем выигрышной позиции (+15) — тоже бриллиант',
+  AN.classify(Object.assign(sacInput(0.99, 'f8d6'), {
+    before: { ep: 0.995, epBest: 0.995, moves: 30, best: { uci: 'h2h4', ep: 0.995 },
+      cands: [{ uci: 'h2h4', ep: 0.995 }, { uci: 'd1d6', ep: 0.99 }] }
+  })), 'brilliant');
 check('та же жертва, но позиция после — хуже равной, не бриллиант',
   AN.classify(sacInput(0.40, 'f8d6')), 'blunder');
 

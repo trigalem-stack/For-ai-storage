@@ -1217,6 +1217,7 @@ button:disabled{opacity:.45}
     needRender = false;
     try { renderBoard(); } catch (e) { /* позиция может быть нестандартной */ }
     try { renderStatus(); } catch (e) { /* ignore */ }
+    save();
   }
 
   function setEditTurn(turn) {
@@ -1231,6 +1232,7 @@ button:disabled{opacity:.45}
     renderPalette();
     renderBoard();
     renderStatus();
+    save();
   }
 
   function hideEnd() { $('endOverlay').classList.remove('show'); }
@@ -2844,7 +2846,8 @@ button:disabled{opacity:.45}
     try {
       localStorage.setItem(KEY, JSON.stringify({
         fens: S.fens, moves: S.moves, flipped: S.flipped, marks: S.marks,
-        tc: S.tc, timeOut: S.timeOut
+        tc: S.tc, timeOut: S.timeOut,
+        edit: edit.on ? { on: true, play: !!edit.play, piece: edit.piece } : null
       }));
     } catch (e) { /* ignore */ }
   }
@@ -2891,6 +2894,7 @@ button:disabled{opacity:.45}
       S.tc = (d.tc && typeof d.tc === 'object' && d.tc.on) ? d.tc : null;
       if (S.tc) S.tc.last = Date.now();          // паузу между запусками не отнимаем
       S.timeOut = d.timeOut || null;
+      S.editSaved = d.edit || null;      // режим «Анализ позиции» переживёт перезапуск
       S.histSaved = S.moves.length;              // партию уже сохранили
     } catch (e) {
       S.fens = [START]; S.moves = []; S.flipped = false; S.marks = {}; S.redoStack = [];
@@ -3153,6 +3157,7 @@ button:disabled{opacity:.45}
     setInterval(tickClock, 250);
     renderClock();
     showStart();
+    if (S.editSaved) { try { enterEdit(fenKey()); if (S.editSaved.play) { edit.play = true; $('editMoves').classList.add('on'); } } catch (e) { /* ignore */ } }
     $('btnFlip').onclick = flip;
     $('btnUndo').onclick = undo;
     $('btnRedo').onclick = redo;
