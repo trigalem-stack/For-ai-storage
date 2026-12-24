@@ -147,6 +147,7 @@ function ok(cond, name, extra) {
   // в анализаторе можно ходить: режим «Ходы»
   ok(!!d.getElementById('editMoves') && !!d.getElementById('editStop') && !!d.getElementById('editFen'),
     'в панели есть «Ходы», «Стоп» и «FEN»');
+  app.enterEdit('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');   // обычная позиция для ходов
   d.getElementById('editMoves').click();
   tapSq(12);                                  // e2
   tapSq(28);                                  // e4

@@ -219,6 +219,22 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await sleep(200);
   check('«Открыть» показывает партию', !d.getElementById('startScreen').classList.contains('on') && !d.getElementById('hist').classList.contains('on'));
 
+  // 13. анализ: очистка, начальная позиция, ходы в анализе не пишутся в историю
+  app.newGame();
+  app.enterEdit('7k/6P1/5K2/8/8/8/8/8 w - - 0 1');
+  const hA = readHistLen();
+  d.getElementById('editClear').click(); await sleep(100);
+  check('«Очистить» убирает все фигуры', app.fen().split(' ')[0] === '8/8/8/8/8/8/8/8', app.fen());
+  d.getElementById('editStart').click(); await sleep(100);
+  check('«Начальная» ставит обычные шахматы', app.fen().split(' ')[0] === 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR', app.fen());
+  // ходы в анализе: мат в анализе и новая партия не пишут запись
+  app.enterEdit('7k/6P1/5K2/8/8/8/8/8 w - - 0 1');
+  d.getElementById('editPlay').click(); await sleep(200);
+  app.enterEdit(); await sleep(200);
+  app.moveUci('f6f5'); await sleep(200);
+  app.newGame(); await sleep(200);
+  check('ходы в анализе не сохраняются в историю', readHistLen() === hA, 'было=' + hA + ' стало=' + readHistLen());
+
   console.log(ok ? '\nтапы и анализатор в порядке' : '\nтапы и анализатор: есть ошибки');
   process.exit(ok ? 0 : 1);
 })().catch((e) => { console.log('FAIL исключение: ' + (e && e.stack || e)); process.exit(1); });

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
-<meta name="app-build" content="2026-12-24-283789c">
+<meta name="app-build" content="2026-12-24-472a6eb">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="portrait">
 <meta name="x5-orientation" content="portrait">
@@ -342,11 +342,11 @@ button:disabled{opacity:.45}
   <button class="smbtn" id="smHist">Сохранённые партии</button>
   <button class="smbtn" id="smTotals">Статистика</button>
   <button class="smbtn ghost" id="smSettings">Настройки</button>
-  <div class="ver">сборка <span id="smBuild">2026-12-24-283789c</span></div>
+  <div class="ver">сборка <span id="smBuild">2026-12-24-472a6eb</span></div>
 </div>
 <div id="app">
   <header>
-    <div class="brand">Trigchess <small>Stockfish · офлайн · <span id="build">2026-12-24-283789c</span></small></div>
+    <div class="brand">Trigchess <small>Stockfish · офлайн · <span id="build">2026-12-24-472a6eb</span></small></div>
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
@@ -364,6 +364,8 @@ button:disabled{opacity:.45}
         <button id="editUndo">Отменить</button>
         <button id="editFen">FEN</button>
         <button id="editStop">Стоп</button>
+        <button id="editClear">Очистить</button>
+        <button id="editStart">Начальная</button>
       </div>
       <div class="acts">
         <button id="editAnalyze" class="primary">Анализ</button>
@@ -2116,7 +2118,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     fens: [START],
     moves: [],            // {uci, san, from, to, key, color}
     flipped: false,
-    noRotate: false, inAnalysis: false, resignedBy: null,
+    noRotate: false, inAnalysis: false, resignedBy: null, analysisMoves: false,
     sel: -1,
     last: null,
     arrow: null,
@@ -2879,6 +2881,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     if (!p) { showToast('FEN не разобран — проверьте запись'); return false; }
     analysisToken++;
     S.fens = [full];
+    S.analysisMoves = false;
     S.moves = []; S.marks = {}; S.badges = {}; S.pending = {}; S.locked = {};
     S.redoStack = []; S.last = null; S.arrow = null; S.ended = false; S.resignedBy = null; S.thinking = false;
     S.outOfBook = true; S.evalCpWhite = 0; S.engCheck = null; S.evalWait = false;
@@ -2967,7 +2970,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     hideEnd();
     edit.on = true;
     S.noRotate = true; S.inAnalysis = true;
-    applyFen(fen || (S.moves.length ? fenKey() : START), { silent: true });
+    applyFen(fen || fenKey(), { silent: true });     // текущая позиция, а не обычная: важно после «Играть отсюда»
     setTurned(false, false);           // в анализе фигуры не поворачиваются
     edit.turn = pos().turn > 0 ? 1 : -1;
     renderPalette();
@@ -4327,7 +4330,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     lines.push(marksSummary());
     lines.push('<div class="ln">Ходов: ' + Math.ceil(S.moves.length / 2) + '. Партия сохранена в «Партиях».</div>');
     $('endText').innerHTML = '<div class="marks">' + lines.join('') + '</div>';
-    try { saveFinishedGame(st.title); } catch (e) { /* сохранение не должно ломать показ */ }
+    try { if (!S.analysisMoves) saveFinishedGame(st.title); } catch (e) { /* сохранение не должно ломать показ */ }
     save();
     setTimeout(function () { $('endOverlay').classList.add('show'); },
       S.settings.anim ? Math.min(300, S.settings.speed) + 120 : 120);
@@ -4420,6 +4423,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
   }
 
   function pushMove(m) {
+    if (S.inAnalysis) S.analysisMoves = true;     // ходы в анализе — в историю не пишем сами
     var p = pos();
     var san = C.moveNumber(p, m);
     var next = C.makeMove(p, m);
@@ -4850,6 +4854,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     S.ended = false; S.resignedBy = null; S.redoStack = []; S.outOfBook = false;
     S.last = moves.length ? { from: 0, to: 0 } : null;
     S.histIdx = idx;
+    S.analysisMoves = false;
     $('hist').classList.remove('on');
     hideStart();                       // партия открыта — показываем доску, а не меню
     save(); renderAll();
@@ -5041,7 +5046,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
   function newGame() {
     // незаконченная партия не пропадает: уходит в «Партии» без результата
     try {
-      if (S.moves.length && !S.ended && !edit.on) {
+      if (S.moves.length && !S.ended && !edit.on && !S.analysisMoves) {
         var text = S.moves.map(function (m) { return m.san; }).join(' ');
         var list = readHist();
         if (!(list[0] && !list[0].result && list[0].text === text)) {
@@ -5249,7 +5254,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
 
     // главный экран
     $('smNew').onclick = function () { openMenu(); };
-    $('smCont').onclick = function () { hideStart(); renderAll(); };
+    $('smCont').onclick = function () { S.analysisMoves = false; hideStart(); renderAll(); };   // продолжение — уже настоящая партия
     $('smAnalysis').onclick = function () { enterEdit(); };
     $('smFen').onclick = function () { openFen(); };
     $('smHist').onclick = function () { showStart(); showHistory(); };
@@ -5307,6 +5312,17 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
       renderBoard();
     };
     $('editFen').onclick = function () { openFen(); };
+    // очистить доску или вернуть обычные шахматы — без лишних окон
+    $('editClear').onclick = function () {
+      applyFen('8/8/8/8/8/8/8/8 w - - 0 1', { silent: true });
+      setEditTurn(1);
+      showToast('Доска очищена — расставляйте фигуры');
+    };
+    $('editStart').onclick = function () {
+      applyFen(START, { silent: true });
+      setEditTurn(1);
+      showToast('Обычная начальная позиция');
+    };
     $('editAnalyze').onclick = function () {
       if (!editKingsOk()) { showToast('Поставьте на доску обоих королей'); return; }
       analysisOn = true;
@@ -5321,6 +5337,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
       exitEdit();
       S.noRotate = true; S.inAnalysis = false;     // игра с позиции: без поворота фигур
       S.moves = []; S.marks = {}; S.badges = {}; S.pending = {}; S.locked = {};
+      S.analysisMoves = false;
       S.tc = null; S.timeOut = null; S.histSaved = 0;
       S.fens = [S.fens[S.fens.length - 1]];
       legalCache.fen = null; statusCache.fen = null;
