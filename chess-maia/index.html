@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
-<meta name="app-build" content="2026-12-24-4f1955f">
+<meta name="app-build" content="2026-12-24-5666d6b">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="portrait">
 <meta name="x5-orientation" content="portrait">
@@ -342,11 +342,11 @@ button:disabled{opacity:.45}
   <button class="smbtn" id="smHist">Сохранённые партии</button>
   <button class="smbtn" id="smTotals">Статистика</button>
   <button class="smbtn ghost" id="smSettings">Настройки</button>
-  <div class="ver">сборка <span id="smBuild">2026-12-24-4f1955f</span></div>
+  <div class="ver">сборка <span id="smBuild">2026-12-24-5666d6b</span></div>
 </div>
 <div id="app">
   <header>
-    <div class="brand">Trigchess <small>Stockfish · офлайн · <span id="build">2026-12-24-4f1955f</span></small></div>
+    <div class="brand">Trigchess <small>Stockfish · офлайн · <span id="build">2026-12-24-5666d6b</span></small></div>
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
@@ -4012,11 +4012,12 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     sf.postMessage('setoption name MultiPV value ' + job.multipv);
     sf.postMessage('setoption name Skill Level value ' + (job.skill || 20));
     sf.postMessage('position fen ' + job.fen);
-    // глубина 13 ходов; время — только страховка на медленном телефоне
+    // глубина SF_DEPTH без лимита времени; страховка: по таймауту останавливаем поиск
     var cap = Math.max(job.movetime || 0, 8000);
-    sf.postMessage('go depth ' + SF_DEPTH + ' movetime ' + cap);
+    sf.postMessage('go depth ' + SF_DEPTH);
     job.timer = setTimeout(function () {
       if (sfJob === job) {
+        try { sf.postMessage('stop'); } catch (e) { }
         sfJob = null; sfBusy = false;
         job.reject(new Error('sf timeout'));
         drainQueue();
@@ -4028,7 +4029,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     return { worker: !!sf, failed: sfFailed, uciOk: !!sfUciOk, queue: sfQueue.length, busy: sfBusy };
   }
 
-  var SF_DEPTH = 13;
+  var SF_DEPTH = 27;
   function sfSearch(fen, movetime, multipv, skill, front) {
     return new Promise(function (resolve, reject) {
       if (sfFailed) { reject(new Error('sf off')); return; }
