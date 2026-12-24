@@ -37,10 +37,11 @@ function mk(fen, uci, bestEp, secondEp, isCapture) {
   };
 }
 
+const FAKE_BXD8 = 'k2R4/p1b2pp1/1pP3np/7q/8/6P1/P1P2P1P/6KB b - - 0 1';
 const IN_CHECK = 'Kr5k/8/8/8/8/8/8/q7 w - - 0 1';   // только взятие ладьи спасает
 const NO_CHECK = 'k7/8/8/3r4/4K3/8/8/8 w - - 0 1';   // король берёт ладью, шаха нет
 
-check('взятие под шахом, остальные ходы резко хуже', AN.classify(mk(IN_CHECK, 'a8b8', 0.75, 0.40)), 'brilliant');
+check('свободное взятие шахующей фигуры — не бриллиант (скрин Bxd8: ничего не отдано)', AN.classify(mk(IN_CHECK, 'a8b8', 0.75, 0.40)) === 'brilliant' ? 'brilliant' : 'не бриллиант', 'не бриллиант');
 check('второй ход почти так же хорош — не бриллиант', AN.classify(mk(IN_CHECK, 'a8b8', 0.75, 0.72)), 'best');
 check('не под шахом — замечательный, но не бриллиант',
   AN.classify(mk(NO_CHECK, 'e4d5', 0.75, 0.40)), 'great');
@@ -183,3 +184,13 @@ check('то же, но движок ставит другой ход первы�
 
 console.log(fails ? 'ПРОВАЛОВ: ' + fails : 'правила бриллианта работают');
 process.exit(fails ? 1 : 0);
+
+// скрин Bxd8: чёрный слон берёт шахующую ладью, взявшего не взять — не бриллиант
+{
+  const pb = C.parseFen(FAKE_BXD8), mv = C.uciToMove(pb, 'c7d8');
+  const r = AN.classify({ posBefore: pb, posAfter: C.makeMove(pb, mv), move: mv, moveUci: 'c7d8', isCapture: true,
+    inBook: false, deep: true, replyTo: null,
+    before: { ep: 0.5, epBest: 0.85, moves: 30, best: { uci: 'c7d8', ep: 0.85 }, cands: [{ uci: 'c7d8', ep: 0.85 }, { uci: 'h5h1', ep: 0.5 }] },
+    after: { ep: 0.1, epBest: 0.1, cands: null, mate: false, mate1: false } });
+  check('скрин Bxd8: свободное взятие шахующей ладьи — не бриллиант', r === 'brilliant' ? 'brilliant' : 'не бриллиант', 'не бриллиант');
+}

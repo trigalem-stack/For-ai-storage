@@ -284,6 +284,16 @@
   // шахами. При нехватке бюджета возвращаем false (не угадываем).
   // Кэш только ДОКАЗАННЫХ побед (мат за ≤ n ходов): ложного «да» не появится,
   // а «нет» из-за нехватки бюджета не кэшируем. Бюджет помечает исчерпание.
+  // Учёт бюджета: по числу узлов и по времени (SAC_MS на одну проверку).
+  // Исчерпан — ответ «неизвестно», значит бриллиант не выдаём (ложного не будет).
+  function spend(b) {
+    if (--b.left < 0) { b.out = true; return false; }
+    if (b.deadline && (b.left & 1023) === 0 && Date.now() > b.deadline) {
+      b.out = true; b.left = -1; return false;
+    }
+    return true;
+  }
+
   function attackerWins(pos, n, budget) {
     var C = root.Chess;
     if (budget.memo) {
@@ -299,7 +309,7 @@
     var C = root.Chess;
     var ms = C.legalMoves(pos);
     for (var i = 0; i < ms.length; i++) {
-      if (--budget.left < 0) { budget.out = true; return false; }
+      if (!spend(budget)) return false;
       var nx = C.makeMove(pos, ms[i]);
       // Мат всегда даётся шахом — перебираем только шахи (это ускоряет перебор
       // в десятки раз и не даёт ложных «матов»: доказательство остаётся честным).
@@ -309,7 +319,7 @@
       if (n <= 1) continue;
       var all = true;
       for (var j = 0; j < bl.length; j++) {
-        if (--budget.left < 0) { budget.out = true; return false; }
+        if (!spend(budget)) return false;
         var nn = C.makeMove(nx, bl[j]);
         if (!attackerWins(nn, n - 1, budget)) { all = false; break; }
       }
@@ -335,9 +345,10 @@
     try {
       var rs = C.legalMoves(posAfter);
       if (!rs.length) return false;
+      var deadline = Date.now() + SAC_MS;
       for (var i = 0; i < rs.length; i++) {
         // отдельный бюджет на каждый ответ соперника (см. sacOutcomeVerified)
-        var budget = { left: SAC_BUDGET, memo: {}, out: false };
+        var budget = { left: SAC_BUDGET, memo: {}, out: false, deadline: deadline };
         var nx = C.makeMove(posAfter, rs[i]);
         if (!matesWithin(nx, n, budget)) return false;
       }
@@ -383,7 +394,7 @@
     try {
       var rs = C.legalMoves(posAfter);
       if (!rs.length || rs.length > 40) return false;
-      var budget = { left: 250000 };
+      var budget = { left: 250000, deadline: Date.now() + SAC_MS };
       var base = materialDiff(posBefore);
       for (var i = 0; i < rs.length; i++) {
         var nx = C.makeMove(posAfter, rs[i]);
@@ -400,7 +411,7 @@
     try {
       var ms = C.legalMoves(pos);
       if (!ms.length || ms.length > 40) return false;
-      var budget = { left: 400000 };
+      var budget = { left: 400000, deadline: Date.now() + SAC_MS };
       for (var i = 0; i < ms.length; i++) {
         var nx = C.makeMove(pos, ms[i]);
         if (!attackerWins(nx, 4, budget)) return false;
@@ -435,7 +446,7 @@
   // полностью «и»; бюджет общий, при нехватке — false (не угадываем).
   function stalemateForced(pos, plies, side, budget) {
     var C = root.Chess;
-    if (--budget.left < 0) return false;
+    if (!spend(budget)) return false;
     var ms = C.legalMoves(pos);
     if (!ms.length) return !C.inCheck(pos);                 // пат
     if (plies <= 0) return false;
@@ -453,17 +464,18 @@
   }
 
   // Глубина перебора в ходах: мат/пат — 10 ходов, выигрышная позиция — 6.
-  var MATE_DEPTH = 10, WIN_DEPTH = 6, SAC_BUDGET = 1500000;
+  var MATE_DEPTH = 10, WIN_DEPTH = 6, SAC_BUDGET = 1500000, SAC_MS = 500;
 
   function sacOutcomeVerified(pa, pb, bestEp) {
     var C = root.Chess;
+    var deadline = Date.now() + SAC_MS;
     var base = materialDiff(pb);
     var rs = C.legalMoves(pa);
     if (!rs.length || rs.length > 40) return false;
     for (var i = 0; i < rs.length; i++) {
       // отдельный бюджет на каждый ответ соперника: иначе глубокий поиск
       // на первых ответах съедает перебор для остальных
-      var budget = { left: SAC_BUDGET, memo: {}, out: false };
+      var budget = { left: SAC_BUDGET, memo: {}, out: false, deadline: deadline };
       var nx = C.makeMove(pa, rs[i]);
       if (matesWithin(nx, MATE_DEPTH, budget)) continue;       // мат
       var ms = C.legalMoves(nx);
@@ -473,7 +485,7 @@
       }
       if (winsMaterialOrMate(nx, budget, base)) continue;      // материал с перевесом
       // пат, до которого нужно довести за MATE_DEPTH ходов — только из проигрыша
-      if (bestEp <= 0.5 && stalemateForced(nx, MATE_DEPTH * 2, pb.turn, { left: 300000 })) continue;
+      if (bestEp <= 0.5 && stalemateForced(nx, MATE_DEPTH * 2, pb.turn, { left: 300000, deadline: deadline })) continue;
       return false;
     }
     return true;
@@ -668,7 +680,14 @@
     // чтобы значок не появлялся на обычном размене под шахом.
     var inCheckBefore = false;
     try { inCheckBefore = !!(input.posBefore && root.Chess && root.Chess.inCheck(input.posBefore)); } catch (e) { inCheckBefore = false; }
-    if (deep && isFirstLine && loss <= 0.02 && inCheckBefore && input.isCapture &&
+    // Фейк (скрин Bxd8): свободное взятие шахующей фигуры — ничего не отдано.
+    // Засчитываем только если взявшую фигуру после хода можно взять обратно.
+    var capturerExposed = false;
+    try {
+      var afterCap = root.Chess.makeMove(input.posBefore, input.move);
+      capturerExposed = seeRec(afterCap, input.move.to, 0) > 0;
+    } catch (e) { capturerExposed = false; }
+    if (deep && isFirstLine && loss <= 0.02 && inCheckBefore && input.isCapture && capturerExposed &&
         played >= 0.45 && bestEp < CFG.brill.maxWinBefore &&
         second !== null && (bestEp - second) >= 0.15) return 'brilliant';
 
