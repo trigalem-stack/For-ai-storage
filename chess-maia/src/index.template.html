@@ -1599,6 +1599,8 @@ button:disabled{opacity:.45}
           depth: top.depth, lines: lines, ms: Date.now() - t0
         });
       }
+      // страховка: движок не ответил bestmove — отдаём то, что успели посчитать
+      setTimeout(function () { finish(); }, Math.max(1200, movetime * 2 + 1000));
       function line(l) {
         if (l.indexOf('info ') === 0 && l.indexOf(' score ') >= 0 && l.indexOf(' pv ') >= 0) {
           var md = l.match(/ depth (\d+)/), sc = l.match(/ score (cp|mate) (-?\d+)/);
@@ -2048,7 +2050,11 @@ button:disabled{opacity:.45}
       }, 0);
       return Promise.resolve(have);
     }
-    var pr = sfSearch(fen, ms, mpv);
+    var guardMs = Math.max(1200, ms * 2 + 1000);
+    var pr = Promise.race([
+      sfSearch(fen, ms, mpv),
+      new Promise(function (res) { setTimeout(function () { res(null); }, guardMs); })
+    ]);
     sfCache = { fen: fen, ms: ms, mpv: mpv, promise: pr };
     pr.catch(function () { });
     sfPending[fen] = true;
@@ -2230,7 +2236,8 @@ button:disabled{opacity:.45}
     var uci;
     if (S.fixedArrow && S.fixedArrow.fen === fkA) {
       uci = S.fixedArrow.uci;
-    } else if (sfPending[fkA] && (sfNativeOk || sf)) {
+    } else if (sfPending[fkA] && (sfNativeOk || sf) && (Date.now() - (S.sfWaitT0 || 0)) < 2500) {
+      if (!S.sfWaitT0 || S.sfWaitFen !== fkA) { S.sfWaitT0 = Date.now(); S.sfWaitFen = fkA; }
       uci = null;                                   // ждём движок, стрелку пока не показываем
     } else {
       uci = (pick.move && pick.move.uci) || (maia.best && maia.best.uci) || eng.best || null;
@@ -2541,7 +2548,8 @@ button:disabled{opacity:.45}
     var sfB = sfByFen[S.fens[idx]], sfA = sfByFen[S.fens[idx + 1]];
     // Stockfish доступен на устройстве, но его расчёт ещё не пришёл — ждём.
     // Иначе категория по Maia зафиксируется навсегда (locked) и потом не исправится.
-    if (!(sfB && sfA) && (sfNativeOk || sf) && !sfFailed) return;
+    var sfWaiting = !(sfB && sfA) && (sfPending[S.fens[idx]] || sfPending[S.fens[idx + 1]]);
+    if (sfWaiting) return;
     var ckey = S.fens[idx] + '>' + S.fens[idx + 1] + '|' + prevCategoryOf(idx) + '|' + (S.outOfBook ? 1 : 0);
     if (sfB && sfA && sfClassCache[ckey]) { setMark(idx, sfClassCache[ckey], true); return; }
     if (sfB && sfA) {
@@ -2618,7 +2626,8 @@ button:disabled{opacity:.45}
     if (!key) return;
     if (sfB && sfA) sfClassCache[ckey] = key;
     classResultCache[rcKey] = key;
-    setMark(idx, key, true);         // окончательная оценка хода
+    // без расчёта движка категорию не блокируем: её пересчитают, когда движок ответит
+    setMark(idx, key, !!(sfB && sfA));         // окончательная оценка хода
   }
 
   // Итог партии: кто победил, точность обеих сторон, значки обеих сторон.
