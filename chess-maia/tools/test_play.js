@@ -235,6 +235,28 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   app.newGame(); await sleep(200);
   check('ходы в анализе не сохраняются в историю', readHistLen() === hA, 'было=' + hA + ' стало=' + readHistLen());
 
+  // 14. бот не бросает коня: запасной ход спасает фигуру, которую бьют пешкой
+  app.newGame();
+  app.enterEdit('4k3/8/5n2/6P1/8/8/8/4K3 b - - 0 1');
+  d.getElementById('editPlay').click(); await sleep(200);
+  const fb = app.botFallbackMove();
+  check('запасной ход не оставляет коня под боем', !!fb && fb.from === sq('f6'), fb ? 'из ' + fb.from : 'нет хода');
+
+  // 15. «Отличный»/«Хороший» не выдаются, если фигуру можно забрать без компенсации
+  {
+    const AN = w.Analysis, Ch = w.Chess;
+    const pb = Ch.parseFen('4k3/8/8/8/4p3/8/8/4K1N1 w - - 0 1');
+    const mv = Ch.uciToMove(pb, 'g1f3');
+    const pa = Ch.makeMove(pb, mv);
+    const cat = AN.classify({
+      posBefore: pb, posAfter: pa, move: mv, moveUci: 'g1f3', inBook: false,
+      before: { ep: 0.5, epBest: 0.5, moves: 20, best: { uci: 'e1d2', ep: 0.5 }, cands: [{ uci: 'e1d2', ep: 0.5 }] },
+      after: { ep: 0.5, epBest: 0.5, cands: [] },
+      isCheck: false, isCapture: false, seeMove: 0, forced: false, deep: true, isMate: false, replyTo: null
+    });
+    check('Nf3 под боем пешки — не «отличный» и не «хороший»', cat !== 'excellent' && cat !== 'good', 'категория=' + cat);
+  }
+
   console.log(ok ? '\nтапы и анализатор в порядке' : '\nтапы и анализатор: есть ошибки');
   process.exit(ok ? 0 : 1);
 })().catch((e) => { console.log('FAIL исключение: ' + (e && e.stack || e)); process.exit(1); });

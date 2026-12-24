@@ -713,6 +713,13 @@
     if (deep && (cat === 'blunder' || cat === 'mistake') && input.posBefore && allMovesMated(input.posBefore)) {
       return 'best';
     }
+    // Фигура, которую можно забрать без компенсации, — не «отличный» и не «хороший»
+    // ход (пример: конь без защиты, пешка его берёт). Пешки не считаем.
+    if ((cat === 'excellent' || cat === 'good') && input.posBefore && input.move) {
+      var hang = 0;
+      try { hang = hangsMaterial(input.posBefore, input.move); } catch (e) { hang = 0; }
+      if (hang >= 250) return 'mistake';
+    }
     return cat;
   }
 

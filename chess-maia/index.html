@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
-<meta name="app-build" content="2026-12-24-472a6eb">
+<meta name="app-build" content="2026-12-24-bab6213">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="portrait">
 <meta name="x5-orientation" content="portrait">
@@ -342,11 +342,11 @@ button:disabled{opacity:.45}
   <button class="smbtn" id="smHist">Сохранённые партии</button>
   <button class="smbtn" id="smTotals">Статистика</button>
   <button class="smbtn ghost" id="smSettings">Настройки</button>
-  <div class="ver">сборка <span id="smBuild">2026-12-24-472a6eb</span></div>
+  <div class="ver">сборка <span id="smBuild">2026-12-24-bab6213</span></div>
 </div>
 <div id="app">
   <header>
-    <div class="brand">Trigchess <small>Stockfish · офлайн · <span id="build">2026-12-24-472a6eb</span></small></div>
+    <div class="brand">Trigchess <small>Stockfish · офлайн · <span id="build">2026-12-24-bab6213</span></small></div>
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
@@ -1865,6 +1865,13 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     // в углу, все клетки под боем). Проверяем перебором, а не по оценке.
     if (deep && (cat === 'blunder' || cat === 'mistake') && input.posBefore && allMovesMated(input.posBefore)) {
       return 'best';
+    }
+    // Фигура, которую можно забрать без компенсации, — не «отличный» и не «хороший»
+    // ход (пример: конь без защиты, пешка его берёт). Пешки не считаем.
+    if ((cat === 'excellent' || cat === 'good') && input.posBefore && input.move) {
+      var hang = 0;
+      try { hang = hangsMaterial(input.posBefore, input.move); } catch (e) { hang = 0; }
+      if (hang >= 250) return 'mistake';
     }
     return cat;
   }
@@ -4361,13 +4368,38 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     return (pos().turn > 0 ? 'w' : 'b') === S.botSide;
   }
   // ход бота, если движок не ответил: случайный легальный (взятия — чаще)
+  // запасной ход без движка: не отдаёт фигуру зря (AN.hangsMaterial), берёт выгодные взятия
   function botFallbackMove() {
     var ms = legal();
     if (!ms.length) return null;
-    var p = pos(), caps = [];
-    for (var i = 0; i < ms.length; i++) if (p.squares[ms[i].to] || ms[i].ep) caps.push(ms[i]);
-    var pool = (caps.length && Math.random() < 0.7) ? caps : ms;
-    return pool[Math.floor(Math.random() * pool.length)];
+    var p = pos(), best = null, bestScore = -1e9;
+    for (var i = 0; i < ms.length; i++) {
+      var m = ms[i], cap = 0;
+      if (p.squares[m.to]) cap = Math.round((AN.VAL[Math.abs(p.squares[m.to])] || 0) * 100);
+      var hang = 0;
+      try { hang = AN.hangsMaterial(p, m); } catch (e) { hang = 0; }
+      var score = cap - hang + Math.random() * 10;      // небольшой случайный выбор между равными
+      if (score > bestScore) { bestScore = score; best = m; }
+    }
+    return best;
+  }
+  // сильный ход: лучший ход движка, но если он бросает фигуру, а почти такой же ход
+  // (≤ 60 сотых) её сохраняет — берём безопасный
+  function safeBotUci(res) {
+    var lines = res.lines || [];
+    if (!lines.length) return res.best || null;
+    var p = pos(), top = lines[0];
+    var hangOf = function (uci) {
+      var m = C.uciToMove(p, uci);
+      return m ? AN.hangsMaterial(p, m) : 0;
+    };
+    if (!top || !top.uci || hangOf(top.uci) < 250) return res.best || (top && top.uci) || null;
+    for (var i = 1; i < lines.length; i++) {
+      var l = lines[i];
+      if (!l || !l.uci || top.cp - l.cp > 60) break;
+      if (hangOf(l.uci) < 250) return l.uci;
+    }
+    return res.best || top.uci;
   }
   // среди линий, которые почти не уступают лучшей (≤ 40 сотых), берём первую
   // жертву-бриллиант; иначе — лучший ход движка (он же «замечательный» ход)
@@ -4408,13 +4440,11 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     }
     // страховка: если движок молчит дольше, чем нужно на ход, играем запасной ход
     guard = setTimeout(function () { play(botFallbackMove(), 'Бот сыграл запасной ход: движок не ответил'); }, lvl.ms + 4000);
-    var wishy = lvl.skill >= 14;     // сильные уровни стремятся к жертве-бриллианту
+    // бот играет безопасно: три линии, из них берётся ход, который не бросает фигуру
+    var wishy = lvl.skill >= 14;
     sfSearch(key, lvl.ms, wishy ? 3 : 1, lvl.skill, true).then(function (res) {
       var mv = null;
-      try { mv = res && res.best ? C.uciToMove(pos(), res.best) : null; } catch (e) { mv = null; }
-      if (mv && wishy) {
-        try { mv = pickWishMove(res, mv) || mv; } catch (e) { /* остаётся лучший ход */ }
-      }
+      try { mv = res && res.best ? C.uciToMove(pos(), safeBotUci(res)) : null; } catch (e) { mv = null; }
       if (mv) play(mv, null);
       else play(botFallbackMove(), 'Бот сыграл запасной ход');
     }, function () {
@@ -5534,6 +5564,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     },
     newGame: newGame,
     enterEdit: function (f) { enterEdit(f); },
+    botFallbackMove: function () { return botFallbackMove(); },
     tryMove: function (f, t) { return tryMove(f, t); },
     preAnalyze: function () { preAnalyzeCurrent(); },
     saveGame: function () { saveCurrentGame(); },
