@@ -327,7 +327,7 @@
       var nx = C.makeMove(pos, m);
       if (side * (materialDiff(nx) - baseDiff) >= 300) return true;
     }
-    return attackerWins(pos, 2, budget);
+    return attackerWins(pos, WIN_DEPTH, budget);
   }
 
   // Жертва с выигрышем: после хода соперник может забрать фигуру (threatGain),
@@ -386,21 +386,51 @@
   // Проверка перебором: при ЛЮБОМ ответе соперника ходящий (мover) приходит
   // к одному из трёх исходов — мат в ≤ 4, пат (если он проигрывал до хода),
   // либо материал с перевесом ≥ 3 пешек относительно позиции ДО жертвы.
+  // Форсированный пат: ходящий в pos (сторона side — та, что проигрывала и ищет пат)
+  // может за plies полуходов довести до безходного положения (пат), при любой
+  // защите соперника. Ходы side перебираются полностью «или», ответы соперника —
+  // полностью «и»; бюджет общий, при нехватке — false (не угадываем).
+  function stalemateForced(pos, plies, side, budget) {
+    var C = root.Chess;
+    if (--budget.left < 0) return false;
+    var ms = C.legalMoves(pos);
+    if (!ms.length) return !C.inCheck(pos);                 // пат
+    if (plies <= 0) return false;
+    var mine = (pos.turn > 0) === (side > 0);
+    if (mine) {
+      for (var i = 0; i < ms.length; i++) {
+        if (stalemateForced(C.makeMove(pos, ms[i]), plies - 1, side, budget)) return true;
+      }
+      return false;
+    }
+    for (var j = 0; j < ms.length; j++) {
+      if (!stalemateForced(C.makeMove(pos, ms[j]), plies - 1, side, budget)) return false;
+    }
+    return true;
+  }
+
+  // Глубина перебора в ходах: мат/пат — 10 ходов, выигрышная позиция — 6.
+  var MATE_DEPTH = 10, WIN_DEPTH = 6;
+
   function sacOutcomeVerified(pa, pb, bestEp) {
     var C = root.Chess;
-    var budget = { left: 300000 };
     var base = materialDiff(pb);
     var rs = C.legalMoves(pa);
     if (!rs.length || rs.length > 40) return false;
     for (var i = 0; i < rs.length; i++) {
+      // отдельный бюджет на каждый ответ соперника: иначе глубокий поиск
+      // на первых ответах съедает перебор для остальных
+      var budget = { left: 300000 };
       var nx = C.makeMove(pa, rs[i]);
-      if (attackerWins(nx, 4, budget)) continue;               // мат
+      if (attackerWins(nx, MATE_DEPTH, budget)) continue;      // мат
       var ms = C.legalMoves(nx);
       if (!ms.length) {
         if (!C.inCheck(nx) && bestEp <= 0.5) continue;         // пат — только из проигрыша
         return false;
       }
       if (winsMaterialOrMate(nx, budget, base)) continue;      // материал с перевесом
+      // пат, до которого нужно довести за MATE_DEPTH ходов — только из проигрыша
+      if (bestEp <= 0.5 && stalemateForced(nx, MATE_DEPTH * 2, pb.turn, { left: 300000 })) continue;
       return false;
     }
     return true;
