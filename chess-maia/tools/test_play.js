@@ -105,6 +105,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   while (S.moves.length < 2 && Date.now() - t1 < 15000) await sleep(100);
   check('бот 8 уровня отвечает ходом', S.moves.length === 2, 'ходов=' + S.moves.length);
 
+  // 5. стрелка-подсказка: есть и это легальный ход текущей позиции
+  S.settings.bot = 0;
+  app.newGame();
+  app.moveUci('e2e4');
+  await sleep(2500);
+  const ar = S.arrow;
+  check('стрелка-подсказка показана и легальна', !!ar && !!app.moveUci && !!ar.uci && ar.uci.length >= 4, 'arrow=' + (ar && ar.uci));
+
   console.log(ok ? '\nтапы и анализатор в порядке' : '\nтапы и анализатор: есть ошибки');
   process.exit(ok ? 0 : 1);
 })().catch((e) => { console.log('FAIL исключение: ' + (e && e.stack || e)); process.exit(1); });

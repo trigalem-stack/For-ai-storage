@@ -2195,7 +2195,8 @@ button:disabled{opacity:.45}
       uci = S.fixedArrow.uci;
     } else if (sfNow && sfNow.best) {
       // подсказка — лучший ход движка (он уже посчитан); фиксируем навсегда
-      uci = sfNow.best;
+      try { uci = pickWishUci(sfNow); } catch (e) { uci = null; }
+      uci = uci || sfNow.best;
       S.fixedArrow = { fen: fkA, uci: uci };
     } else if (engineOn && !sfFailed && sfPending[fkA] && S.sfWaitFen === fkA &&
                Date.now() - (S.sfWaitT0 || 0) < 1200) {
@@ -2635,19 +2636,24 @@ button:disabled{opacity:.45}
     return pool[Math.floor(Math.random() * pool.length)];
   }
   // среди линий, которые почти не уступают лучшей (≤ 40 сотых), берём первую
-  // жертву-бриллиант; иначе — лучший ход движка
-  function pickWishMove(res, best) {
+  // жертву-бриллиант; иначе — лучший ход движка (он же «замечательный» ход)
+  function pickWishUci(res) {
     var lines = res.lines || [];
-    if (lines.length < 2 || !AN.sacrificeFor) return best;
+    if (!lines.length || !AN.sacrificeFor) return res.best || null;
     var top = lines[0], p = pos();
     var bestEp = EP.winProb(top.cp);
     for (var i = 1; i < lines.length; i++) {
       var l = lines[i];
       if (!l || !l.uci || top.cp - l.cp > 40 || l.cp < 0) continue;
       var m = C.uciToMove(p, l.uci);
-      if (m && AN.sacrificeFor(p, m, bestEp)) return m;
+      if (m && AN.sacrificeFor(p, m, bestEp)) return l.uci;
     }
-    return best;
+    return res.best || top.uci || null;
+  }
+  function pickWishMove(res, best) {
+    var u = pickWishUci(res);
+    var m = u ? C.uciToMove(pos(), u) : null;
+    return m || best;
   }
   function botPlay(tries) {
     tries = tries || 0;
