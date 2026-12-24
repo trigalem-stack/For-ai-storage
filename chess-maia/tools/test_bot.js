@@ -53,7 +53,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   check('ход бота — чёрными', app.state.moves.length === 2 && app.state.fens.length === 3 && app.state.moves[1] && app.state.moves[1].uci.length >= 4);
   check('ход человека снова за белыми', app.engine && (w.__app.state.fens[2].split(' ')[1] === 'w'));
   app.undo();
-  check('отмена откатила ход человека и ход бота', app.state.moves.length === 0, 'ходов=' + app.state.moves.length);
+  check('отмена откатывает один полуход (ход бота)', app.state.moves.length === 1, 'ходов=' + app.state.moves.length);
   app.undo();
   // бот белыми: ходит первым, сразу после новой партии
   app.state.settings.bot = 2; app.state.settings.botw = 1;

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
-<meta name="app-build" content="2026-12-24-07db253">
+<meta name="app-build" content="2026-12-24-9ed3382">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="portrait">
 <meta name="x5-orientation" content="portrait">
@@ -320,11 +320,11 @@ button:disabled{opacity:.45}
   <button class="smbtn" id="smFen">Вставить FEN</button>
   <button class="smbtn" id="smHist">Сохранённые партии</button>
   <button class="smbtn ghost" id="smSettings">Настройки</button>
-  <div class="ver">сборка <span id="smBuild">2026-12-24-07db253</span></div>
+  <div class="ver">сборка <span id="smBuild">2026-12-24-9ed3382</span></div>
 </div>
 <div id="app">
   <header>
-    <div class="brand">Trigchess <small>Stockfish · офлайн · <span id="build">2026-12-24-07db253</span></small></div>
+    <div class="brand">Trigchess <small>Stockfish · офлайн · <span id="build">2026-12-24-9ed3382</span></small></div>
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
@@ -355,6 +355,7 @@ button:disabled{opacity:.45}
       <div class="fx" id="fx"></div>
     </div>
   </div>
+  <div class="clockrow" id="clockBot"></div>
   <div class="engineline">
     <span class="dot" id="dot"></span>
     <div class="txt" id="enginetext">Загрузка Stockfish…</div>
@@ -2614,14 +2615,19 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
 
   // Часы показываются только когда контроль выбран
   function renderClock() {
-    var row = $('clockrow');
-    if (!row) return;
-    if (!S.tc || !S.tc.on) { row.classList.remove('on'); return; }
+    var row = $('clockrow'), rowB = $('clockBot');
+    if (!row || !rowB) return;
+    if (!S.tc || !S.tc.on) { row.classList.remove('on'); rowB.classList.remove('on'); return; }
     row.classList.add('on');
+    rowB.classList.add('on');
     var p = pos();
     var turn = p.turn > 0 ? 'w' : 'b';
     var w = $('clkW'), b = $('clkB');
-    // белые всегда слева, независимо от переворота доски; в игре с ботом — «Вы» / «Бот»
+    // сверху — сторона у верхнего края доски, снизу — у нижнего; при повороте часы меняются местами
+    var whiteAtBottom = !S.flipped;
+    row.appendChild(whiteAtBottom ? b : w);
+    rowB.appendChild(whiteAtBottom ? w : b);
+    // в игре с ботом — «Вы» / «Бот», вдвоём — «Белые» / «Чёрные»
     var bot = !!(S.settings.bot && S.botSide);
     var lw = bot ? (S.botSide === 'w' ? 'Бот' : 'Вы') : 'Белые';
     var lb = bot ? (S.botSide === 'b' ? 'Бот' : 'Вы') : 'Чёрные';
@@ -3283,7 +3289,22 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
   }
 
   // поиск на нативном движке: те же данные, что у воркера
+  // поиски идут строго по очереди: новый запрос не должен читать вывод старого
+  var sfNativeChain = Promise.resolve();
+  function nativeWait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   function sfNativeSearch(fen, movetime, multipv, skill) {
+    var run = function () {
+      sfNativeSend('stop');                  // прервать прошлый поиск, если он ещё идёт
+      return nativeWait(80).then(function () {
+        sfNativeRead();                      // выбросить хвост прошлого поиска
+        return sfNativeSearchNow(fen, movetime, multipv, skill);
+      });
+    };
+    var p = sfNativeChain.then(run, run);
+    sfNativeChain = p.then(function () { }, function () { });
+    return p;
+  }
+  function sfNativeSearchNow(fen, movetime, multipv, skill) {
     return new Promise(function (resolve, reject) {
       var t0 = Date.now(), lines = [], best = null, done = false, buf = '';
       function finish() {
@@ -3481,11 +3502,13 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
   }
 
   // анализ позиции силами Stockfish — тот же формат, что у остальных движков
-  function sfAnalyze(token, key) {
+  function sfAnalyze(token, key, tries) {
+    tries = tries || 0;
     var ms = Math.max(200, Math.round(S.settings.budget * 0.9));
     $('enginetext').innerHTML = '<em>Stockfish считает…</em>';
     sfPrefetch(key, Math.min(ms, 800), 3).then(function (res) {
       if (token !== analysisToken) return;
+      if (!res || !res.lines) throw new Error('пустой ответ');
       var ep = EP.winProb(res.cp);
       var cands = res.lines.map(function (l) { return { uci: l.uci, ep: EP.winProb(l.cp) }; });
       // Строгое вето: если ход Маи не входит в расчёт Stockfish, или он теряет
@@ -3506,6 +3529,10 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
       onAnalysis(data);
     }).catch(function () {
       if (token !== analysisToken) return;
+      // сбрасываем кэш пустого ответа и пробуем ещё раз до трёх раз
+      if (sfCache.fen === key) sfCache = { fen: null, ms: 0, mpv: 0, promise: null };
+      sfPending[key] = false;
+      if (tries < 2) { setTimeout(function () { if (token === analysisToken) sfAnalyze(token, key, tries + 1); }, 250); return; }
       S.thinking = false;
       $('dot').classList.remove('think');
       $('enginetext').innerHTML = 'Stockfish не ответил — оценка недоступна';
@@ -4180,7 +4207,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     S.badges = {};
     // вдвоём за одним телефоном: доска поворачивается к тому, кто ходит дальше;
     // в игре с ботом и в анализе позиции доска не поворачивается
-    if (!S.settings.bot && !edit.on) S.flipped = next.turn < 0;
+    var nextFlip = (!S.settings.bot && !edit.on) ? next.turn < 0 : S.flipped;
     save();
     renderMoves();
     renderBoard();
@@ -4195,6 +4222,11 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     animateMove(m.from, m.to, p.squares[m.from], capSq, capPc);
     if (m.castle === 1) animateMove(m.to + 1, m.to - 1, p.squares[m.to + 1]);
     else if (m.castle === 2) animateMove(m.to - 2, m.to + 1, p.squares[m.to - 2]);
+    // поворот — когда фигура села на клетку
+    if (nextFlip !== S.flipped) {
+      setTimeout(function () { if (S.moves.length - 1 === madePly) setBoardSide(nextFlip); },
+        S.settings.anim ? S.settings.speed + 40 : 0);
+    }
     // значок и подпись — ровно тогда, когда фигура встала на клетку
     setTimeout(function () {
       if (S.moves.length - 1 !== madePly) return;      // ход уже отменили или сыграли следующий
@@ -4296,6 +4328,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
 
   function onDown(e) {
     if (e.button && e.button !== 0) return;
+    if (turning) return;
     if (promoOpen() || S.ended) return;
     var pt = ptOf(e);
     var sq = sqAt(pt.x, pt.y);
@@ -4741,9 +4774,11 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
 
   // «Вернуть» — обратный ход в будущее после отмены
   // в игре с ботом «Отменить» откатывает пару ходов: свой и ответ бота
+  // один ход (полуход) за нажатие. В игре с ботом после отмены ход за ботом:
+  // бот сам не переигрывает, а ждёт — можно отменить ещё или вернуть.
   function undo() {
     undoOne();
-    if (S.settings.bot && S.moves.length && botTurn()) undoOne();
+    syncSide();
   }
 
   function redo() {
@@ -4766,6 +4801,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     requestAnalysis();
     quickEval();
     classifyReady();
+    syncSide();
     saveFlush();
   }
 
@@ -4805,11 +4841,41 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     if (st && !st.quick) applyAnalysis(st); else requestAnalysis();   // быстрая оценка — не ответ
   }
 
+  // поворот доски: вся доска (фигуры, стрелка, значки, полёт фигуры) крутится
+  // одним контейнером на 180°, а затем без анимации переходит в новую ориентацию.
+  // Так фигуры «поворачиваются к сопернику», и ничего не съезжает на чужие клетки.
+  var turning = false;
+  function setBoardSide(nextFlipped) {
+    if (S.flipped === nextFlipped) return;
+    var rot = $('boardwrap');
+    if (!S.settings.anim || !rot) {
+      measure();
+      S.flipped = nextFlipped;
+      renderBoard();
+      renderClock();
+      return;
+    }
+    turning = true;
+    var dur = Math.max(260, Math.min(700, S.settings.speed || 400));
+    rot.style.transition = 'transform ' + dur + 'ms ease-in-out';
+    rot.style.transform = 'rotate(180deg)';
+    setTimeout(function () {
+      // доска повёрнута на 180°: старая ориентация выглядит как новая, переход незаметен
+      rot.style.transition = 'none';
+      S.flipped = nextFlipped;
+      renderBoard();
+      renderClock();
+      rot.style.transform = 'none';
+      turning = false;
+    }, dur + 30);
+  }
+  // после отмены/возврата: сторона, которой ходить, — внизу (вдвоём за одним телефоном)
+  function syncSide() {
+    if (!S.settings.bot && !edit.on) setBoardSide(pos().turn < 0);
+  }
   function flip() {
-    S.flipped = !S.flipped;
+    setBoardSide(!S.flipped);
     save();
-    measure();
-    renderBoard();
   }
 
   function toggleArrow() {
@@ -5103,6 +5169,9 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     hasWorker: function () { return !!worker; },
     sfDiag: sfDiag,
     sfSearch: sfSearch,
+    isTurning: function () { return turning; },
+    redo: function () { redo(); },
+    undo: function () { undo(); },
     startTimedGame: function (b, i) { startTimedGame(b, i); },
     moveUci: function (uci) {
       var m = C.uciToMove(pos(), uci);

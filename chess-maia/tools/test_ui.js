@@ -68,6 +68,7 @@ function stubLayout() {
 
 function ptFor(sq) {
   const app = w.__app;
+  app.state.settings.anim = 0;   // поворот без анимации; анимацию проверяет test_flip
   const idx = app.domIndex(sq);
   return { x: ((idx & 7) + 0.5) * CELL, y: ((idx >> 3) + 0.5) * CELL };
 }
