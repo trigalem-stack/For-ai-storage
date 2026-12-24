@@ -375,18 +375,24 @@
     if (input.posBefore && input.move) {
       try { seeSac = seeGain(input.posBefore, input.move); } catch (e) { seeSac = 0; }
     }
+    // «Принимает ли соперник»: если ответ движка известен и идёт на клетку
+    // жертвы — да. Если ответ неизвестен, но по SEE отдано ≥ 1.5 пешки —
+    // тоже да: значит фигуру действительно можно забрать.
     var accepts = false;
-    if (input.replyTo && input.move && root.Chess && root.Chess.sqName) {
-      accepts = String(input.replyTo).slice(2, 4) === root.Chess.sqName(input.move.to);
-    } else if (seeSac <= -300) {
-      accepts = true;   // ответ движка неизвестен, но отдано много — считаем жертвой
+    if (seeSac <= -150) {
+      accepts = true;
+      if (input.replyTo && input.move && root.Chess && root.Chess.sqName) {
+        var toSq = root.Chess.sqName(input.move.to);
+        var rep = String(input.replyTo);
+        if (rep.length >= 4) accepts = rep.slice(2, 4) === toSq;
+      }
     }
     // Жертва должна быть настоящей (SEE), позиция после — не хуже равной.
     // Раньше требовалось «ход №1 и потеря ≤ 0.02»: из-за этого жертва ладьи
     // в выигрышной позиции получала «неточность» (движок на телефоне шумит на
     // 1–2 десятых), хотя на chess.com это бриллиант. Допуск потери — 0.05,
     // выигрыш «до мата» не ограничиваем: жертва при +7 тоже ценна.
-    if (deep && loss <= 0.05 && seeSac <= -150 && accepts &&
+    if (deep && loss <= 0.10 && seeSac <= -150 && accepts &&
         played >= CFG.brill.minWinAfter && bestEp < 0.98) {
       return 'brilliant';
     }
