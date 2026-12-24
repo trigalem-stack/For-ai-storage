@@ -259,6 +259,49 @@
     } catch (e) { return false; }
   }
 
+  // Форсированный мат нападающего: ходящий (attacker) может за n своих ходов
+  // поставить мат при любой защите. Защита перебирается полностью, атака — только
+  // шахами. При нехватке бюджета возвращаем false (не угадываем).
+  function attackerWins(pos, n, budget) {
+    var C = root.Chess;
+    var ms = C.legalMoves(pos);
+    for (var i = 0; i < ms.length; i++) {
+      if (--budget.left < 0) return false;
+      var nx = C.makeMove(pos, ms[i]);
+      // Мат всегда даётся шахом — перебираем только шахи (это ускоряет перебор
+      // в десятки раз и не даёт ложных «матов»: доказательство остаётся честным).
+      if (!C.inCheck(nx)) continue;
+      var bl = C.legalMoves(nx);
+      if (!bl.length) return true;                                     // мат
+      if (n <= 1) continue;
+      var all = true;
+      for (var j = 0; j < bl.length; j++) {
+        if (--budget.left < 0) return false;
+        var nn = C.makeMove(nx, bl[j]);
+        if (!attackerWins(nn, n - 1, budget)) { all = false; break; }
+      }
+      if (all) return true;
+    }
+    return false;
+  }
+
+  // Жертва с матом: после хода (posAfter, соперник ходит) ЛЮБОЙ ответ
+  // соперника проигрывает форсированным матом за ≤ n ходов.
+  function forcedMateAfter(posAfter, n) {
+    var C = root.Chess;
+    if (!C || !posAfter) return false;
+    try {
+      var budget = { left: 250000 };
+      var rs = C.legalMoves(posAfter);
+      if (!rs.length) return false;
+      for (var i = 0; i < rs.length; i++) {
+        var nx = C.makeMove(posAfter, rs[i]);
+        if (!attackerWins(nx, n, budget)) return false;
+      }
+      return true;
+    } catch (e) { return false; }
+  }
+
   function posAfterOr(input) { return input.posAfter || null; }
 
   // похоже ли на нормальный дебютный ход: пешки в центр, кони и слоны с
@@ -375,6 +418,14 @@
     if (input.posBefore && input.move) {
       try { seeSac = seeGain(input.posBefore, input.move); } catch (e) { seeSac = 0; }
     }
+    // ── бриллиант за жертву с матом: отдал фигуру — и при ЛЮБОЙ защите мат ──
+    // Оценка движка на коротком поиске это может не видеть (−5.6 при мате в 4),
+    // поэтому проверяем мат перебором. Только для настоящей жертвы (SEE ≤ −3 пешек):
+    // взятие чужой фигуры этим правилом не засчитывается.
+    if (deep && seeSac <= -300 && input.posAfter && forcedMateAfter(input.posAfter, 4)) {
+      return 'brilliant';
+    }
+
     // «Принимает ли соперник»: если ответ движка известен и идёт на клетку
     // жертвы — да. Если ответ неизвестен, но по SEE отдано ≥ 1.5 пешки —
     // тоже да: значит фигуру действительно можно забрать.

@@ -3235,7 +3235,9 @@ button:disabled{opacity:.45}
     if (window.visualViewport) window.visualViewport.addEventListener('resize', fitBoard);
 
     renderAll();
-    if (S.ended) {
+    // позицию анализа не сбрасываем: «конец партии» там (голые короли,
+    // мат, пат) — не повод стирать расстановку
+    if (S.ended && !S.editSaved) {
       S.fens = [START]; S.moves = []; S.marks = {}; S.pending = {}; S.locked = {}; S.outOfBook = false;
       S.redoStack = [];
       S.last = null; S.sel = -1; S.ended = false;

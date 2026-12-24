@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
-<meta name="app-build" content="2026-12-24-7fbadab">
+<meta name="app-build" content="2026-12-24-aa2cc36">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="portrait">
 <meta name="x5-orientation" content="portrait">
@@ -293,11 +293,11 @@ button:disabled{opacity:.45}
   <button class="smbtn" id="smFen">Вставить FEN</button>
   <button class="smbtn" id="smHist">Сохранённые партии</button>
   <button class="smbtn ghost" id="smSettings">Настройки</button>
-  <div class="ver">сборка <span id="smBuild">2026-12-24-7fbadab</span></div>
+  <div class="ver">сборка <span id="smBuild">2026-12-24-aa2cc36</span></div>
 </div>
 <div id="app">
   <header>
-    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-24-7fbadab</span></small></div>
+    <div class="brand">Шахматы <small>Maia 1900 · офлайн · <span id="build">2026-12-24-aa2cc36</span></small></div>
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
@@ -1328,6 +1328,49 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     } catch (e) { return false; }
   }
 
+  // Форсированный мат нападающего: ходящий (attacker) может за n своих ходов
+  // поставить мат при любой защите. Защита перебирается полностью, атака — только
+  // шахами. При нехватке бюджета возвращаем false (не угадываем).
+  function attackerWins(pos, n, budget) {
+    var C = root.Chess;
+    var ms = C.legalMoves(pos);
+    for (var i = 0; i < ms.length; i++) {
+      if (--budget.left < 0) return false;
+      var nx = C.makeMove(pos, ms[i]);
+      // Мат всегда даётся шахом — перебираем только шахи (это ускоряет перебор
+      // в десятки раз и не даёт ложных «матов»: доказательство остаётся честным).
+      if (!C.inCheck(nx)) continue;
+      var bl = C.legalMoves(nx);
+      if (!bl.length) return true;                                     // мат
+      if (n <= 1) continue;
+      var all = true;
+      for (var j = 0; j < bl.length; j++) {
+        if (--budget.left < 0) return false;
+        var nn = C.makeMove(nx, bl[j]);
+        if (!attackerWins(nn, n - 1, budget)) { all = false; break; }
+      }
+      if (all) return true;
+    }
+    return false;
+  }
+
+  // Жертва с матом: после хода (posAfter, соперник ходит) ЛЮБОЙ ответ
+  // соперника проигрывает форсированным матом за ≤ n ходов.
+  function forcedMateAfter(posAfter, n) {
+    var C = root.Chess;
+    if (!C || !posAfter) return false;
+    try {
+      var budget = { left: 250000 };
+      var rs = C.legalMoves(posAfter);
+      if (!rs.length) return false;
+      for (var i = 0; i < rs.length; i++) {
+        var nx = C.makeMove(posAfter, rs[i]);
+        if (!attackerWins(nx, n, budget)) return false;
+      }
+      return true;
+    } catch (e) { return false; }
+  }
+
   function posAfterOr(input) { return input.posAfter || null; }
 
   // похоже ли на нормальный дебютный ход: пешки в центр, кони и слоны с
@@ -1444,6 +1487,14 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     if (input.posBefore && input.move) {
       try { seeSac = seeGain(input.posBefore, input.move); } catch (e) { seeSac = 0; }
     }
+    // ── бриллиант за жертву с матом: отдал фигуру — и при ЛЮБОЙ защите мат ──
+    // Оценка движка на коротком поиске это может не видеть (−5.6 при мате в 4),
+    // поэтому проверяем мат перебором. Только для настоящей жертвы (SEE ≤ −3 пешек):
+    // взятие чужой фигуры этим правилом не засчитывается.
+    if (deep && seeSac <= -300 && input.posAfter && forcedMateAfter(input.posAfter, 4)) {
+      return 'brilliant';
+    }
+
     // «Принимает ли соперник»: если ответ движка известен и идёт на клетку
     // жертвы — да. Если ответ неизвестен, но по SEE отдано ≥ 1.5 пешки —
     // тоже да: значит фигуру действительно можно забрать.
@@ -5083,7 +5134,9 @@ window.MAIA1900 = {"format":"maia1900-int16-v1","source":"CSSLab/maia-chess maia
     if (window.visualViewport) window.visualViewport.addEventListener('resize', fitBoard);
 
     renderAll();
-    if (S.ended) {
+    // позицию анализа не сбрасываем: «конец партии» там (голые короли,
+    // мат, пат) — не повод стирать расстановку
+    if (S.ended && !S.editSaved) {
       S.fens = [START]; S.moves = []; S.marks = {}; S.pending = {}; S.locked = {}; S.outOfBook = false;
       S.redoStack = [];
       S.last = null; S.sel = -1; S.ended = false;

@@ -89,5 +89,28 @@ check('жертва в совсем выигрышной позиции (+15) �
 check('та же жертва, но позиция после — хуже равной, не бриллиант',
   AN.classify(sacInput(0.40, 'f8d6')), 'blunder');
 
+// ── жертва ферзём с матом (скрин: Qh1 при −5.6 у движка, на деле мат) ──
+const QSAC_BEFORE = 'k7/p7/P7/8/7r/2r4q/3KR3/6Q1 w - - 0 1';
+function qsac(uci) {
+  const pb = C.parseFen(QSAC_BEFORE), mv = C.uciToMove(pb, uci);
+  return { posBefore: pb, posAfter: C.makeMove(pb, mv), move: mv, moveUci: uci,
+    isCapture: false, inBook: false, deep: true,
+    before: { ep: 0.10, epBest: 0.10, moves: 30, best: { uci: 'h2h4', ep: 0.10 },
+      cands: [{ uci: 'h2h4', ep: 0.10 }, { uci: uci, ep: 0.05 }] },
+    after: { ep: 0.90, epBest: 0.90, cands: null, mate: false, mate1: false } };
+}
+check('жертва ферзём с матом при любой защите — бриллиант', AN.classify(qsac('g1h1')), 'brilliant');
+// Ферзь на h1 после взятия чёрных: белым мата нет — это не бриллиант
+{
+  const pb = C.parseFen('k7/p7/P7/8/7r/2r4q/3KR3/7Q b - - 0 1');
+  const mv = C.legalMoves(pb).find(m => m.to === 7 && Math.abs(pb.squares[m.from]) === 5);
+  check('взятие свободного ферзя чёрными — не бриллиант (SEE не жертва)',
+    AN.classify({ posBefore: pb, posAfter: C.makeMove(pb, mv), move: mv, moveUci: 'h3h1',
+      isCapture: true, inBook: false, deep: true,
+      before: { ep: 0.05, epBest: 0.05, moves: 7, best: { uci: 'h3h1', ep: 0.05 },
+        cands: [{ uci: 'h3h1', ep: 0.05 }, { uci: 'a8b8', ep: 0.03 }] },
+      after: { ep: 0.9, epBest: 0.9, cands: null, mate: false, mate1: false } }), 'best');
+}
+
 console.log(fails ? 'ПРОВАЛОВ: ' + fails : 'правила бриллианта работают');
 process.exit(fails ? 1 : 0);
