@@ -1886,7 +1886,9 @@ button:disabled{opacity:.45}
     // поиск по времени задания (go movetime): бюджет анализа или время хода бота
     var mt = job.movetime || 900;
     // анализ позиции — фиксированная глубина (стабильный лидер); ход бота — по времени
-    if (job.depth) sf.postMessage('go depth ' + job.depth);
+    // глубина с потолком по времени: на телефоне глубокий поиск может не уложиться,
+    // тогда Stockfish отдаёт лучший найденный ход, а не висит в таймауте
+    if (job.depth) sf.postMessage('go depth ' + job.depth + ' movetime ' + SF_DEPTH_CAP);
     else sf.postMessage('go movetime ' + mt);
     job.timer = setTimeout(function () {
       if (sfJob === job) {
@@ -1901,7 +1903,7 @@ button:disabled{opacity:.45}
           if (sfStopping) sfRestart();
         }, 4000);
       }
-    }, job.depth ? SF_TIMEOUT : mt + SF_TIMEOUT_EXTRA);
+    }, (job.depth ? SF_DEPTH_CAP : mt) + SF_TIMEOUT_EXTRA);
   }
 
   function sfDiag() {
@@ -1909,6 +1911,7 @@ button:disabled{opacity:.45}
   }
 
   var SF_TIMEOUT = 30000, SF_TIMEOUT_EXTRA = 15000;   // страховка: время задания + запас
+  var SF_DEPTH_CAP = 8000;                             // потолок времени для поиска по глубине
   var sfStopping = false, sfStopTimer = 0;
   // 4 потока на многопоточном движке, один — на однопоточном
   function sfThreads() { return sfMulti ? 4 : 1; }
