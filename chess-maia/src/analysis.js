@@ -476,55 +476,6 @@
   // Глубина перебора в ходах: мат/пат — 10 ходов, выигрышная позиция — 6.
   var MATE_DEPTH = 10, WIN_DEPTH = 6, SAC_BUDGET = 1500000, SAC_MS = 500;
 
-  function sacOutcomeVerified(pa, pb, bestEp) {
-    var C = root.Chess;
-    var deadline = Date.now() + SAC_MS;
-    var base = materialDiff(pb);
-    var rs = C.legalMoves(pa);
-    if (!rs.length || rs.length > 40) return false;
-    for (var i = 0; i < rs.length; i++) {
-      // отдельный бюджет на каждый ответ соперника: иначе глубокий поиск
-      // на первых ответах съедает перебор для остальных
-      var budget = { left: SAC_BUDGET, memo: {}, out: false, deadline: deadline };
-      var nx = C.makeMove(pa, rs[i]);
-      if (matesWithin(nx, MATE_DEPTH, budget)) continue;       // мат
-      var ms = C.legalMoves(nx);
-      if (!ms.length) {
-        if (!C.inCheck(nx) && bestEp <= 0.5) continue;         // пат — только из проигрыша
-        return false;
-      }
-      if (winsMaterialOrMate(nx, budget, base)) continue;      // материал с перевесом
-      // пат, до которого нужно довести за MATE_DEPTH ходов — только из проигрыша
-      if (bestEp <= 0.5 && stalemateForced(nx, MATE_DEPTH * 2, pb.turn, { left: 300000, deadline: deadline })) continue;
-      return false;
-    }
-    return true;
-  }
-
-  // Бриллиант = жертва (не пешки, не равный размен), которая ведёт к победе,
-  // пату (если проигрывали) или мату. Ход движка — первая линия или потеря ≤ 0.05.
-  // Победа по оценке движка: ход после защиты соперника ≥ 0.70.
-  // Иначе — проверка перебором по всем ответам соперника.
-  function sacrificeBrilliant(input, bestEp, loss, played, isFirstLine) {
-    var C = root.Chess;
-    if (!C || !input.posAfter || !input.posBefore) return false;
-    // как в прежней (стабильной) версии: ход — первая линия движка и потеря ≤ 0.05
-    if (!(isFirstLine && loss <= 0.05)) return false;
-    try {
-      // жертва = соперник забирает не пешку и по SEE выгодно (≥ 1.5 пешки),
-      // а ходящий после этого реально ТЕРЯЕТ материал. Взятие с перевесом
-      // (съел ферзя, потом отдал ладью) и равный размен — не жертва.
-      var hang = hangingNonPawnGain(input.posAfter);
-      if (!hang.move || hang.gain < 150) return false;
-      var side = input.posBefore.turn > 0 ? 1 : -1;
-      var cost = side * (materialDiff(root.Chess.makeMove(input.posAfter, hang.move)) - materialDiff(input.posBefore));
-      if (cost > -150) return false;
-      // Победа по оценке движка засчитывается, только если жертва что-то меняет:
-      // в почти выигранной позиции (≥ 0.98) любой ход тоже ведёт к победе.
-      return sacOutcomeVerified(input.posAfter, input.posBefore, bestEp);
-    } catch (e) { return false; }
-  }
-
   function posAfterOr(input) { return input.posAfter || null; }
 
   // похоже ли на нормальный дебютный ход: пешки в центр, кони и слоны с
@@ -613,14 +564,6 @@
     var bestEp = (before.epBest === undefined || before.epBest === null) ? before.ep : before.epBest;
     if (bestEp === undefined || bestEp === null) return null;
     var loss = Math.max(0, q(bestEp) - played);
-    // Жертва — ход, который сам по себе материал НЕ выигрывает. Если ходящий
-    // забрал фигуру (съел ладью или ферзя), это взятие, а не жертва: ни одно
-    // правило «бриллианта» за жертву такой ход не получает.
-    var moverSide = (input.posBefore && input.posBefore.turn > 0) ? 1 : -1;
-    var movedGain = (deep && input.posAfter && input.posBefore) ?
-      moverSide * (materialDiff(input.posAfter) - materialDiff(input.posBefore)) : 0;
-    var notGaining = movedGain <= 0;
-
     if (input.isMate) return 'best';
     if (input.inBook !== false && isBook(input.posBefore, input.moveUci)) return 'book';
     if (after.mate1 && !input.isMate) return 'blunder';      // подставил мат в 1
@@ -637,77 +580,6 @@
         if (second === null || c.ep > second) second = c.ep;
       }
     }
-
-    if (deep && input.prevCategory && (input.prevCategory === 'mistake' || input.prevCategory === 'blunder') &&
-        bestEp >= CFG.winning && played < CFG.winning && !isFirstLine) return 'miss';
-
-    // ── бриллиант: жертва, которая ведёт к победе, пату или мату ──
-    // ── бриллиант за ловушку с патом ──
-    // Пример: проигрывающая сторона ставит ладью под бой рядом с королём, и
-    // любое взятие даёт пат. Оценка движка тут не меняется, поэтому смотрим
-    // на правило шахмат, а не на сантипешки. До хода позиция должна быть не
-    // лучше равной — у выигрывающей стороны такие «ловушки» смысла не имеют.
-    if (deep && bestEp <= 0.5 && stalemateTrap(input.posAfter, input.move)) return 'brilliant';
-
-    // ── бриллиант: решает движок (ход №1) + детерминированная жертва по SEE ──
-    var seeSac = 0;
-    if (input.posBefore && input.move) {
-      try { seeSac = seeGain(input.posBefore, input.move); } catch (e) { seeSac = 0; }
-    }
-    // ── бриллиант за жертву с матом: отдал фигуру — и при ЛЮБОЙ защите мат ──
-    // Оценка движка на коротком поиске это может не видеть (−5.6 при мате в 4),
-    // поэтому проверяем мат перебором. Только для настоящей жертвы (SEE ≤ −3 пешек):
-    // взятие чужой фигуры этим правилом не засчитывается.
-    if (deep && seeSac <= -300 && input.posAfter && forcedMateAfter(input.posAfter, MATE_DEPTH)) {
-      return 'brilliant';
-    }
-
-    // «Принимает ли соперник»: если ответ движка известен и идёт на клетку
-    // жертвы — да. Если ответ неизвестен, но по SEE отдано ≥ 1.5 пешки —
-    // тоже да: значит фигуру действительно можно забрать.
-    var accepts = false;
-    if (seeSac <= -150) {
-      accepts = true;
-      if (input.replyTo && input.move && root.Chess && root.Chess.sqName) {
-        var toSq = root.Chess.sqName(input.move.to);
-        var rep = String(input.replyTo);
-        if (rep.length >= 4) accepts = rep.slice(2, 4) === toSq;
-      }
-    }
-    // Жертва должна быть настоящей (SEE), позиция после — не хуже равной.
-    // Раньше требовалось «ход №1 и потеря ≤ 0.02»: из-за этого жертва ладьи
-    // в выигрышной позиции получала «неточность» (движок на телефоне шумит на
-    // 1–2 десятых), хотя на chess.com это бриллиант. Допуск потери — 0.05,
-    // выигрыш «до мата» не ограничиваем: жертва при +7 тоже ценна.
-    // Верхний предел выигрыша не ограничиваем: жертва при +15 — тоже жертва
-    // (chess.com в таких позициях ставит «!!», если материал реально отдан).
-    // Ужесточено: жертва должна быть ходом №1 движка, потеря ≤ 0.05, отдано
-    // ≥ 3 пешек, и ответ соперника на клетку жертвы ИЗВЕСТЕН (без догадок).
-    var replyKnown = !!(input.replyTo && String(input.replyTo).length >= 4);
-    if (deep && isFirstLine && replyKnown && loss <= 0.05 && seeSac <= -150 && accepts &&
-        played >= CFG.brill.minWinAfter) {
-      return 'brilliant';
-    }
-
-    // ── бриллиант за единственную защиту: взятие под шахом ──
-    // chess.com в таких позициях ставит «!!», хотя жертвы по SEE нет: шах,
-    // единственное взятие, и любой другой ход резко хуже. Условия жёсткие,
-    // чтобы значок не появлялся на обычном размене под шахом.
-    var inCheckBefore = false;
-    try { inCheckBefore = !!(input.posBefore && root.Chess && root.Chess.inCheck(input.posBefore)); } catch (e) { inCheckBefore = false; }
-    // Фейк (скрин Bxd8): свободное взятие шахующей фигуры — ничего не отдано.
-    // Засчитываем только если взявшую фигуру после хода можно взять обратно.
-    var capturerExposed = false;
-    try {
-      var afterCap = root.Chess.makeMove(input.posBefore, input.move);
-      capturerExposed = seeRec(afterCap, input.move.to, 0) > 0;
-    } catch (e) { capturerExposed = false; }
-    if (deep && isFirstLine && loss <= 0.02 && inCheckBefore && input.isCapture && capturerExposed &&
-        played >= 0.45 && bestEp < CFG.brill.maxWinBefore &&
-        second !== null && (bestEp - second) >= 0.15) return 'brilliant';
-
-    // ловушки по перебору (Re1 и т.п.): только первая линия движка и потеря ≤ 0.05
-    if (deep && sacrificeBrilliant(input, bestEp, loss, played, isFirstLine)) return 'brilliant';
 
     // ── замечательный: единственный ход, который держит игру ──
     // chess.com выдаёт его, когда ход резко лучше всех остальных. Раньше
@@ -980,16 +852,6 @@
     LABELS: LABELS,
     BOOK_LINES: BOOK_LINES,
     isBook: isBook,
-    // жертва-бриллиант для хода, который собирается сыграть бот: не пешка,
-    // жертва фигуры и исход (мат/пат/победа) — тот же критерий, что у значка
-    sacrificeFor: function (posBefore, move, bestEp) {
-      var C = root.Chess;
-      if (!C || !posBefore || !move || !posBefore.squares) return false;
-      if (Math.abs(posBefore.squares[move.from]) === 1) return false;   // пешка не жертвует
-      var after;
-      try { after = C.makeMove(posBefore, move); } catch (e) { return false; }
-      return sacrificeBrilliant({ posBefore: posBefore, posAfter: after }, bestEp, 0, move, true);
-    },
     classify: classify,
     materialGiven: materialGiven,
     threatGain: threatGain,

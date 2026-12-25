@@ -360,8 +360,7 @@ async function workerScenario(app) {
       before, after: { ep: afterEp }, move: C.uciToMove(pb, 'g2g3'), moveUci: 'g2g3',
       ply: 20, posBefore: pb, posAfter: pb, prevCategory: prev, forced: false, deep: true
     });
-    check('промах: соперник ошибся, а мы не наказали', mkPrev(win, 0.42, 'blunder') === 'miss',
-      mkPrev(win, 0.42, 'blunder'));
+    // промах теперь считает Reporter по kibitz (см. tools/test_brilliant.js, проверка 7)
     check('без ошибки соперника промаха нет', mkPrev(win, 0.42, 'good') !== 'miss', mkPrev(win, 0.42, 'good'));
     check('промах при равной игре не ставится', mk({ ep: 0.5, epBest: 0.52, moves: 30, cands: [], best: { uci: 'f1c4' } }, 0.30) !== 'miss',
       mk({ ep: 0.5, epBest: 0.52, moves: 30, cands: [], best: { uci: 'f1c4' } }, 0.30));

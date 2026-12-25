@@ -2636,21 +2636,8 @@ button:disabled{opacity:.45}
     }
     return res.best || top.uci;
   }
-  // среди линий, которые почти не уступают лучшей (≤ 40 сотых), берём первую
-  // жертву-бриллиант; иначе — лучший ход движка (он же «замечательный» ход)
-  function pickWishUci(res) {
-    var lines = res.lines || [];
-    if (!lines.length || !AN.sacrificeFor) return res.best || null;
-    var top = lines[0], p = pos();
-    var bestEp = EP.winProb(top.cp);
-    for (var i = 1; i < lines.length; i++) {
-      var l = lines[i];
-      if (!l || !l.uci || top.cp - l.cp > 40 || l.cp < 0) continue;
-      var m = C.uciToMove(p, l.uci);
-      if (m && AN.sacrificeFor(p, m, bestEp)) return l.uci;
-    }
-    return res.best || top.uci || null;
-  }
+  // лучший ход движка; бриллиант проверяет wishFind по правилам WintrChess
+  function pickWishUci(res) { return res.best || (res.lines && res.lines[0] && res.lines[0].uci) || null; }
   // Бриллиант по тем же правилам, что у значка: для ходов, которые почти не уступают
   // лучшему, считаем оценку позиции после хода и пропускаем через classifyWintr.
   // Возвращает промис с uci бриллианта или null (тогда играем/показываем лучший ход).
@@ -2662,7 +2649,7 @@ button:disabled{opacity:.45}
       var p, nLegal = 0;
       try { p = C.parseFen(fen); nLegal = legal(p).length; } catch (e) { resolve(null); return; }
       var top = sfB.lines[0], before = sfAsAnalysis(sfB, nLegal);
-      var cand = sfB.lines.filter(function (l) { return l && l.uci && top.cp - l.cp <= 40 && l.cp >= 0; }).slice(0, 3);
+      var cand = sfB.lines.filter(function (l) { return l && l.uci; });
       var i = 0;
       (function next() {
         if (i >= cand.length) { resolve(null); return; }
