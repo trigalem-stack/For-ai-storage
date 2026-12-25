@@ -1923,9 +1923,8 @@ button:disabled{opacity:.45}
     sfInit();
     drainQueue();
   }
-  // глубина поиска по фазе партии: обычная и миттельшпиль — 24 (замер в позиции
-  // с Rb7/Qe5: 7 из 7 у значка «Блестящий» на Qe5, на 21 было 4 из 7),
-  // эндшпиль — 30 (быстро и совпадает на всех глубинах)
+  // глубина поиска по фазе партии: обычная и миттельшпиль — 21 (быстрее, чем 24
+  // в 2–4 раза), эндшпиль — 30 (быстро и совпадает на всех глубинах)
   function sfDepthFor(fen) {
     var parts = fen.split(' ');
     var val = { q: 9, r: 5, b: 3, n: 3 }, mat = 0;
@@ -1933,7 +1932,7 @@ button:disabled{opacity:.45}
       var c = parts[0].charAt(i).toLowerCase();
       if (val[c]) mat += val[c];
     }
-    return mat <= 40 ? 30 : 24;
+    return mat <= 40 ? 30 : 21;
   }
   function sfSearch(fen, movetime, multipv, skill, front, depth) {
     return new Promise(function (resolve, reject) {

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
-<meta name="app-build" content="2026-12-25-66c5c0d">
+<meta name="app-build" content="2026-12-25-a1f079a">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="portrait">
 <meta name="x5-orientation" content="portrait">
@@ -345,11 +345,11 @@ button:disabled{opacity:.45}
   <button class="smbtn" id="smHist">Сохранённые партии</button>
   <button class="smbtn" id="smTotals">Статистика</button>
   <button class="smbtn ghost" id="smSettings">Настройки</button>
-  <div class="ver">сборка <span id="smBuild">2026-12-25-66c5c0d</span></div>
+  <div class="ver">сборка <span id="smBuild">2026-12-25-a1f079a</span></div>
 </div>
 <div id="app">
   <header>
-    <div class="brand">Trigchess <small>Stockfish · офлайн · <span id="build">2026-12-25-66c5c0d</span></small></div>
+    <div class="brand">Trigchess <small>Stockfish · офлайн · <span id="build">2026-12-25-a1f079a</span></small></div>
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
@@ -3817,9 +3817,8 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     sfInit();
     drainQueue();
   }
-  // глубина поиска по фазе партии: обычная и миттельшпиль — 24 (замер в позиции
-  // с Rb7/Qe5: 7 из 7 у значка «Блестящий» на Qe5, на 21 было 4 из 7),
-  // эндшпиль — 30 (быстро и совпадает на всех глубинах)
+  // глубина поиска по фазе партии: обычная и миттельшпиль — 21 (быстрее, чем 24
+  // в 2–4 раза), эндшпиль — 30 (быстро и совпадает на всех глубинах)
   function sfDepthFor(fen) {
     var parts = fen.split(' ');
     var val = { q: 9, r: 5, b: 3, n: 3 }, mat = 0;
@@ -3827,7 +3826,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
       var c = parts[0].charAt(i).toLowerCase();
       if (val[c]) mat += val[c];
     }
-    return mat <= 40 ? 30 : 24;
+    return mat <= 40 ? 30 : 21;
   }
   function sfSearch(fen, movetime, multipv, skill, front, depth) {
     return new Promise(function (resolve, reject) {
