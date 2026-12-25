@@ -1920,16 +1920,17 @@ button:disabled{opacity:.45}
     sfInit();
     drainQueue();
   }
-  // глубина поиска по фазе партии: обычная позиция — 21, миттельшпиль и эндшпиль — 24
+  // глубина поиска по фазе партии (замер в песочнице, 9 позиций):
+  // обычная и миттельшпиль — 21 (24 в 3–4 раза медленнее и не стабильнее),
+  // эндшпиль — 30 (быстро и совпадает на всех глубинах)
   function sfDepthFor(fen) {
     var parts = fen.split(' ');
-    var fullmove = parseInt(parts[5], 10) || 1;
     var val = { q: 9, r: 5, b: 3, n: 3 }, mat = 0;
     for (var i = 0; i < parts[0].length; i++) {
       var c = parts[0].charAt(i).toLowerCase();
       if (val[c]) mat += val[c];
     }
-    return (fullmove >= 12 || mat <= 40) ? 24 : 21;
+    return mat <= 40 ? 30 : 21;
   }
   function sfSearch(fen, movetime, multipv, skill, front, depth) {
     return new Promise(function (resolve, reject) {
