@@ -1,0 +1,143 @@
+name: Decompile base.apk
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/decompile-base-apk.yml"
+      - "base.apk"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: decompile-base-apk
+  cancel-in-progress: false
+
+jobs:
+  decompile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install tools (jadx + apktool)
+        run: |
+          set -euxo pipefail
+          java -version
+          mkdir -p tools work
+          # jadx 1.5.1
+          curl -fL --retry 3 -o tools/jadx.zip "https://github.com/skylot/jadx/releases/download/v1.5.1/jadx-1.5.1.zip"
+          unzip -q tools/jadx.zip -d tools/jadx
+          chmod +x tools/jadx/bin/jadx
+          tools/jadx/bin/jadx --version || true
+          # apktool 2.11.0
+          curl -fL --retry 3 -o tools/apktool.jar "https://github.com/iBotPeaches/Apktool/releases/download/v2.11.0/apktool_2.11.0.jar"
+          java -jar tools/apktool.jar --version || true
+
+      - name: Info about APK
+        run: |
+          set -euxo pipefail
+          ls -lh base.apk
+          sha256sum base.apk | tee work/base.apk.sha256
+          unzip -l base.apk | head -n 50 || true
+
+      - name: Decompile with jadx (Java sources + resources)
+        run: |
+          set -x
+          mkdir -p work/base-decompiled
+          # jadx exits non-zero when some methods fail to decompile, but output is still produced
+          tools/jadx/bin/jadx \
+            --show-bad-code \
+            -j 4 \
+            -d work/base-decompiled/jadx \
+            base.apk 2>&1 | tee work/jadx.log || true
+          echo "jadx output:"
+          find work/base-decompiled/jadx -type f | wc -l || true
+          du -sh work/base-decompiled/jadx || true
+
+      - name: Decompile with apktool (smali + decoded resources/manifest)
+        run: |
+          set -euxo pipefail
+          java -jar tools/apktool.jar d -f \
+            -o work/base-decompiled/apktool \
+            base.apk 2>&1 | tee work/apktool.log
+          echo "apktool output:"
+          find work/base-decompiled/apktool -type f | wc -l || true
+          du -sh work/base-decompiled/apktool || true
+          test -f work/base-decompiled/apktool/AndroidManifest.xml
+          test -f work/base-decompiled/apktool/apktool.yml
+
+      - name: Raw APK contents (assets/res files as-is)
+        run: |
+          set -euxo pipefail
+          mkdir -p work/base-decompiled/raw-apk
+          unzip -q -o base.apk -d work/base-decompiled/raw-apk || true
+          # remove dex from raw copy to save space? keep everything - user asked for full decompile zip
+          find work/base-decompiled/raw-apk -type f | wc -l || true
+          du -sh work/base-decompiled/raw-apk || true
+
+      - name: README + pack zip
+        run: |
+          set -euxo pipefail
+          {
+            echo "base.apk decompiled"
+            echo "==================="
+            echo "Source APK: base.apk (repo root, main branch)"
+            echo "SHA256: $(cat work/base.apk.sha256)"
+            echo "Date (UTC): $(date -u '+%Y-%m-%d %H:%M:%S')"
+            echo "Branch: ${GITHUB_REF_NAME}"
+            echo "Commit: ${GITHUB_SHA}"
+            echo ""
+            echo "Contents of this zip:"
+            echo "  jadx/     - Java sources (sources/) + decoded resources (jadx/resources/), decompiled by jadx 1.5.1"
+            echo "  apktool/  - smali code, decoded AndroidManifest.xml, decoded res/, assets/, apktool.yml (apktool 2.11.0)"
+            echo "  raw-apk/  - raw unpacked contents of base.apk (classes.dex, classes2.dex, resources.arsc, assets/, res/, META-INF/)"
+            echo ""
+            echo "Notes:"
+            echo "  - jadx Java is a best-effort decompilation; some methods may be marked --show-bad-code if jadx could not recover them. Full smali is in apktool/."
+            echo "  - Original base.apk is NOT included in this zip (it stays in the repo root)."
+          } > work/base-decompiled/README.txt
+          cat work/base-decompiled/README.txt
+          cat work/base-decompiled/apktool/apktool.yml || true
+          echo "--- file counts ---" | tee -a work/base-decompiled/README.txt
+          find work/base-decompiled -type f | wc -l | tee -a work/base-decompiled/README.txt
+          du -sh work/base-decompiled/* | tee -a work/base-decompiled/README.txt || true
+          cd work
+          zip -qr ../base-decompiled.zip base-decompiled
+          cd ..
+          ls -lh base-decompiled.zip
+          unzip -l base-decompiled.zip | tail -n 20
+
+      - name: Upload artifact (backup)
+        uses: actions/upload-artifact@v4
+        with:
+          name: base-decompiled
+          path: base-decompiled.zip
+          retention-days: 30
+
+      - name: Commit zip back to branch
+        run: |
+          set -euxo pipefail
+          ls -lh base-decompiled.zip
+          SIZE=$(stat -c%s base-decompiled.zip)
+          echo "zip size bytes: $SIZE"
+          rm -rf tools work
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f base-decompiled.zip
+          if git diff --cached --quiet; then
+            echo "No changes to commit (zip identical)"
+          else
+            git commit -m "Decompiled base.apk (jadx + apktool) into base-decompiled.zip"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
