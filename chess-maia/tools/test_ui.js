@@ -32,6 +32,8 @@ const dom = new JSDOM(html, {
   runScripts: 'dangerously', pretendToBeVisual: true, url: 'file:///index.html', virtualConsole: vc,
 });
 const w = dom.window;
+// звук не проигрываем в jsdom (там нет медиа): заглушка, чтобы не засорять консоль
+try { w.HTMLMediaElement.prototype.play = function () { return Promise.resolve(); }; w.HTMLMediaElement.prototype.pause = function () { }; } catch (e) { }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // jsdom не считает раскладку — подставляем размер доски 8x56 px в точке (0,0)

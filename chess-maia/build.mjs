@@ -40,6 +40,15 @@ const parts = {
   // как внешние — приложение обязано быть полностью офлайн
   '/*__STOCKFISH__*/': fs.readFileSync(path.join(ROOT, 'vendor', 'stockfish-17-lite-single.js'), 'utf8')
     .replace(/https:\/\//g, 'stockfish:\/\/'),
+  // звуки ходов: 5 коротких mp3, встроены в HTML (работает и в APK, и в ZIP)
+  '/*__SOUNDS__*/': (() => {
+    const names = { move: 'move.mp3', capture: 'capture.mp3', check: 'check.mp3', promotion: 'promotion.mp3', checkmate: 'checkmate.mp3' };
+    const o = {};
+    for (const [k, f] of Object.entries(names)) {
+      o[k] = 'data:audio/mpeg;base64,' + fs.readFileSync(path.join(ROOT, 'sounds', f)).toString('base64');
+    }
+    return JSON.stringify(o);
+  })(),
   // WASM движка: base64, грузится в воркер как blob (см. sfWasmBytes)
   '/*__SFWASM__*/': fs.readFileSync(path.join(ROOT, 'vendor', 'stockfish-17-lite-single.wasm')).toString('base64')
 };

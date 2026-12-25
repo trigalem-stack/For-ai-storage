@@ -145,8 +145,8 @@ html[data-style="arcade"] .cap{animation:capPop var(--anim) ease-out both}
   opacity:.26;animation:qfade .25s ease-out both}
 .sq .qmark.strong{opacity:.55}
 /* блестящий / замечательный: откуда и куда — почти полностью голубые, чуть прозрачные */
-.sq .qmark.hl{opacity:.8;background:var(--hl);animation:hlIn .45s ease-out both}
-@keyframes hlIn{0%{opacity:0;transform:scale(.92)}100%{opacity:.8;transform:scale(1)}}
+.sq .qmark.hl{opacity:.42;background:var(--hl);animation:hlIn .3s ease-out both}
+@keyframes hlIn{0%{opacity:0}100%{opacity:.42}}
 @keyframes qfade{0%{opacity:0}100%{opacity:.26}}
 .sq .mk{position:absolute;top:3%;right:3%;width:44%;height:44%;border-radius:24%;
   display:flex;align-items:center;justify-content:center;z-index:8;
@@ -736,12 +736,15 @@ button:disabled{opacity:.45}
     }
     var kSq = C.kingSquare(p.squares, p.turn);
     var check = kSq >= 0 && C.isAttacked(p.squares, kSq, -p.turn);
+    // блестящий/замечательный ход подсвечивается голубым (renderBadges), жёлтая подсветка не нужна
+    var lastIdx = S.moves.length - 1;
+    var hlLast = (S.settings.marks && lastIdx >= 0 && S.last && (S.marks[lastIdx] === 'brilliant' || S.marks[lastIdx] === 'great')) ? S.last : null;
     for (var dom = 0; dom < 64; dom++) {
       var cell = cells[dom];
       var sq = sqOfDom(dom);
       var light = (((sq & 7) + (sq >> 3)) & 1) === 1;
       var cls = light ? 'sq l' : 'sq d';
-      if (S.last && (S.last.from === sq || S.last.to === sq)) cls += ' lm';
+      if (S.last && (S.last.from === sq || S.last.to === sq) && !(hlLast && (hlLast.from === sq || hlLast.to === sq))) cls += ' lm';
       if (check && sq === kSq) cls += ' chk';
       if (S.sel === sq) cls += ' sel';
       if (cell.cls !== cls) { cell.el.className = cls; cell.cls = cls; }
@@ -1873,7 +1876,8 @@ button:disabled{opacity:.45}
     sf.postMessage('setoption name MultiPV value ' + job.multipv);
     sf.postMessage('setoption name Skill Level value ' + (job.skill || 20));
     sf.postMessage('position fen ' + job.fen);
-    sf.postMessage('go movetime ' + job.movetime);
+    // глубина 21 (как задано); по страховочному таймауту поиск останавливается
+    sf.postMessage('go depth ' + SF_DEPTH);
     job.timer = setTimeout(function () {
       if (sfJob === job) {
         try { sf.postMessage('stop'); } catch (e) { }
@@ -1881,13 +1885,14 @@ button:disabled{opacity:.45}
         job.reject(new Error('sf timeout'));
         drainQueue();
       }
-    }, job.movetime + 3000);
+    }, SF_TIMEOUT);
   }
 
   function sfDiag() {
     return { worker: !!sf, failed: sfFailed, uciOk: !!sfUciOk, queue: sfQueue.length, busy: sfBusy };
   }
 
+  var SF_DEPTH = 21, SF_TIMEOUT = 30000;
   function sfSearch(fen, movetime, multipv, skill, front) {
     return new Promise(function (resolve, reject) {
       if (sfFailed) { reject(new Error('sf off')); return; }
@@ -2651,31 +2656,19 @@ button:disabled{opacity:.45}
     });
   }
 
-  // звуки хода и взятия: синтез в браузере (без файлов). Взятие — глуше и ниже.
-  var sndCtx = null;
-  function playMoveSound(isCapture) {
+  // звуки ходов — пять mp3, встроены в сборку (build.mjs, метка __SOUNDS__)
+  var SOUND_SRC = /*__SOUNDS__*/;
+  var sndCache = {};
+  function playMoveSound(san) {
     try {
-      sndCtx = sndCtx || new (window.AudioContext || window.webkitAudioContext)();
-      if (sndCtx.state === 'suspended') sndCtx.resume();
-      var t = sndCtx.currentTime, sr = sndCtx.sampleRate;
-      var len = Math.floor(sr * (isCapture ? 0.18 : 0.08));
-      var buf = sndCtx.createBuffer(1, len, sr), d = buf.getChannelData(0);
-      for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * (isCapture ? 0.22 : 0.1)));
-      var src = sndCtx.createBufferSource(); src.buffer = buf;
-      var bp = sndCtx.createBiquadFilter(); bp.type = 'bandpass';
-      bp.frequency.value = isCapture ? 650 : 1900; bp.Q.value = isCapture ? 0.9 : 1.4;
-      var g = sndCtx.createGain(); g.gain.value = isCapture ? 0.95 : 0.55;
-      src.connect(bp); bp.connect(g); g.connect(sndCtx.destination); src.start(t);
-      if (isCapture) {
-        // глухой удар: короткий тон, падающий вниз
-        var o = sndCtx.createOscillator(), og = sndCtx.createGain();
-        o.type = 'sine';
-        o.frequency.setValueAtTime(190, t);
-        o.frequency.exponentialRampToValueAtTime(75, t + 0.12);
-        og.gain.setValueAtTime(0.5, t);
-        og.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
-        o.connect(og); og.connect(sndCtx.destination); o.start(t); o.stop(t + 0.16);
-      }
+      // приоритет: мат > превращение > взятие > шах > обычный ход
+      var k = san.indexOf('#') >= 0 ? 'checkmate' : san.indexOf('=') >= 0 ? 'promotion' :
+        san.indexOf('x') >= 0 ? 'capture' : san.indexOf('+') >= 0 ? 'check' : 'move';
+      if (!SOUND_SRC || !SOUND_SRC[k]) return;
+      if (!sndCache[k]) sndCache[k] = new Audio(SOUND_SRC[k]);
+      sndCache[k].currentTime = 0;
+      var pr = sndCache[k].play();
+      if (pr && pr.catch) pr.catch(function () { });
     } catch (e) { /* звук не обязателен */ }
   }
 
@@ -2688,7 +2681,7 @@ button:disabled{opacity:.45}
     var uci = C.moveToUci(m);
     S.moves.push({ uci: uci, san: san, from: m.from, to: m.to });
     S.fens.push(C.toFen(next));
-    playMoveSound(san.indexOf('x') >= 0);
+    playMoveSound(san);
     // часы: сделавший ход получает прибавку, отсчёт для соперника — с этого момента
     if (S.tc && S.tc.on && !S.timeOut) {
       var mover = p.turn > 0 ? 'w' : 'b';
@@ -3800,6 +3793,7 @@ button:disabled{opacity:.45}
       return true;
     },
     newGame: newGame,
+    showBanner: function (k, san) { showBanner(k, san); },
     enterEdit: function (f) { enterEdit(f); },
     tryMove: function (f, t) { return tryMove(f, t); },
     preAnalyze: function () { preAnalyzeCurrent(); },

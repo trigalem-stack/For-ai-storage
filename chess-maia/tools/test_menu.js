@@ -20,6 +20,8 @@ const dom = new JSDOM(html, {
   runScripts: 'dangerously', pretendToBeVisual: true, url: 'https://chess.local/index.html', virtualConsole: vc
 });
 const w = dom.window;
+// звук в jsdom не проигрываем (нет медиа)
+try { dom.window.HTMLMediaElement.prototype.play = function () { return Promise.resolve(); }; } catch (e) { }
 const d = w.document;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
