@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
-<meta name="app-build" content="2026-12-25-e39437d">
+<meta name="app-build" content="2026-12-25-30c48e4">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="portrait">
 <meta name="x5-orientation" content="portrait">
@@ -345,11 +345,11 @@ button:disabled{opacity:.45}
   <button class="smbtn" id="smHist">Сохранённые партии</button>
   <button class="smbtn" id="smTotals">Статистика</button>
   <button class="smbtn ghost" id="smSettings">Настройки</button>
-  <div class="ver">сборка <span id="smBuild">2026-12-25-e39437d</span></div>
+  <div class="ver">сборка <span id="smBuild">2026-12-25-30c48e4</span></div>
 </div>
 <div id="app">
   <header>
-    <div class="brand">Trigchess <small>Stockfish · офлайн · <span id="build">2026-12-25-e39437d</span></small></div>
+    <div class="brand">Trigchess <small>Stockfish · офлайн · <span id="build">2026-12-25-30c48e4</span></small></div>
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
@@ -3779,7 +3779,9 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     sf.postMessage('position fen ' + job.fen);
     // поиск по времени задания (go movetime): бюджет анализа или время хода бота
     var mt = job.movetime || 900;
-    sf.postMessage('go movetime ' + mt);
+    // анализ позиции — фиксированная глубина (стабильный лидер); ход бота — по времени
+    if (job.depth) sf.postMessage('go depth ' + job.depth);
+    else sf.postMessage('go movetime ' + mt);
     job.timer = setTimeout(function () {
       if (sfJob === job) {
         sfJob = null;
@@ -3793,7 +3795,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
           if (sfStopping) sfRestart();
         }, 4000);
       }
-    }, mt + SF_TIMEOUT_EXTRA);
+    }, job.depth ? SF_TIMEOUT : mt + SF_TIMEOUT_EXTRA);
   }
 
   function sfDiag() {
@@ -3812,7 +3814,18 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     sfInit();
     drainQueue();
   }
-  function sfSearch(fen, movetime, multipv, skill, front) {
+  // глубина поиска по фазе партии: обычная позиция — 21, миттельшпиль и эндшпиль — 24
+  function sfDepthFor(fen) {
+    var parts = fen.split(' ');
+    var fullmove = parseInt(parts[5], 10) || 1;
+    var val = { q: 9, r: 5, b: 3, n: 3 }, mat = 0;
+    for (var i = 0; i < parts[0].length; i++) {
+      var c = parts[0].charAt(i).toLowerCase();
+      if (val[c]) mat += val[c];
+    }
+    return (fullmove >= 12 || mat <= 40) ? 24 : 21;
+  }
+  function sfSearch(fen, movetime, multipv, skill, front, depth) {
     return new Promise(function (resolve, reject) {
       // после сбоя движок не отключается навсегда: повтор через 3 с, не больше 5 раз
       if (sfFailed && sfFailCount < 5 && !sf && Date.now() - sfFailAt > 3000) {
@@ -3820,7 +3833,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
         sfInit();
       }
       if (sfFailed) { reject(new Error('sf off')); return; }
-      var job = { fen: fen, movetime: movetime, multipv: multipv || 1, skill: skill || 20, lines: [], resolve: resolve, reject: reject };
+      var job = { fen: fen, movetime: movetime, depth: depth || 0, multipv: multipv || 1, skill: skill || 20, lines: [], resolve: resolve, reject: reject };
       // ход бота — впереди очереди анализа, иначе он ждёт разбор партии
       if (front) sfQueue.unshift(job); else sfQueue.push(job);
       drainQueue();
@@ -3991,14 +4004,15 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
   var classResultCache = {};   // результат классификации по одинаковым входам
   var sfClassCache = {};       // категория хода по движку: не пересчитываем одно и то же
   function sfPrefetch(fen, ms, mpv) {
-    if (sfCache.fen === fen && sfCache.ms >= ms && sfCache.mpv >= mpv && sfCache.promise) {
+    var depth = sfDepthFor(fen);
+    if (sfCache.fen === fen && sfCache.ms >= ms && sfCache.mpv >= mpv && sfCache.depth === depth && sfCache.promise) {
       return sfCache.promise;
     }
     // та же позиция уже считается: ждём её, а не ставим второй поиск в очередь
     if (sfPending[fen] && sfCache.fen === fen && sfCache.promise) return sfCache.promise;
     // позиция уже посчитана движком не меньше, чем нужно: отмена/возврат не ждут заново
     var have = sfByFen[fen];
-    if (have && (have.reqMs || 0) >= ms && (have.reqMps || 0) >= mpv && !sfPending[fen]) {
+    if (have && (have.reqMs || 0) >= ms && (have.reqMps || 0) >= mpv && (have.reqDepth || 0) === depth && !sfPending[fen]) {
       setTimeout(function () {
         if (fen === fenKey() && S.analysis[fen] && S.analysis[fen].maia) {
           try { applyAnalysis(S.analysis[fen]); } catch (e) { }
@@ -4009,10 +4023,10 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     // ждём расчёт не меньше таймаута задания: глубина 21 занимает секунды, а не миллисекунды
     var guardMs = SF_TIMEOUT + 2000;
     var pr = Promise.race([
-      sfSearch(fen, ms, mpv, undefined, false),
+      sfSearch(fen, ms, mpv, undefined, false, depth),
       new Promise(function (res) { setTimeout(function () { res(null); }, guardMs); })
     ]);
-    sfCache = { fen: fen, ms: ms, mpv: mpv, promise: pr };
+    sfCache = { fen: fen, ms: ms, mpv: mpv, depth: depth, promise: pr };
     pr.catch(function () { });
     sfPending[fen] = true;
     var settle = function (res) {
@@ -4020,7 +4034,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
       // пустой ответ не кэшируем: иначе следующая попытка сразу получит тот же пустой результат
       if (!(res && res.lines && res.lines.length) && sfCache.fen === fen) sfCache = { fen: null, ms: 0, mpv: 0, promise: null };
       if (res && res.lines && res.lines.length) {
-        res.reqMs = ms; res.reqMps = mpv;
+        res.reqMs = ms; res.reqMps = mpv; res.reqDepth = depth;
         sfByFen[fen] = res;
       }
       // пришёл расчёт движка: стрелка этой позиции выдаётся один раз, категории
