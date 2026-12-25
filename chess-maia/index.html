@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
-<meta name="app-build" content="2026-12-25-20649f3">
+<meta name="app-build" content="2026-12-25-975281a">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="portrait">
 <meta name="x5-orientation" content="portrait">
@@ -345,11 +345,11 @@ button:disabled{opacity:.45}
   <button class="smbtn" id="smHist">Сохранённые партии</button>
   <button class="smbtn" id="smTotals">Статистика</button>
   <button class="smbtn ghost" id="smSettings">Настройки</button>
-  <div class="ver">сборка <span id="smBuild">2026-12-25-20649f3</span></div>
+  <div class="ver">сборка <span id="smBuild">2026-12-25-975281a</span></div>
 </div>
 <div id="app">
   <header>
-    <div class="brand">Trigchess <small>Stockfish · офлайн · <span id="build">2026-12-25-20649f3</span></small></div>
+    <div class="brand">Trigchess <small>Stockfish · офлайн · <span id="build">2026-12-25-975281a</span></small></div>
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
@@ -4351,11 +4351,27 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     var engineOn = !!sf;
     if (S.fixedArrow && S.fixedArrow.fen === fkA) {
       uci = S.fixedArrow.uci;
+    } else if (sfNow && sfNow.best && sfWish[fkA] !== undefined) {
+      // бриллиант уже проверен по правилам значка (или его нет — лучший ход); фиксируем
+      uci = sfWish[fkA] || sfNow.best;
+      S.fixedArrow = { fen: fkA, uci: uci };
     } else if (sfNow && sfNow.best) {
-      // подсказка — лучший ход движка (он уже посчитан); фиксируем навсегда
+      // проверка бриллианта идёт: показываем лучший ход, фиксируем после проверки
       try { uci = pickWishUci(sfNow); } catch (e) { uci = null; }
       uci = uci || sfNow.best;
-      S.fixedArrow = { fen: fkA, uci: uci };
+      if (!sfWishBusy[fkA]) {
+        sfWishBusy[fkA] = true;
+        wishFind(fkA, sfNow).then(function (w) {
+          sfWish[fkA] = w;
+          delete sfWishBusy[fkA];
+          if (fkA === fenKey() && !botTurn() && !(S.fixedArrow && S.fixedArrow.fen === fkA)) {
+            var u = w || sfNow.best;
+            S.fixedArrow = { fen: fkA, uci: u };
+            S.arrow = null;
+            setArrowFromUci(u);
+          }
+        });
+      }
     } else if (engineOn && !sfFailed && sfPending[fkA] && S.sfWaitFen === fkA &&
                Date.now() - (S.sfWaitT0 || 0) < 1200) {
       uci = null;                                   // короткое ожидание движка
@@ -4792,6 +4808,38 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     }
     return res.best || top.uci || null;
   }
+  // Бриллиант по тем же правилам, что у значка: для ходов, которые почти не уступают
+  // лучшему, считаем оценку позиции после хода и пропускаем через classifyWintr.
+  // Возвращает промис с uci бриллианта или null (тогда играем/показываем лучший ход).
+  var sfWish = {};          // fen -> uci бриллианта или null (кэш для стрелки)
+  var sfWishBusy = {};
+  function wishFind(fen, sfB) {
+    return new Promise(function (resolve) {
+      if (!sfB || !sfB.lines || !sfB.lines.length || !AN.classifyWintr || !C) { resolve(null); return; }
+      var p, nLegal = 0;
+      try { p = C.parseFen(fen); nLegal = legal(p).length; } catch (e) { resolve(null); return; }
+      var top = sfB.lines[0], before = sfAsAnalysis(sfB, nLegal);
+      var cand = sfB.lines.filter(function (l) { return l && l.uci && top.cp - l.cp <= 40 && l.cp >= 0; }).slice(0, 3);
+      var i = 0;
+      (function next() {
+        if (i >= cand.length) { resolve(null); return; }
+        var l = cand[i++], m = null, after = null;
+        try { m = C.uciToMove(p, l.uci); after = m ? C.makeMove(p, m) : null; } catch (e) { m = null; }
+        if (!m || !after) { next(); return; }
+        sfPrefetch(C.toFen(after), 400, 1).then(function (sfA) {
+          var key = null;
+          try {
+            key = AN.classifyWintr({
+              posBefore: p, posAfter: after, moveUci: l.uci,
+              cpBefore: sfB.cp, cpAfter: sfA.cp, lines: before.cands,
+              opponentPrevCp: undefined, theory: !S.outOfBook && AN.isBook(p, l.uci)
+            });
+          } catch (e) { key = null; }
+          if (key === 'brilliant') resolve(l.uci); else next();
+        }, function () { next(); });
+      })();
+    });
+  }
   function pickWishMove(res, best) {
     var u = pickWishUci(res);
     var m = u ? C.uciToMove(pos(), u) : null;
@@ -4838,9 +4886,19 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
       var mv = null;
       // боты 6–8 (skill ≥ 14) стремятся к бриллианту: жертва среди почти лучших линий,
       // иначе — лучший ход (замечательный). Ниже — безопасный ход без зевков.
-      try { mv = res && res.best ? C.uciToMove(pos(), wishy ? pickWishUci(res) : safeBotUci(res)) : null; } catch (e) { mv = null; }
-      if (mv) play(mv, null);
-      else again('Stockfish не ответил — пересчитываем ход');
+      if (!wishy) {
+        try { mv = res && res.best ? C.uciToMove(pos(), safeBotUci(res)) : null; } catch (e) { mv = null; }
+        if (mv) play(mv, null);
+        else again('Stockfish не ответил — пересчитываем ход');
+        return;
+      }
+      wishFind(key, res).then(function (w) {
+        var u = w || (res && res.best ? pickWishUci(res) : null);
+        var m = null;
+        try { m = u ? C.uciToMove(pos(), u) : null; } catch (e) { m = null; }
+        if (m) play(m, null);
+        else again('Stockfish не ответил — пересчитываем ход');
+      }, function () { again('Stockfish не ответил — пересчитываем ход'); });
     }, function () {
       again('Stockfish недоступен — пробуем снова');
     });
