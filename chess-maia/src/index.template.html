@@ -144,6 +144,9 @@ html[data-style="arcade"] .cap{animation:capPop var(--anim) ease-out both}
 .sq .qmark{position:absolute;inset:0;z-index:1;pointer-events:none;background:var(--qc);
   opacity:.26;animation:qfade .25s ease-out both}
 .sq .qmark.strong{opacity:.55}
+/* блестящий / замечательный: откуда и куда — почти полностью голубые, чуть прозрачные */
+.sq .qmark.hl{opacity:.8;background:var(--hl);animation:hlIn .45s ease-out both}
+@keyframes hlIn{0%{opacity:0;transform:scale(.92)}100%{opacity:.8;transform:scale(1)}}
 @keyframes qfade{0%{opacity:0}100%{opacity:.26}}
 .sq .mk{position:absolute;top:3%;right:3%;width:44%;height:44%;border-radius:24%;
   display:flex;align-items:center;justify-content:center;z-index:8;
@@ -845,6 +848,8 @@ button:disabled{opacity:.45}
       requestAnalysis();
     }
   }
+  // цвета подсветки блестящего и замечательного (голубые, как на chess.com)
+  var HL_COLORS = { brilliant: '#2aa9ea', great: '#2f6fd6' };
   function renderBadges(force) {
     // Источник правды — разметка (S.marks) и сама партия, а не отдельная карта:
     // иначе после отмены/возврата хода значок остаётся на старой клетке.
@@ -874,8 +879,21 @@ button:disabled{opacity:.45}
       var cell = cells[domIndex(b.sq)];
       if (!cell) continue;
       cell.el.style.setProperty('--qc', lab.color);
+      var hlc = HL_COLORS[b.key];
+      if (hlc) {
+        // откуда и куда ушла фигура — голубые клетки
+        var mvH = S.moves[ply];
+        var cFrom = mvH && cells[domIndex(mvH.from)];
+        if (cFrom) {
+          var tf = document.createElement('div');
+          tf.className = 'qmark hl';
+          tf.style.setProperty('--hl', hlc);
+          cFrom.el.appendChild(tf);
+        }
+      }
       var tint = document.createElement('div');
-      tint.className = 'qmark' + (lab.big ? ' strong' : '');
+      tint.className = 'qmark' + (lab.big ? ' strong' : '') + (hlc ? ' hl' : '');
+      if (hlc) tint.style.setProperty('--hl', hlc);
       cell.el.appendChild(tint);
       var el = document.createElement('span');
       el.className = 'mk';
@@ -2523,11 +2541,12 @@ button:disabled{opacity:.45}
     renderClock();
   }
 
+  var BANNER_NAMES = { brilliant: 'Блестящий ход', great: 'Замечательный ход' };
   function showBanner(key, san) {
     var lab = AN.LABELS[key];
     var banner = $('banner');
-    $('bannerPill').innerHTML = '<span class="sym" style="color:' + lab.color + '">' + lab.sym + '</span>' +
-      '<span>' + lab.name + (san ? ' · ' + san : '') + '</span>';
+    $('bannerPill').innerHTML = '<span class="sym" style="color:#fff">' + lab.sym + '</span>' +
+      '<span>' + (BANNER_NAMES[key] || lab.name) + (san ? ' · ' + san : '') + '</span>';
     banner.classList.add('show');
     clearTimeout(showBanner._t);
     showBanner._t = setTimeout(function () { banner.classList.remove('show'); }, 1700);
@@ -2632,6 +2651,34 @@ button:disabled{opacity:.45}
     });
   }
 
+  // звуки хода и взятия: синтез в браузере (без файлов). Взятие — глуше и ниже.
+  var sndCtx = null;
+  function playMoveSound(isCapture) {
+    try {
+      sndCtx = sndCtx || new (window.AudioContext || window.webkitAudioContext)();
+      if (sndCtx.state === 'suspended') sndCtx.resume();
+      var t = sndCtx.currentTime, sr = sndCtx.sampleRate;
+      var len = Math.floor(sr * (isCapture ? 0.18 : 0.08));
+      var buf = sndCtx.createBuffer(1, len, sr), d = buf.getChannelData(0);
+      for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * (isCapture ? 0.22 : 0.1)));
+      var src = sndCtx.createBufferSource(); src.buffer = buf;
+      var bp = sndCtx.createBiquadFilter(); bp.type = 'bandpass';
+      bp.frequency.value = isCapture ? 650 : 1900; bp.Q.value = isCapture ? 0.9 : 1.4;
+      var g = sndCtx.createGain(); g.gain.value = isCapture ? 0.95 : 0.55;
+      src.connect(bp); bp.connect(g); g.connect(sndCtx.destination); src.start(t);
+      if (isCapture) {
+        // глухой удар: короткий тон, падающий вниз
+        var o = sndCtx.createOscillator(), og = sndCtx.createGain();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(190, t);
+        o.frequency.exponentialRampToValueAtTime(75, t + 0.12);
+        og.gain.setValueAtTime(0.5, t);
+        og.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+        o.connect(og); og.connect(sndCtx.destination); o.start(t); o.stop(t + 0.16);
+      }
+    } catch (e) { /* звук не обязателен */ }
+  }
+
   function pushMove(m) {
     botPausedFen = null;
     if (S.inAnalysis) S.analysisMoves = true;     // ходы в анализе — в историю не пишем сами
@@ -2641,6 +2688,7 @@ button:disabled{opacity:.45}
     var uci = C.moveToUci(m);
     S.moves.push({ uci: uci, san: san, from: m.from, to: m.to });
     S.fens.push(C.toFen(next));
+    playMoveSound(san.indexOf('x') >= 0);
     // часы: сделавший ход получает прибавку, отсчёт для соперника — с этого момента
     if (S.tc && S.tc.on && !S.timeOut) {
       var mover = p.turn > 0 ? 'w' : 'b';
