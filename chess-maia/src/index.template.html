@@ -2679,7 +2679,9 @@ button:disabled{opacity:.45}
     var wishy = lvl.skill >= 14;
     sfSearch(key, lvl.ms, wishy ? 3 : 1, lvl.skill, true).then(function (res) {
       var mv = null;
-      try { mv = res && res.best ? C.uciToMove(pos(), safeBotUci(res)) : null; } catch (e) { mv = null; }
+      // боты 6–8 (skill ≥ 14) стремятся к бриллианту: жертва среди почти лучших линий,
+      // иначе — лучший ход (замечательный). Ниже — безопасный ход без зевков.
+      try { mv = res && res.best ? C.uciToMove(pos(), wishy ? pickWishUci(res) : safeBotUci(res)) : null; } catch (e) { mv = null; }
       if (mv) play(mv, null);
       else again('Stockfish не ответил — пересчитываем ход');
     }, function () {
