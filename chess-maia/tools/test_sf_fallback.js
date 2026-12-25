@@ -66,10 +66,9 @@ async function run(isolated, mode) {
   let made = await run(true, 'uciok');
   const mt = made.find((m) => m.url.indexOf('engines/stockfish-17.1-lite.js') >= 0);
   ok('изоляция: первый воркер — многопоточный engines/stockfish-17.1-lite.js', !!mt, mt ? mt.url : made.map((m) => m.url).join(', '));
-  // потоки по числу ядер: 4 на мощном устройстве, меньше — на слабом, но не меньше 1
-  const cores = 2;   // jsdom отдаёт navigator.hardwareConcurrency = 2
-  const want = 'setoption name Threads value ' + Math.max(1, Math.min(4, cores - 1));
-  ok('изоляция: после uciok задаём потоки по числу ядер (до 4)', !!mt && mt.sent.indexOf(want) >= 0,
+  // многопоточный движок — всегда 4 потока
+  const want = 'setoption name Threads value 4';
+  ok('изоляция: после uciok задаём 4 потока', !!mt && mt.sent.indexOf(want) >= 0,
     mt ? mt.sent.filter((s) => /Threads/.test(s)).join(' | ') : '');
   ok('изоляция, многопоточный работает: второго (однопоточного) воркера нет', made.filter((m) => m.url.indexOf('blob:') === 0).length === 0,
     made.map((m) => m.url.slice(0, 40)).join(', '));

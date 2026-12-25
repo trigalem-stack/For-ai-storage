@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
-<meta name="app-build" content="2026-12-25-826c5a0">
+<meta name="app-build" content="2026-12-25-4d6fc40">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="portrait">
 <meta name="x5-orientation" content="portrait">
@@ -345,11 +345,11 @@ button:disabled{opacity:.45}
   <button class="smbtn" id="smHist">Сохранённые партии</button>
   <button class="smbtn" id="smTotals">Статистика</button>
   <button class="smbtn ghost" id="smSettings">Настройки</button>
-  <div class="ver">сборка <span id="smBuild">2026-12-25-826c5a0</span></div>
+  <div class="ver">сборка <span id="smBuild">2026-12-25-4d6fc40</span></div>
 </div>
 <div id="app">
   <header>
-    <div class="brand">Trigchess <small>Stockfish · офлайн · <span id="build">2026-12-25-826c5a0</span></small></div>
+    <div class="brand">Trigchess <small>Stockfish · офлайн · <span id="build">2026-12-25-4d6fc40</span></small></div>
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
@@ -3980,8 +3980,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     if (line === 'uciok') {
       sfUciOk = true;
       clearTimeout(sfInitTimer);
-      // потоки — по числу ядер: 4 на мощных устройствах, меньше на слабых (иначе движок
-      // забирает процессор у интерфейса: зависают доска, звук и ответы)
+      // потоки: 4 на многопоточном движке
       if (sf) { sf.postMessage('setoption name Threads value ' + sfThreads()); sf.postMessage('isready'); }
       drainQueue();
       return;
@@ -4041,8 +4040,9 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     sf.postMessage('setoption name MultiPV value ' + job.multipv);
     sf.postMessage('setoption name Skill Level value ' + (job.skill || 20));
     sf.postMessage('position fen ' + job.fen);
-    // глубина 21 (как задано); по страховочному таймауту поиск останавливается
-    sf.postMessage('go depth ' + SF_DEPTH);
+    // поиск по времени задания (go movetime): бюджет анализа или время хода бота
+    var mt = job.movetime || 900;
+    sf.postMessage('go movetime ' + mt);
     job.timer = setTimeout(function () {
       if (sfJob === job) {
         sfJob = null;
@@ -4056,20 +4056,17 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
           if (sfStopping) sfRestart();
         }, 4000);
       }
-    }, SF_TIMEOUT);
+    }, mt + SF_TIMEOUT_EXTRA);
   }
 
   function sfDiag() {
     return { worker: !!sf, failed: sfFailed, uciOk: !!sfUciOk, queue: sfQueue.length, busy: sfBusy };
   }
 
-  var SF_DEPTH = 21, SF_TIMEOUT = 30000;
+  var SF_TIMEOUT = 30000, SF_TIMEOUT_EXTRA = 15000;   // страховка: время задания + запас
   var sfStopping = false, sfStopTimer = 0;
-  function sfThreads() {
-    if (!sfMulti) return 1;
-    var cores = (navigator && navigator.hardwareConcurrency) || 2;
-    return Math.max(1, Math.min(4, cores - 1));   // одно ядро оставляем интерфейсу
-  }
+  // 4 потока на многопоточном движке, один — на однопоточном
+  function sfThreads() { return sfMulti ? 4 : 1; }
   // полный перезапуск движка: очередь сохраняется, новое задание стартует после загрузки
   function sfRestart() {
     clearTimeout(sfStopTimer); sfStopping = false; sfBusy = false; sfJob = null;

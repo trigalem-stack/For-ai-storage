@@ -1823,8 +1823,7 @@ button:disabled{opacity:.45}
     if (line === 'uciok') {
       sfUciOk = true;
       clearTimeout(sfInitTimer);
-      // потоки — по числу ядер: 4 на мощных устройствах, меньше на слабых (иначе движок
-      // забирает процессор у интерфейса: зависают доска, звук и ответы)
+      // потоки: 4 на многопоточном движке
       if (sf) { sf.postMessage('setoption name Threads value ' + sfThreads()); sf.postMessage('isready'); }
       drainQueue();
       return;
@@ -1884,8 +1883,9 @@ button:disabled{opacity:.45}
     sf.postMessage('setoption name MultiPV value ' + job.multipv);
     sf.postMessage('setoption name Skill Level value ' + (job.skill || 20));
     sf.postMessage('position fen ' + job.fen);
-    // глубина 21 (как задано); по страховочному таймауту поиск останавливается
-    sf.postMessage('go depth ' + SF_DEPTH);
+    // поиск по времени задания (go movetime): бюджет анализа или время хода бота
+    var mt = job.movetime || 900;
+    sf.postMessage('go movetime ' + mt);
     job.timer = setTimeout(function () {
       if (sfJob === job) {
         sfJob = null;
@@ -1899,20 +1899,17 @@ button:disabled{opacity:.45}
           if (sfStopping) sfRestart();
         }, 4000);
       }
-    }, SF_TIMEOUT);
+    }, mt + SF_TIMEOUT_EXTRA);
   }
 
   function sfDiag() {
     return { worker: !!sf, failed: sfFailed, uciOk: !!sfUciOk, queue: sfQueue.length, busy: sfBusy };
   }
 
-  var SF_DEPTH = 21, SF_TIMEOUT = 30000;
+  var SF_TIMEOUT = 30000, SF_TIMEOUT_EXTRA = 15000;   // страховка: время задания + запас
   var sfStopping = false, sfStopTimer = 0;
-  function sfThreads() {
-    if (!sfMulti) return 1;
-    var cores = (navigator && navigator.hardwareConcurrency) || 2;
-    return Math.max(1, Math.min(4, cores - 1));   // одно ядро оставляем интерфейсу
-  }
+  // 4 потока на многопоточном движке, один — на однопоточном
+  function sfThreads() { return sfMulti ? 4 : 1; }
   // полный перезапуск движка: очередь сохраняется, новое задание стартует после загрузки
   function sfRestart() {
     clearTimeout(sfStopTimer); sfStopping = false; sfBusy = false; sfJob = null;
