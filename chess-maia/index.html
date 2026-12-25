@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
-<meta name="app-build" content="2026-12-25-636e3fa">
+<meta name="app-build" content="2026-12-25-826c5a0">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="portrait">
 <meta name="x5-orientation" content="portrait">
@@ -345,11 +345,11 @@ button:disabled{opacity:.45}
   <button class="smbtn" id="smHist">Сохранённые партии</button>
   <button class="smbtn" id="smTotals">Статистика</button>
   <button class="smbtn ghost" id="smSettings">Настройки</button>
-  <div class="ver">сборка <span id="smBuild">2026-12-25-636e3fa</span></div>
+  <div class="ver">сборка <span id="smBuild">2026-12-25-826c5a0</span></div>
 </div>
 <div id="app">
   <header>
-    <div class="brand">Trigchess <small>Stockfish · офлайн · <span id="build">2026-12-25-636e3fa</span></small></div>
+    <div class="brand">Trigchess <small>Stockfish · офлайн · <span id="build">2026-12-25-826c5a0</span></small></div>
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
@@ -3980,7 +3980,14 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     if (line === 'uciok') {
       sfUciOk = true;
       clearTimeout(sfInitTimer);
-      if (sf) { sf.postMessage('setoption name Threads value ' + (sfMulti ? 4 : 1)); sf.postMessage('isready'); }
+      // потоки — по числу ядер: 4 на мощных устройствах, меньше на слабых (иначе движок
+      // забирает процессор у интерфейса: зависают доска, звук и ответы)
+      if (sf) { sf.postMessage('setoption name Threads value ' + sfThreads()); sf.postMessage('isready'); }
+      drainQueue();
+      return;
+    }
+    if (sfStopping && line.indexOf('bestmove') === 0) {
+      sfStopping = false; clearTimeout(sfStopTimer); sfBusy = false;
       drainQueue();
       return;
     }
@@ -4019,7 +4026,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
   }
 
   function drainQueue() {
-    if (sfBusy || !sfQueue.length) return;
+    if (sfBusy || sfStopping || !sfQueue.length) return;
     if (!sf) {
       sfInit();
       if (sfFailed) { var dead = sfQueue.splice(0); for (var i = 0; i < dead.length; i++) dead[i].reject(new Error('sf')); }
@@ -4038,10 +4045,16 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     sf.postMessage('go depth ' + SF_DEPTH);
     job.timer = setTimeout(function () {
       if (sfJob === job) {
-        try { sf.postMessage('stop'); } catch (e) { }
-        sfJob = null; sfBusy = false;
+        sfJob = null;
         job.reject(new Error('sf timeout'));
-        drainQueue();
+        // остановить поиск и дождаться его bestmove; новое задание — только после этого
+        sfStopping = true;
+        try { sf.postMessage('stop'); } catch (e) { }
+        clearTimeout(sfStopTimer);
+        sfStopTimer = setTimeout(function () {
+          // движок не ответил на stop — перезапускаем его целиком
+          if (sfStopping) sfRestart();
+        }, 4000);
       }
     }, SF_TIMEOUT);
   }
@@ -4051,6 +4064,20 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
   }
 
   var SF_DEPTH = 21, SF_TIMEOUT = 30000;
+  var sfStopping = false, sfStopTimer = 0;
+  function sfThreads() {
+    if (!sfMulti) return 1;
+    var cores = (navigator && navigator.hardwareConcurrency) || 2;
+    return Math.max(1, Math.min(4, cores - 1));   // одно ядро оставляем интерфейсу
+  }
+  // полный перезапуск движка: очередь сохраняется, новое задание стартует после загрузки
+  function sfRestart() {
+    clearTimeout(sfStopTimer); sfStopping = false; sfBusy = false; sfJob = null;
+    try { if (sf) sf.terminate(); } catch (e) { }
+    sf = null; sfUciOk = false; sfFailed = false;
+    sfInit();
+    drainQueue();
+  }
   function sfSearch(fen, movetime, multipv, skill, front) {
     return new Promise(function (resolve, reject) {
       // после сбоя движок не отключается навсегда: повтор через 3 с, не больше 5 раз
@@ -4245,7 +4272,8 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
       }, 0);
       return Promise.resolve(have);
     }
-    var guardMs = Math.max(1500, ms * 2 + 1500);
+    // ждём расчёт не меньше таймаута задания: глубина 21 занимает секунды, а не миллисекунды
+    var guardMs = SF_TIMEOUT + 2000;
     var pr = Promise.race([
       sfSearch(fen, ms, mpv, undefined, false),
       new Promise(function (res) { setTimeout(function () { res(null); }, guardMs); })
