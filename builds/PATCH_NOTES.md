@@ -3,7 +3,7 @@
 Источник: `base.apk` из XAPK `Chessis_+Chess+Analysis_22.5_APKPure.xapk` (SHA-256 базового APK совпадает с оригиналом). Декомпиляция apktool 2.9.3.
 
 - Файл: `Chessis-Pro-22.5-unlocked.apk`
-- SHA-256: `aeb29c07be4fd60fa0bf3fb3c32689ceaa50d2b102a3bcbf56513561ac06630b`
+- SHA-256: `be7ac43a831b73c47e3ae0d694ffbef6c3be29414c02bf1b0062f6fa4727848e`
 - Пакет `com.chessimprovement.chessis`, версия 22.5 (225), название «Chessis Pro»
 
 ## Изменения
@@ -18,5 +18,7 @@
 ## Версия 2 (исправления по логам)
 - Вылет при открытии выбора движка и других экранов с переключателями (`SwitchCompat`, `abc_switch_thumb_material`): в пересобранных бинарных XML селекторов с `@null` (13 файлов AppCompat) значение кодировалось иначе. Эти 13 файлов взяты побайтно из оригинального `base.apk` (ID ресурсов совпадают с `public.xml`).
 - «Your Pro membership has ended» (тост `pro_ended_toast`, `MainActivity.t0`): вызов `Z.N` убран. Плашка `pro_ended` по-прежнему глушится патчем `w2.h.y`.
-- Выбор русского языка: в APK нет русских строк (`values-ru` отсутствует, перевод приходит языковым сплитом `config.ru`, которого нет в XAPK). Нужен `config.ru.apk` из установленного Chessis.
 - Скрипт сборки: `restore_null_selectors.py`.
+
+## Версия 3: русский язык
+- Добавлен `values-ru` (3338 строк) и `raw-ru` из `split_config.ru.apk` (ветка main). Раньше проверка языка (`N3/h.a`, сравнение `app_ui_language_code` = `ru` в локали ru) не проходила, и приложение пыталось скачать язык через Google Play (ошибка -100). Теперь проверка проходит без Play.
