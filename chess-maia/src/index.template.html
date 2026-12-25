@@ -2781,7 +2781,7 @@ button:disabled{opacity:.45}
     } catch (e) { /* звук не обязателен */ }
   }
 
-  function pushMove(m) {
+  function pushMove(m, dropped) {
     botPausedFen = null;
     if (S.inAnalysis) S.analysisMoves = true;     // ходы в анализе — в историю не пишем сами
     var p = pos();
@@ -2815,7 +2815,8 @@ button:disabled{opacity:.45}
     quickMark(madePly);                // теория/вынужденный — сразу, остальное после расчёта
     var capSq = m.ep ? (m.to + (p.turn > 0 ? -8 : 8)) : m.to;
     var capPc = m.ep ? p.squares[capSq] : (p.squares[m.to] || 0);
-    animateMove(m.from, m.to, p.squares[m.from], capSq, capPc);
+    // ход перетаскиванием: фигура уже под пальцем — без анимации от исходной клетки
+    if (!dropped) animateMove(m.from, m.to, p.squares[m.from], capSq, capPc);
     if (m.castle === 1) animateMove(m.to + 1, m.to - 1, p.squares[m.to + 1]);
     else if (m.castle === 2) animateMove(m.to - 2, m.to + 1, p.squares[m.to - 2]);
     // фигуры и часы поворачиваются к тому, кто ходит дальше — когда фигура села на клетку
@@ -2863,14 +2864,14 @@ button:disabled{opacity:.45}
     var pc = pos().squares[sq];
     return !!pc && (pc > 0 ? 'w' : 'b') === S.botSide;
   }
-  function tryMove(from, to) {
+  function tryMove(from, to, dropped) {
     if (botBlocksSquare(from)) return false;
     var ms = legal();
     var cands = [];
     for (var i = 0; i < ms.length; i++) if (ms[i].from === from && ms[i].to === to) cands.push(ms[i]);
     if (!cands.length) return false;
     if (cands.length > 1) { openPromo(cands); return true; }
-    pushMove(cands[0]);
+    pushMove(cands[0], !!dropped);
     return true;
   }
 
@@ -3055,7 +3056,7 @@ button:disabled{opacity:.45}
     needRender = false;
     if (!commit) { renderBoard(); return; }
     var to = st.pt ? sqAt(st.pt.x, st.pt.y) : -1;
-    if (to >= 0 && to !== st.sq && tryMove(st.sq, to)) return;
+    if (to >= 0 && to !== st.sq && tryMove(st.sq, to, true)) return;
     renderBoard();
   }
 

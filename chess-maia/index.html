@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#312e2b">
-<meta name="app-build" content="2026-12-25-8fb51a7">
+<meta name="app-build" content="2026-12-25-944f5b6">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="portrait">
 <meta name="x5-orientation" content="portrait">
@@ -345,11 +345,11 @@ button:disabled{opacity:.45}
   <button class="smbtn" id="smHist">Сохранённые партии</button>
   <button class="smbtn" id="smTotals">Статистика</button>
   <button class="smbtn ghost" id="smSettings">Настройки</button>
-  <div class="ver">сборка <span id="smBuild">2026-12-25-8fb51a7</span></div>
+  <div class="ver">сборка <span id="smBuild">2026-12-25-944f5b6</span></div>
 </div>
 <div id="app">
   <header>
-    <div class="brand">Trigchess <small>Stockfish · офлайн · <span id="build">2026-12-25-8fb51a7</span></small></div>
+    <div class="brand">Trigchess <small>Stockfish · офлайн · <span id="build">2026-12-25-944f5b6</span></small></div>
     <div class="status" id="status"></div>
     <button class="gear" id="btnSettings" title="Настройки">⚙</button>
   </header>
@@ -4800,7 +4800,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     } catch (e) { /* звук не обязателен */ }
   }
 
-  function pushMove(m) {
+  function pushMove(m, dropped) {
     botPausedFen = null;
     if (S.inAnalysis) S.analysisMoves = true;     // ходы в анализе — в историю не пишем сами
     var p = pos();
@@ -4834,7 +4834,8 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     quickMark(madePly);                // теория/вынужденный — сразу, остальное после расчёта
     var capSq = m.ep ? (m.to + (p.turn > 0 ? -8 : 8)) : m.to;
     var capPc = m.ep ? p.squares[capSq] : (p.squares[m.to] || 0);
-    animateMove(m.from, m.to, p.squares[m.from], capSq, capPc);
+    // ход перетаскиванием: фигура уже под пальцем — без анимации от исходной клетки
+    if (!dropped) animateMove(m.from, m.to, p.squares[m.from], capSq, capPc);
     if (m.castle === 1) animateMove(m.to + 1, m.to - 1, p.squares[m.to + 1]);
     else if (m.castle === 2) animateMove(m.to - 2, m.to + 1, p.squares[m.to - 2]);
     // фигуры и часы поворачиваются к тому, кто ходит дальше — когда фигура села на клетку
@@ -4882,14 +4883,14 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     var pc = pos().squares[sq];
     return !!pc && (pc > 0 ? 'w' : 'b') === S.botSide;
   }
-  function tryMove(from, to) {
+  function tryMove(from, to, dropped) {
     if (botBlocksSquare(from)) return false;
     var ms = legal();
     var cands = [];
     for (var i = 0; i < ms.length; i++) if (ms[i].from === from && ms[i].to === to) cands.push(ms[i]);
     if (!cands.length) return false;
     if (cands.length > 1) { openPromo(cands); return true; }
-    pushMove(cands[0]);
+    pushMove(cands[0], !!dropped);
     return true;
   }
 
@@ -5074,7 +5075,7 @@ window.PIECE_SVG = {"wK":"<g fill='none' fill-rule='evenodd' stroke='#000' strok
     needRender = false;
     if (!commit) { renderBoard(); return; }
     var to = st.pt ? sqAt(st.pt.x, st.pt.y) : -1;
-    if (to >= 0 && to !== st.sq && tryMove(st.sq, to)) return;
+    if (to >= 0 && to !== st.sq && tryMove(st.sq, to, true)) return;
     renderBoard();
   }
 
