@@ -3,7 +3,7 @@
 Источник: `base.apk` из XAPK `Chessis_+Chess+Analysis_22.5_APKPure.xapk` (SHA-256 базового APK совпадает с оригиналом). Декомпиляция apktool 2.9.3.
 
 - Файл: `Chessis-Pro-22.5-unlocked.apk`
-- SHA-256: `be7ac43a831b73c47e3ae0d694ffbef6c3be29414c02bf1b0062f6fa4727848e`
+- SHA-256: `4d99f076a42acdfbda3f0b3ca657de09348eb704f585eda5330e07fb2876602f`
 - Пакет `com.chessimprovement.chessis`, версия 22.5 (225), название «Chessis Pro»
 
 ## Изменения
@@ -22,3 +22,6 @@
 
 ## Версия 3: русский язык
 - Добавлен `values-ru` (3338 строк) и `raw-ru` из `split_config.ru.apk` (ветка main). Раньше проверка языка (`N3/h.a`, сравнение `app_ui_language_code` = `ru` в локали ru) не проходила, и приложение пыталось скачать язык через Google Play (ошибка -100). Теперь проверка проходит без Play.
+
+## Версия 4: ресурсы плотности mdpi
+- В `config.mdpi.apk` есть ресурсы, которых нет в базе (например `abc_btn_switch_to_on_mtrl_00012`, ID `0x7f080037`). Из-за них селектор переключателя падал с `Unable to find resource ID`. Добавлены 38 записей из `public.xml` и файлы `drawable-mdpi`/`drawable-hdpi`/`drawable-ldrtl-mdpi` из `config.mdpi`.
