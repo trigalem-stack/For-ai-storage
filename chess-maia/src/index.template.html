@@ -1763,7 +1763,7 @@ button:disabled{opacity:.45}
       sf.postMessage('uci');
       sfInitTimer = setTimeout(function () {
         if (sf && !sfUciOk) sfFallback();
-      }, 20000);
+      }, 45000);
     } catch (e) {
       sfFallback();
     }
@@ -1798,15 +1798,16 @@ button:disabled{opacity:.45}
       // холодный старт (загрузка WASM): если UCI не ответил — движка нет
       sfInitTimer = setTimeout(function () {
         if (sf && !sfUciOk) sfDie();
-      }, 20000);
+      }, 45000);
     } catch (e) {
       sfDie();
     }
   }
 
   // движок недоступен: отменяем всё, что ждёт, и больше не пытаемся
+  var sfFailCount = 0, sfFailAt = 0;
   function sfDie() {
-    sfFailed = true;
+    sfFailed = true; sfFailCount++; sfFailAt = Date.now();
     clearTimeout(sfInitTimer);
     if (sf) { try { sf.terminate(); } catch (e) { } }
     sf = null; sfUciOk = false;
@@ -1895,6 +1896,11 @@ button:disabled{opacity:.45}
   var SF_DEPTH = 21, SF_TIMEOUT = 30000;
   function sfSearch(fen, movetime, multipv, skill, front) {
     return new Promise(function (resolve, reject) {
+      // после сбоя движок не отключается навсегда: повтор через 3 с, не больше 5 раз
+      if (sfFailed && sfFailCount < 5 && !sf && Date.now() - sfFailAt > 3000) {
+        sfFailed = false; sfUciOk = false;
+        sfInit();
+      }
       if (sfFailed) { reject(new Error('sf off')); return; }
       var job = { fen: fen, movetime: movetime, multipv: multipv || 1, skill: skill || 20, lines: [], resolve: resolve, reject: reject };
       // ход бота — впереди очереди анализа, иначе он ждёт разбор партии
@@ -2030,7 +2036,7 @@ button:disabled{opacity:.45}
     }
     S.thinking = false;
     $('dot').classList.remove('think');
-    $('enginetext').innerHTML = sfFailed ? 'Stockfish недоступен' : 'Загрузка Stockfish…';
+    $('enginetext').innerHTML = sfFailed ? 'Stockfish недоступен — повторим при следующем ходе' : 'Загрузка Stockfish…';
     if (!sfFailed) setTimeout(function () { if (token === analysisToken) { analyzingFen = null; requestAnalysis(); } }, 300);
   }
 
@@ -2658,13 +2664,44 @@ button:disabled{opacity:.45}
 
   // звуки ходов — пять mp3, встроены в сборку (build.mjs, метка __SOUNDS__)
   var SOUND_SRC = /*__SOUNDS__*/;
-  var sndCache = {};
+  var sndCache = {}, sndCtx = null, sndBuf = {};
+  // декодируем звуки заранее: буфер играет сразу, без задержки HTMLAudio
+  function sndInit() {
+    if (sndCtx || !SOUND_SRC) return;
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      sndCtx = new AC();
+      Object.keys(SOUND_SRC).forEach(function (k) {
+        try {
+          var bin = atob(SOUND_SRC[k].split(',')[1]), u8 = new Uint8Array(bin.length);
+          for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+          var dec = sndCtx.decodeAudioData(u8.buffer, function (b) { sndBuf[k] = b; }, function () { });
+          if (dec && dec.then) dec.then(function (b) { sndBuf[k] = b; }, function () { });
+        } catch (e) { }
+      });
+      // в WebView контекст создаётся «приостановленным» — снимаем паузу первым касанием
+      var resume = function () { if (sndCtx && sndCtx.state === 'suspended') sndCtx.resume(); };
+      document.addEventListener('pointerdown', resume, true);
+      document.addEventListener('touchend', resume, true);
+    } catch (e) { sndCtx = null; }
+  }
   function playMoveSound(san) {
     try {
       // приоритет: мат > превращение > взятие > шах > обычный ход
       var k = san.indexOf('#') >= 0 ? 'checkmate' : san.indexOf('=') >= 0 ? 'promotion' :
         san.indexOf('x') >= 0 ? 'capture' : san.indexOf('+') >= 0 ? 'check' : 'move';
       if (!SOUND_SRC || !SOUND_SRC[k]) return;
+      sndInit();
+      if (sndCtx && sndBuf[k]) {
+        if (sndCtx.state === 'suspended') sndCtx.resume();
+        var src = sndCtx.createBufferSource();
+        src.buffer = sndBuf[k];
+        src.connect(sndCtx.destination);
+        src.start(0);
+        return;
+      }
+      // запасной путь, пока буфер не декодирован
       if (!sndCache[k]) sndCache[k] = new Audio(SOUND_SRC[k]);
       sndCache[k].currentTime = 0;
       var pr = sndCache[k].play();
@@ -2677,11 +2714,11 @@ button:disabled{opacity:.45}
     if (S.inAnalysis) S.analysisMoves = true;     // ходы в анализе — в историю не пишем сами
     var p = pos();
     var san = C.moveNumber(p, m);
+    playMoveSound(san);                 // звук — первым, до перерисовки и расчётов
     var next = C.makeMove(p, m);
     var uci = C.moveToUci(m);
     S.moves.push({ uci: uci, san: san, from: m.from, to: m.to });
     S.fens.push(C.toFen(next));
-    playMoveSound(san);
     // часы: сделавший ход получает прибавку, отсчёт для соперника — с этого момента
     if (S.tc && S.tc.on && !S.timeOut) {
       var mover = p.turn > 0 ? 'w' : 'b';
@@ -3766,6 +3803,7 @@ button:disabled{opacity:.45}
   }
 
   // ---------- хуки для тестов ----------
+  sndInit();   // звуки декодируем заранее, до первого хода
   window.__app = {
     state: S,
     engine: { Chess: C, Maia: K, Eval: EP, Analysis: AN },
