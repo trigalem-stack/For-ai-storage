@@ -1855,9 +1855,8 @@ button:disabled{opacity:.45}
     sf.postMessage('setoption name MultiPV value ' + job.multipv);
     sf.postMessage('setoption name Skill Level value ' + (job.skill || 20));
     sf.postMessage('position fen ' + job.fen);
-    // глубина SF_DEPTH без лимита времени; страховка: по таймауту останавливаем поиск
-    var cap = Math.max(job.movetime || 0, 8000);
-    sf.postMessage('go depth ' + SF_DEPTH);
+    // один поиск на фиксированное время (1550 мс — середина 1400–1700); глубина — то, что успеет
+    sf.postMessage('go movetime ' + SF_MOVETIME);
     job.timer = setTimeout(function () {
       if (sfJob === job) {
         try { sf.postMessage('stop'); } catch (e) { }
@@ -1865,14 +1864,14 @@ button:disabled{opacity:.45}
         job.reject(new Error('sf timeout'));
         drainQueue();
       }
-    }, cap + 3000);
+    }, SF_MOVETIME + 3000);
   }
 
   function sfDiag() {
     return { worker: !!sf, failed: sfFailed, uciOk: !!sfUciOk, queue: sfQueue.length, busy: sfBusy };
   }
 
-  var SF_DEPTH = 27;
+  var SF_MOVETIME = 1550;
   function sfSearch(fen, movetime, multipv, skill, front) {
     return new Promise(function (resolve, reject) {
       if (sfFailed) { reject(new Error('sf off')); return; }
