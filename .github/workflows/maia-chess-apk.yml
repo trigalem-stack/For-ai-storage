@@ -63,10 +63,18 @@ jobs:
           set -e
           # Ключ хранится вложением релиза: если он есть, скачиваем и подписываем
           # им — тогда Android обновляет приложение, а не требует переустановку.
-          if gh release download maia1900-chess-v1 -p maia-signing.jks -O chess-maia/android/keystore.jks 2>/dev/null; then
-            echo "ключ подписи получен из релиза"
+          # Если ключ в релизе ЕСТЬ, но скачать его не вышло — останавливаем сборку:
+          # иначе тихо создастся новый ключ, перезапишет сохранённый в релизе, и
+          # все следующие версии перестанут ставиться поверх установленной.
+          if gh release view maia1900-chess-v1 --json assets -q '.assets[].name' 2>/dev/null | grep -qx maia-signing.jks; then
+            if gh release download maia1900-chess-v1 -p maia-signing.jks -O chess-maia/android/keystore.jks; then
+              echo "ключ подписи получен из релиза"
+            else
+              echo "::error title=Ключ подписи не скачан::в релизе есть ключ, но скачать его не удалось — сборка остановлена, подпись не меняем"
+              exit 1
+            fi
           else
-            echo "ключа пока нет — будет создан при сборке и сохранён в релизе"
+            echo "ключа в релизе пока нет — будет создан при сборке и сохранён в релизе"
           fi
 
       - name: Собрать APK
@@ -92,6 +100,22 @@ jobs:
           unzip -l "$APK" | grep -q 'assets/engines/stockfish-17.1-lite.js'
           unzip -l "$APK" | grep -q 'assets/engines/stockfish-17.1-lite.wasm'
           echo "engines OK"
+
+      - name: Проверить структуру APK (целостность, классы, несжатый resources.arsc)
+        run: |
+          set -e
+          python3 - chess-maia/dist/trigchess.apk <<'PY'
+          import sys, zipfile
+          z = zipfile.ZipFile(sys.argv[1])
+          bad = z.testzip()
+          assert bad is None, 'повреждён элемент ' + str(bad)
+          names = set(z.namelist())
+          for need in ('AndroidManifest.xml', 'classes.dex', 'resources.arsc', 'assets/index.html'):
+              assert need in names, 'нет ' + need
+          # apksigner требует несжатый resources.arsc для targetSdk >= 30
+          assert z.getinfo('resources.arsc').compress_type == zipfile.ZIP_STORED, 'resources.arsc сжат'
+          print('APK структура OK:', len(names), 'элементов')
+          PY
 
       - name: Проверить содержимое APK
         continue-on-error: true
