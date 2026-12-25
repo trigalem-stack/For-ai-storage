@@ -198,21 +198,7 @@
     return Math.max(0, Math.max(loss, elsewhere) - gained);
   }
 
-  // порядок «серьёзности»: чем больше число, тем хуже ход
-  var SEVERITY = {
-    brilliant: 0, great: 1, best: 2, book: 3, excellent: 4, good: 5,
-    interesting: 6, inaccuracy: 7, mistake: 8, miss: 9, blunder: 10, forced: 2
-  };
-  var REPLY_BIAS = 0.05;   // поправка: у соперника всегда есть «лучший ответ»
 
-  function byLoss(loss, ctx) {
-    if (loss <= 0.02) return 'excellent';
-    if (loss <= 0.05) return 'good';
-    if (loss <= 0.10) return 'inaccuracy';
-    if (loss <= 0.20) return 'mistake';
-    if (ctx.bestEp >= 0.72 && ctx.played >= 0.42) return 'miss';
-    return 'blunder';
-  }
 
   // максимальный материальный выигрыш соперника прямым взятием в позиции после хода
   // (простая SEE: ценность взятой фигуры минус ценность бьющей, если её защищают)
@@ -339,80 +325,17 @@
 
   // Жертва с матом: после хода (posAfter, соперник ходит) ЛЮБОЙ ответ
   // соперника проигрывает форсированным матом за ≤ n ходов.
-  function forcedMateAfter(posAfter, n) {
-    var C = root.Chess;
-    if (!C || !posAfter) return false;
-    try {
-      var rs = C.legalMoves(posAfter);
-      if (!rs.length) return false;
-      var deadline = Date.now() + SAC_MS;
-      for (var i = 0; i < rs.length; i++) {
-        // отдельный бюджет на каждый ответ соперника (см. sacOutcomeVerified)
-        var budget = { left: SAC_BUDGET, memo: {}, out: false, deadline: deadline };
-        var nx = C.makeMove(posAfter, rs[i]);
-        if (!matesWithin(nx, n, budget)) return false;
-      }
-      return true;
-    } catch (e) { return false; }
-  }
 
   // Материальный баланс белых минус чёрных (в пешках × 100), короли не считаются.
-  function materialDiff(pos) {
-    var d = 0, sq = pos.squares;
-    for (var i = 0; i < 64; i++) {
-      var pc = sq[i] || 0;
-      if (!pc) continue;
-      var v = SEEVAL[Math.abs(pc)] || 0;
-      d += pc > 0 ? v : -v;
-    }
-    return d;
-  }
 
   // Ходящий (pos) за ≤ 2 своих хода либо ставит мат, либо возвращает
   // материал с перевесом: баланс после его взятия должен быть на ≥ 300 лучше
   // баланса ДО хода жертвы (baseDiff). Так отданный ход сам по себе не «выигрыш».
-  function winsMaterialOrMate(pos, budget, baseDiff) {
-    var C = root.Chess;
-    var side = pos.turn > 0 ? 1 : -1;
-    var ms = C.legalMoves(pos);
-    for (var i = 0; i < ms.length; i++) {
-      var m = ms[i];
-      if (!(m.ep || pos.squares[m.to])) continue;
-      var nx = C.makeMove(pos, m);
-      if (side * (materialDiff(nx) - baseDiff) < 300) continue;
-      // взятие засчитывается, только если соперник не забирает материал обратно:
-      // Rxc7 Rxd1 — ферзь взят, но свой ферзь потерян, перевеса нет
-      var back = false, rep = C.legalMoves(nx);
-      for (var j = 0; j < rep.length && !back; j++) {
-        var r = rep[j];
-        if (!(r.ep || nx.squares[r.to])) continue;
-        var nr = C.makeMove(nx, r);
-        if (side * (materialDiff(nr) - baseDiff) < 300) back = true;
-      }
-      if (!back) return true;
-    }
-    return attackerWins(pos, WIN_DEPTH, budget);
-  }
 
   // Жертва с выигрышем: после хода соперник может забрать фигуру (threatGain),
   // но при ЛЮБОМ его ответе ходящий возвращает материал с перевесом или ставит
   // мат. Пример: связка ферзя ладьёй — ферзь не уходит с линии, любое его
   // движение отдаёт короля или материал.
-  function forcedGainAfter(posAfter, posBefore) {
-    var C = root.Chess;
-    if (!C || !posAfter || !posBefore) return false;
-    try {
-      var rs = C.legalMoves(posAfter);
-      if (!rs.length || rs.length > 40) return false;
-      var budget = { left: 250000, deadline: Date.now() + SAC_MS };
-      var base = materialDiff(posBefore);
-      for (var i = 0; i < rs.length; i++) {
-        var nx = C.makeMove(posAfter, rs[i]);
-        if (!winsMaterialOrMate(nx, budget, base)) return false;
-      }
-      return true;
-    } catch (e) { return false; }
-  }
 
   // Все ходы стороны, которая ходит в pos, ведут к форсированному мату соперника.
   function allMovesMated(pos) {
@@ -433,19 +356,6 @@
   // Жертва по правилу: после хода соперник может забрать НЕ пешку (и не короля)
   // так, что по SEE это выгодно ему (≥ 3 пешек). Равный размен (ферзь на ферзя,
   // ладья на ладью при защите) сюда не попадает. Пешки не считаются.
-  function hangingNonPawnGain(pos) {
-    var C = root.Chess, best = { gain: 0, move: null };
-    var ms = C.legalMoves(pos);
-    for (var i = 0; i < ms.length; i++) {
-      var m = ms[i];
-      if (m.ep) continue;
-      var victim = Math.abs(pos.squares[m.to] || 0);
-      if (victim === 0 || victim === 1 || victim === 6) continue;   // пусто / пешка / король
-      var g = seeGain(pos, m);
-      if (g > best.gain) best = { gain: g, move: m };
-    }
-    return best;
-  }
 
   // Проверка перебором: при ЛЮБОМ ответе соперника ходящий (мover) приходит
   // к одному из трёх исходов — мат в ≤ 4, пат (если он проигрывал до хода),
@@ -454,48 +364,14 @@
   // может за plies полуходов довести до безходного положения (пат), при любой
   // защите соперника. Ходы side перебираются полностью «или», ответы соперника —
   // полностью «и»; бюджет общий, при нехватке — false (не угадываем).
-  function stalemateForced(pos, plies, side, budget) {
-    var C = root.Chess;
-    if (!spend(budget)) return false;
-    var ms = C.legalMoves(pos);
-    if (!ms.length) return !C.inCheck(pos);                 // пат
-    if (plies <= 0) return false;
-    var mine = (pos.turn > 0) === (side > 0);
-    if (mine) {
-      for (var i = 0; i < ms.length; i++) {
-        if (stalemateForced(C.makeMove(pos, ms[i]), plies - 1, side, budget)) return true;
-      }
-      return false;
-    }
-    for (var j = 0; j < ms.length; j++) {
-      if (!stalemateForced(C.makeMove(pos, ms[j]), plies - 1, side, budget)) return false;
-    }
-    return true;
-  }
 
-  // Глубина перебора в ходах: мат/пат — 10 ходов, выигрышная позиция — 6.
-  var MATE_DEPTH = 10, WIN_DEPTH = 6, SAC_BUDGET = 1500000, SAC_MS = 500;
+  // Бюджет перебора проверки ловушек: узлы и время (мс)
+  var SAC_BUDGET = 1500000, SAC_MS = 500;
 
-  function posAfterOr(input) { return input.posAfter || null; }
 
   // похоже ли на нормальный дебютный ход: пешки в центр, кони и слоны с
   // исходных полей, рокировка. Рокировка, ходы крайних пешек и ранние выходы
   // ферзя теорией не считаются
-  function looksLikeOpening(posBefore, move) {
-    if (!move || !posBefore || !posBefore.squares) return false;
-    var sq = posBefore.squares;
-    var pc = Math.abs(sq[move.from]) || 0;
-    var home = posBefore.turn > 0 ? 0 : 6;
-    var rank = (move.from >> 3);
-    if (move.castle) return true;
-    if (pc === 2 || pc === 3) return rank === home;            // конь/слон с исходного поля
-    if (pc === 1) {
-      var file = move.from & 7;
-      if (file === 0 || file === 7) return false;              // a3/h3/a4/h4 — не теория
-      return rank === home;                                    // пешка пошла с исходной горизонтали
-    }
-    return false;                                              // ферзь, ладья, король — не теория
-  }
 
   /*
    * Правила категорий. Пороги и порядок проверок взяты из открытой
@@ -528,7 +404,6 @@
     brill: { maxLoss: 0.02, minSacrifice: 2, minWinAfter: 0.45, maxWinBefore: 0.92 }
   };
 
-  function bandOf(ep) { return ep >= CFG.winning ? 2 : (ep <= CFG.losing ? 0 : 1); }
 
   function baseCategory(loss) {
     if (loss < CFG.best) return 'best';
