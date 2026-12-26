@@ -26,23 +26,70 @@ Daemon will be stopped at the end of the build
 > Task :app:processDebugManifest
 > Task :app:preDebugUnitTestBuild UP-TO-DATE
 > Task :app:javaPreCompileDebugUnitTest
-> Task :app:processDebugManifestForPackage
 > Task :app:processDebugJavaRes NO-SOURCE
-> Task :app:processDebugUnitTestJavaRes FAILED
+> Task :app:processDebugUnitTestJavaRes
+> Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :app:mergeDebugShaders
+> Task :app:compileDebugShaders NO-SOURCE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:mergeDebugAssets
+> Task :app:processDebugManifestForPackage
+> Task :app:compressDebugAssets
+> Task :app:desugarDebugFileDependencies
+> Task :app:mergeDebugJavaResource
+> Task :app:mergeDebugStartupProfile
+> Task :app:checkDebugDuplicateClasses
+> Task :app:mergeDebugJniLibFolders
 > Task :app:processDebugResources
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_4-1798247505366.json
+> Task :app:mergeExtDexDebug
+
+> Task :app:compileDebugJavaWithJavac
+/home/runner/work/For-ai-storage/For-ai-storage/MaiaChessOverlay/app/src/main/java/ru/maiaoverlay/chess/vision/PureJavaCnn.java:77: error: cannot find symbol
+            maxPool2(a1, 32, SIZE, SIZE, p1);
+                                         ^
+  symbol:   variable p1
+  location: class PureJavaCnn
+/home/runner/work/For-ai-storage/For-ai-storage/MaiaChessOverlay/app/src/main/java/ru/maiaoverlay/chess/vision/PureJavaCnn.java:78: error: cannot find symbol
+            convRelu(p1, 0, 32, 24, 24, w, o3, w, o4, 64, a2);
+                     ^
+  symbol:   variable p1
+  location: class PureJavaCnn
+/home/runner/work/For-ai-storage/For-ai-storage/MaiaChessOverlay/app/src/main/java/ru/maiaoverlay/chess/vision/PureJavaCnn.java:79: error: cannot find symbol
+            maxPool2(a2, 64, 24, 24, p2);
+                                     ^
+  symbol:   variable p2
+  location: class PureJavaCnn
+/home/runner/work/For-ai-storage/For-ai-storage/MaiaChessOverlay/app/src/main/java/ru/maiaoverlay/chess/vision/PureJavaCnn.java:80: error: cannot find symbol
+            convRelu(p2, 0, 64, 12, 12, w, o5, w, o6, 128, a3);
+                     ^
+  symbol:   variable p2
+  location: class PureJavaCnn
+/home/runner/work/For-ai-storage/For-ai-storage/MaiaChessOverlay/app/src/main/java/ru/maiaoverlay/chess/vision/PureJavaCnn.java:81: error: cannot find symbol
+            maxPool2(a3, 128, 12, 12, p3);
+                                      ^
+  symbol:   variable p3
+  location: class PureJavaCnn
+/home/runner/work/For-ai-storage/For-ai-storage/MaiaChessOverlay/app/src/main/java/ru/maiaoverlay/chess/vision/PureJavaCnn.java:85: error: cannot find symbol
+                for (int i = 0; i < 36; i++) sum += p3[base + i];
+                                                    ^
+  symbol:   variable p3
+  location: class PureJavaCnn
+Note: /home/runner/work/For-ai-storage/For-ai-storage/MaiaChessOverlay/app/src/main/java/ru/maiaoverlay/chess/OverlayService.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+6 errors
+
+> Task :app:compileDebugJavaWithJavac FAILED
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_4-1798247586926.json
 
 FAILURE: Build failed with an exception.
 
 * What went wrong:
-Execution failed for task ':app:processDebugUnitTestJavaRes'.
-> Couldn't follow symbolic link '/home/runner/work/For-ai-storage/For-ai-storage/MaiaChessOverlay/app/src/test/resources/cnn_weights.bin'.
+Execution failed for task ':app:compileDebugJavaWithJavac'.
+> Compilation failed; see the compiler error output for details.
 
 * Try:
-> Run with --stacktrace option to get the stack trace.
-> Run with --info or --debug option to get more log output.
+> Run with --info option to get more log output.
 > Run with --scan to get full insights.
-> Get more help at https://help.gradle.org.
 
-BUILD FAILED in 24s
-16 actionable tasks: 16 executed
+BUILD FAILED in 27s
+26 actionable tasks: 26 executed
