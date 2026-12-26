@@ -105,7 +105,7 @@ public class CnnAndBotDetectorTest {
         };
         int[] pixels = new int[800 * 800];
         PieceClassifier.Reading[][] readings = PieceClassifier.classifyCnn(pixels, 800, 800, fake);
-        assertEquals(Board.W_KING, readings[0][0].piece);
+        assertEquals(Board.KING, readings[0][0].piece);
         assertTrue(readings[0][0].confidence > 0.99);
         assertEquals(Board.EMPTY, readings[0][1].piece);
         assertEquals(Board.EMPTY, readings[7][7].piece);
@@ -135,8 +135,8 @@ public class CnnAndBotDetectorTest {
 
     private static int[] startGridScreen(boolean whiteBottom) {
         int e = Board.EMPTY;
-        int[] backWhite = {Board.W_ROOK, Board.W_KNIGHT, Board.W_BISHOP, Board.W_QUEEN,
-                Board.W_KING, Board.W_BISHOP, Board.W_KNIGHT, Board.W_ROOK};
+        int[] backWhite = {Board.ROOK, Board.KNIGHT, Board.BISHOP, Board.QUEEN,
+                Board.KING, Board.BISHOP, Board.KNIGHT, Board.ROOK};
         int[] backBlackScreen = {-Board.ROOK, -Board.KNIGHT, -Board.BISHOP, -Board.KING,
                 -Board.QUEEN, -Board.BISHOP, -Board.KNIGHT, -Board.ROOK}; // чёрные внизу: K на d
         int[] backBlack = {-Board.ROOK, -Board.KNIGHT, -Board.BISHOP, -Board.QUEEN,
@@ -151,8 +151,8 @@ public class CnnAndBotDetectorTest {
         } else {
             System.arraycopy(backWhite, 0, g, 0, 8); // ой: для black-bottom сверху белые, K на d8
             // белый бэк-ранк на экране сверху при чёрных внизу = перевёрнутый: K на d, Q на e
-            g[3] = Board.W_KING;
-            g[4] = Board.W_QUEEN;
+            g[3] = Board.KING;
+            g[4] = Board.QUEEN;
             for (int c = 0; c < 8; c++) g[8 + c] = Board.PAWN;
             for (int c = 0; c < 8; c++) g[48 + c] = -Board.PAWN;
             System.arraycopy(backBlackScreen, 0, g, 56, 8);
@@ -229,8 +229,8 @@ public class CnnAndBotDetectorTest {
         // предыдущий ход не мог оставить короля соперника под ударом.
         int[] grid = new int[64];
         grid[0 * 8 + 4] = -Board.KING;   // e8
-        grid[1 * 8 + 4] = Board.W_QUEEN; // e7 — шах по файлу
-        grid[7 * 8 + 4] = Board.W_KING;  // e1
+        grid[1 * 8 + 4] = Board.QUEEN; // e7 — шах по файлу
+        grid[7 * 8 + 4] = Board.KING;  // e1
         int[] pixels = new int[800 * 800];
         BoardScanner.Scan scan = BoardScanner.scanPixels(pixels, 800, 800,
                 PieceClassifier.STYLE_AUTO, BoardScanner.ORIENT_WHITE_BOTTOM, BoardScanner.SIDE_AUTO, null,
@@ -243,7 +243,7 @@ public class CnnAndBotDetectorTest {
     @Test
     public void adjacentKingsIsInvalidPosition() {
         int[] grid = new int[64];
-        grid[7 * 8 + 4] = Board.W_KING;  // e1
+        grid[7 * 8 + 4] = Board.KING;  // e1
         grid[6 * 8 + 4] = -Board.KING;   // e2 — короли вплотную: недостижимо
         int[] pixels = new int[800 * 800];
         BoardScanner.Scan scan = BoardScanner.scanPixels(pixels, 800, 800,

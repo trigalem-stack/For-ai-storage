@@ -36,7 +36,7 @@ public final class OnnxCnnRunner implements PieceClassifier.CnnRunner, AutoClose
             Map<String, OnnxTensor> inputs = new HashMap<>();
             inputs.put(inputName, tensor);
             try (OrtSession.Result result = session.run(inputs)) {
-                Object value = result.get(0).get().getValue();
+                Object value = result.get(0).getValue();
                 if (!(value instanceof float[][])) {
                     throw new OrtException("Неожиданный формат выхода CNN: "
                             + (value == null ? "null" : value.getClass().getName()));

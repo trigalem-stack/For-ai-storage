@@ -124,8 +124,8 @@ public final class PieceClassifier {
     /** Классы модели по индексам выхода: 0=empty, 1..6 = wP wN wB wR wQ wK, 7..12 = bP bN bB bR bQ bK. */
     public static final int[] CNN_CLASS_PIECE = {
             Board.EMPTY,
-            Board.W_PAWN, Board.W_KNIGHT, Board.W_BISHOP, Board.W_ROOK, Board.W_QUEEN, Board.W_KING,
-            Board.B_PAWN, Board.B_KNIGHT, Board.B_BISHOP, Board.B_ROOK, Board.B_QUEEN, Board.B_KING
+            Board.PAWN, Board.KNIGHT, Board.BISHOP, Board.ROOK, Board.QUEEN, Board.KING,
+            -Board.PAWN, -Board.KNIGHT, -Board.BISHOP, -Board.ROOK, -Board.QUEEN, -Board.KING
     };
 
     private static final int CNN_SIZE = 48;
