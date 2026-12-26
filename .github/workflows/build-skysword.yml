@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   build:
-    if: github.event_name != 'workflow_dispatch' && !contains(github.event.head_commit.message, 'Excalibur') && !contains(github.event.head_commit.message, 'CustomCrafter')
+    if: github.event_name != 'workflow_dispatch' && !contains(github.event.head_commit.message, 'Excalibur') && !contains(github.event.head_commit.message, 'CustomCrafter') && !contains(github.event.head_commit.message, 'BedrockBox')
     runs-on: ubuntu-latest
     steps:
       - name: Check out the selected branch
