@@ -84,14 +84,16 @@ public final class BotBoardDetector {
         // Градиенты (np.gradient): центральные разности внутри, первые по краям.
         double[] houghRows = new double[bh];
         double[] houghCols = new double[bw];
+        // Как в оригинале: grad_rows — производная по y (axis=0), суммы по строке дают
+        // отклик на ГОРИЗОНТАЛЬНЫЕ линии сетки; grad_cols — по x, суммы по столбцу — на вертикальные.
         for (int y = 0; y < bh; y++) {
             double pos = 0, neg = 0;
             for (int x = 0; x < bw; x++) {
                 double g;
-                if (bw == 1) g = 0;
-                else if (x == 0) g = gray[y][1] - gray[y][0];
-                else if (x == bw - 1) g = gray[y][bw - 1] - gray[y][bw - 2];
-                else g = (gray[y][x + 1] - gray[y][x - 1]) / 2.0;
+                if (bh == 1) g = 0;
+                else if (y == 0) g = gray[1][x] - gray[0][x];
+                else if (y == bh - 1) g = gray[bh - 1][x] - gray[bh - 2][x];
+                else g = (gray[y + 1][x] - gray[y - 1][x]) / 2.0;
                 if (g > 0) pos += g; else neg += -g;
             }
             houghRows[y] = pos * neg;
@@ -100,10 +102,10 @@ public final class BotBoardDetector {
             double pos = 0, neg = 0;
             for (int y = 0; y < bh; y++) {
                 double g;
-                if (bh == 1) g = 0;
-                else if (y == 0) g = gray[1][x] - gray[0][x];
-                else if (y == bh - 1) g = gray[bh - 1][x] - gray[bh - 2][x];
-                else g = (gray[y + 1][x] - gray[y - 1][x]) / 2.0;
+                if (bw == 1) g = 0;
+                else if (x == 0) g = gray[y][1] - gray[y][0];
+                else if (x == bw - 1) g = gray[y][bw - 1] - gray[y][bw - 2];
+                else g = (gray[y][x + 1] - gray[y][x - 1]) / 2.0;
                 if (g > 0) pos += g; else neg += -g;
             }
             houghCols[x] = pos * neg;
