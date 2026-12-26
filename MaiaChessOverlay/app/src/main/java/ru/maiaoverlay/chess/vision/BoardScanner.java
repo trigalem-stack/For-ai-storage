@@ -95,12 +95,14 @@ public final class BoardScanner {
                                   PieceClassifier.CnnRunner cnnRunner) {
         PieceClassifier.Reading[][] readings;
         boolean usedCnn = false;
+        String cnnError = null;
         if (cnnRunner != null) {
             try {
                 readings = PieceClassifier.classifyCnn(boardPixels, boardW, boardH, cnnRunner);
                 usedCnn = true;
             } catch (Exception e) {
-                // CNN недоступна на этом устройстве — шаблонный фолбэк (v1.1).
+                // CNN упала на этом устройстве — шаблонный фолбэк (v1.1), причину — в статус.
+                cnnError = e.getClass().getSimpleName() + ": " + e.getMessage();
                 readings = PieceClassifier.classifyGridPixels(boardPixels, boardW, boardH, pieceStyle);
             }
         } else {
