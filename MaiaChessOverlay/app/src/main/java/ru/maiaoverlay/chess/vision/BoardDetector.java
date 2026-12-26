@@ -281,7 +281,6 @@ public final class BoardDetector {
                     }
                 }
             }
-            double unused = valueOf.get();
             if (current.separation < 18) return null;
 
             Result res = new Result();

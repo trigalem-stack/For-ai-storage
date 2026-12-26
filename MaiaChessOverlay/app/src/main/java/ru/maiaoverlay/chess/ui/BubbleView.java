@@ -24,7 +24,7 @@ public class BubbleView extends View {
     public static final int STATE_THINKING = 2; // жёлтая — думаем
     public static final int STATE_ERROR = 3;    // красная — проблема
 
-    private float stateColor = Color.argb(235, 120, 130, 140);
+    private int stateColor = Color.argb(235, 120, 130, 140);
     private String label = "♞";
     private Listener listener;
 
