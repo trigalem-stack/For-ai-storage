@@ -5,7 +5,7 @@ api-version: '1.21.11'
 commands:
   bedrockor:
     description: Войти в очередь мини-игры Bedrock Box
-    usage: /bedrockor [leave|stop]
+    usage: /bedrockor [team <red|blue|green>|p <2|3>|leave|stop]
 permissions:
   bedrockbox.admin:
     description: Останавливать матч Bedrock Box

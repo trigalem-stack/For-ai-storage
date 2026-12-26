@@ -2,10 +2,10 @@ package ru.astrum.bedrockbox;
 
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
+import java.util.Objects;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -28,11 +28,11 @@ import org.bukkit.block.data.BlockData;
 import org.bukkit.block.data.type.Bed;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Entity;
-import org.bukkit.entity.Item;
-import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Projectile;
 import org.bukkit.entity.Villager;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -44,6 +44,7 @@ import org.bukkit.event.block.BlockPistonExtendEvent;
 import org.bukkit.event.block.BlockPistonRetractEvent;
 import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
@@ -58,24 +59,26 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
-import org.bukkit.inventory.ShapedRecipe;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.util.Vector;
+import org.bukkit.scoreboard.NameTagVisibility;
+import org.bukkit.scoreboard.Scoreboard;
+import org.bukkit.scoreboard.ScoreboardManager;
+import org.bukkit.scoreboard.Team;
 import org.bukkit.block.BlockFace;
 
-public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin implements Listener {
-    private static final int REQUIRED_PLAYERS = 3;
-    private static final List<Material> BED_COLORS = List.of(
-            Material.RED_BED, Material.BLUE_BED, Material.GREEN_BED, Material.YELLOW_BED,
-            Material.PURPLE_BED, Material.CYAN_BED, Material.ORANGE_BED, Material.PINK_BED,
-            Material.LIME_BED, Material.MAGENTA_BED, Material.LIGHT_BLUE_BED,
-            Material.LIGHT_GRAY_BED, Material.GRAY_BED, Material.BROWN_BED,
-            Material.WHITE_BED, Material.BLACK_BED);
+public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin implements Listener, TabCompleter {
+    private static final int MAX_TEAMS = 3;
+    private static final int TEAM_CAPACITY = 2;
+    private static final List<TeamInfo> GAME_TEAMS = List.of(
+            new TeamInfo(0, "red", "Красная", ChatColor.RED, Material.RED_BED, Material.RED_WOOL),
+            new TeamInfo(1, "blue", "Синяя", ChatColor.BLUE, Material.BLUE_BED, Material.BLUE_WOOL),
+            new TeamInfo(2, "green", "Зелёная", ChatColor.GREEN, Material.GREEN_BED, Material.LIME_WOOL));
 
-    private final LinkedHashSet<UUID> queue = new LinkedHashSet<>();
+    private final LinkedHashMap<UUID, Integer> queue = new LinkedHashMap<>();
     private final Map<UUID, Participant> participants = new HashMap<>();
     private final Map<UUID, PlayerState> pendingRestore = new HashMap<>();
     private final Set<UUID> shopVillagers = new HashSet<>();
@@ -85,7 +88,9 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     private NamespacedKey npcKey;
     private NamespacedKey offerKey;
     private NamespacedKey threeByThreeKey;
-    private NamespacedKey recipeKey;
+    private NamespacedKey teamKey;
+    private final Map<UUID, Scoreboard> teamScoreboards = new HashMap<>();
+    private int targetPlayerCount = 3;
     private GameArena arena;
     private boolean ending;
     private int previousBaseRotation = -1;
@@ -96,12 +101,13 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         npcKey = new NamespacedKey(this, "shop_villager");
         offerKey = new NamespacedKey(this, "shop_offer");
         threeByThreeKey = new NamespacedKey(this, "three_by_three_pickaxe");
-        recipeKey = new NamespacedKey(this, "three_by_three_pickaxe_recipe");
+        teamKey = new NamespacedKey(this, "team_choice");
         buildOffers();
-        registerThreeByThreeRecipe();
         getServer().getPluginManager().registerEvents(this, this);
         getCommand("bedrockor").setExecutor(this);
+        getCommand("bedrockor").setTabCompleter(this);
         Bukkit.getScheduler().runTaskTimer(this, this::checkWinner, 20L, 20L);
+        Bukkit.getScheduler().runTaskTimer(this, this::updateTeamVisibility, 10L, 10L);
         getLogger().info("BedrockBox for Paper 1.21.11 enabled.");
     }
 
@@ -121,12 +127,25 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             else endGame(null, true);
             return true;
         }
+        if (args.length > 0 && args[0].equalsIgnoreCase("p")) {
+            if (args.length != 2 || (!args[1].equals("2") && !args[1].equals("3"))) {
+                sender.sendMessage(ChatColor.YELLOW + "Использование: /bedrockor p <2|3>");
+                return true;
+            }
+            if (arena != null || !queue.isEmpty()) {
+                sender.sendMessage(ChatColor.RED + "Режим игроков можно менять только при пустой очереди.");
+                return true;
+            }
+            targetPlayerCount = Integer.parseInt(args[1]);
+            Bukkit.broadcastMessage(ChatColor.AQUA + "Bedrock Box: выбран режим на " + targetPlayerCount + " игроков. Команды: /bedrockor");
+            return true;
+        }
         if (!(sender instanceof Player player)) {
-            sender.sendMessage("Команду /bedrockor нужно выполнять в игре.");
+            sender.sendMessage("Команды выбора команды нужно выполнять в игре; режим можно задать /bedrockor p 2 или /bedrockor p 3.");
             return true;
         }
         if (args.length > 0 && args[0].equalsIgnoreCase("leave")) {
-            if (queue.remove(player.getUniqueId())) {
+            if (queue.remove(player.getUniqueId()) != null) {
                 player.sendMessage(ChatColor.YELLOW + "Вы вышли из очереди Bedrock Box.");
                 broadcastQueue();
             } else if (participants.containsKey(player.getUniqueId())) {
@@ -136,47 +155,124 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             }
             return true;
         }
-        joinQueue(player);
+        if (args.length > 0 && args[0].equalsIgnoreCase("team")) {
+            if (args.length == 1) openTeamMenu(player);
+            else {
+                TeamInfo team = TeamInfo.fromName(args[1]);
+                if (team == null) player.sendMessage(ChatColor.RED + "Команда не найдена. Выберите red, blue или green.");
+                else selectTeam(player, team);
+            }
+            return true;
+        }
+        if (args.length == 0 || args[0].equalsIgnoreCase("join")) {
+            openTeamMenu(player);
+            return true;
+        }
+        player.sendMessage(ChatColor.YELLOW + "Подсказка: /bedrockor — выбор команды; /bedrockor p 2|3 — режим; /bedrockor leave — выйти.");
         return true;
     }
 
-    private void joinQueue(Player player) {
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (args.length == 1) return List.of("team", "p", "leave", "stop", "join").stream()
+                .filter(value -> value.startsWith(args[0].toLowerCase())).toList();
+        if (args.length == 2 && args[0].equalsIgnoreCase("p")) return List.of("2", "3");
+        if (args.length == 2 && args[0].equalsIgnoreCase("team")) return GAME_TEAMS.stream().map(team -> team.key).toList();
+        return List.of();
+    }
+
+    private void openTeamMenu(Player player) {
         if (arena != null) {
-            player.sendMessage(ChatColor.RED + "Матч уже идёт. Дождитесь его завершения.");
+            player.sendMessage(ChatColor.RED + "Матч уже идёт. Дождитесь следующего раунда.");
             return;
         }
-        if (queue.contains(player.getUniqueId())) {
-            player.sendMessage(ChatColor.YELLOW + "Вы уже в очереди Bedrock Box.");
+        TeamMenuHolder holder = new TeamMenuHolder();
+        Inventory inventory = Bukkit.createInventory(holder, 9, ChatColor.DARK_AQUA + "Выберите команду");
+        holder.inventory = inventory;
+        int[] slots = {2, 4, 6};
+        for (int i = 0; i < GAME_TEAMS.size(); i++) {
+            TeamInfo team = GAME_TEAMS.get(i);
+            long count = queue.values().stream().filter(value -> value == team.id).count();
+            if (Objects.equals(queue.get(player.getUniqueId()), team.id)) count--;
+            ItemStack icon = new ItemStack(team.wool);
+            ItemMeta meta = icon.getItemMeta();
+            meta.setDisplayName(team.color + team.displayName + ChatColor.GRAY + " (" + count + "/" + TEAM_CAPACITY + ")");
+            meta.setLore(List.of(ChatColor.YELLOW + "Нажмите, чтобы войти или сменить команду.",
+                    ChatColor.GRAY + "Игроков в матче: " + queue.size() + "/" + targetPlayerCount));
+            meta.getPersistentDataContainer().set(teamKey, PersistentDataType.INTEGER, team.id);
+            icon.setItemMeta(meta);
+            inventory.setItem(slots[i], icon);
+        }
+        player.openInventory(inventory);
+        player.sendMessage(ChatColor.GRAY + "Команда вмещает до 2 игроков; матч начнётся, когда наберётся выбранное число игроков и будут заняты хотя бы две команды.");
+    }
+
+    private void selectTeam(Player player, TeamInfo team) {
+        if (arena != null) {
+            player.sendMessage(ChatColor.RED + "Матч уже идёт.");
             return;
         }
-        if (queue.size() >= REQUIRED_PLAYERS) {
-            player.sendMessage(ChatColor.RED + "Очередь уже заполнена.");
+        UUID id = player.getUniqueId();
+        Integer oldTeam = queue.get(id);
+        if (oldTeam == null && queue.size() >= targetPlayerCount) {
+            player.sendMessage(ChatColor.RED + "Набор уже заполнен. Изменить команду может игрок, уже стоящий в очереди.");
             return;
         }
-        queue.add(player.getUniqueId());
+        long teamCount = queue.values().stream().filter(value -> value == team.id).count();
+        if (Objects.equals(oldTeam, team.id)) teamCount--;
+        if (teamCount >= TEAM_CAPACITY) {
+            player.sendMessage(ChatColor.RED + team.displayName + " команда уже заполнена (2/2).");
+            return;
+        }
+        queue.put(id, team.id);
+        player.closeInventory();
+        player.sendMessage(team.color + "Вы выбрали команду " + team.displayName + ".");
         broadcastQueue();
-        if (queue.size() == REQUIRED_PLAYERS) startGame();
+        tryStartQueuedMatch();
+    }
+
+    private void tryStartQueuedMatch() {
+        if (queue.size() != targetPlayerCount) return;
+        long occupiedTeams = queue.values().stream().distinct().count();
+        if (occupiedTeams < 2) {
+            for (UUID id : queue.keySet()) {
+                Player player = Bukkit.getPlayer(id);
+                if (player != null) player.sendMessage(ChatColor.RED + "Для старта нужен соперник в другой команде. Откройте /bedrockor и смените команду.");
+            }
+            return;
+        }
+        startGame();
     }
 
     private void broadcastQueue() {
-        String message = ChatColor.GOLD + "Bedrock Box: " + ChatColor.YELLOW + queue.size()
-                + "/" + REQUIRED_PLAYERS + ChatColor.GRAY + " игроков. Используйте /bedrockor, чтобы войти."
-                + (queue.size() > 0 ? " /bedrockor leave — выйти из очереди." : "");
-        for (UUID id : queue) {
+        StringBuilder counts = new StringBuilder();
+        for (TeamInfo team : GAME_TEAMS) {
+            long count = queue.values().stream().filter(value -> value == team.id).count();
+            if (counts.length() > 0) counts.append(ChatColor.DARK_GRAY).append(" | ");
+            counts.append(team.color).append(team.displayName).append(" ").append(count).append("/").append(TEAM_CAPACITY);
+        }
+        String message = ChatColor.GOLD + "Bedrock Box: " + ChatColor.YELLOW + queue.size() + "/" + targetPlayerCount
+                + ChatColor.GRAY + " игроков — " + counts + ChatColor.GRAY + ". /bedrockor team — сменить команду; /bedrockor leave — выйти.";
+        for (UUID id : queue.keySet()) {
             Player player = Bukkit.getPlayer(id);
             if (player != null) player.sendMessage(message);
         }
     }
 
     private void startGame() {
+        queue.entrySet().removeIf(entry -> Bukkit.getPlayer(entry.getKey()) == null);
+        if (queue.size() != targetPlayerCount || queue.values().stream().distinct().count() < 2) return;
+
+        Map<Integer, List<Player>> rosters = new LinkedHashMap<>();
         List<Player> players = new ArrayList<>();
-        for (UUID id : queue) {
-            Player player = Bukkit.getPlayer(id);
-            if (player != null && player.isOnline()) players.add(player);
+        for (Map.Entry<UUID, Integer> entry : queue.entrySet()) {
+            Player player = Bukkit.getPlayer(entry.getKey());
+            if (player == null || !player.isOnline()) continue;
+            players.add(player);
+            rosters.computeIfAbsent(entry.getValue(), ignored -> new ArrayList<>()).add(player);
         }
-        queue.clear();
-        if (players.size() != REQUIRED_PLAYERS) {
-            for (Player player : players) player.sendMessage(ChatColor.RED + "Не удалось собрать ровно трёх игроков. Попробуйте /bedrockor ещё раз.");
+        if (players.size() != targetPlayerCount) {
+            broadcastQueue();
             return;
         }
 
@@ -196,23 +292,29 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
 
         try {
             arena.build();
-            Collections.shuffle(players, new Random());
-            List<Material> colors = new ArrayList<>(BED_COLORS);
-            Collections.shuffle(colors, new Random());
             List<BaseSpot> spots = createSpots(centerX, centerZ, baseY);
-            for (int i = 0; i < REQUIRED_PLAYERS; i++) {
-                Player player = players.get(i);
-                PlayerState original = PlayerState.capture(player);
-                Participant participant = new Participant(player.getUniqueId(), original, i);
-                participants.put(player.getUniqueId(), participant);
-                BaseSpot spot = spots.get(i);
-                participant.base = arena.placeBed(player.getUniqueId(), colors.get(i), spot);
-                preparePlayer(player, participant);
-                teleportInternally(player, participant.base.spawn);
-                spawnShopVillager(participant.base.shop, i);
+            for (TeamInfo team : GAME_TEAMS) {
+                List<Player> teammates = rosters.get(team.id);
+                if (teammates == null || teammates.isEmpty()) continue;
+                BaseSpot spot = spots.get(team.id);
+                BedInfo base = arena.placeBed(team.id, team.bed, spot);
+                spawnShopVillager(base.shop, team.id);
+                for (int memberIndex = 0; memberIndex < teammates.size(); memberIndex++) {
+                    Player player = teammates.get(memberIndex);
+                    PlayerState original = PlayerState.capture(player);
+                    Participant participant = new Participant(player.getUniqueId(), original, team.id);
+                    participant.base = base;
+                    participants.put(player.getUniqueId(), participant);
+                    preparePlayer(player, participant);
+                    participant.spawn = memberIndex == 0 ? spot.spawn : spot.teammateSpawn;
+                    teleportInternally(player, participant.spawn);
+                    player.sendMessage(team.color + "Вы в команде " + team.displayName + ". Кровать и сундук общие для команды.");
+                }
             }
-            for (Player player : players) player.sendMessage(ChatColor.GREEN + "Матч начался! Ваша кровать отмечена цветом, защищайте её.");
-            Bukkit.broadcastMessage(ChatColor.DARK_AQUA + "Bedrock Box начался: 3 игрока, три кровати разных цветов!");
+            queue.clear();
+            setupTeamScoreboards();
+            for (Player player : players) player.sendMessage(ChatColor.GREEN + "Матч начался! Защищайте общую цветную кровать команды.");
+            Bukkit.broadcastMessage(ChatColor.DARK_AQUA + "Bedrock Box начался: " + targetPlayerCount + " игроков, " + rosters.size() + " команд.");
         } catch (Exception exception) {
             getLogger().severe("Не удалось создать Bedrock Box: " + exception.getMessage());
             exception.printStackTrace();
@@ -225,10 +327,11 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                 Player player = Bukkit.getPlayer(participant.id);
                 if (player != null) participant.original.restore(player, arena);
             }
+            teamScoreboards.clear();
             if (arena != null) arena.restore();
             arena = null;
             participants.clear();
-            for (Player player : players) player.sendMessage(ChatColor.RED + "Не удалось построить арену. Область возвращена в исходное состояние.");
+            Bukkit.broadcastMessage(ChatColor.RED + "Bedrock Box не смог запуститься; игроки возвращены. Проверьте логи сервера.");
         }
     }
 
@@ -237,12 +340,15 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         List<BaseSpot> spots = List.of(
                 new BaseSpot(centerX - 8, centerZ - 7, BlockFace.EAST,
                         new Location(arena.world, centerX - 8.5, surfaceY, centerZ - 3.5),
+                        new Location(arena.world, centerX - 7.5, surfaceY, centerZ - 3.5),
                         new Location(arena.world, centerX - 8.5, surfaceY, centerZ - 1.5), centerX - 8, centerZ - 6),
                 new BaseSpot(centerX + 5, centerZ - 7, BlockFace.SOUTH,
                         new Location(arena.world, centerX + 2.5, surfaceY, centerZ - 7.5),
+                        new Location(arena.world, centerX + 2.5, surfaceY, centerZ - 6.5),
                         new Location(arena.world, centerX + 0.5, surfaceY, centerZ - 7.5), centerX + 6, centerZ - 7),
                 new BaseSpot(centerX - 1, centerZ + 6, BlockFace.WEST,
                         new Location(arena.world, centerX - 0.5, surfaceY, centerZ + 3.5),
+                        new Location(arena.world, centerX + 0.5, surfaceY, centerZ + 3.5),
                         new Location(arena.world, centerX - 0.5, surfaceY, centerZ + 1.5), centerX - 1, centerZ + 7));
         int turns;
         do {
@@ -276,6 +382,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         }
         return new BaseSpot(centerX + dx, centerZ + dz, facing,
                 rotateLocation(spot.spawn, centerX, centerZ, turns),
+                rotateLocation(spot.teammateSpawn, centerX, centerZ, turns),
                 rotateLocation(spot.shop, centerX, centerZ, turns),
                 centerX + chestDx, centerZ + chestDz);
     }
@@ -307,30 +414,21 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         player.sendMessage(ChatColor.AQUA + "Ночное зрение включено вместо клиентской гаммы.");
     }
 
-    private void spawnShopVillager(Location location, int playerNumber) {
+    private void spawnShopVillager(Location location, int teamId) {
         Villager villager = (Villager) location.getWorld().spawnEntity(location, org.bukkit.entity.EntityType.VILLAGER);
         villager.setAI(false);
         villager.setInvulnerable(true);
         villager.setCollidable(false);
         villager.setCanPickupItems(false);
         villager.setProfession(Villager.Profession.TOOLSMITH);
-        villager.setCustomName(ChatColor.GOLD + "Торговец игрока " + (playerNumber + 1));
+        TeamInfo team = TeamInfo.byId(teamId);
+        villager.setCustomName(ChatColor.GOLD + "Торговец команды " + (team == null ? "" : team.displayName));
         villager.setCustomNameVisible(true);
         villager.getPersistentDataContainer().set(npcKey, PersistentDataType.BYTE, (byte) 1);
         shopVillagers.add(villager.getUniqueId());
     }
 
-    private void registerThreeByThreeRecipe() {
-        ShapedRecipe recipe = new ShapedRecipe(recipeKey, makeThreeByThreePickaxe());
-        recipe.shape("EEE", "EDE", "EEE");
-        recipe.setIngredient('E', Material.EMERALD);
-        recipe.setIngredient('D', Material.DIAMOND_PICKAXE);
-        Bukkit.addRecipe(recipe);
-    }
-
     private void buildOffers() {
-        addOffer("Дубовые доски ×16", new ItemStack(Material.OAK_PLANKS, 16), cost(Material.COBBLESTONE, 8));
-        addOffer("Палки ×16", new ItemStack(Material.STICK, 16), cost(Material.COBBLESTONE, 5));
         addOffer("Каменная кирка", new ItemStack(Material.STONE_PICKAXE), cost(Material.COBBLESTONE, 20));
         addOffer("Железная кирка", new ItemStack(Material.IRON_PICKAXE), cost(Material.STONE_PICKAXE, 1), cost(Material.RAW_IRON, 8));
         addOffer("Алмазная кирка", new ItemStack(Material.DIAMOND_PICKAXE), cost(Material.IRON_PICKAXE, 1), cost(Material.DIAMOND, 3));
@@ -339,7 +437,6 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         addOffer("Кирка: эффективность I", enchantedTool(Material.STONE_PICKAXE, Enchantment.EFFICIENCY, 1, "Каменная кирка: эффективность I"), cost(Material.COBBLESTONE, 28), cost(Material.COAL, 3));
         addOffer("Кирка: эффективность II", enchantedTool(Material.IRON_PICKAXE, Enchantment.EFFICIENCY, 2, "Железная кирка: эффективность II"), cost(Material.IRON_PICKAXE, 1), cost(Material.RAW_GOLD, 4), cost(Material.RAW_IRON, 4));
         addOffer("Кирка: эффективность III", enchantedTool(Material.DIAMOND_PICKAXE, Enchantment.EFFICIENCY, 3, "Алмазная кирка: эффективность III"), cost(Material.DIAMOND_PICKAXE, 1), cost(Material.EMERALD, 8));
-        addOffer("Шаблон улучшения незерита", new ItemStack(Material.NETHERITE_UPGRADE_SMITHING_TEMPLATE), cost(Material.EMERALD, 4), cost(Material.DIAMOND, 2));
 
         addOffer("Деревянный меч", new ItemStack(Material.WOODEN_SWORD), cost(Material.COBBLESTONE, 8));
         addOffer("Каменный меч", new ItemStack(Material.STONE_SWORD), cost(Material.COBBLESTONE, 16));
@@ -502,7 +599,13 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onBedrockBoxBreak(BlockBreakEvent event) {
-        if (arena == null || !isParticipant(event.getPlayer())) return;
+        if (arena == null) return;
+        Participant actor = participants.get(event.getPlayer().getUniqueId());
+        if (actor == null) return;
+        if (actor.eliminated || event.getPlayer().getGameMode() == GameMode.SPECTATOR) {
+            event.setCancelled(true);
+            return;
+        }
         Block block = event.getBlock();
         if (!arena.contains(block.getLocation())) return;
         BlockKey key = BlockKey.of(block);
@@ -511,32 +614,32 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             event.setCancelled(true);
             return;
         }
-        UUID chestOwner = arena.chestOwners.get(key);
-        if (chestOwner != null) {
+        Integer chestTeam = arena.chestOwners.get(key);
+        Participant breaker = participants.get(event.getPlayer().getUniqueId());
+        if (chestTeam != null) {
             event.setCancelled(true);
-            if (!chestOwner.equals(event.getPlayer().getUniqueId())) {
-                event.getPlayer().sendMessage(ChatColor.RED + "Этот сундук принадлежит другому игроку.");
+            if (breaker == null || breaker.teamId != chestTeam) {
+                event.getPlayer().sendMessage(ChatColor.RED + "Этот сундук принадлежит другой команде.");
             }
             return;
         }
-        UUID owner = arena.bedOwners.get(key);
-        if (owner != null) {
+        Integer bedTeam = arena.bedOwners.get(key);
+        if (bedTeam != null) {
             event.setCancelled(true);
-            Participant breaker = participants.get(event.getPlayer().getUniqueId());
-            if (owner.equals(event.getPlayer().getUniqueId())) {
-                event.getPlayer().sendMessage(ChatColor.RED + "Нельзя сломать собственную кровать.");
+            if (breaker == null || breaker.teamId == bedTeam) {
+                event.getPlayer().sendMessage(ChatColor.RED + "Нельзя ломать кровать своей команды.");
                 return;
             }
-            BedInfo bed = arena.beds.get(owner);
+            BedInfo bed = arena.beds.get(bedTeam);
             if (bed == null || !bed.alive) return;
             bed.alive = false;
             arena.bedOwners.remove(BlockKey.of(bed.foot));
             arena.bedOwners.remove(BlockKey.of(bed.head));
             bed.foot.setType(Material.AIR, false);
             bed.head.setType(Material.AIR, false);
-            String ownerName = Bukkit.getOfflinePlayer(owner).getName();
-            String name = ownerName == null ? "игрока" : ownerName;
-            Bukkit.broadcastMessage(ChatColor.RED + event.getPlayer().getName() + " сломал кровать " + name + "!");
+            TeamInfo team = TeamInfo.byId(bedTeam);
+            Bukkit.broadcastMessage(ChatColor.RED + event.getPlayer().getName() + " сломал кровать команды "
+                    + (team == null ? "соперника" : team.displayName) + "!");
             return;
         }
         ItemStack tool = event.getPlayer().getInventory().getItemInMainHand();
@@ -586,7 +689,14 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onBlockPlace(BlockPlaceEvent event) {
-        if (arena == null || !isParticipant(event.getPlayer()) || !arena.contains(event.getBlock().getLocation())) return;
+        if (arena == null) return;
+        Participant participant = participants.get(event.getPlayer().getUniqueId());
+        if (participant == null) return;
+        if (participant.eliminated || event.getPlayer().getGameMode() == GameMode.SPECTATOR) {
+            event.setCancelled(true);
+            return;
+        }
+        if (!arena.contains(event.getBlock().getLocation())) return;
         if (!arena.isInterior(event.getBlock().getLocation()) || Tag.BEDS.isTagged(event.getBlockPlaced().getType())) {
             event.setCancelled(true);
         }
@@ -628,11 +738,24 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onFriendlyFire(EntityDamageByEntityEvent event) {
+        if (!(event.getEntity() instanceof Player victim)) return;
+        Player attacker = null;
+        if (event.getDamager() instanceof Player directPlayer) attacker = directPlayer;
+        else if (event.getDamager() instanceof Projectile projectile && projectile.getShooter() instanceof Player shooter) attacker = shooter;
+        if (attacker == null) return;
+        Participant attacking = participants.get(attacker.getUniqueId());
+        Participant defending = participants.get(victim.getUniqueId());
+        if (attacking != null && defending != null && attacking.teamId == defending.teamId) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onEntityInteract(PlayerInteractEntityEvent event) {
         if (shopVillagers.contains(event.getRightClicked().getUniqueId())) {
             event.setCancelled(true);
-            if (isParticipant(event.getPlayer())) openShop(event.getPlayer());
-            else event.getPlayer().sendMessage(ChatColor.RED + "Магазин доступен только во время матча.");
+            Participant participant = participants.get(event.getPlayer().getUniqueId());
+            if (participant != null && !participant.eliminated) openShop(event.getPlayer());
+            else event.getPlayer().sendMessage(ChatColor.RED + "Магазин доступен только живым игрокам матча.");
         }
     }
 
@@ -641,19 +764,30 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         if (arena == null) return;
         Location location = event.getInventory().getLocation();
         if (location == null || location.getWorld() == null || !location.getWorld().equals(arena.world)) return;
-        UUID owner = arena.chestOwners.get(BlockKey.of(arena.world.getBlockAt(location)));
-        if (owner == null) return;
-        if (!(event.getPlayer() instanceof Player player) || !owner.equals(player.getUniqueId())) {
+        Integer ownerTeam = arena.chestOwners.get(BlockKey.of(arena.world.getBlockAt(location)));
+        if (ownerTeam == null) return;
+        if (!(event.getPlayer() instanceof Player player)) {
             event.setCancelled(true);
             return;
         }
-        Participant participant = participants.get(owner);
-        if (participant == null || participant.eliminated) event.setCancelled(true);
+        Participant participant = participants.get(player.getUniqueId());
+        if (participant == null || participant.teamId != ownerTeam || participant.eliminated) event.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onInventoryClick(InventoryClickEvent event) {
-        if (!(event.getView().getTopInventory().getHolder() instanceof ShopHolder)) return;
+        Object holder = event.getView().getTopInventory().getHolder();
+        if (holder instanceof TeamMenuHolder) {
+            event.setCancelled(true);
+            if (!(event.getWhoClicked() instanceof Player player)) return;
+            ItemStack selected = event.getCurrentItem();
+            if (selected == null || !selected.hasItemMeta()) return;
+            Integer teamId = selected.getItemMeta().getPersistentDataContainer().get(teamKey, PersistentDataType.INTEGER);
+            TeamInfo team = teamId == null ? null : TeamInfo.byId(teamId);
+            if (team != null) selectTeam(player, team);
+            return;
+        }
+        if (!(holder instanceof ShopHolder)) return;
         event.setCancelled(true);
         if (!(event.getWhoClicked() instanceof Player player)) return;
         ItemStack clicked = event.getCurrentItem();
@@ -664,7 +798,8 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onInventoryDrag(InventoryDragEvent event) {
-        if (event.getView().getTopInventory().getHolder() instanceof ShopHolder) event.setCancelled(true);
+        Object holder = event.getView().getTopInventory().getHolder();
+        if (holder instanceof ShopHolder || holder instanceof TeamMenuHolder) event.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -680,12 +815,12 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     public void onPlayerRespawn(PlayerRespawnEvent event) {
         Participant participant = participants.get(event.getPlayer().getUniqueId());
         if (participant == null || arena == null || participant.base == null) return;
-        if (participant.base.alive) {
-            event.setRespawnLocation(participant.base.spawn);
+        if (participant.base.alive && !participant.eliminated) {
+            event.setRespawnLocation(participant.spawn);
             Bukkit.getScheduler().runTask(this, () -> {
                 if (arena != null && participants.containsKey(event.getPlayer().getUniqueId())) {
                     event.getPlayer().setGameMode(GameMode.SURVIVAL);
-                    event.getPlayer().sendMessage(ChatColor.GREEN + "Ваша кровать цела — вы возродились.");
+                    event.getPlayer().sendMessage(ChatColor.GREEN + "Кровать команды цела — вы возродились рядом с союзником.");
                 }
             });
         } else {
@@ -694,7 +829,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             Bukkit.getScheduler().runTask(this, () -> {
                 if (arena != null && participants.containsKey(event.getPlayer().getUniqueId())) {
                     event.getPlayer().setGameMode(GameMode.SPECTATOR);
-                    event.getPlayer().sendMessage(ChatColor.RED + "Кровать уничтожена: вы выбыли и стали зрителем.");
+                    event.getPlayer().sendMessage(ChatColor.RED + "Вы выбыли или кровать команды уничтожена — вы стали зрителем.");
                     checkWinner();
                 }
             });
@@ -714,7 +849,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         UUID id = event.getPlayer().getUniqueId();
-        if (queue.remove(id)) broadcastQueue();
+        if (queue.remove(id) != null) broadcastQueue();
         Participant participant = participants.get(id);
         if (participant != null) {
             participant.eliminated = true;
@@ -726,14 +861,108 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     public void onJoin(PlayerJoinEvent event) {
         UUID id = event.getPlayer().getUniqueId();
         PlayerState restore = pendingRestore.remove(id);
-        if (restore != null && arena == null) Bukkit.getScheduler().runTask(this, () -> restore.restore(event.getPlayer(), null));
+        if (restore != null && arena == null) {
+            Bukkit.getScheduler().runTask(this, () -> restore.restore(event.getPlayer(), null));
+            return;
+        }
+        Participant participant = participants.get(id);
+        if (participant != null && arena != null) {
+            Bukkit.getScheduler().runTask(this, () -> {
+                if (arena == null || !participants.containsKey(id)) return;
+                participant.eliminated = true;
+                event.getPlayer().closeInventory();
+                event.getPlayer().setGameMode(GameMode.SPECTATOR);
+                Scoreboard scoreboard = teamScoreboards.get(id);
+                if (scoreboard != null) event.getPlayer().setScoreboard(scoreboard);
+                teleportInternally(event.getPlayer(), arena.spectatorSpawn());
+                event.getPlayer().sendMessage(ChatColor.RED + "Вы вышли во время матча и вернулись зрителем.");
+                checkWinner();
+            });
+        }
+    }
+
+    private void setupTeamScoreboards() {
+        ScoreboardManager manager = Bukkit.getScoreboardManager();
+        if (manager == null) return;
+        teamScoreboards.clear();
+        for (Participant viewer : participants.values()) {
+            Player viewerPlayer = Bukkit.getPlayer(viewer.id);
+            if (viewerPlayer == null) continue;
+            Scoreboard scoreboard = manager.getNewScoreboard();
+            for (Participant target : participants.values()) {
+                Player targetPlayer = Bukkit.getPlayer(target.id);
+                if (targetPlayer == null) continue;
+                TeamInfo team = TeamInfo.byId(target.teamId);
+                Team tagTeam = scoreboard.registerNewTeam(scoreboardTeamName(target.id));
+                tagTeam.addEntry(targetPlayer.getName());
+                tagTeam.setColor(team == null ? ChatColor.WHITE : team.color);
+                tagTeam.setPrefix(team == null ? "" : team.color + "[" + team.tag + "] ");
+                tagTeam.setNameTagVisibility(NameTagVisibility.NEVER);
+                tagTeam.setOption(Team.Option.COLLISION_RULE, Team.OptionStatus.NEVER);
+            }
+            teamScoreboards.put(viewer.id, scoreboard);
+            viewerPlayer.setScoreboard(scoreboard);
+        }
+        updateTeamVisibility();
+    }
+
+    private String scoreboardTeamName(UUID playerId) {
+        return "bb" + playerId.toString().replace("-", "").substring(0, 10);
+    }
+
+    private void updateTeamVisibility() {
+        if (arena == null || participants.isEmpty()) return;
+        for (Participant viewer : participants.values()) {
+            Player viewerPlayer = Bukkit.getPlayer(viewer.id);
+            Scoreboard scoreboard = teamScoreboards.get(viewer.id);
+            if (viewerPlayer == null || scoreboard == null) continue;
+            List<String> teammateNames = new ArrayList<>();
+            for (Participant target : participants.values()) {
+                Player targetPlayer = Bukkit.getPlayer(target.id);
+                if (targetPlayer == null) continue;
+                Team tagTeam = scoreboard.getTeam(scoreboardTeamName(target.id));
+                if (tagTeam == null) continue;
+                boolean teammate = viewer.teamId == target.teamId;
+                boolean withinTwentyBlocks = viewerPlayer.getWorld().equals(targetPlayer.getWorld())
+                        && viewerPlayer.getLocation().distanceSquared(targetPlayer.getLocation()) <= 400.0;
+                tagTeam.setNameTagVisibility(teammate || withinTwentyBlocks
+                        ? NameTagVisibility.ALWAYS : NameTagVisibility.NEVER);
+                if (teammate && !viewer.id.equals(target.id)) teammateNames.add(targetPlayer.getName());
+            }
+            TeamInfo ownTeam = TeamInfo.byId(viewer.teamId);
+            if (teammateNames.isEmpty()) {
+                viewerPlayer.sendActionBar(Component.text("Команда " + (ownTeam == null ? "" : ownTeam.displayName)
+                        + " · союзников рядом нет", NamedTextColor.GRAY));
+            } else {
+                viewerPlayer.sendActionBar(Component.text("СОЮЗНИКИ: " + String.join(", ", teammateNames),
+                        ownTeam == null ? NamedTextColor.GREEN : toNamedColor(ownTeam.color)));
+            }
+        }
+    }
+
+    private NamedTextColor toNamedColor(ChatColor color) {
+        if (color == ChatColor.RED) return NamedTextColor.RED;
+        if (color == ChatColor.BLUE) return NamedTextColor.BLUE;
+        if (color == ChatColor.GREEN) return NamedTextColor.GREEN;
+        return NamedTextColor.WHITE;
     }
 
     private void checkWinner() {
         if (arena == null || ending) return;
         List<Participant> survivors = participants.values().stream().filter(p -> !p.eliminated && Bukkit.getPlayer(p.id) != null).toList();
-        if (survivors.size() > 1) return;
-        String winner = survivors.isEmpty() ? null : Bukkit.getOfflinePlayer(survivors.get(0).id).getName();
+        Set<Integer> survivingTeams = new HashSet<>();
+        for (Participant participant : survivors) survivingTeams.add(participant.teamId);
+        if (survivingTeams.size() > 1) return;
+        String winner = null;
+        if (!survivingTeams.isEmpty()) {
+            int winnerTeam = survivingTeams.iterator().next();
+            TeamInfo team = TeamInfo.byId(winnerTeam);
+            winner = (team == null ? "Команда" : team.displayName) + " ("
+                    + survivors.stream().map(p -> {
+                        Player player = Bukkit.getPlayer(p.id);
+                        return player == null ? "" : player.getName();
+                    }).filter(name -> !name.isBlank()).collect(java.util.stream.Collectors.joining(", ")) + ")";
+        }
         endGame(winner, true);
     }
 
@@ -762,6 +991,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         }
         finishedArena.restore();
         participants.clear();
+        teamScoreboards.clear();
         arena = null;
         ending = false;
         if (announce) {
@@ -797,9 +1027,9 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         private final int mineableLayers;
         private final boolean restoreArea;
         private final List<BlockState> originalBlocks = new ArrayList<>();
-        private final Map<UUID, BedInfo> beds = new HashMap<>();
-        private final Map<BlockKey, UUID> bedOwners = new HashMap<>();
-        private final Map<BlockKey, UUID> chestOwners = new HashMap<>();
+        private final Map<Integer, BedInfo> beds = new HashMap<>();
+        private final Map<BlockKey, Integer> bedOwners = new HashMap<>();
+        private final Map<BlockKey, Integer> chestOwners = new HashMap<>();
 
         private GameArena(World world, int minX, int minZ, int baseY, int size, int height, int mineableLayers, boolean restoreArea) {
             this.world = world;
@@ -852,11 +1082,8 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                     world.getBlockAt(x, maxY - 1, z).setType(Material.GLOWSTONE, false);
                 }
             }
-            int workbenchY = baseY + mineableLayers;
-            world.getBlockAt((minX + maxX) / 2, workbenchY, (minZ + maxZ) / 2).setType(Material.CRAFTING_TABLE, false);
-            world.getBlockAt((minX + maxX) / 2 + 1, workbenchY, (minZ + maxZ) / 2).setType(Material.FURNACE, false);
-            world.getBlockAt((minX + maxX) / 2 - 1, workbenchY, (minZ + maxZ) / 2).setType(Material.CRAFTING_TABLE, false);
-            world.getBlockAt((minX + maxX) / 2, workbenchY, (minZ + maxZ) / 2 + 1).setType(Material.SMITHING_TABLE, false);
+            int furnaceY = baseY + mineableLayers;
+            world.getBlockAt((minX + maxX) / 2, furnaceY, (minZ + maxZ) / 2).setType(Material.FURNACE, false);
         }
 
         private Material randomOre(int y, Random random) {
@@ -883,7 +1110,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             return Material.COBBLESTONE;
         }
 
-        private BedInfo placeBed(UUID owner, Material color, BaseSpot spot) {
+        private BedInfo placeBed(int teamId, Material color, BaseSpot spot) {
             Block foot = world.getBlockAt(spot.bedX, baseY + mineableLayers + 1, spot.bedZ);
             Block head = foot.getRelative(spot.facing);
             BlockData footData = color.createBlockData();
@@ -896,12 +1123,12 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             head.setBlockData(headBed, false);
             Block chest = world.getBlockAt(spot.chestX, baseY + mineableLayers, spot.chestZ);
             chest.setType(Material.CHEST, false);
-            BedInfo info = new BedInfo(owner, color, foot, head, chest,
+            BedInfo info = new BedInfo(teamId, color, foot, head, chest,
                     spot.spawn, spot.shop);
-            beds.put(owner, info);
-            bedOwners.put(BlockKey.of(foot), owner);
-            bedOwners.put(BlockKey.of(head), owner);
-            chestOwners.put(BlockKey.of(chest), owner);
+            beds.put(teamId, info);
+            bedOwners.put(BlockKey.of(foot), teamId);
+            bedOwners.put(BlockKey.of(head), teamId);
+            chestOwners.put(BlockKey.of(chest), teamId);
             return info;
         }
 
@@ -936,7 +1163,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         }
     }
 
-    private record BaseSpot(int bedX, int bedZ, BlockFace facing, Location spawn, Location shop, int chestX, int chestZ) { }
+    private record BaseSpot(int bedX, int bedZ, BlockFace facing, Location spawn, Location teammateSpawn, Location shop, int chestX, int chestZ) { }
     private record Cost(Material material, int amount) { }
     private record Offer(String title, ItemStack product, List<Cost> costs) { }
     private record BlockKey(int x, int y, int z) {
@@ -944,7 +1171,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     }
 
     private static final class BedInfo {
-        private final UUID owner;
+        private final int teamId;
         private final Material color;
         private final Block foot;
         private final Block head;
@@ -952,8 +1179,8 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         private final Location spawn;
         private final Location shop;
         private boolean alive = true;
-        private BedInfo(UUID owner, Material color, Block foot, Block head, Block chest, Location spawn, Location shop) {
-            this.owner = owner;
+        private BedInfo(int teamId, Material color, Block foot, Block head, Block chest, Location spawn, Location shop) {
+            this.teamId = teamId;
             this.color = color;
             this.foot = foot;
             this.head = head;
@@ -966,14 +1193,49 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     private static final class Participant {
         private final UUID id;
         private final PlayerState original;
-        private final int number;
+        private final int teamId;
         private BedInfo base;
+        private Location spawn;
         private boolean eliminated;
-        private Participant(UUID id, PlayerState original, int number) {
+        private Participant(UUID id, PlayerState original, int teamId) {
             this.id = id;
             this.original = original;
-            this.number = number;
+            this.teamId = teamId;
         }
+    }
+
+    private static final class TeamInfo {
+        private final int id;
+        private final String key;
+        private final String displayName;
+        private final String tag;
+        private final ChatColor color;
+        private final Material bed;
+        private final Material wool;
+
+        private TeamInfo(int id, String key, String displayName, ChatColor color, Material bed, Material wool) {
+            this.id = id;
+            this.key = key;
+            this.displayName = displayName;
+            this.tag = key.substring(0, 1).toUpperCase();
+            this.color = color;
+            this.bed = bed;
+            this.wool = wool;
+        }
+
+        private static TeamInfo byId(int id) {
+            return GAME_TEAMS.stream().filter(team -> team.id == id).findFirst().orElse(null);
+        }
+
+        private static TeamInfo fromName(String name) {
+            return GAME_TEAMS.stream().filter(team -> team.key.equalsIgnoreCase(name)
+                    || team.displayName.equalsIgnoreCase(name)).findFirst().orElse(null);
+        }
+    }
+
+    private static final class TeamMenuHolder implements InventoryHolder {
+        private Inventory inventory;
+        @Override public Inventory getInventory() { return inventory; }
     }
 
     private static final class ShopHolder implements InventoryHolder {
@@ -996,6 +1258,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         private final boolean allowFlight;
         private final boolean flying;
         private final Collection<PotionEffect> effects;
+        private final Scoreboard scoreboard;
 
         private PlayerState(Player player) {
             location = player.getLocation().clone();
@@ -1012,6 +1275,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             allowFlight = player.getAllowFlight();
             flying = player.isFlying();
             effects = new ArrayList<>(player.getActivePotionEffects());
+            scoreboard = player.getScoreboard();
         }
 
         private static PlayerState capture(Player player) { return new PlayerState(player); }
@@ -1033,6 +1297,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             double maxHealth = player.getMaxHealth();
             player.setHealth(Math.max(1.0, Math.min(health, maxHealth)));
             if (allowFlight && flying) player.setFlying(true);
+            player.setScoreboard(scoreboard);
             Location returnTo = location;
             if (oldArena != null) {
                 oldArenaPluginTeleport(player, returnTo);
