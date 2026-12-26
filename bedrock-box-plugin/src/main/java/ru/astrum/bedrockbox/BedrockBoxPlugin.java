@@ -88,6 +88,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     private NamespacedKey recipeKey;
     private GameArena arena;
     private boolean ending;
+    private int previousBaseRotation = -1;
 
     @Override
     public void onEnable() {
@@ -243,8 +244,13 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                 new BaseSpot(centerX - 1, centerZ + 6, BlockFace.WEST,
                         new Location(arena.world, centerX - 0.5, surfaceY, centerZ + 3.5),
                         new Location(arena.world, centerX - 0.5, surfaceY, centerZ + 1.5), centerX - 1, centerZ + 7));
-        int turns = new Random().nextInt(4);
-        return spots.stream().map(spot -> rotateSpot(spot, centerX, centerZ, turns)).toList();
+        int turns;
+        do {
+            turns = new Random().nextInt(4);
+        } while (turns == previousBaseRotation);
+        previousBaseRotation = turns;
+        final int rotation = turns;
+        return spots.stream().map(spot -> rotateSpot(spot, centerX, centerZ, rotation)).toList();
     }
 
     private BaseSpot rotateSpot(BaseSpot spot, int centerX, int centerZ, int turns) {
@@ -287,6 +293,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     }
 
     private void preparePlayer(Player player, Participant participant) {
+        player.closeInventory();
         player.setGameMode(GameMode.SURVIVAL);
         player.setHealth(player.getMaxHealth());
         player.setFoodLevel(20);
@@ -749,6 +756,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             if (player == null) pendingRestore.put(participant.id, participant.original);
             else {
                 if (announce) finishedPlayers.add(player);
+                player.closeInventory();
                 participant.original.restore(player, finishedArena);
             }
         }
