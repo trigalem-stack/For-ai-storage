@@ -59,9 +59,12 @@ public final class PureJavaCnn implements PieceClassifier.CnnRunner {
     public float[][] predict(float[] inputNchw) {
         float[][] logits = new float[CELLS][CLASSES];
         // Буферы слоёв переиспользуются для всех 64 клеток.
-        float[] a1 = new float[32 * 24 * 24];
-        float[] a2 = new float[64 * 12 * 12];
-        float[] a3 = new float[128 * 6 * 6];
+        float[] a1 = new float[32 * SIZE * SIZE];
+        float[] p1 = new float[32 * 24 * 24];
+        float[] a2 = new float[64 * 24 * 24];
+        float[] p2 = new float[64 * 12 * 12];
+        float[] a3 = new float[128 * 12 * 12];
+        float[] p3 = new float[128 * 6 * 6];
         float[] gap = new float[128];
         int o1 = 0;
         int o2 = o1 + C1_W;
