@@ -687,13 +687,20 @@ public class MainActivity extends Activity {
         if (lastAnalysisText == null) return;
         String san = settings.getLastMoveSan();
         String line = settings.getLastLine();
+        String fen = settings.getLastFen();
         if (san != null && !san.isEmpty()) {
             StringBuilder sb = new StringBuilder("Последний анализ: ");
             sb.append(san);
             if (line != null && !line.isEmpty() && !line.equals(san)) {
                 sb.append("  •  линия: ").append(line);
             }
+            if (fen != null && !fen.isEmpty()) {
+                sb.append("\nFEN: ").append(fen);
+            }
             lastAnalysisText.setText(sb.toString());
+        } else if (fen != null && !fen.isEmpty()) {
+            lastAnalysisText.setText("Последнее сканирование (без хода): " + fen
+                    + (line != null && !line.isEmpty() ? "  •  " + line : ""));
         } else {
             lastAnalysisText.setText("Последний анализ: ещё не сканировали доску");
         }

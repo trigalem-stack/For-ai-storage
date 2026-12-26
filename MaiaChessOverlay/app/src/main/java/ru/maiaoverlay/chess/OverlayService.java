@@ -57,7 +57,6 @@ import ru.maiaoverlay.chess.ui.CalibrationView;
 import ru.maiaoverlay.chess.vision.BoardDetector;
 import ru.maiaoverlay.chess.vision.BoardScanner;
 import ru.maiaoverlay.chess.vision.BotBoardDetector;
-import ru.maiaoverlay.chess.vision.OnnxCnnRunner;
 import ru.maiaoverlay.chess.vision.PieceClassifier;
 import ru.maiaoverlay.chess.vision.PureJavaCnn;
 
@@ -227,9 +226,6 @@ public class OverlayService extends Service {
             latestBitmap = null;
         }
         worker.shutdownNow();
-        if (cnnRunner instanceof OnnxCnnRunner) {
-            try { ((OnnxCnnRunner) cnnRunner).close(); } catch (Exception ignored) { }
-        }
         if (captureThread != null) captureThread.quitSafely();
         settings.setServiceRunning(false);
         super.onDestroy();
@@ -632,43 +628,19 @@ public class OverlayService extends Service {
         long now = System.currentTimeMillis();
         if (cnnLastTryMs != 0 && now - cnnLastTryMs < 15000) return null;
         cnnLastTryMs = now;
-        StringBuilder errors = new StringBuilder();
-        // 1) ONNX Runtime: быстро, но на части устройств нативный рантайм может не подняться.
         try {
-            byte[] modelBytes = readAssetFully("models/piece_classifier.onnx");
-            OnnxCnnRunner runner;
-            try {
-                File modelFile = new File(getCacheDir(), "piece_classifier.onnx");
-                try (FileOutputStream out = new FileOutputStream(modelFile)) {
-                    out.write(modelBytes);
-                }
-                runner = new OnnxCnnRunner(modelFile.getAbsolutePath());
-            } catch (Throwable pathError) {
-                runner = new OnnxCnnRunner(modelBytes);
-            }
-            runner.selfTest(); // пробный прогон: нативный рантайм обязан работать
-            cnnRunner = runner;
-            cnnEngine = "ONNX";
-            cnnError = null;
-            return cnnRunner;
-        } catch (Throwable t) {
-            errors.append("ONNX: ").append(t.getClass().getSimpleName())
-                    .append(": ").append(t.getMessage()).append("; ");
-        }
-        // 2) Чистая Java CNN: те же веса, без нативных библиотек — работает везде.
-        try {
+            // Только чистая Java CNN: тот же код, что JVM-тесты гоняют в CI
+            // на реальных снимках. Никаких нативных библиотек — нечему падать.
             PureJavaCnn pure = new PureJavaCnn(readAssetFully("models/cnn_weights.bin"));
             pure.selfTest();
             cnnRunner = pure;
             cnnEngine = "Java";
             cnnError = null;
-            return cnnRunner;
         } catch (Throwable t) {
-            errors.append("JavaCNN: ").append(t.getClass().getSimpleName())
-                    .append(": ").append(t.getMessage());
+            cnnRunner = null;
+            cnnError = t.getClass().getSimpleName() + ": " + t.getMessage();
         }
-        cnnError = errors.toString().trim();
-        return null;
+        return cnnRunner;
     }
 
     private byte[] readAssetFully(String assetPath) throws Exception {
@@ -892,6 +864,13 @@ public class OverlayService extends Service {
                         return;
                     }
 
+                    if (settings.getOrientationMode() == BoardScanner.ORIENT_AUTO) {
+                        // Ориентацию фиксируем на партию только по валидному скану: кривой
+                        // первый кадр (загрузка приложения, анимация фигур) не должен
+                        // запирать зеркальную ориентацию до конца партии.
+                        lockedWhitePerspective = scan.whitePerspective;
+                    }
+
                     // Подтверждение позиции (автоскан): один и тот же FEN в двух сканах подряд.
                     // Во время анимации хода соперника кадры промежуточные — без этого стрелка
                     // успевала показать 2-3 разных хода. Тап по кружку анализирует сразу.
@@ -973,7 +952,7 @@ public class OverlayService extends Service {
                         });
                         return;
                     }
-                    saveLast(scan.fen, result.bestSan, (scan.usedCnn ? "CNN" : "fallback") + "; " + lineJoined);
+                    saveLast(scan.fen, result.bestSan, (scan.usedCnn ? "CNN(" + cnnEngine + ")" : "fallback-template") + "; " + lineJoined);
 
                     final Move best = result.bestMove;
                     final List<int[]> extras = new ArrayList<>();

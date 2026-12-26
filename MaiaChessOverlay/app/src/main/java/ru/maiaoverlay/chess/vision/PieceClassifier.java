@@ -12,7 +12,7 @@ import ru.maiaoverlay.chess.chess.Board;
  * Основной путь (v1.2) — готовая CNN-модель из проекта OpenCV-Chess-Bot:
  * {@link #classifyCnn} готовит тензор 48×48 (BGR, INTER_AREA-подобный ресайз,
  * значения /255, порядок каналов как в оригинале на OpenCV) и скармливает
- * {@link CnnRunner} (реализация на ONNX Runtime — OnnxCnnRunner).
+ * {@link CnnRunner} (реализация на чистой Java — PureJavaCnn).
  * 13 классов: empty, wP wN wB wR wQ wK, bP bN bB bR bQ bK.
  *
  * Фолбэк — шаблонное сопоставление силуэтов (v1.1): на случай, если ONNX Runtime
@@ -115,7 +115,7 @@ public final class PieceClassifier {
 
     // ---------------- Готовая CNN-модель (OpenCV-Chess-Bot) ----------------
 
-    /** Интерфейс инференса CNN; на устройстве — OnnxCnnRunner, в тестах — фейк. */
+    /** Интерфейс инференса CNN; на устройстве — PureJavaCnn, в тестах — фейк. */
     public interface CnnRunner {
         /** inputNchw: float[64*3*48*48] (NCHW). Возврат: logits[64][13]. */
         float[][] predict(float[] inputNchw) throws Exception;

@@ -18,10 +18,8 @@ author publishes license terms, this project will comply with them
 and update this NOTICE accordingly; the upstream author is welcome
 to contact the repository owner regarding licensing.
 
-Inference on Android: the official ONNX Runtime for Android
-(Microsoft, MIT-licensed; com.microsoft.onnxruntime:onnxruntime-android,
-fetched from Maven Central at build time) is tried first. If the native
-runtime is unavailable on a device, the same weights — extracted from
-piece_classifier.onnx into models/cnn_weights.bin — run through the
-built-in pure-Java forward pass (vision/PureJavaCnn.java), which is
-verified by JVM unit tests against the ONNX outputs.
+Inference on Android runs through a built-in pure-Java forward pass
+(vision/PureJavaCnn.java) using the same weights, extracted from
+piece_classifier.onnx into models/cnn_weights.bin. No native runtime
+is required; the Java implementation is verified by JVM unit tests
+against the ONNX outputs on real screenshots.

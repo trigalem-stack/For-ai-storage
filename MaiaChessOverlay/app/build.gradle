@@ -8,8 +8,8 @@ android {
         applicationId 'ru.maiaoverlay.chess'
         minSdk 26
         targetSdk 34
-        versionCode 6
-        versionName '1.3.1'
+        versionCode 7
+        versionName '1.3.2'
 
         ndk {
             // Нужные телефоны — arm; x86-либы ONNX Runtime в APK не тащим (экономия ~20 МБ).
@@ -35,7 +35,6 @@ android {
 dependencies {
     // Готовая CNN-модель фигур (OpenCV-Chess-Bot, assets/models/piece_classifier.onnx):
     // инференс на телефоне через официальный ONNX Runtime для Android.
-    implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.21.0'
     // Только тесты: само приложение использует чистый Android framework (без AndroidX),
     // поэтому APK получается маленьким и не зависит от чужих репозиториев при сборке.
     testImplementation 'junit:junit:4.13.2'
