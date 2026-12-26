@@ -12,11 +12,14 @@ import android.graphics.Color;
  * тот, где цвета чётно/нечётно чередуются двумя кластерами с маленьким разбросом внутри.
  * Поиск грубый по уменьшенной копии экрана (интегральные изображения по RGB), затем
  * локальное уточнение границ (hill climbing) с цветовой метрикой.
+ *
+ * Если известна прошлая позиция доски (hint в долях кадра), сначала ищем локально вокруг неё —
+ * так детект стабилен от скана к скану и не «прыгает». Ядро работает с int[] ARGB (тестируемо на JVM).
  */
 public final class BoardDetector {
 
     public static class Result {
-        /** Границы доски в координатах исходного Bitmap. */
+        /** Границы доски в координатах исходного кадра. */
         public float left;
         public float top;
         public float right;
@@ -41,15 +44,13 @@ public final class BoardDetector {
         final int[] g;
         final int[] b;
 
-        Integrals(Bitmap bmp) {
-            w = bmp.getWidth();
-            h = bmp.getHeight();
-            stride = w + 1;
+        Integrals(int[] pixels, int w, int h) {
+            this.w = w;
+            this.h = h;
+            this.stride = w + 1;
             r = new int[stride * (h + 1)];
             g = new int[stride * (h + 1)];
             b = new int[stride * (h + 1)];
-            int[] pixels = new int[w * h];
-            bmp.getPixels(pixels, 0, w, 0, 0, w, h);
             for (int y = 0; y < h; y++) {
                 long rowR = 0, rowG = 0, rowB = 0;
                 int srcRow = y * w;
@@ -57,9 +58,9 @@ public final class BoardDetector {
                 int upRow = y * stride;
                 for (int x = 0; x < w; x++) {
                     int px = pixels[srcRow + x];
-                    rowR += Color.red(px);
-                    rowG += Color.green(px);
-                    rowB += Color.blue(px);
+                    rowR += (px >> 16) & 0xff;
+                    rowG += (px >> 8) & 0xff;
+                    rowB += px & 0xff;
                     r[dstRow + x + 1] = r[upRow + x + 1] + (int) rowR;
                     g[dstRow + x + 1] = g[upRow + x + 1] + (int) rowG;
                     b[dstRow + x + 1] = b[upRow + x + 1] + (int) rowB;
@@ -101,11 +102,17 @@ public final class BoardDetector {
         double[] parityB;
     }
 
+    private static class RectOpt {
+        int x;
+        int y;
+        int size;
+        Score score;
+    }
+
     private static Score scoreCandidate(Integrals img, int x, int y, int size, boolean useColor) {
         double cs = size / 8.0;
         int off = Math.max(1, (int) (cs * 0.06));
         int patch = Math.max(1, (int) (cs * 0.24));
-        if (patch < 1) patch = 1;
 
         double sumA = 0, sumB = 0;
         int countA = 0, countB = 0;
@@ -207,25 +214,106 @@ public final class BoardDetector {
         return s;
     }
 
+    /** Локальное уточнение (hill climbing) вокруг стартового прямоугольника. */
+    private static RectOpt refine(Integrals img, int startX, int startY, int startSize) {
+        RectOpt opt = new RectOpt();
+        opt.x = startX;
+        opt.y = startY;
+        opt.size = startSize;
+        opt.score = scoreCandidate(img, opt.x, opt.y, opt.size, true);
+        int maxSize = Math.min(img.w, img.h);
+        for (int delta = 8; delta >= 1; delta /= 2) {
+            boolean improved = true;
+            int guard = 0;
+            while (improved && guard++ < 60) {
+                improved = false;
+                int[][] tries = {
+                        {delta, 0, 0}, {-delta, 0, 0}, {0, delta, 0}, {0, -delta, 0},
+                        {0, 0, delta}, {0, 0, -delta},
+                        {delta, delta, 0}, {-delta, -delta, 0},
+                        {delta, 0, delta}, {-delta, 0, -delta},
+                        {0, delta, delta}, {0, -delta, -delta}
+                };
+                for (int[] t : tries) {
+                    int nx = opt.x + t[0];
+                    int ny = opt.y + t[1];
+                    int ns = opt.size + t[2];
+                    if (ns < 24 || nx < 0 || ny < 0 || nx + ns > img.w || ny + ns > img.h) continue;
+                    if (ns > maxSize) continue;
+                    Score cand = scoreCandidate(img, nx, ny, ns, true);
+                    if (cand.value > opt.score.value) {
+                        opt.x = nx;
+                        opt.y = ny;
+                        opt.size = ns;
+                        opt.score = cand;
+                        improved = true;
+                    }
+                }
+            }
+        }
+        return opt;
+    }
+
     /** Находит доску на изображении; null — не нашёл уверенно. */
     public static Result detect(Bitmap bmp) {
+        return detect(bmp, null);
+    }
+
+    public static Result detect(Bitmap bmp, float[] hintFractions) {
         if (bmp == null || bmp.getWidth() < 32 || bmp.getHeight() < 32) return null;
-        int origW = bmp.getWidth();
-        int origH = bmp.getHeight();
+        int w = bmp.getWidth();
+        int h = bmp.getHeight();
+        int[] pixels = new int[w * h];
+        bmp.getPixels(pixels, 0, w, 0, 0, w, h);
+        return detectPixels(pixels, w, h, hintFractions);
+    }
+
+    /**
+     * @param hintFractions прошлые границы доски в долях кадра {left, top, right, bottom} или null.
+     */
+    public static Result detectPixels(int[] pixels, int origW, int origH, float[] hintFractions) {
+        if (pixels == null || origW < 32 || origH < 32) return null;
         double factor = origW > TARGET_WIDTH ? (double) TARGET_WIDTH / origW : 1.0;
-        Bitmap small = bmp;
-        if (factor < 1.0) {
-            int sw = Math.max(32, (int) (origW * factor));
-            int sh = Math.max(32, (int) (origH * factor));
-            small = Bitmap.createScaledBitmap(bmp, sw, sh, true);
+        int smallW = Math.max(32, (int) (origW * factor));
+        int smallH = Math.max(32, (int) (origH * factor));
+        int[] small = new int[smallW * smallH];
+        if (factor >= 1.0) {
+            smallW = origW;
+            smallH = origH;
+            small = pixels;
+        } else {
+            for (int y = 0; y < smallH; y++) {
+                int sy = Math.min(origH - 1, (int) (y / factor));
+                for (int x = 0; x < smallW; x++) {
+                    int sx = Math.min(origW - 1, (int) (x / factor));
+                    small[y * smallW + x] = pixels[sy * origW + sx];
+                }
+            }
         }
-        try {
-            Integrals img = new Integrals(small);
-            int w = img.w;
-            int h = img.h;
+
+        Integrals img = new Integrals(small, smallW, smallH);
+        int w = img.w;
+        int h = img.h;
+        RectOpt opt = null;
+
+        // 1) Попытка вокруг подсказки (прошлая позиция доски).
+        if (hintFractions != null && hintFractions.length >= 4) {
+            int hx = (int) (hintFractions[0] * w);
+            int hy = (int) (hintFractions[1] * h);
+            int hSize = (int) ((hintFractions[2] - hintFractions[0]) * w);
+            if (hSize >= 24 && hx >= 0 && hy >= 0 && hx + hSize <= w && hy + hSize <= h) {
+                RectOpt local = refine(img, hx, hy, hSize);
+                double conf = local.score.separation / (local.score.separation + local.score.withinStd + 1.0);
+                if (local.score.separation >= 22 && conf >= 0.5) {
+                    opt = local;
+                }
+            }
+        }
+
+        // 2) Полный поиск.
+        if (opt == null) {
             int maxSize = Math.min(w, h);
             int minSize = Math.max(40, (int) (maxSize * 0.28));
-
             int bestX = 0, bestY = 0, bestSize = minSize;
             double bestScore = -1;
             int step = 6;
@@ -246,62 +334,34 @@ public final class BoardDetector {
                 }
             }
             if (bestScore < 0) return null;
-
-            // Точное позиционирование вокруг грубого максимума (full RGB).
-            int cx = bestX, cy = bestY, cs = bestSize;
-            Score current = scoreCandidate(img, cx, cy, cs, true);
-            double sizePriorNorm = Math.min(w, h);
-            // hill climbing с уменьшающимся шагом
-            for (int delta = 8; delta >= 1; delta /= 2) {
-                boolean improved = true;
-                int guard = 0;
-                while (improved && guard++ < 60) {
-                    improved = false;
-                    int[][] tries = {
-                            {delta, 0, 0}, {-delta, 0, 0}, {0, delta, 0}, {0, -delta, 0},
-                            {0, 0, delta}, {0, 0, -delta},
-                            {delta, delta, 0}, {-delta, -delta, 0},
-                            {delta, 0, delta}, {-delta, 0, -delta},
-                            {0, delta, delta}, {0, -delta, -delta}
-                    };
-                    for (int[] t : tries) {
-                        int nx = cx + t[0];
-                        int ny = cy + t[1];
-                        int ns = cs + t[2];
-                        if (ns < 24 || nx < 0 || ny < 0 || nx + ns > w || ny + ns > h) continue;
-                        if (ns > sizePriorNorm) continue;
-                        Score cand = scoreCandidate(img, nx, ny, ns, true);
-                        if (cand.value > current.value) {
-                            cx = nx;
-                            cy = ny;
-                            cs = ns;
-                            current = cand;
-                            improved = true;
-                        }
-                    }
-                }
-            }
-            if (current.separation < 18) return null;
-
-            Result res = new Result();
-            double inv = 1.0 / factor;
-            res.left = (float) (cx * inv);
-            res.top = (float) (cy * inv);
-            res.right = (float) ((cx + cs) * inv);
-            res.bottom = (float) ((cy + cs) * inv);
-            res.confidence = current.separation / (current.separation + current.withinStd + 1.0);
-            double[] pa = current.parityA;
-            double[] pb = current.parityB;
-            double lumA = 0.299 * pa[0] + 0.587 * pa[1] + 0.114 * pa[2];
-            double lumB = 0.299 * pb[0] + 0.587 * pb[1] + 0.114 * pb[2];
-            double[] light = lumA >= lumB ? pa : pb;
-            double[] dark = lumA >= lumB ? pb : pa;
-            res.lightColor = Color.rgb(clamp255(light[0]), clamp255(light[1]), clamp255(light[2]));
-            res.darkColor = Color.rgb(clamp255(dark[0]), clamp255(dark[1]), clamp255(dark[2]));
-            return res;
-        } finally {
-            if (small != bmp) small.recycle();
+            opt = refine(img, bestX, bestY, bestSize);
         }
+
+        if (opt.score.separation < 18) return null;
+
+        Result res = new Result();
+        double inv = 1.0 / factor;
+        if (factor >= 1.0) inv = 1.0;
+        res.left = (float) (opt.x * inv);
+        res.top = (float) (opt.y * inv);
+        res.right = (float) ((opt.x + opt.size) * inv);
+        res.bottom = (float) ((opt.y + opt.size) * inv);
+        // Клаmp в исходный кадр на случай округлений.
+        res.left = Math.max(0, res.left);
+        res.top = Math.max(0, res.top);
+        res.right = Math.min(origW, res.right);
+        res.bottom = Math.min(origH, res.bottom);
+        res.confidence = opt.score.separation / (opt.score.separation + opt.score.withinStd + 1.0);
+        double[] pa = opt.score.parityA;
+        double[] pb = opt.score.parityB;
+        double lumA = 0.299 * pa[0] + 0.587 * pa[1] + 0.114 * pa[2];
+        double lumB = 0.299 * pb[0] + 0.587 * pb[1] + 0.114 * pb[2];
+        double[] light = lumA >= lumB ? pa : pb;
+        double[] dark = lumA >= lumB ? pb : pa;
+        // Вручную собираем ARGB (без android.graphics.Color — ядро тестируется на JVM).
+        res.lightColor = (0xff << 24) | (clamp255(light[0]) << 16) | (clamp255(light[1]) << 8) | clamp255(light[2]);
+        res.darkColor = (0xff << 24) | (clamp255(dark[0]) << 16) | (clamp255(dark[1]) << 8) | clamp255(dark[2]);
+        return res;
     }
 
     private static int clamp255(double v) {

@@ -49,7 +49,18 @@ public final class BoardScanner {
 
     public static Scan scan(Bitmap boardCrop, int pieceStyle, int orientationMode,
                             int sideMode, Board previousBoard) {
-        PieceClassifier.Reading[][] readings = PieceClassifier.classifyGrid(boardCrop, pieceStyle);
+        int w = boardCrop.getWidth();
+        int h = boardCrop.getHeight();
+        int[] pixels = new int[w * h];
+        boardCrop.getPixels(pixels, 0, w, 0, 0, w, h);
+        return scanPixels(pixels, w, h, pieceStyle, orientationMode, sideMode, previousBoard);
+    }
+
+    /** Ядро сканирования по int[] ARGB (тестируется на JVM без Android). */
+    public static Scan scanPixels(int[] boardPixels, int boardW, int boardH, int pieceStyle,
+                                  int orientationMode, int sideMode, Board previousBoard) {
+        PieceClassifier.Reading[][] readings =
+                PieceClassifier.classifyGridPixels(boardPixels, boardW, boardH, pieceStyle);
 
         boolean whitePerspective;
         if (orientationMode == ORIENT_WHITE_BOTTOM) whitePerspective = true;

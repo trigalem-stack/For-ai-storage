@@ -78,7 +78,7 @@ public class Settings {
     }
 
     public boolean isAnimateArrow() {
-        return prefs.getBoolean("animate_arrow", true);
+        return prefs.getBoolean("animate_arrow", false);
     }
 
     public void setAnimateArrow(boolean v) {

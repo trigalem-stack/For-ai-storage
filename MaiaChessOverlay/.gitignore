@@ -10,3 +10,5 @@ app/src/main/assets/maia/weights-manifest.txt
 
 ci-logs/
 ci-build.log
+
+tools/.pieces-cache/

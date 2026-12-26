@@ -109,6 +109,11 @@ public class OverlayService extends Service {
     private boolean scanInProgress;
     private boolean arrowsShown;
     private long lastTapMs;
+    // Стабильность (v1.1): зафиксированная ориентация и подтверждение позиции
+    // двумя сканами подряд в авторежиме — стрелка не «перебирает» варианты и не мигает.
+    private Boolean lockedWhitePerspective;
+    private String pendingFen;
+    private int pendingCount;
 
     private final Runnable autoScanRunnable = new Runnable() {
         @Override
@@ -388,6 +393,7 @@ public class OverlayService extends Service {
                 @Override
                 public void onDone(float l, float t, float r, float b) {
                     settings.setCalibration(l, t, r, b);
+                    resetStabilityLocks();
                     lastRectFractions = new float[]{l, t, r, b};
                     hideCalibration();
                     setStatus("Калибровка сохранена, сканирую…");
@@ -397,6 +403,7 @@ public class OverlayService extends Service {
                 @Override
                 public void onAuto() {
                     settings.clearCalibration();
+                    resetStabilityLocks();
                     lastRectFractions = null;
                     hideCalibration();
                     setStatus("Автопоиск доски включён");
@@ -635,7 +642,7 @@ public class OverlayService extends Service {
                                 settings.getCalLeft(), settings.getCalTop(),
                                 settings.getCalRight(), settings.getCalBottom()};
                     } else {
-                        BoardDetector.Result detected = BoardDetector.detect(srcCopy);
+                        BoardDetector.Result detected = BoardDetector.detect(srcCopy, lastRectFractions);
                         if (detected == null) {
                             postStatus("Доска не найдена. Долгое нажатие на кружок → «Калибровка доски», "
                                     + "обведите углы доски.", BubbleView.STATE_ERROR);
@@ -662,10 +669,15 @@ public class OverlayService extends Service {
                     BoardScanner.Scan scan = BoardScanner.scan(
                             crop,
                             settings.getPieceStyle(),
-                            settings.getOrientationMode(),
+                            effectiveOrientationMode(),
                             settings.getSideMode(),
                             previousBoardForMoveDetection);
                     lastWhitePerspective = scan.whitePerspective;
+                    if (settings.getOrientationMode() == BoardScanner.ORIENT_AUTO) {
+                        // Фиксируем ориентацию до конца партии: автоопределение по нижним рядам
+                        // иногда колеблется от кадра к кадру и стрелка начинала «прыгать».
+                        lockedWhitePerspective = scan.whitePerspective;
+                    }
 
                     if (!scan.kingsOk) {
                         saveLast(scan.fen, "", "короля не видно: откройте редактор доски");
@@ -673,6 +685,26 @@ public class OverlayService extends Service {
                         postStatus("Не распознался король. Откройте «Редактор доски» и поправьте фигуру "
                                 + "(FEN: " + scan.fen + ")", BubbleView.STATE_ERROR);
                         return;
+                    }
+
+                    // Подтверждение позиции (автоскан): один и тот же FEN в двух сканах подряд.
+                    // Во время анимации хода соперника кадры промежуточные — без этого стрелка
+                    // успевала показать 2-3 разных хода. Тап по кружку анализирует сразу.
+                    if (!manual) {
+                        if (scan.fen.equals(pendingFen)) {
+                            pendingCount++;
+                        } else {
+                            pendingFen = scan.fen;
+                            pendingCount = 1;
+                        }
+                        if (pendingCount < 2) {
+                            postStatus("Позиция замечена, подтверждаю следующим сканом…",
+                                    BubbleView.STATE_THINKING);
+                            return;
+                        }
+                    } else {
+                        pendingFen = scan.fen;
+                        pendingCount = 2;
                     }
 
                     if (scan.fen.equals(lastAnalyzedFen) && arrowsShown) {
@@ -750,6 +782,22 @@ public class OverlayService extends Service {
         });
     }
 
+    private int effectiveOrientationMode() {
+        int mode = settings.getOrientationMode();
+        if (mode == BoardScanner.ORIENT_AUTO && lockedWhitePerspective != null) {
+            return lockedWhitePerspective
+                    ? BoardScanner.ORIENT_WHITE_BOTTOM
+                    : BoardScanner.ORIENT_BLACK_BOTTOM;
+        }
+        return mode;
+    }
+
+    private void resetStabilityLocks() {
+        lockedWhitePerspective = null;
+        pendingFen = null;
+        pendingCount = 0;
+    }
+
     private void analyzeManualFen(String fen) {
         try {
             Board board = Board.fromFEN(fen);
@@ -805,6 +853,8 @@ public class OverlayService extends Service {
     private void hideArrows() {
         arrowsShown = false;
         lastAnalyzedFen = null;
+        pendingFen = null;
+        pendingCount = 0;
         if (arrowView != null) arrowView.clearAnalysis();
     }
 
