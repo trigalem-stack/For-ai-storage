@@ -750,13 +750,24 @@ public class OverlayService extends Service {
                         return;
                     }
 
-                    // Валидация готового бота: пешка на крайней горизонтали — распознавание сомнительно.
-                    if (scan.pawnOnBackRank) {
-                        saveLast(scan.fen, "", "пешка на крайней горизонтали: позиция сомнительна");
+                    // Валидация позиции: недостижимая по правилам позиция (пешка на крайней
+                    // горизонтали, король соперника под шахом при чужом ходе, короли рядом)
+                    // означает ошибку распознавания — по ней стрелку не показываем.
+                    if (!scan.valid) {
+                        String reason;
+                        if (scan.pawnOnBackRank) {
+                            reason = "пешка на крайней горизонтали";
+                        } else if (scan.opponentKingInCheck) {
+                            reason = "король соперника под шахом не в свой ход — неверно определена сторона хода или фигура";
+                        } else if (scan.kingsAdjacent) {
+                            reason = "короли стоят на соседних клетках";
+                        } else {
+                            reason = "позиция не проходит проверку";
+                        }
+                        saveLast(scan.fen, "", reason);
                         previousBoardForMoveDetection = scan.board.copy();
-                        postStatus("Позиция выглядит недостоверно (пешка на краю доски). "
-                                + "Попробуйте нажать кружок ещё раз или откройте «Редактор доски» "
-                                + "(FEN: " + scan.fen + ")", BubbleView.STATE_ERROR);
+                        postStatus("Позиция недостоверна: " + reason + ". Попробуйте нажать кружок ещё раз "
+                                + "или откройте «Редактор доски» (FEN: " + scan.fen + ")", BubbleView.STATE_ERROR);
                         return;
                     }
 
@@ -801,6 +812,21 @@ public class OverlayService extends Service {
                         String what = result.checkmate ? "Мат на доске — ходов нет" : "Пат на доске — ходов нет";
                         saveLast(scan.fen, "", what);
                         postStatus(what, BubbleView.STATE_ERROR);
+                        mainHandler.post(new Runnable() {
+                            @Override
+                            public void run() { hideArrows(); }
+                        });
+                        return;
+                    }
+
+                    // Страховка: показываем только ход, который легален в распознанной позиции
+                    // и начинается ровно с клетки фигуры стороны хода. Нелегальный ход не рисуем.
+                    if (!isLegalMove(scan.board, result.bestMove)) {
+                        String what = "Движок предложил недопустимый ход " + result.bestSan
+                                + " — позиция, похоже, распознана неверно";
+                        saveLast(scan.fen, result.bestSan, what);
+                        postStatus(what + ". Откройте «Редактор доски» (FEN: " + scan.fen + ")",
+                                BubbleView.STATE_ERROR);
                         mainHandler.post(new Runnable() {
                             @Override
                             public void run() { hideArrows(); }
@@ -880,6 +906,10 @@ public class OverlayService extends Service {
                 setStatus("В позиции нет ходов (мат/пат или битая позиция)");
                 return;
             }
+            if (!isLegalMove(board, result.bestMove)) {
+                setStatus("Недопустимый ход " + result.bestSan + " — стрелка не показана");
+                return;
+            }
             float[] fractions = lastRectFractions;
             if (fractions == null && settings.hasCalibration()) {
                 fractions = new float[]{settings.getCalLeft(), settings.getCalTop(),
@@ -902,6 +932,23 @@ public class OverlayService extends Service {
         } catch (Exception e) {
             setStatus("Ошибка ручной позиции: " + e.getMessage());
         }
+    }
+
+    /**
+     * Ход допустим только если: клетка from содержит фигуру стороны хода и сам ход
+     * есть в списке легальных ходов позиции (правила шахмат, включая рокировку,
+     * взятие на проходе и превращение). Нелегальные ходы не показываются никогда.
+     */
+    static boolean isLegalMove(Board board, Move move) {
+        if (board == null || move == null) return false;
+        int piece = board.sq[move.from];
+        if (piece == Board.EMPTY || Integer.signum(piece) != board.sideToMove) return false;
+        for (Move m : board.legalMoves(board.sideToMove)) {
+            if (m.from == move.from && m.to == move.to && m.promotion == move.promotion) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void showAnalysisArrow(Move move, List<int[]> extras, float[] fractions, boolean whitePerspective) {

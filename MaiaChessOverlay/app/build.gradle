@@ -10,6 +10,11 @@ android {
         targetSdk 34
         versionCode 3
         versionName '1.2.0'
+
+        ndk {
+            // Нужные телефоны — arm; x86-либы ONNX Runtime в APK не тащим (экономия ~20 МБ).
+            abiFilters 'arm64-v8a', 'armeabi-v7a'
+        }
     }
 
     buildTypes {
@@ -25,16 +30,13 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
-
-    ndk {
-        // Нужные телефоны — arm; x86-либы ONNX Runtime в APK не тащим (экономия ~20 МБ).
-        abiFilters 'arm64-v8a', 'armeabi-v7a'
-    }
 }
 
 dependencies {
     // Готовая CNN-модель фигур (OpenCV-Chess-Bot, assets/models/piece_classifier.onnx):
     // инференс на телефоне через официальный ONNX Runtime для Android.
     implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.18.0'
+    // Только тесты: само приложение использует чистый Android framework (без AndroidX),
+    // поэтому APK получается маленьким и не зависит от чужих репозиториев при сборке.
     testImplementation 'junit:junit:4.13.2'
 }

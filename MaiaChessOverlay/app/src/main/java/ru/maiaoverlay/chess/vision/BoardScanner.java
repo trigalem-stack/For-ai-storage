@@ -41,6 +41,10 @@ public final class BoardScanner {
         public int lowConfidenceCells;
         public boolean kingsOk = true;
         public boolean pawnOnBackRank;
+        /** Король стороны, НЕ ходящей сейчас, под шахом — позиция недостижима по правилам. */
+        public boolean opponentKingInCheck;
+        /** Короли стоят на соседних клетках — позиция недостижима по правилам. */
+        public boolean kingsAdjacent;
         public boolean usedCnn;
         /** Валидация как у готового бота: короли в порядке и нет пешек на крайних горизонталях. */
         public boolean valid = true;
@@ -142,7 +146,7 @@ public final class BoardScanner {
         for (int s = 56; s < 64; s++) {
             if (Math.abs(board.sq[s]) == Board.PAWN) scan.pawnOnBackRank = true;
         }
-        scan.valid = scan.kingsOk && !scan.pawnOnBackRank;
+        // Полная валидация — ниже, когда определена сторона хода.
 
         // Права на рокировку по домашним клеткам короля/ладей.
         board.castling = inferCastling(board);
@@ -179,6 +183,19 @@ public final class BoardScanner {
             board.sideToMove = Board.BLACK;
             scan.sideAssumed = false;
         }
+
+        // Достижимость позиции: в легальной партии король стороны, которая сейчас
+        // НЕ ходит, никогда не находится под шахом (предыдущий ход не мог оставить
+        // его под ударом), а короли не стоят рядом. Иначе распознавание/сторона хода
+        // ошибочны — стрелку по такой позиции показывать нельзя.
+        int wk = board.kingSquare(Board.WHITE);
+        int bk = board.kingSquare(Board.BLACK);
+        scan.opponentKingInCheck = board.inCheck(-board.sideToMove);
+        scan.kingsAdjacent = wk >= 0 && bk >= 0
+                && Math.max(Math.abs(Board.fileOf(wk) - Board.fileOf(bk)),
+                            Math.abs(Board.rankFromTopOf(wk) - Board.rankFromTopOf(bk))) <= 1;
+        scan.valid = scan.kingsOk && !scan.pawnOnBackRank
+                && !scan.opponentKingInCheck && !scan.kingsAdjacent;
 
         scan.board = board;
         scan.fen = board.toFEN();

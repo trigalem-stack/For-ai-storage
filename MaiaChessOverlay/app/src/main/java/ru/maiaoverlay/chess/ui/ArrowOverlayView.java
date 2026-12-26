@@ -84,23 +84,35 @@ public class ArrowOverlayView extends View {
     private float cellW() { return (boardRight - boardLeft) / 8f; }
     private float cellH() { return (boardBottom - boardTop) / 8f; }
 
-    /** Экранный центр клетки по внутренней нумерации квадрата Board. */
-    private float[] cellCenter(int square) {
-        int file = Board.fileOf(square);
-        int rankFromTop = Board.rankFromTopOf(square);
-        int col = whitePerspective ? file : 7 - file;
-        int row = whitePerspective ? rankFromTop : 7 - rankFromTop;
-        float cx = boardLeft + (col + 0.5f) * cellW();
-        float cy = boardTop + (row + 0.5f) * cellH();
-        return new float[]{cx, cy};
-    }
-
-    private int[] screenCell(int square) {
+    /**
+     * Экранная клетка (col,row) для внутренней клетки Board при danej ориентации.
+     * Чистая математика без Android — покрыта юнит-тестом: кружок строится ровно
+     * вокруг клетки ходящей фигуры, без сдвигов «между фигурами».
+     */
+    public static int[] screenCellOf(int square, boolean whitePerspective) {
         int file = Board.fileOf(square);
         int rankFromTop = Board.rankFromTopOf(square);
         int col = whitePerspective ? file : 7 - file;
         int row = whitePerspective ? rankFromTop : 7 - rankFromTop;
         return new int[]{col, row};
+    }
+
+    /** Экранный центр клетки в пикселях прямоугольника доски [left..right]×[top..bottom]. */
+    public static float[] cellCenterPx(int square, boolean whitePerspective,
+                                float left, float top, float right, float bottom) {
+        int[] cell = screenCellOf(square, whitePerspective);
+        float cellW = (right - left) / 8f;
+        float cellH = (bottom - top) / 8f;
+        return new float[]{left + (cell[0] + 0.5f) * cellW, top + (cell[1] + 0.5f) * cellH};
+    }
+
+    /** Экранный центр клетки по внутренней нумерации квадрата Board. */
+    private float[] cellCenter(int square) {
+        return cellCenterPx(square, whitePerspective, boardLeft, boardTop, boardRight, boardBottom);
+    }
+
+    private int[] screenCell(int square) {
+        return screenCellOf(square, whitePerspective);
     }
 
     private int pulsingColor(int alphaScalePercent) {

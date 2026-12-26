@@ -9,6 +9,9 @@ import static org.junit.Assert.fail;
 import org.junit.Test;
 
 import ru.maiaoverlay.chess.chess.Board;
+import ru.maiaoverlay.chess.chess.ChessEngine;
+import ru.maiaoverlay.chess.chess.MaiaLevels;
+import ru.maiaoverlay.chess.ui.ArrowOverlayView;
 import ru.maiaoverlay.chess.vision.BoardScanner;
 import ru.maiaoverlay.chess.vision.BotBoardDetector;
 import ru.maiaoverlay.chess.vision.PieceClassifier;
@@ -196,6 +199,87 @@ public class CnnAndBotDetectorTest {
                 fakeRunnerForGrid(grid));
         assertTrue(scan.pawnOnBackRank);
         assertFalse(scan.valid);
+    }
+
+    @Test
+    public void cellCentersMatchBoardCornersBothPerspectives() {
+        // board.w=800 → клетка 100 px, центр клетки (0,0) = (50,50) и т.д.
+        float[] c = ArrowOverlayView.cellCenterPx(0, true, 0f, 0f, 800f, 800f); // a8, белые внизу
+        assertEquals(50f, c[0], 0.01f);
+        assertEquals(50f, c[1], 0.01f);
+        c = ArrowOverlayView.cellCenterPx(63, true, 0f, 0f, 800f, 800f); // h1
+        assertEquals(750f, c[0], 0.01f);
+        assertEquals(750f, c[1], 0.01f);
+        c = ArrowOverlayView.cellCenterPx(52, true, 0f, 0f, 800f, 800f); // e2
+        assertEquals(450f, c[0], 0.01f);
+        assertEquals(650f, c[1], 0.01f);
+        // Чёрные внизу: a8 уходит в правый нижний угол экрана, e2 — в (col3,row1).
+        c = ArrowOverlayView.cellCenterPx(0, false, 0f, 0f, 800f, 800f);
+        assertEquals(750f, c[0], 0.01f);
+        assertEquals(750f, c[1], 0.01f);
+        c = ArrowOverlayView.cellCenterPx(52, false, 0f, 0f, 800f, 800f);
+        assertEquals(350f, c[0], 0.01f);
+        assertEquals(150f, c[1], 0.01f);
+    }
+
+    @Test
+    public void opponentKingInCheckIsInvalidPosition() {
+        // Белые внизу (ход белых по правилу старта), но свой ферзь уже держит
+        // чёрного короля e8 под шахом — в легальной партии так быть не может:
+        // предыдущий ход не мог оставить короля соперника под ударом.
+        int[] grid = new int[64];
+        grid[0 * 8 + 4] = -Board.KING;   // e8
+        grid[1 * 8 + 4] = Board.W_QUEEN; // e7 — шах по файлу
+        grid[7 * 8 + 4] = Board.W_KING;  // e1
+        int[] pixels = new int[800 * 800];
+        BoardScanner.Scan scan = BoardScanner.scanPixels(pixels, 800, 800,
+                PieceClassifier.STYLE_AUTO, BoardScanner.ORIENT_WHITE_BOTTOM, BoardScanner.SIDE_AUTO, null,
+                fakeRunnerForGrid(grid));
+        assertEquals(Board.WHITE, scan.board.sideToMove);
+        assertTrue(scan.opponentKingInCheck);
+        assertFalse(scan.valid);
+    }
+
+    @Test
+    public void adjacentKingsIsInvalidPosition() {
+        int[] grid = new int[64];
+        grid[7 * 8 + 4] = Board.W_KING;  // e1
+        grid[6 * 8 + 4] = -Board.KING;   // e2 — короли вплотную: недостижимо
+        int[] pixels = new int[800 * 800];
+        BoardScanner.Scan scan = BoardScanner.scanPixels(pixels, 800, 800,
+                PieceClassifier.STYLE_AUTO, BoardScanner.ORIENT_WHITE_BOTTOM, BoardScanner.SIDE_AUTO, null,
+                fakeRunnerForGrid(grid));
+        assertTrue(scan.kingsAdjacent);
+        assertFalse(scan.valid);
+    }
+
+    @Test
+    public void suggestedMoveStartsExactlyOnMovingPieceCell() throws Exception {
+        // Сквозная проверка жалобы пользователя «стрелка идёт не от той фигуры / между фигурами»:
+        // клетка кружка (экранная клетка from-квадрата хода) в распознанной сетке обязана
+        // содержать именно ходящую фигуру стороны хода, а центр кружка — точно центр этой клетки.
+        TestSupport.Img board = TestSupport.load("/testdata/board_start_black_bottom.png");
+        BoardScanner.Scan scan = BoardScanner.scanPixels(board.pixels, board.w, board.h,
+                PieceClassifier.STYLE_AUTO, BoardScanner.ORIENT_AUTO, BoardScanner.SIDE_AUTO, null);
+        assertFalse(scan.whitePerspective);
+        assertEquals(Board.BLACK, scan.board.sideToMove); // правило старта: ход цвета внизу
+        assertTrue(scan.valid);
+
+        ChessEngine.AnalysisResult result = new ChessEngine().analyze(scan.board, MaiaLevels.byRating(1100));
+        assertNotNull(result.bestMove);
+        int from = result.bestMove.from;
+        int piece = scan.board.sq[from];
+        assertEquals(Board.BLACK, Integer.signum(piece));
+
+        int[] cell = ArrowOverlayView.screenCellOf(from, scan.whitePerspective);
+        assertEquals("в клетке кружка должна быть именно ходящая фигура",
+                piece, scan.readings[cell[1]][cell[0]].piece);
+
+        float[] center = ArrowOverlayView.cellCenterPx(from, scan.whitePerspective,
+                0f, 0f, board.w, board.h);
+        assertEquals((cell[0] + 0.5f) * board.w / 8f, center[0], 0.01f);
+        assertEquals((cell[1] + 0.5f) * board.h / 8f, center[1], 0.01f);
+        assertTrue(OverlayService.isLegalMove(scan.board, result.bestMove));
     }
 
     @Test
