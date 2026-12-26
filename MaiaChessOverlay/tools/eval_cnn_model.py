@@ -70,6 +70,10 @@ CASES = [
      "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", False, None),
     ("board_after_e4_black_bottom.png",
      "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1", False, None),
+    # Реальный скриншот пользователя (Lichess, стартовая позиция, никто не ходил):
+    # прямоугольник доски найден готовым locate_board бота на этой же картинке.
+    ("user_startpos_lichess.png",
+     "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", True, (0, 439, 719, 1159)),
     # синтетический «скриншот» как у пользователя: доска с y=300, чёрные внизу, после 1.e4
     ("screenshot_after_e4.png",
      "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1", False, (0, 300, 720, 1020)),

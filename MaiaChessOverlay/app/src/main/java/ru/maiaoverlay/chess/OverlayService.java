@@ -37,6 +37,7 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.Toast;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
@@ -124,7 +125,15 @@ public class OverlayService extends Service {
     // Готовая CNN-модель фигур (OpenCV-Chess-Bot): создаётся лениво на worker-потоке.
     // Если ONNX Runtime не поднялся на устройстве — null, работает шаблонный фолбэк.
     private PieceClassifier.CnnRunner cnnRunner;
-    private boolean cnnInitTried;
+    private String cnnError;
+    private long cnnLastTryMs;
+
+    // Стрелка и кружок прячутся на момент захвата кадра для распознавания:
+    // иначе они попадают в снимок экрана и мешают распознавателю (и видны на скриншотах игры).
+    private volatile long frameSeq;
+    private volatile boolean overlaysHiddenForCapture;
+    private int bubbleVisBeforeHide = View.VISIBLE;
+    private int arrowVisBeforeHide = View.VISIBLE;
 
     private final Runnable autoScanRunnable = new Runnable() {
         @Override
@@ -525,6 +534,7 @@ public class OverlayService extends Service {
                                 latestBitmap.recycle();
                             }
                             latestBitmap = scaled;
+                            frameSeq++;
                         }
                     }
                 } catch (Exception ignored) {
@@ -616,25 +626,72 @@ public class OverlayService extends Service {
      * (сканер уйдёт в шаблонный фолбэк v1.1).
      */
     private PieceClassifier.CnnRunner ensureCnnRunner() {
-        if (cnnInitTried) return cnnRunner;
-        cnnInitTried = true;
+        if (cnnRunner != null) return cnnRunner;
+        long now = System.currentTimeMillis();
+        if (cnnLastTryMs != 0 && now - cnnLastTryMs < 15000) return null;
+        cnnLastTryMs = now;
         try {
-            File modelFile = new File(getCacheDir(), "piece_classifier.onnx");
-            if (!modelFile.exists() || modelFile.length() == 0) {
-                try (InputStream in = getAssets().open("models/piece_classifier.onnx");
-                     FileOutputStream out = new FileOutputStream(modelFile)) {
-                    byte[] buf = new byte[8192];
-                    int n;
-                    while ((n = in.read(buf)) > 0) {
-                        out.write(buf, 0, n);
-                    }
+            byte[] modelBytes = readAssetFully("models/piece_classifier.onnx");
+            OnnxCnnRunner runner;
+            try {
+                File modelFile = new File(getCacheDir(), "piece_classifier.onnx");
+                try (FileOutputStream out = new FileOutputStream(modelFile)) {
+                    out.write(modelBytes);
                 }
+                runner = new OnnxCnnRunner(modelFile.getAbsolutePath());
+            } catch (Throwable pathError) {
+                // Запасной путь: сессия сразу из байтов модели.
+                runner = new OnnxCnnRunner(modelBytes);
             }
-            cnnRunner = new OnnxCnnRunner(modelFile.getAbsolutePath());
+            runner.selfTest(); // пробный прогон: нативный рантайм обязан работать
+            cnnRunner = runner;
+            cnnError = null;
         } catch (Throwable t) {
             cnnRunner = null;
+            cnnError = t.getClass().getSimpleName() + ": " + t.getMessage();
         }
         return cnnRunner;
+    }
+
+    private byte[] readAssetFully(String assetPath) throws Exception {
+        try (InputStream in = getAssets().open(assetPath);
+             ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                out.write(buf, 0, n);
+            }
+            return out.toByteArray();
+        }
+    }
+
+    private void hideOverlaysForCapture() {
+        mainHandler.post(new Runnable() {
+            @Override
+            public void run() {
+                if (bubble != null) {
+                    bubbleVisBeforeHide = bubble.getVisibility();
+                    bubble.setVisibility(View.INVISIBLE);
+                }
+                if (arrowView != null) {
+                    arrowVisBeforeHide = arrowView.getVisibility();
+                    arrowView.setVisibility(View.INVISIBLE);
+                }
+                overlaysHiddenForCapture = true;
+            }
+        });
+    }
+
+    private void showOverlaysAfterCapture() {
+        if (!overlaysHiddenForCapture) return;
+        mainHandler.post(new Runnable() {
+            @Override
+            public void run() {
+                if (bubble != null) bubble.setVisibility(bubbleVisBeforeHide);
+                if (arrowView != null) arrowView.setVisibility(arrowVisBeforeHide);
+                overlaysHiddenForCapture = false;
+            }
+        });
     }
 
     private void scanAndAnalyze(final boolean manual) {
@@ -659,11 +716,26 @@ public class OverlayService extends Service {
                 Bitmap srcCopy = null;
                 Bitmap crop = null;
                 try {
+                    // Сначала прячем стрелку и кружок и дожидаемся свежего кадра без них:
+                    // распознаватель не должен видеть наши собственные подсказки.
+                    hideOverlaysForCapture();
+                    try {
+                        Thread.sleep(60);
+                        wantFrameNow = true;
+                        long seqAtHide = frameSeq;
+                        long deadline = System.currentTimeMillis() + 900;
+                        while (frameSeq == seqAtHide && System.currentTimeMillis() < deadline) {
+                            Thread.sleep(15);
+                        }
+                    } catch (InterruptedException ie) {
+                        Thread.currentThread().interrupt();
+                    }
                     synchronized (bitmapLock) {
                         if (latestBitmap != null && !latestBitmap.isRecycled()) {
                             srcCopy = Bitmap.createBitmap(latestBitmap);
                         }
                     }
+                    showOverlaysAfterCapture();
                     if (srcCopy == null) {
                         postStatus("Кадр с экрана ещё не пришёл — откройте партию и нажмите кружок ещё раз",
                                 BubbleView.STATE_ERROR);
@@ -836,7 +908,7 @@ public class OverlayService extends Service {
 
                     lastAnalyzedFen = scan.fen;
                     String lineJoined = joinStrings(result.lineSan, " ");
-                    saveLast(scan.fen, result.bestSan, lineJoined);
+                    saveLast(scan.fen, result.bestSan, (scan.usedCnn ? "CNN" : "fallback") + "; " + lineJoined);
 
                     final Move best = result.bestMove;
                     final List<int[]> extras = new ArrayList<>();
@@ -862,6 +934,17 @@ public class OverlayService extends Service {
                     status.append("Maia ").append(level.rating).append(": ").append(result.bestSan);
                     status.append(" • ").append(result.scoreText());
                     if (scan.sideAssumed) status.append(" • сторона хода предположена (нижняя)");
+                    if (scan.usedCnn) {
+                        status.append(" • CNN ✓");
+                    } else {
+                        status.append(" • ⚠ запасной режим распознавания");
+                        String cnnErr = scan.cnnError != null ? scan.cnnError : cnnError;
+                        if (cnnErr != null) {
+                            status.append(" (CNN: ")
+                                    .append(cnnErr.length() > 90 ? cnnErr.substring(0, 90) + "…" : cnnErr)
+                                    .append(")");
+                        }
+                    }
                     if (scan.lowConfidenceCells > 3) {
                         status.append(" • ⚠ сомнительных клеток: ").append(scan.lowConfidenceCells)
                                 .append(" — проверьте в редакторе");
@@ -871,6 +954,7 @@ public class OverlayService extends Service {
                 } catch (Exception e) {
                     postStatus("Ошибка анализа: " + e.getMessage(), BubbleView.STATE_ERROR);
                 } finally {
+                    showOverlaysAfterCapture();
                     synchronized (OverlayService.this) {
                         scanInProgress = false;
                     }

@@ -46,6 +46,8 @@ public final class BoardScanner {
         /** Короли стоят на соседних клетках — позиция недостижима по правилам. */
         public boolean kingsAdjacent;
         public boolean usedCnn;
+        /** Причина отказа CNN (если раннер был, но упал) — для статуса пользователю. */
+        public String cnnError;
         /** Валидация как у готового бота: короли в порядке и нет пешек на крайних горизонталях. */
         public boolean valid = true;
     }
@@ -131,6 +133,7 @@ public final class BoardScanner {
         Scan scan = new Scan();
         scan.readings = readings;
         scan.usedCnn = usedCnn;
+        scan.cnnError = cnnError;
         scan.whitePerspective = whitePerspective;
         scan.avgConfidence = confSum / 64.0;
         scan.lowConfidenceCells = lowConf;

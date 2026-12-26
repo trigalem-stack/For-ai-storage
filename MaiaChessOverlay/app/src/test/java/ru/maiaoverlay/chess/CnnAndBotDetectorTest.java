@@ -12,7 +12,9 @@ import ru.maiaoverlay.chess.chess.Board;
 import ru.maiaoverlay.chess.chess.ChessEngine;
 import ru.maiaoverlay.chess.chess.MaiaLevels;
 import ru.maiaoverlay.chess.ui.ArrowOverlayView;
+import ai.onnxruntime.OrtException;
 import ru.maiaoverlay.chess.vision.BoardScanner;
+import ru.maiaoverlay.chess.vision.OnnxCnnRunner;
 import ru.maiaoverlay.chess.vision.BotBoardDetector;
 import ru.maiaoverlay.chess.vision.PieceClassifier;
 
@@ -199,6 +201,56 @@ public class CnnAndBotDetectorTest {
                 fakeRunnerForGrid(grid));
         assertTrue(scan.pawnOnBackRank);
         assertFalse(scan.valid);
+    }
+
+    @Test
+    public void botDetectorOnRealUserScreenshot() throws Exception {
+        // Реальный снимок телефона пользователя: Lichess, стартовая позиция, никто не ходил.
+        // Готовый locate_board бота на этой картинке (720x1600) даёт (0, 439, 719, 1159).
+        TestSupport.Img shot = TestSupport.load("/testdata/user_startpos_lichess.png");
+        assertEquals(720, shot.w);
+        assertEquals(1600, shot.h);
+        BotBoardDetector.Rect r = BotBoardDetector.locateBoard(shot.pixels, shot.w, shot.h);
+        assertNotNull("детектор не нашёл доску на реальном скриншоте", r);
+        assertTrue("x0=" + r.x0, Math.abs(r.x0 - 0) <= 12);
+        assertTrue("y0=" + r.y0, Math.abs(r.y0 - 439) <= 12);
+        assertTrue("x1=" + r.x1, Math.abs(r.x1 - 719) <= 12);
+        assertTrue("y1=" + r.y1, Math.abs(r.y1 - 1159) <= 12);
+    }
+
+    @Test
+    public void cnnOutputConversionHandlesAllFormats() throws Exception {
+        float[][] m = new float[64][13];
+        m[3][5] = 7f;
+        assertEquals(7f, OnnxCnnRunner.toLogits(m)[3][5], 0f);
+
+        float[] flat = new float[64 * 13];
+        flat[3 * 13 + 5] = 9f;
+        assertEquals(9f, OnnxCnnRunner.toLogits(flat)[3][5], 0f);
+
+        Object[] rows = new Object[64];
+        for (int i = 0; i < 64; i++) rows[i] = new float[13];
+        ((float[]) rows[3])[5] = 11f;
+        assertEquals(11f, OnnxCnnRunner.toLogits(rows)[3][5], 0f);
+
+        Float[][] boxed = new Float[64][13];
+        for (int i = 0; i < 64; i++) java.util.Arrays.fill(boxed[i], 0f);
+        boxed[3][5] = 13f;
+        Object[] boxedRows = boxed;
+        assertEquals(13f, OnnxCnnRunner.toLogits(boxedRows)[3][5], 0f);
+
+        try {
+            OnnxCnnRunner.toLogits("junk");
+            fail("мусорный выход CNN обязан отклоняться");
+        } catch (OrtException expected) {
+            // ожидаемо
+        }
+        try {
+            OnnxCnnRunner.toLogits(new float[10][13]);
+            fail("не 64 строки обязаны отклоняться");
+        } catch (OrtException expected) {
+            // ожидаемо
+        }
     }
 
     @Test
