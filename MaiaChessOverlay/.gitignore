@@ -7,3 +7,6 @@ local.properties
 # Веса Maia скачиваются при сборке (CI или локально scripts/download-maia-weights.sh)
 app/src/main/assets/maia/*.pb.gz
 app/src/main/assets/maia/weights-manifest.txt
+
+ci-logs/
+ci-build.log

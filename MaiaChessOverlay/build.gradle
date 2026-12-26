@@ -17,8 +17,3 @@ allprojects {
         mavenCentral()
     }
 }
-
-tasks.register('wrapper', Wrapper) {
-    gradleVersion = '8.7'
-    distributionType = Wrapper.DistributionType.BIN
-}
