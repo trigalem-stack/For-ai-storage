@@ -1,0 +1,34 @@
+apply plugin: 'com.android.application'
+
+android {
+    namespace 'ru.maiaoverlay.chess'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'ru.maiaoverlay.chess'
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName '1.0.0'
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+        debug {
+            // APK подписывается стандартным debug-ключом — устанавливается на телефон как есть.
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    // Только тесты: само приложение использует чистый Android framework (без AndroidX),
+    // поэтому APK получается маленьким и не зависит от чужих репозиториев при сборке.
+    testImplementation 'junit:junit:4.13.2'
+}

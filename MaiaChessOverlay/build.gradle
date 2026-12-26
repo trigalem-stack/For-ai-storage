@@ -1,0 +1,24 @@
+// Верхнеуровневая конфигурация сборки Maia Overlay.
+// Используется классический buildscript (без plugins DSL), чтобы сборка работала
+// и через локальный Gradle, и в GitHub Actions.
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:8.5.2'
+    }
+}
+
+allprojects {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+tasks.register('wrapper', Wrapper) {
+    gradleVersion = '8.7'
+    distributionType = Wrapper.DistributionType.BIN
+}

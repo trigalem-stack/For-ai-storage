@@ -1,0 +1,10 @@
+Maia neural network weights (maia-1100.pb.gz ... maia-1900.pb.gz)
+-------------------------------------------------------------------
+Official files from CSSLab "maia-chess" project, release v1.0:
+https://github.com/CSSLab/maia-chess/releases/tag/v1.0
+
+The maia-chess project is distributed under the GNU General Public
+License version 3 (GPL-3.0). The .pb.gz weight files bundled into the
+APK assets (maia/) at build time by scripts/download-maia-weights.sh
+come from that release unchanged. chess.com / Lichess trademarks belong
+to their owners; this is an independent personal analysis tool.

@@ -1,0 +1,9 @@
+.gradle/
+build/
+app/build/
+local.properties
+*.iml
+.idea/
+# Веса Maia скачиваются при сборке (CI или локально scripts/download-maia-weights.sh)
+app/src/main/assets/maia/*.pb.gz
+app/src/main/assets/maia/weights-manifest.txt

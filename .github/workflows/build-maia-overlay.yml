@@ -1,0 +1,107 @@
+name: Build Maia Overlay APK
+
+# Сборка Android-приложения Maia Overlay:
+# - тесты шахматного движка (JUnit)
+# - скачивание официальных весов Maia 1100-1900 в assets APK
+# - assembleDebug -> APK как artifact запуска
+# - по тегу maia-overlay-v* дополнительно создаётся GitHub Release с APK (ссылка на скачивание)
+
+on:
+  push:
+    branches:
+      - '**'
+    paths:
+      - 'MaiaChessOverlay/**'
+      - '.github/workflows/build-maia-overlay.yml'
+    tags:
+      - 'maia-overlay-v*'
+  workflow_dispatch:
+    inputs:
+      make_release:
+        description: 'Создать GitHub Release с APK'
+        required: true
+        type: boolean
+        default: false
+      release_tag:
+        description: 'Тег релиза (например, maia-overlay-v1.0.0)'
+        required: true
+        type: string
+        default: 'maia-overlay-v1.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: MaiaChessOverlay
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android platform 34
+        run: |
+          sdkmanager "platforms;android-34" "build-tools;34.0.0" "platform-tools"
+
+      - name: Download official Maia weights (1100-1900, CSSLab v1.0)
+        run: bash scripts/download-maia-weights.sh
+
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Unit tests + assembleDebug
+        run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug
+
+      - name: Verify APK
+        run: |
+          APK=$(find app/build/outputs/apk/debug -name '*.apk' | head -n 1)
+          echo "APK: $APK"
+          ls -lh "$APK"
+          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$APK" | head -n 20
+          unzip -l "$APK" | grep -E 'maia-.*\.pb\.gz|classes.*\.dex' || true
+          cp "$APK" MaiaChessOverlay-debug.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MaiaChessOverlay-apk
+          path: MaiaChessOverlay/MaiaChessOverlay-debug.apk
+          if-no-files-found: error
+
+      - name: Create GitHub Release with APK (tag push or manual)
+        if: >-
+          startsWith(github.ref, 'refs/tags/maia-overlay-v') ||
+          (github.event_name == 'workflow_dispatch' && inputs.make_release)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
+          name: Maia Overlay ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
+          body: |
+            ## Maia Overlay ♞ — APK
+
+            Плавающий кружок поверх Chess.com/Lichess: сам находит шахматную доску,
+            распознаёт фигуры, считает ход движком уровней Maia 1100–1900 и показывает
+            **только финальную стрелку** (фигура обведена, стрелка — куда идти).
+
+            - В APK встроены все 9 официальных весов Maia (maia-1100…1900.pb.gz, CSSLab v1.0).
+            - Сборка: debug-подпись, устанавливается на любой телефон Android 8+ как обычный APK.
+            - После установки: разрешите всплывающие окна → «Захват экрана и запуск кружка» → откройте партию → тап по кружку.
+
+            Release tag: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
+          files: MaiaChessOverlay/MaiaChessOverlay-debug.apk
+          fail_on_unmatched_files: true

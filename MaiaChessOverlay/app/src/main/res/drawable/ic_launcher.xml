@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Тёмный фон -->
+    <path
+        android:fillColor="#12261A"
+        android:pathData="M0,0 L108,0 L108,108 L0,108 Z" />
+    <!-- Зелёный круг -->
+    <path
+        android:fillColor="#2EBE50"
+        android:pathData="M54,14 a40,40 0 1,0 0,80 a40,40 0 1,0 0,-80 Z" />
+    <!-- Белая пешка: голова -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,27 a11,11 0 1,0 0,22 a11,11 0 1,0 0,-22 Z" />
+    <!-- Белая пешка: тело-трапеция -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M43,51 L65,51 L70,77 L38,77 Z" />
+    <!-- Белая пешка: основание -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M35,78 L73,78 L73,85 L35,85 Z" />
+</vector>
