@@ -1,0 +1,12 @@
+name: BedrockBox
+version: 1.0-1.21.11
+main: ru.astrum.bedrockbox.BedrockBoxPlugin
+api-version: '1.21.11'
+commands:
+  bedrockor:
+    description: Войти в очередь мини-игры Bedrock Box
+    usage: /bedrockor [leave|stop]
+permissions:
+  bedrockbox.admin:
+    description: Останавливать матч Bedrock Box
+    default: op
