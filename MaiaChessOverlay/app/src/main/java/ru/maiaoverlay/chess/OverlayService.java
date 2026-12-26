@@ -37,6 +37,9 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.Toast;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
@@ -52,6 +55,9 @@ import ru.maiaoverlay.chess.ui.BubbleView;
 import ru.maiaoverlay.chess.ui.CalibrationView;
 import ru.maiaoverlay.chess.vision.BoardDetector;
 import ru.maiaoverlay.chess.vision.BoardScanner;
+import ru.maiaoverlay.chess.vision.BotBoardDetector;
+import ru.maiaoverlay.chess.vision.OnnxCnnRunner;
+import ru.maiaoverlay.chess.vision.PieceClassifier;
 
 /**
  * Foreground-сервис оверлея:
@@ -114,6 +120,11 @@ public class OverlayService extends Service {
     private Boolean lockedWhitePerspective;
     private String pendingFen;
     private int pendingCount;
+
+    // Готовая CNN-модель фигур (OpenCV-Chess-Bot): создаётся лениво на worker-потоке.
+    // Если ONNX Runtime не поднялся на устройстве — null, работает шаблонный фолбэк.
+    private PieceClassifier.CnnRunner cnnRunner;
+    private boolean cnnInitTried;
 
     private final Runnable autoScanRunnable = new Runnable() {
         @Override
@@ -205,6 +216,9 @@ public class OverlayService extends Service {
             latestBitmap = null;
         }
         worker.shutdownNow();
+        if (cnnRunner instanceof OnnxCnnRunner) {
+            try { ((OnnxCnnRunner) cnnRunner).close(); } catch (Exception ignored) { }
+        }
         if (captureThread != null) captureThread.quitSafely();
         settings.setServiceRunning(false);
         super.onDestroy();
@@ -595,6 +609,34 @@ public class OverlayService extends Service {
                 Math.max(500, settings.getScanIntervalMs()));
     }
 
+    /**
+     * Ленивая инициализация готовой CNN-модели фигур (assets/models/piece_classifier.onnx,
+     * проект OpenCV-Chess-Bot) через ONNX Runtime. Модель копируется из assets в кэш,
+     * потому что OrtSession создаётся по пути к файлу. При любой ошибке — null
+     * (сканер уйдёт в шаблонный фолбэк v1.1).
+     */
+    private PieceClassifier.CnnRunner ensureCnnRunner() {
+        if (cnnInitTried) return cnnRunner;
+        cnnInitTried = true;
+        try {
+            File modelFile = new File(getCacheDir(), "piece_classifier.onnx");
+            if (!modelFile.exists() || modelFile.length() == 0) {
+                try (InputStream in = getAssets().open("models/piece_classifier.onnx");
+                     FileOutputStream out = new FileOutputStream(modelFile)) {
+                    byte[] buf = new byte[8192];
+                    int n;
+                    while ((n = in.read(buf)) > 0) {
+                        out.write(buf, 0, n);
+                    }
+                }
+            }
+            cnnRunner = new OnnxCnnRunner(modelFile.getAbsolutePath());
+        } catch (Throwable t) {
+            cnnRunner = null;
+        }
+        return cnnRunner;
+    }
+
     private void scanAndAnalyze(final boolean manual) {
         if (calibrating) return;
         if (projection == null) {
@@ -642,18 +684,38 @@ public class OverlayService extends Service {
                                 settings.getCalLeft(), settings.getCalTop(),
                                 settings.getCalRight(), settings.getCalBottom()};
                     } else {
-                        BoardDetector.Result detected = BoardDetector.detect(srcCopy, lastRectFractions);
-                        if (detected == null) {
-                            postStatus("Доска не найдена. Долгое нажатие на кружок → «Калибровка доски», "
-                                    + "обведите углы доски.", BubbleView.STATE_ERROR);
-                            return;
+                        // Основной поиск доски — готовый градиент/Hough-детектор OpenCV-Chess-Bot;
+                        // если он не нашёл (редкие темы/интерфейсы) — прежний детектор с подсказкой.
+                        RectF botRect = null;
+                        int[] framePixels = new int[srcCopy.getWidth() * srcCopy.getHeight()];
+                        srcCopy.getPixels(framePixels, 0, srcCopy.getWidth(), 0, 0,
+                                srcCopy.getWidth(), srcCopy.getHeight());
+                        BotBoardDetector.Rect br = BotBoardDetector.locateBoard(
+                                framePixels, srcCopy.getWidth(), srcCopy.getHeight());
+                        if (br != null && br.x1 - br.x0 >= 40 && br.y1 - br.y0 >= 40) {
+                            botRect = new RectF(br.x0, br.y0, br.x1, br.y1);
                         }
-                        rectInSrc = new RectF(detected.left, detected.top, detected.right, detected.bottom);
-                        lastRectFractions = new float[]{
-                                detected.left / srcCopy.getWidth(),
-                                detected.top / srcCopy.getHeight(),
-                                detected.right / srcCopy.getWidth(),
-                                detected.bottom / srcCopy.getHeight()};
+                        if (botRect != null) {
+                            rectInSrc = botRect;
+                            lastRectFractions = new float[]{
+                                    (float) br.x0 / srcCopy.getWidth(),
+                                    (float) br.y0 / srcCopy.getHeight(),
+                                    (float) br.x1 / srcCopy.getWidth(),
+                                    (float) br.y1 / srcCopy.getHeight()};
+                        } else {
+                            BoardDetector.Result detected = BoardDetector.detect(srcCopy, lastRectFractions);
+                            if (detected == null) {
+                                postStatus("Доска не найдена. Долгое нажатие на кружок → «Калибровка доски», "
+                                        + "обведите углы доски.", BubbleView.STATE_ERROR);
+                                return;
+                            }
+                            rectInSrc = new RectF(detected.left, detected.top, detected.right, detected.bottom);
+                            lastRectFractions = new float[]{
+                                    detected.left / srcCopy.getWidth(),
+                                    detected.top / srcCopy.getHeight(),
+                                    detected.right / srcCopy.getWidth(),
+                                    detected.bottom / srcCopy.getHeight()};
+                        }
                     }
 
                     int rx = (int) Math.max(0, rectInSrc.left);
@@ -671,7 +733,8 @@ public class OverlayService extends Service {
                             settings.getPieceStyle(),
                             effectiveOrientationMode(),
                             settings.getSideMode(),
-                            previousBoardForMoveDetection);
+                            previousBoardForMoveDetection,
+                            ensureCnnRunner());
                     lastWhitePerspective = scan.whitePerspective;
                     if (settings.getOrientationMode() == BoardScanner.ORIENT_AUTO) {
                         // Фиксируем ориентацию до конца партии: автоопределение по нижним рядам
@@ -683,6 +746,16 @@ public class OverlayService extends Service {
                         saveLast(scan.fen, "", "короля не видно: откройте редактор доски");
                         previousBoardForMoveDetection = scan.board.copy();
                         postStatus("Не распознался король. Откройте «Редактор доски» и поправьте фигуру "
+                                + "(FEN: " + scan.fen + ")", BubbleView.STATE_ERROR);
+                        return;
+                    }
+
+                    // Валидация готового бота: пешка на крайней горизонтали — распознавание сомнительно.
+                    if (scan.pawnOnBackRank) {
+                        saveLast(scan.fen, "", "пешка на крайней горизонтали: позиция сомнительна");
+                        previousBoardForMoveDetection = scan.board.copy();
+                        postStatus("Позиция выглядит недостоверно (пешка на краю доски). "
+                                + "Попробуйте нажать кружок ещё раз или откройте «Редактор доски» "
                                 + "(FEN: " + scan.fen + ")", BubbleView.STATE_ERROR);
                         return;
                     }

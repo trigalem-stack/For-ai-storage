@@ -69,6 +69,11 @@ jobs:
       - name: Download official Maia weights (1100-1900, CSSLab v1.0)
         run: bash scripts/download-maia-weights.sh
 
+      - name: Validate bundled CNN piece model (OpenCV-Chess-Bot, onnx)
+        run: |
+          pip install --quiet onnxruntime opencv-python-headless numpy
+          python3 tools/eval_cnn_model.py
+
       - name: Set up Gradle 8.7
         uses: gradle/actions/setup-gradle@v4
         with:

@@ -1,0 +1,24 @@
+Chess piece classifier model and board detector (OpenCV-Chess-Bot)
+-------------------------------------------------------------------
+Bundled files:
+  - app/src/main/assets/models/piece_classifier.onnx
+      (SHA-256: 6381dba4ca2e531d1f5759b1ac55a0aed5f4bebd12797f16c11492a83e911ba7)
+  - app/src/main/java/ru/maiaoverlay/chess/vision/BotBoardDetector.java
+      (Java port of chessbot/vision/board_detect.py)
+
+Both come from the ready-made open project "OpenCV-Chess-Bot" by 7dpk:
+  https://github.com/7dpk/OpenCV-Chess-Bot  (commit 691c088da3b07062a52436b21130f652f3e428e7)
+
+The upstream repository does not ship a LICENSE file and declares no
+license in its README or via the GitHub API as of December 2026.
+The model and detector algorithm are used here unchanged (model) /
+faithfully ported (detector) for this personal, non-commercial chess
+analysis tool, with full attribution in this NOTICE. If the upstream
+author publishes license terms, this project will comply with them
+and update this NOTICE accordingly; the upstream author is welcome
+to contact the repository owner regarding licensing.
+
+Inference on Android uses the official ONNX Runtime for Android
+(Microsoft, MIT-licensed), declared as a Gradle dependency in
+app/build.gradle (com.microsoft.onnxruntime:onnxruntime-android:1.18.0)
+and fetched from Maven Central at build time.

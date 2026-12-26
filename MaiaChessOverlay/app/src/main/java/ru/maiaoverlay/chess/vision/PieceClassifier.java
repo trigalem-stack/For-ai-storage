@@ -7,9 +7,18 @@ import java.util.Arrays;
 import ru.maiaoverlay.chess.chess.Board;
 
 /**
- * Классификация фигур по клетке — шаблонное сопоставление силуэтов (v1.1).
+ * Классификация фигур по клетке.
  *
- * Как работает:
+ * Основной путь (v1.2) — готовая CNN-модель из проекта OpenCV-Chess-Bot:
+ * {@link #classifyCnn} готовит тензор 48×48 (BGR, INTER_AREA-подобный ресайз,
+ * значения /255, порядок каналов как в оригинале на OpenCV) и скармливает
+ * {@link CnnRunner} (реализация на ONNX Runtime — OnnxCnnRunner).
+ * 13 классов: empty, wP wN wB wR wQ wK, bP bN bB bR bQ bK.
+ *
+ * Фолбэк — шаблонное сопоставление силуэтов (v1.1): на случай, если ONNX Runtime
+ * не загрузился на конкретном устройстве.
+ *
+ * Шаблонный путь работает так:
  * 1) Фон клетки — медиана рамки клетки; фигура — пиксели, сильно отличающиеся от фона
  *    (порог по RGB-дистанции), во внутренней области 8..92% (не режем корону ферзя и края ладьи).
  * 2) Маску фигуры нормализуем по её bounding box к сетке 20×20 и сравниваем с битовыми
@@ -103,6 +112,99 @@ public final class PieceClassifier {
             {1536, 3840, 1536, 3840, 63992, 260604, 397062, 787971, 787971, 787971, 787971, 787971, 394758, 524286, 262140, 32784, 32784, 32784, 32784, 65520}, // uoK
             {1536, 3840, 1536, 3840, 129520, 260604, 397062, 787971, 787971, 787971, 787971, 787971, 394758, 524286, 262140, 32784, 32784, 32784, 32784, 65520}, // uoK-m
     };
+
+    // ---------------- Готовая CNN-модель (OpenCV-Chess-Bot) ----------------
+
+    /** Интерфейс инференса CNN; на устройстве — OnnxCnnRunner, в тестах — фейк. */
+    public interface CnnRunner {
+        /** inputNchw: float[64*3*48*48] (NCHW). Возврат: logits[64][13]. */
+        float[][] predict(float[] inputNchw) throws Exception;
+    }
+
+    /** Классы модели по индексам выхода: 0=empty, 1..6 = wP wN wB wR wQ wK, 7..12 = bP bN bB bR bQ bK. */
+    public static final int[] CNN_CLASS_PIECE = {
+            Board.EMPTY,
+            Board.W_PAWN, Board.W_KNIGHT, Board.W_BISHOP, Board.W_ROOK, Board.W_QUEEN, Board.W_KING,
+            Board.B_PAWN, Board.B_KNIGHT, Board.B_BISHOP, Board.B_ROOK, Board.B_QUEEN, Board.B_KING
+    };
+
+    private static final int CNN_SIZE = 48;
+
+    /**
+     * Готовит тензор для CNN: каждая клетка ресайзится в 48×48 area-усреднением
+     * (аналог cv2.INTER_AREA), каналы — BGR (как в оригинальном проекте на OpenCV),
+     * значения делятся на 255. Возвращает float[64*3*48*48] в порядке NCHW.
+     */
+    public static float[] buildCnnInput(int[] pixels, int imgW, int imgH) {
+        float[] out = new float[64 * 3 * CNN_SIZE * CNN_SIZE];
+        for (int row = 0; row < 8; row++) {
+            for (int col = 0; col < 8; col++) {
+                // Границы клеток — int(i*size/8) с усечением, как split_board в оригинале.
+                int x0 = col * imgW / 8;
+                int y0 = row * imgH / 8;
+                int x1 = Math.max(x0 + 1, (col + 1) * imgW / 8);
+                int y1 = Math.max(y0 + 1, (row + 1) * imgH / 8);
+                int cell = row * 8 + col;
+                // AREA-ресайз: выходная пиксельная ячейка усредняется по своей области.
+                for (int oy = 0; oy < CNN_SIZE; oy++) {
+                    int sy0 = y0 + oy * (y1 - y0) / CNN_SIZE;
+                    int sy1 = Math.max(sy0 + 1, y0 + (oy + 1) * (y1 - y0) / CNN_SIZE);
+                    for (int ox = 0; ox < CNN_SIZE; ox++) {
+                        int sx0 = x0 + ox * (x1 - x0) / CNN_SIZE;
+                        int sx1 = Math.max(sx0 + 1, x0 + (ox + 1) * (x1 - x0) / CNN_SIZE);
+                        int sb = 0, sg = 0, sr = 0, n = 0;
+                        for (int y = sy0; y < sy1; y++) {
+                            int base = y * imgW;
+                            for (int x = sx0; x < sx1; x++) {
+                                int px = pixels[base + x];
+                                sb += px & 0xff;
+                                sg += (px >> 8) & 0xff;
+                                sr += (px >> 16) & 0xff;
+                                n++;
+                            }
+                        }
+                        int idx = (cell * 3) * CNN_SIZE * CNN_SIZE + oy * CNN_SIZE + ox;
+                        out[idx] = (sb / (float) n) / 255f;                       // B
+                        out[idx + CNN_SIZE * CNN_SIZE] = (sg / (float) n) / 255f; // G
+                        out[idx + 2 * CNN_SIZE * CNN_SIZE] = (sr / (float) n) / 255f; // R
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Классификация всех 64 клеток готовый CNN-моделью. pixels — ARGB, crop строго доски,
+     * [0] — верхняя строка экрана. Confidence — softmax-вероятность победившего класса.
+     */
+    public static Reading[][] classifyCnn(int[] pixels, int imgW, int imgH, CnnRunner runner) throws Exception {
+        float[] input = buildCnnInput(pixels, imgW, imgH);
+        float[][] logits = runner.predict(input);
+        Reading[][] out = new Reading[8][8];
+        for (int cell = 0; cell < 64; cell++) {
+            float[] row = logits[cell];
+            int best = 0;
+            float max = row[0];
+            for (int k = 1; k < row.length; k++) {
+                if (row[k] > max) {
+                    max = row[k];
+                    best = k;
+                }
+            }
+            double sum = 0;
+            for (float v : row) {
+                sum += Math.exp(v - max);
+            }
+            double confidence = 1.0 / sum;
+            Reading reading = new Reading();
+            reading.piece = CNN_CLASS_PIECE[best];
+            reading.confidence = confidence;
+            reading.coverage = best == 0 ? 0.0 : 1.0;
+            out[cell / 8][cell % 8] = reading;
+        }
+        return out;
+    }
 
     /** Классифицирует все 64 клетки изображения доски (crop строго доски). [rowFromTop][col]. */
     public static Reading[][] classifyGrid(Bitmap boardCrop, int style) {

@@ -10,6 +10,15 @@ import ru.maiaoverlay.chess.chess.Move;
  * учитывает ориентацию доски (чья сторона внизу), определяет сторону хода
  * (по изменившейся с прошлого скана фигуре соперника, если возможно),
  * восстанавливает права на рокировку по расстановке короля и ладей.
+ *
+ * Классификация клеток — готовая CNN-модель OpenCV-Chess-Bot (см. PieceClassifier):
+ * если передан CnnRunner, используется он, при ошибке — шаблонный фолбэк.
+ * Ориентация и валидация позиции — также по готовому проекту:
+ * infer_white_at_bottom (подсчёт по всем фигурам) и жёсткая проверка
+ * (ровно один король с каждой стороны, нет пешек на крайних горизонталях).
+ *
+ * Правило начала партии: если прошлого скана нет и ход не распознан,
+ * сторона хода = цвет, стоящий внизу доски.
  */
 public final class BoardScanner {
 
@@ -31,36 +40,66 @@ public final class BoardScanner {
         public double avgConfidence;
         public int lowConfidenceCells;
         public boolean kingsOk = true;
+        public boolean pawnOnBackRank;
+        public boolean usedCnn;
+        /** Валидация как у готового бота: короли в порядке и нет пешек на крайних горизонталях. */
+        public boolean valid = true;
     }
 
-    /** Эвристика «белые внизу?»: считаем фигуры в двух нижних экранных рядах. */
+    /**
+     * «Белые внизу?» — алгоритм infer_white_at_bottom из OpenCV-Chess-Bot:
+     * каждая фигура голосует за свой цвет внизу (±1); ничья — белые внизу.
+     */
     public static boolean guessWhitePerspective(PieceClassifier.Reading[][] readings) {
-        int whiteBottom = 0;
-        int blackBottom = 0;
-        for (int row = 6; row < 8; row++) {
+        int score = 0;
+        for (int row = 0; row < 8; row++) {
             for (int col = 0; col < 8; col++) {
                 int p = readings[row][col].piece;
-                if (p > 0) whiteBottom++;
-                else if (p < 0) blackBottom++;
+                if (p == Board.EMPTY) continue;
+                boolean bottom = row >= 4;
+                if (p > 0) score += bottom ? 1 : -1;
+                else score += bottom ? -1 : 1;
             }
         }
-        return whiteBottom >= blackBottom;
+        return score >= 0;
     }
 
     public static Scan scan(Bitmap boardCrop, int pieceStyle, int orientationMode,
                             int sideMode, Board previousBoard) {
+        return scan(boardCrop, pieceStyle, orientationMode, sideMode, previousBoard, null);
+    }
+
+    public static Scan scan(Bitmap boardCrop, int pieceStyle, int orientationMode,
+                            int sideMode, Board previousBoard, PieceClassifier.CnnRunner cnnRunner) {
         int w = boardCrop.getWidth();
         int h = boardCrop.getHeight();
         int[] pixels = new int[w * h];
         boardCrop.getPixels(pixels, 0, w, 0, 0, w, h);
-        return scanPixels(pixels, w, h, pieceStyle, orientationMode, sideMode, previousBoard);
+        return scanPixels(pixels, w, h, pieceStyle, orientationMode, sideMode, previousBoard, cnnRunner);
     }
 
     /** Ядро сканирования по int[] ARGB (тестируется на JVM без Android). */
     public static Scan scanPixels(int[] boardPixels, int boardW, int boardH, int pieceStyle,
                                   int orientationMode, int sideMode, Board previousBoard) {
-        PieceClassifier.Reading[][] readings =
-                PieceClassifier.classifyGridPixels(boardPixels, boardW, boardH, pieceStyle);
+        return scanPixels(boardPixels, boardW, boardH, pieceStyle, orientationMode, sideMode, previousBoard, null);
+    }
+
+    public static Scan scanPixels(int[] boardPixels, int boardW, int boardH, int pieceStyle,
+                                  int orientationMode, int sideMode, Board previousBoard,
+                                  PieceClassifier.CnnRunner cnnRunner) {
+        PieceClassifier.Reading[][] readings;
+        boolean usedCnn = false;
+        if (cnnRunner != null) {
+            try {
+                readings = PieceClassifier.classifyCnn(boardPixels, boardW, boardH, cnnRunner);
+                usedCnn = true;
+            } catch (Exception e) {
+                // CNN недоступна на этом устройстве — шаблонный фолбэк (v1.1).
+                readings = PieceClassifier.classifyGridPixels(boardPixels, boardW, boardH, pieceStyle);
+            }
+        } else {
+            readings = PieceClassifier.classifyGridPixels(boardPixels, boardW, boardH, pieceStyle);
+        }
 
         boolean whitePerspective;
         if (orientationMode == ORIENT_WHITE_BOTTOM) whitePerspective = true;
@@ -87,6 +126,7 @@ public final class BoardScanner {
 
         Scan scan = new Scan();
         scan.readings = readings;
+        scan.usedCnn = usedCnn;
         scan.whitePerspective = whitePerspective;
         scan.avgConfidence = confSum / 64.0;
         scan.lowConfidenceCells = lowConf;
@@ -94,10 +134,21 @@ public final class BoardScanner {
         // Починка очевидных ошибок распознавания королей: лишний «король» → ферзь.
         scan.kingsOk = repairKings(board, readings, whitePerspective);
 
+        // Валидация готового бота: пешка на крайней горизонтали — позиция сомнительна.
+        scan.pawnOnBackRank = false;
+        for (int s = 0; s < 8; s++) {
+            if (Math.abs(board.sq[s]) == Board.PAWN) scan.pawnOnBackRank = true;
+        }
+        for (int s = 56; s < 64; s++) {
+            if (Math.abs(board.sq[s]) == Board.PAWN) scan.pawnOnBackRank = true;
+        }
+        scan.valid = scan.kingsOk && !scan.pawnOnBackRank;
+
         // Права на рокировку по домашним клеткам короля/ладей.
         board.castling = inferCastling(board);
 
-        // Сторона хода.
+        // Сторона хода. Правило начала партии: если ход не восстановлен по прошлому
+        // скану, ход принадлежит цвету, стоящему внизу доски.
         board.sideToMove = (whitePerspective ? Board.WHITE : Board.BLACK);
         scan.sideAssumed = true;
         Move detectedMove = findMoveBetween(previousBoard, board);
