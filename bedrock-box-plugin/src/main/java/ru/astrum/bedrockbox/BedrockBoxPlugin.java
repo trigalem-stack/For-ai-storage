@@ -11,6 +11,9 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.GameMode;
@@ -37,11 +40,14 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.block.BlockPistonExtendEvent;
+import org.bukkit.event.block.BlockPistonRetractEvent;
 import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
@@ -227,16 +233,57 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
 
     private List<BaseSpot> createSpots(int centerX, int centerZ, int baseY) {
         double surfaceY = baseY + arena.mineableLayers + 1;
-        return List.of(
+        List<BaseSpot> spots = List.of(
                 new BaseSpot(centerX - 8, centerZ - 7, BlockFace.EAST,
                         new Location(arena.world, centerX - 8.5, surfaceY, centerZ - 3.5),
-                        new Location(arena.world, centerX - 8.5, surfaceY, centerZ - 1.5)),
+                        new Location(arena.world, centerX - 8.5, surfaceY, centerZ - 1.5), centerX - 8, centerZ - 6),
                 new BaseSpot(centerX + 5, centerZ - 7, BlockFace.SOUTH,
                         new Location(arena.world, centerX + 2.5, surfaceY, centerZ - 7.5),
-                        new Location(arena.world, centerX + 0.5, surfaceY, centerZ - 7.5)),
+                        new Location(arena.world, centerX + 0.5, surfaceY, centerZ - 7.5), centerX + 6, centerZ - 7),
                 new BaseSpot(centerX - 1, centerZ + 6, BlockFace.WEST,
                         new Location(arena.world, centerX - 0.5, surfaceY, centerZ + 3.5),
-                        new Location(arena.world, centerX - 0.5, surfaceY, centerZ + 1.5)));
+                        new Location(arena.world, centerX - 0.5, surfaceY, centerZ + 1.5), centerX - 1, centerZ + 7));
+        int turns = new Random().nextInt(4);
+        return spots.stream().map(spot -> rotateSpot(spot, centerX, centerZ, turns)).toList();
+    }
+
+    private BaseSpot rotateSpot(BaseSpot spot, int centerX, int centerZ, int turns) {
+        int dx = spot.bedX - centerX;
+        int dz = spot.bedZ - centerZ;
+        int chestDx = spot.chestX - centerX;
+        int chestDz = spot.chestZ - centerZ;
+        BlockFace facing = spot.facing;
+        for (int i = 0; i < turns; i++) {
+            int nextDx = -dz;
+            dz = dx;
+            dx = nextDx;
+            int nextChestDx = -chestDz;
+            chestDz = chestDx;
+            chestDx = nextChestDx;
+            facing = switch (facing) {
+                case NORTH -> BlockFace.EAST;
+                case EAST -> BlockFace.SOUTH;
+                case SOUTH -> BlockFace.WEST;
+                case WEST -> BlockFace.NORTH;
+                default -> facing;
+            };
+        }
+        return new BaseSpot(centerX + dx, centerZ + dz, facing,
+                rotateLocation(spot.spawn, centerX, centerZ, turns),
+                rotateLocation(spot.shop, centerX, centerZ, turns),
+                centerX + chestDx, centerZ + chestDz);
+    }
+
+    private Location rotateLocation(Location location, int centerX, int centerZ, int turns) {
+        double dx = location.getX() - centerX;
+        double dz = location.getZ() - centerZ;
+        for (int i = 0; i < turns; i++) {
+            double nextDx = -dz;
+            dz = dx;
+            dx = nextDx;
+        }
+        return new Location(arena.world, centerX + dx, location.getY(), centerZ + dz,
+                location.getYaw() + turns * 90f, location.getPitch());
     }
 
     private void preparePlayer(Player player, Participant participant) {
@@ -457,6 +504,14 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             event.setCancelled(true);
             return;
         }
+        UUID chestOwner = arena.chestOwners.get(key);
+        if (chestOwner != null) {
+            event.setCancelled(true);
+            if (!chestOwner.equals(event.getPlayer().getUniqueId())) {
+                event.getPlayer().sendMessage(ChatColor.RED + "Этот сундук принадлежит другому игроку.");
+            }
+            return;
+        }
         UUID owner = arena.bedOwners.get(key);
         if (owner != null) {
             event.setCancelled(true);
@@ -500,7 +555,8 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         for (Vector offset : offsets) {
             Block target = center.getRelative(offset.getBlockX(), offset.getBlockY(), offset.getBlockZ());
             if (!arena.isInterior(target.getLocation()) || target.getType().isAir() || target.getType() == Material.BEDROCK
-                    || Tag.BEDS.isTagged(target.getType()) || arena.bedOwners.containsKey(BlockKey.of(target))) continue;
+                    || Tag.BEDS.isTagged(target.getType()) || arena.bedOwners.containsKey(BlockKey.of(target))
+                    || arena.chestOwners.containsKey(BlockKey.of(target))) continue;
             BlockKey key = BlockKey.of(target);
             extraBreakGuard.add(key);
             BlockBreakEvent extraEvent = new BlockBreakEvent(target, player);
@@ -527,6 +583,20 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         if (!arena.isInterior(event.getBlock().getLocation()) || Tag.BEDS.isTagged(event.getBlockPlaced().getType())) {
             event.setCancelled(true);
         }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onPistonExtend(BlockPistonExtendEvent event) {
+        if (arena == null) return;
+        if (arena.contains(event.getBlock().getLocation())
+                || event.getBlocks().stream().anyMatch(block -> arena.contains(block.getLocation()))) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onPistonRetract(BlockPistonRetractEvent event) {
+        if (arena == null) return;
+        if (arena.contains(event.getBlock().getLocation())
+                || event.getBlocks().stream().anyMatch(block -> arena.contains(block.getLocation()))) event.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -557,6 +627,21 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             if (isParticipant(event.getPlayer())) openShop(event.getPlayer());
             else event.getPlayer().sendMessage(ChatColor.RED + "Магазин доступен только во время матча.");
         }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onChestOpen(InventoryOpenEvent event) {
+        if (arena == null) return;
+        Location location = event.getInventory().getLocation();
+        if (location == null || location.getWorld() == null || !location.getWorld().equals(arena.world)) return;
+        UUID owner = arena.chestOwners.get(BlockKey.of(arena.world.getBlockAt(location)));
+        if (owner == null) return;
+        if (!(event.getPlayer() instanceof Player player) || !owner.equals(player.getUniqueId())) {
+            event.setCancelled(true);
+            return;
+        }
+        Participant participant = participants.get(owner);
+        if (participant == null || participant.eliminated) event.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -649,6 +734,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         if (arena == null || ending) return;
         ending = true;
         GameArena finishedArena = arena;
+        List<Player> finishedPlayers = new ArrayList<>();
         if (announce) {
             if (winner == null) Bukkit.broadcastMessage(ChatColor.YELLOW + "Матч Bedrock Box завершился без победителя.");
             else Bukkit.broadcastMessage(ChatColor.GOLD + "Победитель Bedrock Box: " + winner + "!");
@@ -661,12 +747,26 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         for (Participant participant : participants.values()) {
             Player player = Bukkit.getPlayer(participant.id);
             if (player == null) pendingRestore.put(participant.id, participant.original);
-            else participant.original.restore(player, finishedArena);
+            else {
+                if (announce) finishedPlayers.add(player);
+                participant.original.restore(player, finishedArena);
+            }
         }
         finishedArena.restore();
         participants.clear();
         arena = null;
         ending = false;
+        if (announce) {
+            Component result = winner == null
+                    ? Component.text("Матч завершён без победителя. ", NamedTextColor.YELLOW)
+                    : Component.text("Матч завершён. Победитель: " + winner + ". ", NamedTextColor.GOLD);
+            Component replay = Component.text("[СЫГРАТЬ ЕЩЁ РАЗ]", NamedTextColor.GREEN)
+                    .clickEvent(ClickEvent.runCommand("/bedrockor"));
+            for (Player player : finishedPlayers) {
+                player.sendMessage(result.append(Component.text("Нажмите или введите ", NamedTextColor.GRAY))
+                        .append(replay));
+            }
+        }
     }
 
     private boolean isParticipant(Player player) {
@@ -691,6 +791,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         private final List<BlockState> originalBlocks = new ArrayList<>();
         private final Map<UUID, BedInfo> beds = new HashMap<>();
         private final Map<BlockKey, UUID> bedOwners = new HashMap<>();
+        private final Map<BlockKey, UUID> chestOwners = new HashMap<>();
 
         private GameArena(World world, int minX, int minZ, int baseY, int size, int height, int mineableLayers, boolean restoreArea) {
             this.world = world;
@@ -785,11 +886,14 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             headBed.setPart(Bed.Part.HEAD);
             foot.setBlockData(footBed, false);
             head.setBlockData(headBed, false);
-            BedInfo info = new BedInfo(owner, color, foot, head,
+            Block chest = world.getBlockAt(spot.chestX, baseY + mineableLayers, spot.chestZ);
+            chest.setType(Material.CHEST, false);
+            BedInfo info = new BedInfo(owner, color, foot, head, chest,
                     spot.spawn, spot.shop);
             beds.put(owner, info);
             bedOwners.put(BlockKey.of(foot), owner);
             bedOwners.put(BlockKey.of(head), owner);
+            chestOwners.put(BlockKey.of(chest), owner);
             return info;
         }
 
@@ -824,7 +928,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         }
     }
 
-    private record BaseSpot(int bedX, int bedZ, BlockFace facing, Location spawn, Location shop) { }
+    private record BaseSpot(int bedX, int bedZ, BlockFace facing, Location spawn, Location shop, int chestX, int chestZ) { }
     private record Cost(Material material, int amount) { }
     private record Offer(String title, ItemStack product, List<Cost> costs) { }
     private record BlockKey(int x, int y, int z) {
@@ -836,14 +940,16 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         private final Material color;
         private final Block foot;
         private final Block head;
+        private final Block chest;
         private final Location spawn;
         private final Location shop;
         private boolean alive = true;
-        private BedInfo(UUID owner, Material color, Block foot, Block head, Location spawn, Location shop) {
+        private BedInfo(UUID owner, Material color, Block foot, Block head, Block chest, Location spawn, Location shop) {
             this.owner = owner;
             this.color = color;
             this.foot = foot;
             this.head = head;
+            this.chest = chest;
             this.spawn = spawn;
             this.shop = shop;
         }
