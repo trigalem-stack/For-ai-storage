@@ -290,6 +290,9 @@ public class MainActivity extends Activity {
         card3.addView(checkBox("Пульсация стрелки", settings.isAnimateArrow(), boolSetter(new BoolSetter() {
             @Override public void set(boolean v) { settings.setAnimateArrow(v); }
         })));
+        card3.addView(checkBox("Прятать стрелку при ходе соперника (ИИ)", settings.isHideArrowOnOpponentTurn(), boolSetter(new BoolSetter() {
+            @Override public void set(boolean v) { settings.setHideArrowOnOpponentTurn(v); }
+        })));
 
         // --- Сканирование ---
         LinearLayout card4 = card(root);

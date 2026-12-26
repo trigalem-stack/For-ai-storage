@@ -59,6 +59,7 @@ import ru.maiaoverlay.chess.vision.BoardScanner;
 import ru.maiaoverlay.chess.vision.BotBoardDetector;
 import ru.maiaoverlay.chess.vision.OnnxCnnRunner;
 import ru.maiaoverlay.chess.vision.PieceClassifier;
+import ru.maiaoverlay.chess.vision.PureJavaCnn;
 
 /**
  * Foreground-сервис оверлея:
@@ -125,6 +126,7 @@ public class OverlayService extends Service {
     // Готовая CNN-модель фигур (OpenCV-Chess-Bot): создаётся лениво на worker-потоке.
     // Если ONNX Runtime не поднялся на устройстве — null, работает шаблонный фолбэк.
     private PieceClassifier.CnnRunner cnnRunner;
+    private String cnnEngine = "";
     private String cnnError;
     private long cnnLastTryMs;
 
@@ -630,6 +632,8 @@ public class OverlayService extends Service {
         long now = System.currentTimeMillis();
         if (cnnLastTryMs != 0 && now - cnnLastTryMs < 15000) return null;
         cnnLastTryMs = now;
+        StringBuilder errors = new StringBuilder();
+        // 1) ONNX Runtime: быстро, но на части устройств нативный рантайм может не подняться.
         try {
             byte[] modelBytes = readAssetFully("models/piece_classifier.onnx");
             OnnxCnnRunner runner;
@@ -640,17 +644,31 @@ public class OverlayService extends Service {
                 }
                 runner = new OnnxCnnRunner(modelFile.getAbsolutePath());
             } catch (Throwable pathError) {
-                // Запасной путь: сессия сразу из байтов модели.
                 runner = new OnnxCnnRunner(modelBytes);
             }
             runner.selfTest(); // пробный прогон: нативный рантайм обязан работать
             cnnRunner = runner;
+            cnnEngine = "ONNX";
             cnnError = null;
+            return cnnRunner;
         } catch (Throwable t) {
-            cnnRunner = null;
-            cnnError = t.getClass().getSimpleName() + ": " + t.getMessage();
+            errors.append("ONNX: ").append(t.getClass().getSimpleName())
+                    .append(": ").append(t.getMessage()).append("; ");
         }
-        return cnnRunner;
+        // 2) Чистая Java CNN: те же веса, без нативных библиотек — работает везде.
+        try {
+            PureJavaCnn pure = new PureJavaCnn(readAssetFully("models/cnn_weights.bin"));
+            pure.selfTest();
+            cnnRunner = pure;
+            cnnEngine = "Java";
+            cnnError = null;
+            return cnnRunner;
+        } catch (Throwable t) {
+            errors.append("JavaCNN: ").append(t.getClass().getSimpleName())
+                    .append(": ").append(t.getMessage());
+        }
+        cnnError = errors.toString().trim();
+        return null;
     }
 
     private byte[] readAssetFully(String assetPath) throws Exception {
@@ -908,6 +926,22 @@ public class OverlayService extends Service {
 
                     lastAnalyzedFen = scan.fen;
                     String lineJoined = joinStrings(result.lineSan, " ");
+
+                    // Ход соперника (ИИ): стрелку и кружок не показываем — они только
+                    // на вашем ходе. Позицию всё равно запоминаем для детекта хода.
+                    int userColor = scan.whitePerspective ? Board.WHITE : Board.BLACK;
+                    if (scan.board.sideToMove != userColor && settings.isHideArrowOnOpponentTurn()) {
+                        saveLast(scan.fen, result.bestSan,
+                                "ход соперника — стрелка скрыта; " + lineJoined);
+                        postStatus("Ход соперника — стрелка скрыта"
+                                        + (scan.usedCnn ? " • CNN ✓ (" + cnnEngine + ")" : ""),
+                                BubbleView.STATE_READY);
+                        mainHandler.post(new Runnable() {
+                            @Override
+                            public void run() { hideArrows(); }
+                        });
+                        return;
+                    }
                     saveLast(scan.fen, result.bestSan, (scan.usedCnn ? "CNN" : "fallback") + "; " + lineJoined);
 
                     final Move best = result.bestMove;
@@ -935,7 +969,7 @@ public class OverlayService extends Service {
                     status.append(" • ").append(result.scoreText());
                     if (scan.sideAssumed) status.append(" • сторона хода предположена (нижняя)");
                     if (scan.usedCnn) {
-                        status.append(" • CNN ✓");
+                        status.append(" • CNN ✓ (").append(cnnEngine.isEmpty() ? "?" : cnnEngine).append(")");
                     } else {
                         status.append(" • ⚠ запасной режим распознавания");
                         String cnnErr = scan.cnnError != null ? scan.cnnError : cnnError;

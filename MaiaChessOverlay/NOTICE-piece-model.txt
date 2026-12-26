@@ -18,7 +18,10 @@ author publishes license terms, this project will comply with them
 and update this NOTICE accordingly; the upstream author is welcome
 to contact the repository owner regarding licensing.
 
-Inference on Android uses the official ONNX Runtime for Android
-(Microsoft, MIT-licensed), declared as a Gradle dependency in
-app/build.gradle (com.microsoft.onnxruntime:onnxruntime-android:1.18.0)
-and fetched from Maven Central at build time.
+Inference on Android: the official ONNX Runtime for Android
+(Microsoft, MIT-licensed; com.microsoft.onnxruntime:onnxruntime-android,
+fetched from Maven Central at build time) is tried first. If the native
+runtime is unavailable on a device, the same weights — extracted from
+piece_classifier.onnx into models/cnn_weights.bin — run through the
+built-in pure-Java forward pass (vision/PureJavaCnn.java), which is
+verified by JVM unit tests against the ONNX outputs.

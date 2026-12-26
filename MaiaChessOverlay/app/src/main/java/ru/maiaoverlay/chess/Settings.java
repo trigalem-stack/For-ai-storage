@@ -93,6 +93,15 @@ public class Settings {
         prefs.edit().putBoolean("show_board_outline", v).apply();
     }
 
+    /** Прятать стрелку и кружок при ходе соперника (ИИ): подсказка только на вашем ходе. */
+    public boolean isHideArrowOnOpponentTurn() {
+        return prefs.getBoolean("hide_arrow_on_opponent_turn", true);
+    }
+
+    public void setHideArrowOnOpponentTurn(boolean v) {
+        prefs.edit().putBoolean("hide_arrow_on_opponent_turn", v).apply();
+    }
+
     // --- Сканирование ---
     public boolean isAutoScan() {
         return prefs.getBoolean("auto_scan", true);
