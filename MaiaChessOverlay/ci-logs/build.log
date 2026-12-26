@@ -26,46 +26,23 @@ Daemon will be stopped at the end of the build
 > Task :app:processDebugManifest
 > Task :app:preDebugUnitTestBuild UP-TO-DATE
 > Task :app:javaPreCompileDebugUnitTest
-> Task :app:processDebugJavaRes NO-SOURCE
-> Task :app:processDebugUnitTestJavaRes
-> Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
-> Task :app:mergeDebugShaders
-> Task :app:compileDebugShaders NO-SOURCE
-> Task :app:generateDebugAssets UP-TO-DATE
-> Task :app:mergeDebugAssets
-> Task :app:desugarDebugFileDependencies
 > Task :app:processDebugManifestForPackage
-> Task :app:compressDebugAssets
-> Task :app:mergeDebugJavaResource
-> Task :app:mergeDebugStartupProfile
-> Task :app:mergeDebugJniLibFolders
-> Task :app:checkDebugDuplicateClasses
+> Task :app:processDebugJavaRes NO-SOURCE
+> Task :app:processDebugUnitTestJavaRes FAILED
 > Task :app:processDebugResources
-> Task :app:mergeDebugNativeLibs
-> Task :app:mergeExtDexDebug
-
-> Task :app:compileDebugJavaWithJavac
-/home/runner/work/For-ai-storage/For-ai-storage/MaiaChessOverlay/app/src/main/java/ru/maiaoverlay/chess/vision/BoardScanner.java:136: error: cannot find symbol
-        scan.cnnError = cnnError;
-                        ^
-  symbol:   variable cnnError
-  location: class BoardScanner
-Note: /home/runner/work/For-ai-storage/For-ai-storage/MaiaChessOverlay/app/src/main/java/ru/maiaoverlay/chess/OverlayService.java uses or overrides a deprecated API.
-Note: Recompile with -Xlint:deprecation for details.
-1 error
-
-> Task :app:compileDebugJavaWithJavac FAILED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_4-1798246891031.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_4-1798247505366.json
 
 FAILURE: Build failed with an exception.
 
 * What went wrong:
-Execution failed for task ':app:compileDebugJavaWithJavac'.
-> Compilation failed; see the compiler error output for details.
+Execution failed for task ':app:processDebugUnitTestJavaRes'.
+> Couldn't follow symbolic link '/home/runner/work/For-ai-storage/For-ai-storage/MaiaChessOverlay/app/src/test/resources/cnn_weights.bin'.
 
 * Try:
-> Run with --info option to get more log output.
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
 > Run with --scan to get full insights.
+> Get more help at https://help.gradle.org.
 
-BUILD FAILED in 32s
-27 actionable tasks: 27 executed
+BUILD FAILED in 24s
+16 actionable tasks: 16 executed
