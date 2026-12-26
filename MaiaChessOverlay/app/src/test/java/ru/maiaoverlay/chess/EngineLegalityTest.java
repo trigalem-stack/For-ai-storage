@@ -149,6 +149,4 @@ public class EngineLegalityTest {
                 new Move(sq("e1"), sq("g3"), 0, 0, false, false)));
     }
 
-    private EngineLegalityTest() {
-    }
 }
