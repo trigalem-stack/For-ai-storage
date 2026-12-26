@@ -84,7 +84,7 @@ if os.path.exists(font_path):
             tw=bbox[2]-bbox[0]; th=bbox[3]-bbox[1]
             xy=((100-tw)/2-bbox[0],(100-th)/2-bbox[1])
             if pname[0]=='w':
-                d.text(xy,g,font=font,fill=(255,255,255),stroke_width=2,stroke_fill=(0,0,0))
+                d.text(xy,g,font=font,fill=(255,255,255))  # без контура: контурные глифы и есть силуэт
             else:
                 d.text(xy,g,font=font,fill=(10,10,10))
             img.save(os.path.join(OUT,f'ucell_{pname}_{sname}.png'))
