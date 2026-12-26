@@ -181,6 +181,13 @@ public class MainActivity extends Activity {
                 }
             }
         }));
+        card1.addView(button("Сбросить калибровку (вернуть авто-границу)", ACCENT_DARK, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                settings.clearCalibration();
+                Toast.makeText(MainActivity.this,
+                        "Калибровка сброшена: доска будет искаться автоматически", Toast.LENGTH_LONG).show();
+            }
+        }));
         card1.addView(button("Остановить оверлей", Color.rgb(150, 55, 55), new View.OnClickListener() {
             @Override public void onClick(View v) {
                 stopService(new Intent(MainActivity.this, OverlayService.class));

@@ -95,7 +95,7 @@ public class Settings {
 
     /** Прятать стрелку и кружок при ходе соперника (ИИ): подсказка только на вашем ходе. */
     public boolean isHideArrowOnOpponentTurn() {
-        return prefs.getBoolean("hide_arrow_on_opponent_turn", true);
+        return prefs.getBoolean("hide_arrow_on_opponent_turn", false);
     }
 
     public void setHideArrowOnOpponentTurn(boolean v) {

@@ -712,6 +712,96 @@ public class OverlayService extends Service {
         });
     }
 
+    private static class ScanOutcome {
+        BoardScanner.Scan scan;
+    }
+
+    private Bitmap copyLatestBitmap() {
+        synchronized (bitmapLock) {
+            if (latestBitmap != null && !latestBitmap.isRecycled()) {
+                return Bitmap.createBitmap(latestBitmap);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Границы + скан позиции по копии кадра. Автодетект всегда первый
+     * (готовый детектор бота, затем прежний с подсказкой), ручная калибровка —
+     * лишь запасной вариант: старая кривая калибровка больше не ломает скан.
+     * quiet=true — без статусов (быстрый проход, когда стрелка ещё видна).
+     */
+    private ScanOutcome scanFrame(Bitmap srcCopy, boolean quiet) {
+        RectF rectInSrc = null;
+        float[] fractions = null;
+
+        int[] framePixels = new int[srcCopy.getWidth() * srcCopy.getHeight()];
+        srcCopy.getPixels(framePixels, 0, srcCopy.getWidth(), 0, 0,
+                srcCopy.getWidth(), srcCopy.getHeight());
+        BotBoardDetector.Rect br = BotBoardDetector.locateBoard(
+                framePixels, srcCopy.getWidth(), srcCopy.getHeight());
+        if (br != null && br.x1 - br.x0 >= 40 && br.y1 - br.y0 >= 40) {
+            rectInSrc = new RectF(br.x0, br.y0, br.x1, br.y1);
+            fractions = new float[]{
+                    (float) br.x0 / srcCopy.getWidth(),
+                    (float) br.y0 / srcCopy.getHeight(),
+                    (float) br.x1 / srcCopy.getWidth(),
+                    (float) br.y1 / srcCopy.getHeight()};
+        } else {
+            float[] hint = settings.hasCalibration()
+                    ? new float[]{settings.getCalLeft(), settings.getCalTop(),
+                            settings.getCalRight(), settings.getCalBottom()}
+                    : lastRectFractions;
+            BoardDetector.Result detected = BoardDetector.detect(srcCopy, hint);
+            if (detected != null) {
+                rectInSrc = new RectF(detected.left, detected.top, detected.right, detected.bottom);
+                fractions = new float[]{
+                        detected.left / srcCopy.getWidth(),
+                        detected.top / srcCopy.getHeight(),
+                        detected.right / srcCopy.getWidth(),
+                        detected.bottom / srcCopy.getHeight()};
+            } else if (settings.hasCalibration()) {
+                float w = srcCopy.getWidth();
+                float h = srcCopy.getHeight();
+                rectInSrc = new RectF(settings.getCalLeft() * w, settings.getCalTop() * h,
+                        settings.getCalRight() * w, settings.getCalBottom() * h);
+                fractions = new float[]{settings.getCalLeft(), settings.getCalTop(),
+                        settings.getCalRight(), settings.getCalBottom()};
+            }
+        }
+        if (rectInSrc == null) {
+            if (!quiet) {
+                postStatus("Доска не найдена. Долгое нажатие на кружок → «Калибровка доски», "
+                        + "обведите углы доски.", BubbleView.STATE_ERROR);
+            }
+            return null;
+        }
+        lastRectFractions = fractions;
+
+        int rx = (int) Math.max(0, rectInSrc.left);
+        int ry = (int) Math.max(0, rectInSrc.top);
+        int rw = Math.min(srcCopy.getWidth() - rx, (int) (rectInSrc.right - rectInSrc.left));
+        int rh = Math.min(srcCopy.getHeight() - ry, (int) (rectInSrc.bottom - rectInSrc.top));
+        if (rw < 40 || rh < 40) {
+            if (!quiet) {
+                postStatus("Доска слишком маленькая на экране — откалибруйте вручную",
+                        BubbleView.STATE_ERROR);
+            }
+            return null;
+        }
+        Bitmap crop = Bitmap.createBitmap(srcCopy, rx, ry, rw, rh);
+        BoardScanner.Scan scan;
+        try {
+            scan = BoardScanner.scan(crop, settings.getPieceStyle(), effectiveOrientationMode(),
+                    settings.getSideMode(), previousBoardForMoveDetection, ensureCnnRunner());
+        } finally {
+            crop.recycle();
+        }
+        ScanOutcome outcome = new ScanOutcome();
+        outcome.scan = scan;
+        return outcome;
+    }
+
     private void scanAndAnalyze(final boolean manual) {
         if (calibrating) return;
         if (projection == null) {
@@ -734,7 +824,19 @@ public class OverlayService extends Service {
                 Bitmap srcCopy = null;
                 Bitmap crop = null;
                 try {
-                    // Сначала прячем стрелку и кружок и дожидаемся свежего кадра без них:
+                    // Быстрый проход по текущему кадру: позиция та же — стрелка уже
+                    // висит, ничего не прячем и не мигаем на экране.
+                    if (!manual && lastAnalyzedFen != null) {
+                        Bitmap peekCopy = copyLatestBitmap();
+                        if (peekCopy != null) {
+                            ScanOutcome peek = scanFrame(peekCopy, true);
+                            peekCopy.recycle();
+                            if (peek != null && peek.scan.fen.equals(lastAnalyzedFen)) {
+                                return;
+                            }
+                        }
+                    }
+                    // Позиция изменилась (или ручной тап): чистый кадр без стрелки/кружка —
                     // распознаватель не должен видеть наши собственные подсказки.
                     hideOverlaysForCapture();
                     try {
@@ -748,11 +850,7 @@ public class OverlayService extends Service {
                     } catch (InterruptedException ie) {
                         Thread.currentThread().interrupt();
                     }
-                    synchronized (bitmapLock) {
-                        if (latestBitmap != null && !latestBitmap.isRecycled()) {
-                            srcCopy = Bitmap.createBitmap(latestBitmap);
-                        }
-                    }
+                    srcCopy = copyLatestBitmap();
                     showOverlaysAfterCapture();
                     if (srcCopy == null) {
                         postStatus("Кадр с экрана ещё не пришёл — откройте партию и нажмите кружок ещё раз",
@@ -760,77 +858,10 @@ public class OverlayService extends Service {
                         return;
                     }
 
-                    // Границы доски: калибровка или автопоиск.
-                    RectF rectInSrc;
-                    if (settings.hasCalibration()) {
-                        float w = srcCopy.getWidth();
-                        float h = srcCopy.getHeight();
-                        rectInSrc = new RectF(
-                                settings.getCalLeft() * w,
-                                settings.getCalTop() * h,
-                                settings.getCalRight() * w,
-                                settings.getCalBottom() * h);
-                        lastRectFractions = new float[]{
-                                settings.getCalLeft(), settings.getCalTop(),
-                                settings.getCalRight(), settings.getCalBottom()};
-                    } else {
-                        // Основной поиск доски — готовый градиент/Hough-детектор OpenCV-Chess-Bot;
-                        // если он не нашёл (редкие темы/интерфейсы) — прежний детектор с подсказкой.
-                        RectF botRect = null;
-                        int[] framePixels = new int[srcCopy.getWidth() * srcCopy.getHeight()];
-                        srcCopy.getPixels(framePixels, 0, srcCopy.getWidth(), 0, 0,
-                                srcCopy.getWidth(), srcCopy.getHeight());
-                        BotBoardDetector.Rect br = BotBoardDetector.locateBoard(
-                                framePixels, srcCopy.getWidth(), srcCopy.getHeight());
-                        if (br != null && br.x1 - br.x0 >= 40 && br.y1 - br.y0 >= 40) {
-                            botRect = new RectF(br.x0, br.y0, br.x1, br.y1);
-                        }
-                        if (botRect != null) {
-                            rectInSrc = botRect;
-                            lastRectFractions = new float[]{
-                                    (float) br.x0 / srcCopy.getWidth(),
-                                    (float) br.y0 / srcCopy.getHeight(),
-                                    (float) br.x1 / srcCopy.getWidth(),
-                                    (float) br.y1 / srcCopy.getHeight()};
-                        } else {
-                            BoardDetector.Result detected = BoardDetector.detect(srcCopy, lastRectFractions);
-                            if (detected == null) {
-                                postStatus("Доска не найдена. Долгое нажатие на кружок → «Калибровка доски», "
-                                        + "обведите углы доски.", BubbleView.STATE_ERROR);
-                                return;
-                            }
-                            rectInSrc = new RectF(detected.left, detected.top, detected.right, detected.bottom);
-                            lastRectFractions = new float[]{
-                                    detected.left / srcCopy.getWidth(),
-                                    detected.top / srcCopy.getHeight(),
-                                    detected.right / srcCopy.getWidth(),
-                                    detected.bottom / srcCopy.getHeight()};
-                        }
-                    }
+                    ScanOutcome outcome = scanFrame(srcCopy, false);
+                    if (outcome == null) return;
+                    BoardScanner.Scan scan = outcome.scan;
 
-                    int rx = (int) Math.max(0, rectInSrc.left);
-                    int ry = (int) Math.max(0, rectInSrc.top);
-                    int rw = Math.min(srcCopy.getWidth() - rx, (int) (rectInSrc.right - rectInSrc.left));
-                    int rh = Math.min(srcCopy.getHeight() - ry, (int) (rectInSrc.bottom - rectInSrc.top));
-                    if (rw < 40 || rh < 40) {
-                        postStatus("Доска слишком маленькая на экране — откалибруйте вручную", BubbleView.STATE_ERROR);
-                        return;
-                    }
-                    crop = Bitmap.createBitmap(srcCopy, rx, ry, rw, rh);
-
-                    BoardScanner.Scan scan = BoardScanner.scan(
-                            crop,
-                            settings.getPieceStyle(),
-                            effectiveOrientationMode(),
-                            settings.getSideMode(),
-                            previousBoardForMoveDetection,
-                            ensureCnnRunner());
-                    lastWhitePerspective = scan.whitePerspective;
-                    if (settings.getOrientationMode() == BoardScanner.ORIENT_AUTO) {
-                        // Фиксируем ориентацию до конца партии: автоопределение по нижним рядам
-                        // иногда колеблется от кадра к кадру и стрелка начинала «прыгать».
-                        lockedWhitePerspective = scan.whitePerspective;
-                    }
 
                     if (!scan.kingsOk) {
                         saveLast(scan.fen, "", "короля не видно: откройте редактор доски");
