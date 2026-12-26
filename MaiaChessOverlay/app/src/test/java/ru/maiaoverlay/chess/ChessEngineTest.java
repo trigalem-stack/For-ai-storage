@@ -54,7 +54,8 @@ public class ChessEngineTest {
         assertEquals(48, perft(kiwipete, 1));
         assertEquals(2039, perft(kiwipete, 2));
 
-        Board tactical = Board.fromFEN("8/2p5/3p4/KP5r/1R3p1k/8/4P1p1/8 w - - 0 1");
+        // Каноническая позиция 3 (Chess Programming Wiki): на g2 БЕЛАЯ пешка (P), не чёрная.
+        Board tactical = Board.fromFEN("8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1");
         assertEquals(14, perft(tactical, 1));
         assertEquals(191, perft(tactical, 2));
         assertEquals(2812, perft(tactical, 3));
