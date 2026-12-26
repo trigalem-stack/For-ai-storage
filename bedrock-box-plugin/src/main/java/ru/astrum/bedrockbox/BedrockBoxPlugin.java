@@ -17,7 +17,6 @@ import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
-import org.bukkit.Sound;
 import org.bukkit.Tag;
 import org.bukkit.World;
 import org.bukkit.block.Block;
@@ -473,7 +472,6 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             arena.bedOwners.remove(BlockKey.of(bed.head));
             bed.foot.setType(Material.AIR, false);
             bed.head.setType(Material.AIR, false);
-            event.getPlayer().playSound(block.getLocation(), Sound.BLOCK_BED_BREAK, 1f, 1f);
             String ownerName = Bukkit.getOfflinePlayer(owner).getName();
             String name = ownerName == null ? "игрока" : ownerName;
             Bukkit.broadcastMessage(ChatColor.RED + event.getPlayer().getName() + " сломал кровать " + name + "!");
