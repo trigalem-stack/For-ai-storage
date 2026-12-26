@@ -7,10 +7,14 @@ Android-приложение (APK): плавающий кружок поверх
 
 ## Скачать APK
 
-Готовый APK публикуется в релизах этого репозитория:
-<https://github.com/trigalem-stack/For-ai-storage/releases>
+Готовый APK (11,4 МБ, со всеми весами Maia внутри):
+
+- **Прямая ссылка на скачивание APK:**
+  <https://github.com/trigalem-stack/For-ai-storage/releases/download/maia-overlay-v1.0.0/MaiaChessOverlay-debug.apk>
+- Страница релиза: <https://github.com/trigalem-stack/For-ai-storage/releases/tag/maia-overlay-v1.0.0>
 
 Файл: **MaiaChessOverlay-debug.apk** (подпись debug — обычная установка на телефон Android 8.0+).
+Сборка проверена в GitHub Actions: юнит-тесты движка + `assembleDebug` + проверка APK через `aapt`.
 
 ## Как пользоваться
 
