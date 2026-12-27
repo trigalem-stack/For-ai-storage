@@ -1529,6 +1529,9 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         }
 
         private Location spectatorSpawn() {
+            for (BedInfo bed : beds.values()) {
+                if (bed.alive) return bed.spawn.clone().add(0, 1, 0);
+            }
             return new Location(world, minX + size / 2.0, baseY + height / 2.0, minZ + size / 2.0);
         }
 
