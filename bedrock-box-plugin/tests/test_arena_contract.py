@@ -289,6 +289,7 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn('addOffer(0, "Дубовые кнопки ×4", new ItemStack(Material.OAK_BUTTON, 4), cost(Material.IRON_INGOT, 1));', SOURCE)
         self.assertIn('addOffer(0, "Лестницы ×16", new ItemStack(Material.LADDER, 16), cost(Material.IRON_INGOT, 2));', SOURCE)
         self.assertIn('addOffer(0, "Каменные нажимные плиты ×6", new ItemStack(Material.STONE_PRESSURE_PLATE, 6), cost(Material.IRON_INGOT, 1));', SOURCE)
+        self.assertIn('addOffer(0, "Березовые таблички ×8", new ItemStack(Material.BIRCH_SIGN, 8), cost(Material.COBBLESTONE, 32));', SOURCE)
         self.assertIn('addOffer(0, "Ведро воды", new ItemStack(Material.WATER_BUCKET), cost(Material.IRON_INGOT, 2));', SOURCE)
         self.assertIn('addOffer(0, "Ведро лавы", new ItemStack(Material.LAVA_BUCKET), cost(Material.GOLD_INGOT, 1));', SOURCE)
         self.assertIn('addOffer(0, "Железный топор · Прочность II", ironAxe,', SOURCE)
@@ -319,6 +320,7 @@ class ArenaContractTests(unittest.TestCase):
             "NETHERITE_BOOTS": "Незеритовые ботинки",
             "NETHERITE_PICKAXE": "Незеритовая кирка",
             "NETHERITE_SWORD": "Незеритовый меч",
+            "BIRCH_SIGN": "Березовая табличка",
         }.items():
             self.assertIn(f'case {material_name} -> "{russian}";', SOURCE)
         offer_titles = re.findall(r'addOffer\([01], "([^"]+)"', SOURCE)
@@ -537,7 +539,12 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("event.setCancelled(true);", change)
         base_builder = SOURCE[SOURCE.index("private void buildTeamBase"):SOURCE.index("private Location playerSpawn")]
         self.assertIn("protectedBlocks.add(BlockKey.of(signBlock));", base_builder)
-        self.assertNotIn("protectedBlocks.add(BlockKey.of(signBlock.getRelative(BlockFace.DOWN)))", base_builder)
+        self.assertIn("baseSignUnderBlocks.add(signUnderKey);", base_builder)
+        self.assertIn("protectedBlocks.remove(signUnderKey);", base_builder)
+        breaker = SOURCE[SOURCE.index("public void onBedrockBoxBreak"):SOURCE.index("private void breakCube")]
+        self.assertIn("arena.protectedBlocks.contains(key) && !arena.baseSignUnderBlocks.contains(key)", breaker)
+        cube_breaker = SOURCE[SOURCE.index("private void breakCube"):SOURCE.index("private boolean isThreeByThree")]
+        self.assertIn("!arena.baseSignUnderBlocks.contains(key)", cube_breaker)
         self.assertIn('sign.setLine(2, "");', base_builder)
         self.assertIn('sign.setLine(3, "");', base_builder)
 
@@ -561,8 +568,9 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("lobbyOriginalBlocks.putIfAbsent(BlockKey.of(block), block.getState());", kiosk)
         self.assertIn("sign.getPersistentDataContainer().set(teamKey", kiosk)
         self.assertIn('sign.setLine(1, "Команда: " + count + "/" + teamCapacityForMode());', kiosk)
-        self.assertIn('sign.setLine(2, "Матч: " + queue.size() + "/" + targetPlayerCount);', kiosk)
-        self.assertIn('sign.setLine(3, "ПКМ — выбрать");', kiosk)
+        self.assertNotIn('sign.setLine(2, "Матч: "', kiosk)
+        self.assertIn('sign.setLine(2, "ПКМ — выбрать");', kiosk)
+        self.assertIn('sign.setLine(3, "");', kiosk)
         restore = SOURCE[SOURCE.index("private void restoreLobbyPlatform"):SOURCE.index("@EventHandler", SOURCE.index("private void restoreLobbyPlatform"))]
         self.assertIn("original.update(true, false);", restore)
         self.assertIn("lobbyOriginalBlocks.clear();", restore)

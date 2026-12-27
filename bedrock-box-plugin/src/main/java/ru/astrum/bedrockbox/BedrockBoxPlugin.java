@@ -471,8 +471,8 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             long count = queue.values().stream().filter(value -> value == team.id).count();
             sign.setLine(0, team.color + team.displayName);
             sign.setLine(1, "Команда: " + count + "/" + teamCapacityForMode());
-            sign.setLine(2, "Матч: " + queue.size() + "/" + targetPlayerCount);
-            sign.setLine(3, "ПКМ — выбрать");
+            sign.setLine(2, "ПКМ — выбрать");
+            sign.setLine(3, "");
             sign.update(true, false);
         }
     }
@@ -1249,6 +1249,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         addOffer(0, "Дубовые кнопки ×4", new ItemStack(Material.OAK_BUTTON, 4), cost(Material.IRON_INGOT, 1));
         addOffer(0, "Лестницы ×16", new ItemStack(Material.LADDER, 16), cost(Material.IRON_INGOT, 2));
         addOffer(0, "Каменные нажимные плиты ×6", new ItemStack(Material.STONE_PRESSURE_PLATE, 6), cost(Material.IRON_INGOT, 1));
+        addOffer(0, "Березовые таблички ×8", new ItemStack(Material.BIRCH_SIGN, 8), cost(Material.COBBLESTONE, 32));
         addOffer(0, "Ведро воды", new ItemStack(Material.WATER_BUCKET), cost(Material.IRON_INGOT, 2));
         addOffer(0, "Ведро лавы", new ItemStack(Material.LAVA_BUCKET), cost(Material.GOLD_INGOT, 1));
         addOffer(0, "Железный слиток", new ItemStack(Material.IRON_INGOT), cost(Material.COBBLESTONE, 32));
@@ -1504,6 +1505,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             case OBSIDIAN -> "Обсидиан";
             case LADDER -> "Лестница";
             case STONE_PRESSURE_PLATE -> "Каменная нажимная плита";
+            case BIRCH_SIGN -> "Березовая табличка";
             case WATER_BUCKET -> "Ведро воды";
             case LAVA_BUCKET -> "Ведро лавы";
             case NETHERITE_INGOT -> "Незеритовый слиток";
@@ -1565,7 +1567,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             if (bedOwnerPlayer != null) bedOwnerPlayer.sendMessage(ChatColor.RED + "Ваша кровать уничтожена — следующая смерть выбьет вас из матча.");
             return;
         }
-        if (arena.protectedBlocks.contains(key)) {
+        if (arena.protectedBlocks.contains(key) && !arena.baseSignUnderBlocks.contains(key)) {
             event.setCancelled(true);
             event.getPlayer().sendMessage(ChatColor.RED + "Кровать, сундук, табличка и стойка торговца защищены.");
             return;
@@ -1581,8 +1583,8 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             BlockKey key = BlockKey.of(target);
             if (!arena.isInterior(target.getLocation()) || target.getType().isAir()
                     || target.getType() == Material.BEDROCK || Tag.BEDS.isTagged(target.getType())
-                    || arena.protectedBlocks.contains(key) || arena.bedOwners.containsKey(key)
-                    || arena.chestOwners.containsKey(key)) continue;
+                    || (arena.protectedBlocks.contains(key) && !arena.baseSignUnderBlocks.contains(key))
+                    || arena.bedOwners.containsKey(key) || arena.chestOwners.containsKey(key)) continue;
             extraBreakGuard.add(key);
             BlockBreakEvent extraEvent = new BlockBreakEvent(target, player);
             try {
@@ -1989,6 +1991,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         private final Map<BlockKey, UUID> chestOwners = new HashMap<>();
         private final Set<BlockKey> baseChests = new HashSet<>();
         private final Set<BlockKey> protectedBlocks = new HashSet<>();
+        private final Set<BlockKey> baseSignUnderBlocks = new HashSet<>();
         private final Set<BlockKey> baseFootprint = new HashSet<>();
         private final Set<BlockKey> intentionalAir = new HashSet<>();
         private final Set<BlockKey> exitTunnelAir = new HashSet<>();
@@ -2222,6 +2225,9 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                 protectedBlocks.add(BlockKey.of(head));
                 protectedBlocks.add(BlockKey.of(chest));
                 protectedBlocks.add(BlockKey.of(signBlock));
+                BlockKey signUnderKey = BlockKey.of(signBlock.getRelative(BlockFace.DOWN));
+                baseSignUnderBlocks.add(signUnderKey);
+                protectedBlocks.remove(signUnderKey);
                 protectedBlocks.add(BlockKey.of(foot.getRelative(BlockFace.DOWN)));
                 protectedBlocks.add(BlockKey.of(head.getRelative(BlockFace.DOWN)));
                 protectedBlocks.add(BlockKey.of(chest.getRelative(BlockFace.DOWN)));
