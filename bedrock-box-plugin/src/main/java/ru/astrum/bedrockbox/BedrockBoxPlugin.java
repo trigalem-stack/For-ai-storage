@@ -20,7 +20,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.stream.Stream;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -224,6 +223,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     private GameArena arena;
     private boolean ending;
     private final Map<Integer, BasePlacement> previousBasePlacements = new HashMap<>();
+    private final List<HeightVariant> remainingHeightVariants = new ArrayList<>();
     private HeightVariant previousBaseHeightVariant;
 
     @Override
@@ -327,7 +327,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             List<UUID> queuedPlayers = new ArrayList<>(queue.keySet());
             boolean hadMatch = arena != null;
             if (hadMatch) {
-                endGame(null, true);
+                endGame(null, false);
             } else {
                 queue.clear();
                 matchStarting = false;
@@ -340,8 +340,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                 Player queuedPlayer = Bukkit.getPlayer(id);
                 if (queuedPlayer != null) queuedPlayer.sendMessage(ChatColor.YELLOW + "Очередь Bedrock Box остановлена администратором.");
             }
-            if (hadMatch || !queuedPlayers.isEmpty()) sender.sendMessage(ChatColor.GREEN + "Матч остановлен, очередь очищена.");
-            else sender.sendMessage(ChatColor.YELLOW + "Матч и очередь уже остановлены.");
+            if (!queuedPlayers.isEmpty()) sender.sendMessage(ChatColor.GREEN + "Очередь остановлена и очищена.");
             return true;
         }
         if (args.length > 0 && args[0].equalsIgnoreCase("p")) {
@@ -1058,6 +1057,17 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                 + " торговцев, спавны/кровати/проходы проверены; коробка заполнена камнем, кроме схем баз.");
     }
 
+    private HeightVariant drawHeightVariant(Random random) {
+        if (remainingHeightVariants.isEmpty()) {
+            remainingHeightVariants.addAll(BASE_HEIGHT_VARIANTS);
+            Collections.shuffle(remainingHeightVariants, random);
+            if (previousBaseHeightVariant != null && remainingHeightVariants.size() > 1
+                    && remainingHeightVariants.get(0) == previousBaseHeightVariant)
+                Collections.swap(remainingHeightVariants, 0, 1);
+        }
+        return remainingHeightVariants.remove(0);
+    }
+
     private Map<Integer, BasePlacement> planTeamBasePlacements(GameArena arena, Map<Integer, List<Player>> rosters) {
         List<Integer> teamIds = new ArrayList<>(rosters.keySet());
         Collections.sort(teamIds);
@@ -1071,8 +1081,8 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         List<List<Integer>> laneAssignments = avoidPreviousLanes(teamIds, allLaneAssignments);
 
         Random random = new Random();
-        // All five height variants are equally likely on every match: exactly 20% each.
-        HeightVariant selectedHeightVariant = BASE_HEIGHT_VARIANTS.get(random.nextInt(BASE_HEIGHT_VARIANTS.size()));
+        // Draw from a shuffled five-height deck so repeated test matches cannot keep landing at the same level.
+        HeightVariant selectedHeightVariant = drawHeightVariant(random);
         int sharedFloorY = baseFloorYForVariant(arena, selectedHeightVariant);
         List<PlacementCandidate> candidates = collectFarPlacementCandidates(
                 arena, rosters, teamIds, sideAssignments, laneAssignments, sharedFloorY);
@@ -1086,7 +1096,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
 
         PlacementCandidate selected = candidates.get(random.nextInt(candidates.size()));
         Map<Integer, BasePlacement> placements = selected.placements();
-        getLogger().info("Шансы высоты базы: LOWEST=20%, LOW=20%, MIDDLE=20%, HIGH=20%, HIGHEST=20%; "
+        getLogger().info("Высоты баз выдаются перемешанным циклом из пяти уровней без повторов до полного круга; "
                 + "для матча выпало " + selectedHeightVariant + " (Y=" + sharedFloorY + ").");
         String nearestBaseDistance = Double.isInfinite(selected.minimumDistanceSquared())
                 ? "соперников в этом тесте нет"
@@ -2238,7 +2248,6 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         restoreLobbyPlatform();
         boolean wasTestMatch = testMatch;
         GameArena finishedArena = arena;
-        List<Player> finishedPlayers = new ArrayList<>();
         if (announce) {
             if (winner == null) Bukkit.broadcastMessage(ChatColor.YELLOW + "Матч Bedrock Box завершился без победителя.");
             else Bukkit.broadcastMessage(ChatColor.GOLD + "Победитель Bedrock Box: " + winner + "!");
@@ -2252,7 +2261,6 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             Player player = Bukkit.getPlayer(participant.id);
             if (player == null) pendingRestore.put(participant.id, participant.original);
             else {
-                if (announce) finishedPlayers.add(player);
                 player.closeInventory();
                 participant.original.restore(player, finishedArena, true);
             }
@@ -2265,17 +2273,6 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         testSolo = false;
         if (wasTestMatch) targetPlayerCount = 4;
         ending = false;
-        if (announce) {
-            Component result = winner == null
-                    ? Component.text("Матч завершён без победителя. ", NamedTextColor.YELLOW)
-                    : Component.text("Матч завершён. Победитель: " + winner + ". ", NamedTextColor.GOLD);
-            Component replay = Component.text("[СЫГРАТЬ ЕЩЁ РАЗ]", NamedTextColor.GREEN)
-                    .clickEvent(ClickEvent.runCommand("/bedrockor"));
-            for (Player player : finishedPlayers) {
-                player.sendMessage(result.append(Component.text("Нажмите или введите ", NamedTextColor.GRAY))
-                        .append(replay));
-            }
-        }
     }
 
     private boolean isParticipant(Player player) {
