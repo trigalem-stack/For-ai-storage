@@ -94,6 +94,8 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     private static final List<String> PLAYER_COUNT_MODE_ARGS = List.of("2", "3", "4", "5", "6", "7", "8");
     private static final int ARENA_SIZE = 100;
     private static final int ARENA_HEIGHT = 100;
+    private static final List<HeightVariant> BASE_HEIGHT_VARIANTS = List.of(
+            HeightVariant.LOWEST, HeightVariant.LOW, HeightVariant.MIDDLE, HeightVariant.HIGH, HeightVariant.HIGHEST);
     private static final int BASE_EXIT_TUNNEL_LENGTH = 9;
     private static final int LOBBY_HEALTH = 20;
     private static final String MATCH_WORLD_PREFIX = "bedrockbox_match_";
@@ -216,6 +218,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     private GameArena arena;
     private boolean ending;
     private final Map<Integer, BasePlacement> previousBasePlacements = new HashMap<>();
+    private HeightVariant previousBaseHeightVariant;
 
     @Override
     public void onEnable() {
@@ -964,12 +967,14 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         Set<Integer> assignedSides = new HashSet<>();
         Set<Integer> assignedLanes = new HashSet<>();
         Set<BlockKey> uniqueSpawnBlocks = new HashSet<>();
-        int middleFloorY = middleBaseFloorY(arena);
+        if (previousBaseHeightVariant == null)
+            throw new IllegalStateException("Для матча не выбран вариант высоты баз");
+        int sharedFloorY = baseFloorYForVariant(arena, previousBaseHeightVariant);
         for (int teamId : activeTeams) {
             BasePlacement placement = arena.basePlacementsByTeam.get(teamId);
-            if (placement == null || placement.floorY() != middleFloorY
+            if (placement == null || placement.floorY() != sharedFloorY
                     || !assignedSides.add(placement.side()) || !assignedLanes.add(placement.lateralOffset()))
-                throw new IllegalStateException("Команды должны иметь разные стороны/места на центральном уровне " + middleFloorY);
+                throw new IllegalStateException("Команды должны иметь разные стороны/места на общем уровне " + sharedFloorY);
             for (Location spawn : teamSpawns.getOrDefault(teamId, List.of())) {
                 if (!uniqueSpawnBlocks.add(new BlockKey(spawn.getBlockX(), spawn.getBlockY(), spawn.getBlockZ())))
                     throw new IllegalStateException("Два игрока получили одинаковую точку спавна");
@@ -1023,8 +1028,11 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         }).toList();
         if (!rotatedLanes.isEmpty()) laneAssignments = new ArrayList<>(rotatedLanes);
 
-        int middleFloorY = middleBaseFloorY(arena);
         Random random = new Random();
+        List<HeightVariant> availableHeightVariants = BASE_HEIGHT_VARIANTS.stream()
+                .filter(variant -> variant != previousBaseHeightVariant).toList();
+        HeightVariant selectedHeightVariant = availableHeightVariants.get(random.nextInt(availableHeightVariants.size()));
+        int sharedFloorY = baseFloorYForVariant(arena, selectedHeightVariant);
         Map<Integer, BasePlacement> best = new LinkedHashMap<>();
         double bestDistanceSquared = -1;
         int equalBestCount = 0;
@@ -1033,7 +1041,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                 Map<Integer, BasePlacement> candidate = new LinkedHashMap<>();
                 for (int index = 0; index < teamIds.size(); index++) {
                     candidate.put(teamIds.get(index),
-                            new BasePlacement(sides.get(index), lanes.get(index), middleFloorY));
+                            new BasePlacement(sides.get(index), lanes.get(index), sharedFloorY));
                 }
                 double distanceSquared = minimumTeamSpawnDistanceSquared(arena, candidate, rosters);
                 if (distanceSquared > bestDistanceSquared + 1.0e-7) {
@@ -1049,13 +1057,21 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         if (best.size() != teamIds.size())
             throw new IllegalStateException("Не удалось назначить уникальные стороны и места баз");
         previousBasePlacements.putAll(best);
+        previousBaseHeightVariant = selectedHeightVariant;
         return best;
     }
 
-    private int middleBaseFloorY(GameArena arena) {
+    private int baseFloorYForVariant(GameArena arena, HeightVariant variant) {
         int minFloorY = arena.baseY + 1;
         int maxFloorY = arena.baseY + arena.height - 6;
-        return minFloorY + (maxFloorY - minFloorY) / 2;
+        int span = maxFloorY - minFloorY;
+        return switch (variant) {
+            case LOWEST -> minFloorY;
+            case LOW -> minFloorY + span / 4;
+            case MIDDLE -> minFloorY + span / 2;
+            case HIGH -> minFloorY + (span * 3) / 4;
+            case HIGHEST -> maxFloorY;
+        };
     }
 
     private double minimumTeamSpawnDistanceSquared(GameArena arena, Map<Integer, BasePlacement> placements,
@@ -2395,6 +2411,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         }
     }
 
+    private enum HeightVariant { LOWEST, LOW, MIDDLE, HIGH, HIGHEST }
     private record Cost(Material material, int amount, Map<Enchantment, Integer> enchantments) { }
     private record Offer(int category, String title, ItemStack product, List<Cost> costs) { }
     private record BasePlacement(int side, int lateralOffset, int floorY) { }
