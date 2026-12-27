@@ -5,6 +5,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -212,7 +213,6 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     private boolean matchStarting;
     private GameArena arena;
     private boolean ending;
-    private int previousBaseRotation = -1;
 
     @Override
     public void onEnable() {
@@ -654,11 +654,14 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
 
     private void finishMatchStart(Map<Integer, List<Player>> rosters, List<Player> players) {
         try {
-            int sideOffset = baseRotationOffset();
+            Map<Integer, BasePlacement> basePlacements = planTeamBasePlacements(arena, rosters);
+            for (Map.Entry<Integer, BasePlacement> placement : basePlacements.entrySet())
+                arena.registerBasePlacement(placement.getKey(), placement.getValue());
             for (TeamInfo team : GAME_TEAMS) {
                 List<Player> teammates = rosters.get(team.id);
                 if (teammates == null || teammates.isEmpty()) continue;
-                int side = (team.id + sideOffset) % 4;
+                BasePlacement placement = basePlacements.get(team.id);
+                int side = placement.side();
                 boolean duoLayout = teammates.size() >= 2 || (testMatch && !testSolo);
                 arena.buildTeamBase(team, teammates, side);
                 int shopCount = testSolo ? 1 : testMatch ? Math.max(2, teammates.size()) : teammates.size();
@@ -784,7 +787,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                 int chestZ = chestSlot == 0 ? 1 : 9;
                 int[] chestOffset = transformBaseCell(8, chestZ, layout.side(), arena);
                 Block chest = arena.world.getBlockAt(arena.minX + arena.size / 2 + chestOffset[0],
-                        arena.baseFloorY() + 1, arena.minZ + arena.size / 2 + chestOffset[1]);
+                        arena.baseFloorY(layout.side()) + 1, arena.minZ + arena.size / 2 + chestOffset[1]);
                 if (!arena.baseChests.contains(BlockKey.of(chest)) || chest.getType() != Material.CHEST)
                     throw new IllegalStateException("Сундук команды " + team.displayName
                             + " должен быть в свободной боковой нише у магазина");
@@ -796,7 +799,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                         char mark = BASE_BLUEPRINT[layer][z].charAt(x);
                         int[] offset = transformBaseCell(x, z, layout.side(), arena);
                         Block block = arena.world.getBlockAt(arena.minX + arena.size / 2 + offset[0],
-                                arena.baseFloorY() + layer,
+                                arena.baseFloorY(layout.side()) + layer,
                                 arena.minZ + arena.size / 2 + offset[1]);
                         BlockKey blockKey = BlockKey.of(block);
                         Material expected;
@@ -863,7 +866,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                 int chestZ = member == 0 ? 1 : 9;
                 int[] chestOffset = transformBaseCell(8, chestZ, layout.side(), arena);
                 Block expectedChest = arena.world.getBlockAt(arena.minX + arena.size / 2 + chestOffset[0],
-                        arena.baseFloorY() + 1, arena.minZ + arena.size / 2 + chestOffset[1]);
+                        arena.baseFloorY(layout.side()) + 1, arena.minZ + arena.size / 2 + chestOffset[1]);
                 if (participant.base.chest.getType() != Material.CHEST
                         || !BlockKey.of(participant.base.chest).equals(BlockKey.of(expectedChest))
                         || !Objects.equals(arena.chestOwners.get(BlockKey.of(expectedChest)), participant.id))
@@ -926,26 +929,113 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                 + " торговцев, спавны/кровати/проходы проверены; коробка заполнена камнем, кроме схем баз.");
     }
 
-    private int baseRotationOffset() {
-        int turns;
-        do {
-            turns = new Random().nextInt(4);
-        } while (turns == previousBaseRotation);
-        previousBaseRotation = turns;
-        return turns;
+    private Map<Integer, BasePlacement> planTeamBasePlacements(GameArena arena, Map<Integer, List<Player>> rosters) {
+        List<Integer> teamIds = new ArrayList<>(rosters.keySet());
+        Collections.sort(teamIds);
+        if (teamIds.isEmpty()) return Map.of();
+
+        List<List<Integer>> sideAssignments = permutations(List.of(0, 1, 2, 3), teamIds.size());
+        if (teamIds.size() == 2)
+            sideAssignments.removeIf(sides -> Math.abs(sides.get(0) - sides.get(1)) != 2);
+        List<List<Integer>> laneAssignments = permutations(List.of(-20, -7, 7, 20), teamIds.size());
+        List<List<Integer>> heightAssignments = permutations(List.of(0, 1, 2, 3), teamIds.size());
+        Random random = new Random();
+        Map<Integer, BasePlacement> best = new HashMap<>();
+        double bestDistanceSquared = -1;
+        int equalBestCount = 0;
+
+        for (List<Integer> sides : sideAssignments) {
+            for (List<Integer> lanes : laneAssignments) {
+                for (List<Integer> heights : heightAssignments) {
+                    Map<Integer, BasePlacement> candidate = new LinkedHashMap<>();
+                    for (int index = 0; index < teamIds.size(); index++) {
+                        int minFloorY = arena.baseY + 1;
+                        int maxFloorY = arena.baseY + arena.height - 6;
+                        int floorY = minFloorY + (int) Math.round((maxFloorY - minFloorY) * heights.get(index) / 3.0);
+                        candidate.put(teamIds.get(index),
+                                new BasePlacement(sides.get(index), lanes.get(index), floorY));
+                    }
+                    double distanceSquared = minimumTeamSpawnDistanceSquared(arena, candidate, rosters);
+                    if (distanceSquared > bestDistanceSquared + 1.0e-7) {
+                        bestDistanceSquared = distanceSquared;
+                        best = candidate;
+                        equalBestCount = 1;
+                    } else if (Math.abs(distanceSquared - bestDistanceSquared) <= 1.0e-7
+                            && random.nextInt(++equalBestCount) == 0) {
+                        best = candidate;
+                    }
+                }
+            }
+        }
+        return best;
+    }
+
+    private double minimumTeamSpawnDistanceSquared(GameArena arena, Map<Integer, BasePlacement> placements,
+                                                     Map<Integer, List<Player>> rosters) {
+        List<Integer> teamIds = new ArrayList<>(placements.keySet());
+        Collections.sort(teamIds);
+        double minimum = Double.MAX_VALUE;
+        for (int firstIndex = 0; firstIndex < teamIds.size(); firstIndex++) {
+            int firstTeam = teamIds.get(firstIndex);
+            BasePlacement firstPlacement = placements.get(firstTeam);
+            int firstSlots = rosters.get(firstTeam).size() >= 2 || (testMatch && !testSolo) ? 2 : 1;
+            for (int secondIndex = firstIndex + 1; secondIndex < teamIds.size(); secondIndex++) {
+                int secondTeam = teamIds.get(secondIndex);
+                BasePlacement secondPlacement = placements.get(secondTeam);
+                int secondSlots = rosters.get(secondTeam).size() >= 2 || (testMatch && !testSolo) ? 2 : 1;
+                for (int firstSlot = 0; firstSlot < firstSlots; firstSlot++) {
+                    int[] firstOffset = transformBaseCell(7, firstSlot == 0 ? 5 : 13,
+                            firstPlacement.side(), arena, firstPlacement.lateralOffset());
+                    for (int secondSlot = 0; secondSlot < secondSlots; secondSlot++) {
+                        int[] secondOffset = transformBaseCell(7, secondSlot == 0 ? 5 : 13,
+                                secondPlacement.side(), arena, secondPlacement.lateralOffset());
+                        double dx = firstOffset[0] - secondOffset[0];
+                        double dy = firstPlacement.floorY() - secondPlacement.floorY();
+                        double dz = firstOffset[1] - secondOffset[1];
+                        minimum = Math.min(minimum, dx * dx + dy * dy + dz * dz);
+                    }
+                }
+            }
+        }
+        return minimum;
+    }
+
+    private List<List<Integer>> permutations(List<Integer> values, int length) {
+        List<List<Integer>> result = new ArrayList<>();
+        collectPermutations(values, length, new ArrayList<>(), new HashSet<>(), result);
+        return result;
+    }
+
+    private void collectPermutations(List<Integer> values, int length, List<Integer> current,
+                                     Set<Integer> used, List<List<Integer>> result) {
+        if (current.size() == length) {
+            result.add(new ArrayList<>(current));
+            return;
+        }
+        for (int value : values) {
+            if (!used.add(value)) continue;
+            current.add(value);
+            collectPermutations(values, length, current, used, result);
+            current.remove(current.size() - 1);
+            used.remove(value);
+        }
     }
 
     private int[] transformBaseCell(int x, int z, int turns, GameArena arena) {
-        // Normalized from the source map: the 13x15 base crosses one box side by 5 blocks.
+        return transformBaseCell(x, z, turns, arena, arena.lateralOffset(turns));
+    }
+
+    private int[] transformBaseCell(int x, int z, int turns, GameArena arena, int lateralOffset) {
+        // Put bases on different faces and spread them along each face; lateralOffset shifts along the wall.
         int centerX = arena.minX + arena.size / 2;
         int centerZ = arena.minZ + arena.size / 2;
         int maxX = arena.minX + arena.size - 1;
         int maxZ = arena.minZ + arena.size - 1;
         return switch (Math.floorMod(turns, 4)) {
-            case 0 -> new int[] { maxX - 7 + x, centerZ - 19 + z }; // +X wall
-            case 1 -> new int[] { centerX + 18 - z, maxZ - 7 + x }; // +Z wall
-            case 2 -> new int[] { arena.minX + 7 - x, centerZ + 18 - z }; // -X wall
-            default -> new int[] { centerX - 19 + z, arena.minZ + 7 - x }; // -Z wall
+            case 0 -> new int[] { maxX - 7 + x, centerZ - 19 + z + lateralOffset };
+            case 1 -> new int[] { centerX + 18 - z + lateralOffset, maxZ - 7 + x };
+            case 2 -> new int[] { arena.minX + 7 - x, centerZ + 18 - z + lateralOffset };
+            default -> new int[] { centerX - 19 + z + lateralOffset, arena.minZ + 7 - x };
         };
     }
 
@@ -1758,6 +1848,8 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         private final Set<BlockKey> exitTunnelBlocks = new HashSet<>();
         private final Map<Integer, Location> baseExits = new HashMap<>();
         private final Map<Integer, BaseLayout> baseLayouts = new HashMap<>();
+        private final Map<Integer, BasePlacement> basePlacementsByTeam = new HashMap<>();
+        private final Map<Integer, BasePlacement> basePlacementsBySide = new HashMap<>();
         private final List<ShopPlacement> shopPlacements = new ArrayList<>();
         private final Set<Long> pluginChunkTickets = new HashSet<>();
 
@@ -1768,6 +1860,26 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             this.baseY = baseY;
             this.size = size;
             this.height = height;
+        }
+
+        private void registerBasePlacement(int teamId, BasePlacement placement) {
+            if (baseLayouts.containsKey(teamId) || basePlacementsByTeam.containsKey(teamId)
+                    || basePlacementsBySide.containsKey(placement.side()))
+                throw new IllegalStateException("Повторное назначение стороны базы " + placement.side());
+            basePlacementsByTeam.put(teamId, placement);
+            basePlacementsBySide.put(placement.side(), placement);
+        }
+
+        private int lateralOffset(int side) {
+            BasePlacement placement = basePlacementsBySide.get(side);
+            if (placement == null) throw new IllegalStateException("Не задано место базы для стороны " + side);
+            return placement.lateralOffset();
+        }
+
+        private int baseFloorY(int side) {
+            BasePlacement placement = basePlacementsBySide.get(side);
+            if (placement == null) throw new IllegalStateException("Не задана высота базы для стороны " + side);
+            return placement.floorY();
         }
 
         private void build() {
@@ -1788,7 +1900,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         }
 
         private void buildBaseExitTunnel(int teamId, int side) {
-            int floorY = baseFloorY();
+            int floorY = baseFloorY(side);
             // Cut through the back wall and continue inward: stone floor, side walls and roof; no bedrock in the passage.
             for (int radial = -BASE_EXIT_TUNNEL_LENGTH; radial <= 1; radial++) {
                 for (int tangent = 4; tangent <= 6; tangent++) {
@@ -1838,7 +1950,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         }
 
         private void buildTeamBase(TeamInfo team, List<Player> teammates, int side) {
-            int floorY = baseFloorY();
+            int floorY = baseFloorY(side);
             int centerX = minX + size / 2;
             int centerZ = minZ + size / 2;
             boolean duoLayout = teammates.size() >= 2 || (testMatch && !testSolo);
@@ -1973,7 +2085,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             int x = 7;
             int z = memberIndex == 0 ? 5 : 13;
             int[] offset = transformBaseCell(x, z, side, this);
-            int floorY = baseFloorY();
+            int floorY = baseFloorY(side);
             BlockFace facing = rotateFace(BlockFace.WEST, side);
             return new Location(world, centerX + offset[0] + 0.5, floorY + 1,
                     centerZ + offset[1] + 0.5, yawForFacing(facing), 0);
@@ -1985,15 +2097,10 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             int boothX = 11;
             int boothZ = memberIndex == 0 ? 1 : 9;
             int[] offset = transformBaseCell(boothX, boothZ, side, this);
-            int floorY = baseFloorY();
+            int floorY = baseFloorY(side);
             BlockFace facing = rotateFace(BlockFace.WEST, side);
             return new Location(world, centerX + offset[0] + 0.5, floorY + 1,
                     centerZ + offset[1] + 0.5, yawForFacing(facing), 0);
-        }
-
-        private int baseFloorY() {
-            // In the source map the box spans Y=78..119 and the copied base starts at Y=99 (bottom + 21).
-            return baseY + height / 2;
         }
 
         private boolean isInsideBox(int x, int y, int z) {
@@ -2144,6 +2251,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
 
     private record Cost(Material material, int amount, Map<Enchantment, Integer> enchantments) { }
     private record Offer(int category, String title, ItemStack product, List<Cost> costs) { }
+    private record BasePlacement(int side, int lateralOffset, int floorY) { }
     private record BaseLayout(int side, boolean duo, int playerCount) { }
     private record ShopPlacement(UUID villagerId, int teamId, int category, Location location) { }
     private record BlockKey(int x, int y, int z) {
