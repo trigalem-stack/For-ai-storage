@@ -9,6 +9,7 @@ JAVA = ROOT / "bedrock-box-plugin/src/main/java/ru/astrum/bedrockbox/BedrockBoxP
 FIXTURE = ROOT / "bedrock-box-plugin/tests/fixtures/original-base-5x15x13.txt"
 SOURCE = JAVA.read_text(encoding="utf-8")
 FIXTURE_ROWS = FIXTURE.read_text(encoding="utf-8").splitlines()
+EXIT_TUNNEL_LENGTH = 8
 
 
 def extract_blueprint():
@@ -35,8 +36,14 @@ def walkable(layout, solo=False):
             if solo and z >= 7:
                 continue
             if (layers[1][z][x] == "." and layers[2][z][x] == "."
-                    and layers[0][z][x] != "." and (x, z) not in {(8, 1), (8, 9)}):
+                    and layers[0][z][x] != "."):
                 result.add((x, z))
+    # Clear the slab in front of each shop so the villager is reachable from that player's room.
+    result.add((10, 1))
+    if not solo:
+        result.add((10, 9))
+    # The back wall is opened into an 8-block inward stone passage, two blocks high and three wide.
+    result.update((x, z) for x in range(-EXIT_TUNNEL_LENGTH, 2) for z in range(4, 7))
     return result
 
 
@@ -95,9 +102,8 @@ class ArenaContractTests(unittest.TestCase):
     def test_solo_duo_spawn_shop_floor_and_walk_paths(self):
         layers = [FIXTURE_ROWS[i * 15:(i + 1) * 15] for i in range(5)]
         spawns = ((7, 5), (7, 13))
-        shops = ((9, 1), (9, 9))
-        workstations = ((8, 1), (8, 9))
-        for x, z in (*spawns, *shops, *workstations):
+        shops = ((11, 1), (11, 9))
+        for x, z in (*spawns, *shops):
             self.assertEqual(layers[1][z][x], ".")
             self.assertEqual(layers[2][z][x], ".")
             self.assertNotEqual(layers[0][z][x], ".", f"нет опоры у {x},{z}")
@@ -107,24 +113,27 @@ class ArenaContractTests(unittest.TestCase):
         self.assertTrue(connected(duo, spawns[0], shops[0]), "первый житель недоступен из базы")
         self.assertTrue(connected(duo, spawns[1], shops[1]), "второй житель недоступен из базы")
         self.assertEqual(math.dist(spawns[0], spawns[1]), 8)
+        self.assertTrue(connected(duo, spawns[0], (-EXIT_TUNNEL_LENGTH, 5)), "дуо-база не соединена с выходным тоннелем")
         solo = walkable(FIXTURE_ROWS, solo=True)
         self.assertTrue(connected(solo, spawns[0], shops[0]))
-        self.assertFalse(connected(solo, spawns[0], spawns[1]), "соло-туннель должен быть закрыт камнем")
+        self.assertTrue(connected(solo, spawns[0], (-EXIT_TUNNEL_LENGTH, 5)), "соло-база не соединена с выходным тоннелем")
+        self.assertFalse(connected(solo, spawns[0], spawns[1]), "соло-туннель тиммейта должен быть закрыт камнем")
 
-        # All four random rotations keep both players inside the 84x84 shell,
-        # while the source-map traders/workstations stay in the attached overhang.
+        # All four random rotations keep player/shop cells inside the overhang and the exit inside the shell.
         for side in range(4):
             world_spawns = [transform(x, z, side) for x, z in spawns]
             world_shops = [transform(x, z, side) for x, z in shops]
-            world_stations = [transform(x, z, side) for x, z in workstations]
+            tunnel_exit = transform(-EXIT_TUNNEL_LENGTH, 5, side)
             self.assertTrue(all(-42 <= x <= 41 and -42 <= z <= 41 for x, z in world_spawns))
             self.assertTrue(all(abs(x) > 41 or abs(z) > 41 for x, z in world_shops))
-            self.assertTrue(all(abs(x) > 41 or abs(z) > 41 for x, z in world_stations))
+            self.assertTrue(all(-42 <= value <= 41 for value in tunnel_exit), "туннель должен выходить внутрь оболочки")
             self.assertEqual(math.dist(world_spawns[0], world_spawns[1]), 8)
 
         self.assertIn("private boolean isSafeStanding(Location location)", SOURCE)
         self.assertIn("private boolean isConnectedDuoSpawn(int side)", SOURCE)
-        self.assertIn("private Location workstationLocation(int side, int memberIndex)", SOURCE)
+        self.assertIn("buildBaseExitTunnel(team.id, side);", SOURCE)
+        self.assertIn("boolean shopAccessCell = layer == 1 && x == 10", SOURCE)
+        self.assertIn("выходной туннель должен быть каменным и без бедрока", SOURCE.lower())
 
     def test_real_box_fill_and_runtime_layout_validation_are_wired(self):
         total = 84 * 84 * 42
@@ -142,10 +151,19 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("Нарушена оболочка/каменное заполнение", SOURCE)
         self.assertIn("Коробка", (ROOT / "bedrock-box-plugin/README.md").read_text(encoding="utf-8"))
 
-    def test_shop_entities_professions_stations_and_block_trades(self):
-        self.assertIn("Material workstation = category == 1 ? Material.BLAST_FURNACE : Material.SMITHING_TABLE;", SOURCE)
-        self.assertIn("arena.registerShop(villager, teamId, category, location);", SOURCE)
-        self.assertIn("villager.setProfession(category == 1 ? Villager.Profession.ARMORER : Villager.Profession.TOOLSMITH);", SOURCE)
+    def test_shop_entities_full_catalog_positions_and_block_trades(self):
+        self.assertIn("arena.registerShop(villager, teamId, -1, location);", SOURCE)
+        self.assertIn("private void spawnShopVillager(Location location, int teamId)", SOURCE)
+        self.assertIn("villager.setProfession(Villager.Profession.NONE);", SOURCE)
+        self.assertIn("int boothX = 11;", SOURCE)
+        self.assertEqual(transform(11, 1, 0)[0], 45)
+        self.assertIn("return new Location(world, centerX + offset[0] + 0.5, floorY + 1,", SOURCE)
+        self.assertIn("Math.floor(expectedLocation.getX())", SOURCE)
+        self.assertIn("Math.floor(expectedLocation.getZ())", SOURCE)
+        self.assertIn("PersistentDataType.BYTE, (byte) -1", SOURCE)
+        self.assertNotIn("SMITHING_TABLE", SOURCE)
+        self.assertNotIn("BLAST_FURNACE", SOURCE)
+        self.assertNotIn("buildVillagerStall", SOURCE)
         self.assertIn('addOffer(0, "Эндерняк ×12", new ItemStack(Material.END_STONE, 12)', SOURCE)
         self.assertIn('addOffer(0, "Эндерняк ×12", new ItemStack(Material.END_STONE, 12), cost(Material.COBBLESTONE, 64));', SOURCE)
         self.assertIn('addOffer(0, "Обсидиан ×10", new ItemStack(Material.OBSIDIAN, 10),', SOURCE)
@@ -169,6 +187,17 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("/bedrockor test [solo|duo]", SOURCE)
         self.assertIn("testSolo ? 1 : testMatch ? Math.max(2, teammates.size()) : teammates.size()", SOURCE)
         self.assertIn("teammates.size() >= 2 || (testMatch && !testSolo)", SOURCE)
+
+    def test_solo_and_duo_tests_start_with_one_online_player(self):
+        self.assertIn('testSolo = args.length == 2 && args[1].equalsIgnoreCase("solo");', SOURCE)
+        self.assertIn("targetPlayerCount = 2;", SOURCE)
+        self.assertIn("int requiredPlayers = testMatch ? 1 : targetPlayerCount;", SOURCE)
+        self.assertIn("int shopCount = testSolo ? 1 : testMatch ? Math.max(2, teammates.size()) : teammates.size();", SOURCE)
+        self.assertIn("boolean duoLayout = teammates.size() >= 2 || (testMatch && !testSolo);", SOURCE)
+        self.assertIn("int expectedShops = testSolo ? 1 : testMatch ? Math.max(2, members.size()) : members.size();", SOURCE)
+        readme = (ROOT / "bedrock-box-plugin/README.md").read_text(encoding="utf-8")
+        self.assertIn("/bedrockor test solo", readme)
+        self.assertIn("обе тест-команды запускаются одним игроком", readme)
 
     def test_two_player_mode_requires_two_solo_teams(self):
         self.assertIn("private int teamCapacityForMode()", SOURCE)

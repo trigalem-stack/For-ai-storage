@@ -89,6 +89,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     private static final int TEAM_CAPACITY = 2;
     private static final int ARENA_SIZE = 84;
     private static final int ARENA_HEIGHT = 42;
+    private static final int BASE_EXIT_TUNNEL_LENGTH = 8;
     private static final int LOBBY_HEALTH = 20;
     private static final String MATCH_WORLD_PREFIX = "bedrockbox_match_";
     private static final List<TeamInfo> GAME_TEAMS = List.of(
@@ -562,10 +563,8 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                 arena.buildTeamBase(team, teammates, side);
                 int shopCount = testSolo ? 1 : testMatch ? Math.max(2, teammates.size()) : teammates.size();
                 for (int memberIndex = 0; memberIndex < shopCount; memberIndex++) {
-                    int shopCategory = testSolo ? -1 : testMatch ? memberIndex
-                            : teammates.size() == 1 ? -1 : memberIndex;
-                    spawnShopVillager(arena.traderLocation(side, memberIndex), arena.workstationLocation(side, memberIndex),
-                            team.id, shopCategory, side);
+                    // One NPC per player/bed slot; every NPC exposes the complete catalog.
+                    spawnShopVillager(arena.traderLocation(side, memberIndex), team.id);
                 }
                 for (int memberIndex = 0; memberIndex < teammates.size(); memberIndex++) {
                     Player player = teammates.get(memberIndex);
@@ -632,8 +631,9 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             throw new IllegalStateException("Базы построены не для тех команд, что участвуют в матче");
         if (!testMatch && targetPlayerCount == 2 && arena.baseLayouts.values().stream().anyMatch(BaseLayout::duo))
             throw new IllegalStateException("В режиме на 2 игроков обе базы должны быть соло");
-        if (arena.baseFootprint.size() != activeTeams.size() * 13 * 15 * 5)
-            throw new IllegalStateException("Размер отпечатка баз не совпадает со схемой 13×15×5");
+        int baseFootprintPerTeam = 13 * 15 * 5 + BASE_EXIT_TUNNEL_LENGTH * 3 * 2;
+        if (arena.baseFootprint.size() != activeTeams.size() * baseFootprintPerTeam)
+            throw new IllegalStateException("Размер отпечатка баз/выходного туннеля не совпадает со схемой");
         if (arena.beds.size() != players.size() || arena.bedOwners.size() != players.size() * 2)
             throw new IllegalStateException("Кровати игроков не связаны один-к-одному с участниками матча");
 
@@ -666,6 +666,14 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             }
         }
 
+        for (BlockKey key : arena.exitTunnelBlocks) {
+            Material material = arena.world.getBlockAt(key.x, key.y, key.z).getType();
+            if (material == Material.BEDROCK || (material != Material.STONE && material != Material.AIR))
+                throw new IllegalStateException("Выходной туннель должен быть каменным и без бедрока: " + key);
+            if (material.isAir() != arena.exitTunnelAir.contains(key))
+                throw new IllegalStateException("Проход выходного туннеля перекрыт: " + key);
+        }
+
         Map<Integer, List<ShopPlacement>> shopsByTeam = new HashMap<>();
         for (ShopPlacement shop : arena.shopPlacements)
             shopsByTeam.computeIfAbsent(shop.teamId(), ignored -> new ArrayList<>()).add(shop);
@@ -689,10 +697,12 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                                 arena.baseFloorY() + layer,
                                 arena.minZ + arena.size / 2 + offset[1]);
                         BlockKey blockKey = BlockKey.of(block);
-                        Material expected = arena.workstationBlocks.get(blockKey);
-                        if (expected == null && !layout.duo() && layer > 0 && z >= 7)
+                        Material expected;
+                        if (arena.exitTunnelAir.contains(blockKey) || arena.shopAccessAir.contains(blockKey)) expected = Material.AIR;
+                        else if (arena.exitTunnelStone.contains(blockKey)) expected = Material.STONE;
+                        else if (!layout.duo() && layer > 0 && z >= 7)
                             expected = mark == '#' ? Material.BEDROCK : Material.STONE;
-                        else if (expected == null) expected = switch (mark) {
+                        else expected = switch (mark) {
                             case '.' -> Material.AIR;
                             case '#' -> Material.BEDROCK;
                             case 's' -> Material.STONE;
@@ -730,6 +740,10 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                             + " базы команды " + team.displayName + " (место " + (slot + 1) + ")");
                 spawns.add(spawn);
             }
+            Location exit = arena.baseExits.get(teamId);
+            if (exit == null || !arena.isInsideBox(exit.getBlockX(), exit.getBlockY(), exit.getBlockZ())
+                    || !arena.isSafeStanding(exit) || !arena.isConnectedStanding(spawns.get(0), exit))
+                throw new IllegalStateException("Из " + team.displayName + " базы нет безопасного прохода в каменный туннель");
             if (layout.duo() && (spawns.get(0).distanceSquared(spawns.get(1)) > 225.0
                     || !arena.isConnectedDuoSpawn(layout.side())))
                 throw new IllegalStateException("Спавны тиммейтов далеко друг от друга или проход закрыт: " + team.displayName);
@@ -748,32 +762,14 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             int expectedShops = testSolo ? 1 : testMatch ? Math.max(2, members.size()) : members.size();
             if (teamShops.size() != expectedShops)
                 throw new IllegalStateException("Неверное число торговцев у " + team.displayName + ": " + teamShops.size());
-            long teamWorkstations = arena.workstationBlocks.keySet().stream()
-                    .filter(key -> teamShops.stream().anyMatch(shop -> {
-                        int boothZ = shop.category() == 1 || (shop.category() == -1 && teamShops.size() > 1) ? 9 : 1;
-                        Location workstation = arena.workstationLocation(layout.side(), boothZ == 9 ? 1 : 0);
-                        return key.equals(new BlockKey(workstation.getBlockX(), workstation.getBlockY(), workstation.getBlockZ()));
-                    })).count();
-            if (teamWorkstations != expectedShops)
-                throw new IllegalStateException("Не создан рабочий блок для каждого жителя команды " + team.displayName);
+            long fullCatalogSize = offers.size();
+            if (fullCatalogSize == 0 || fullCatalogSize > 54)
+                throw new IllegalStateException("Полный магазин не помещается в инвентарь жителя: " + fullCatalogSize);
             for (int index = 0; index < expectedShops; index++) {
                 final int shopIndex = index;
-                int category = testSolo || (!testMatch && members.size() == 1) ? -1 : index;
                 Location expectedLocation = arena.traderLocation(layout.side(), index);
-                Location expectedWorkstation = arena.workstationLocation(layout.side(), index);
-                Material expectedWorkBlock = category == 1 ? Material.BLAST_FURNACE : Material.SMITHING_TABLE;
-                Block workBlock = expectedWorkstation.getBlock();
-                if (workBlock.getType() != expectedWorkBlock
-                        || arena.workstationBlocks.get(BlockKey.of(workBlock)) != expectedWorkBlock
-                        || !workBlock.getRelative(BlockFace.DOWN).getType().isSolid())
-                    throw new IllegalStateException("Не найден рабочий блок у жителя команды " + team.displayName);
-                long visibleOffers = offers.stream()
-                        .filter(offer -> category < 0 || offer.category() == category).count();
-                if (visibleOffers == 0 || visibleOffers > 54)
-                    throw new IllegalStateException("Некорректный каталог торговца: " + visibleOffers + " товаров");
-                int expectedCategory = category;
                 ShopPlacement placement = teamShops.stream()
-                        .filter(shop -> shop.category() == expectedCategory
+                        .filter(shop -> shop.category() == -1
                                 && shop.location().distanceSquared(expectedLocation) < 0.01)
                         .findFirst().orElseThrow(() -> new IllegalStateException("Не найден житель-магазин "
                                 + (shopIndex + 1) + " команды " + team.displayName));
@@ -781,14 +777,15 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                 if (!(entity instanceof Villager villager) || !villager.isValid()
                         || !villager.getWorld().equals(arena.world)
                         || villager.getLocation().distanceSquared(expectedLocation) > 0.01
+                        || Math.abs((expectedLocation.getX() - Math.floor(expectedLocation.getX())) - 0.5) > 0.001
+                        || Math.abs((expectedLocation.getZ() - Math.floor(expectedLocation.getZ())) - 0.5) > 0.001
                         || !villager.getPersistentDataContainer().has(npcKey, PersistentDataType.BYTE)
-                        || villager.getProfession() != (category == 1 ? Villager.Profession.ARMORER : Villager.Profession.TOOLSMITH)
+                        || villager.getProfession() != Villager.Profession.NONE
                         || !villager.isInvulnerable()
-                        || !Objects.equals(villager.getPersistentDataContainer().get(shopCategoryKey, PersistentDataType.BYTE),
-                                (byte) category)
+                        || !Objects.equals(villager.getPersistentDataContainer().get(shopCategoryKey, PersistentDataType.BYTE), (byte) -1)
                         || !arena.isSafeStanding(expectedLocation)
                         || !arena.isConnectedStanding(spawns.get(Math.min(index, spawns.size() - 1)), expectedLocation))
-                    throw new IllegalStateException("Житель-магазин не появился в стойке команды " + team.displayName);
+                    throw new IllegalStateException("Житель-магазин не появился на своей площадке команды " + team.displayName);
             }
         }
         for (int i = 0; i < teamAnchors.size(); i++) {
@@ -883,9 +880,9 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         }
     }
 
-    private void spawnShopVillager(Location location, Location workLocation, int teamId, int category, int side) {
-        Material workstation = category == 1 ? Material.BLAST_FURNACE : Material.SMITHING_TABLE;
-        arena.buildVillagerStall(location, workLocation, workstation, rotateFace(BlockFace.WEST, side));
+    private void spawnShopVillager(Location location, int teamId) {
+        if (!arena.isSafeStanding(location))
+            throw new IllegalStateException("Место жителя не является свободным блоком со сплошной опорой");
         Villager villager = (Villager) location.getWorld().spawnEntity(location, org.bukkit.entity.EntityType.VILLAGER);
         villager.setAdult();
         villager.setAgeLock(true);
@@ -893,18 +890,16 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         villager.setInvulnerable(true);
         villager.setCollidable(false);
         villager.setCanPickupItems(false);
-        villager.setProfession(category == 1 ? Villager.Profession.ARMORER : Villager.Profession.TOOLSMITH);
+        villager.setProfession(Villager.Profession.NONE);
         villager.setPersistent(true);
         TeamInfo team = TeamInfo.byId(teamId);
-        String shopName = category < 0 ? "Торговец — полный магазин"
-                : category == 0 ? "Торговец — инструменты и ресурсы" : "Торговец — оружие и броня";
-        villager.setCustomName(ChatColor.GOLD + shopName + " · "
+        villager.setCustomName(ChatColor.GOLD + "Торговец — полный магазин · "
                 + (team == null ? "База" : team.displayName + " команда"));
         villager.setCustomNameVisible(true);
         villager.getPersistentDataContainer().set(npcKey, PersistentDataType.BYTE, (byte) 1);
-        villager.getPersistentDataContainer().set(shopCategoryKey, PersistentDataType.BYTE, (byte) category);
+        villager.getPersistentDataContainer().set(shopCategoryKey, PersistentDataType.BYTE, (byte) -1);
         shopVillagers.add(villager.getUniqueId());
-        arena.registerShop(villager, teamId, category, location);
+        arena.registerShop(villager, teamId, -1, location);
     }
 
     private void buildOffers() {
@@ -1586,8 +1581,12 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         private final Set<BlockKey> protectedBlocks = new HashSet<>();
         private final Set<BlockKey> baseFootprint = new HashSet<>();
         private final Set<BlockKey> intentionalAir = new HashSet<>();
+        private final Set<BlockKey> exitTunnelAir = new HashSet<>();
+        private final Set<BlockKey> shopAccessAir = new HashSet<>();
+        private final Set<BlockKey> exitTunnelStone = new HashSet<>();
+        private final Set<BlockKey> exitTunnelBlocks = new HashSet<>();
+        private final Map<Integer, Location> baseExits = new HashMap<>();
         private final Map<Integer, BaseLayout> baseLayouts = new HashMap<>();
-        private final Map<BlockKey, Material> workstationBlocks = new HashMap<>();
         private final List<ShopPlacement> shopPlacements = new ArrayList<>();
 
         private GameArena(World world, int minX, int minZ, int baseY, int size, int height) {
@@ -1619,40 +1618,54 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             }
         }
 
-        private void registerShop(Villager villager, int teamId, int category, Location location) {
-            shopPlacements.add(new ShopPlacement(villager.getUniqueId(), teamId, category, location.clone()));
-        }
-
-        private void buildVillagerStall(Location location, Location workLocation, Material workstation, BlockFace facing) {
-            Block floor = location.getBlock().getRelative(BlockFace.DOWN);
-            protectedBlocks.add(BlockKey.of(floor));
-            Block workBlock = workLocation.getBlock();
-            if (!workBlock.getType().isAir()) {
-                throw new IllegalStateException("Место для рабочего блока жителя занято: "
-                        + workBlock.getX() + "," + workBlock.getY() + "," + workBlock.getZ());
-            }
-            workBlock.setType(workstation, false);
-            BlockData workData = workBlock.getBlockData();
-            if (workData instanceof Directional directional) {
-                directional.setFacing(facing);
-                workBlock.setBlockData(workData, false);
-            }
-            BlockKey workKey = BlockKey.of(workBlock);
-            intentionalAir.remove(workKey);
-            workstationBlocks.put(workKey, workstation);
-            protectedBlocks.add(workKey);
-            for (int dx = -1; dx <= 2; dx++) {
-                for (int dz = -1; dz <= 2; dz++) {
-                    for (int dy = 0; dy <= 3; dy++) {
-                        Block block = location.getBlock().getRelative(dx, dy, dz);
-                        if (block.getType().isSolid() || block.getType() == Material.CHEST
-                                || block.getType() == Material.BIRCH_WALL_SIGN
-                                || block.getType() == Material.OAK_WALL_SIGN) {
-                            protectedBlocks.add(BlockKey.of(block));
-                        }
+        private void buildBaseExitTunnel(int teamId, int side) {
+            int floorY = baseFloorY();
+            // Cut through the back wall and continue inward: stone floor, side walls and roof; no bedrock in the passage.
+            for (int radial = -BASE_EXIT_TUNNEL_LENGTH; radial <= 1; radial++) {
+                for (int tangent = 4; tangent <= 6; tangent++) {
+                    setExitTunnelStone(radial, floorY, tangent, side);
+                    setExitTunnelStone(radial, floorY + 3, tangent, side);
+                    for (int level = 1; level <= 2; level++) {
+                        BlockKey air = setExitTunnelAir(radial, floorY + level, tangent, side);
+                        if (radial < 0 && !baseFootprint.add(air))
+                            throw new IllegalStateException("Туннель выхода пересёкся с другой базой: " + air);
                     }
                 }
+                for (int level = 1; level <= 2; level++) {
+                    setExitTunnelStone(radial, floorY + level, 3, side);
+                    setExitTunnelStone(radial, floorY + level, 7, side);
+                }
             }
+            int[] exit = transformBaseCell(-BASE_EXIT_TUNNEL_LENGTH, 5, side, this);
+            baseExits.put(teamId, new Location(world, minX + size / 2.0 + exit[0] + 0.5,
+                    floorY + 1, minZ + size / 2.0 + exit[1] + 0.5));
+        }
+
+        private BlockKey setExitTunnelAir(int radial, int y, int tangent, int side) {
+            int[] offset = transformBaseCell(radial, tangent, side, this);
+            Block block = world.getBlockAt(minX + size / 2 + offset[0], y,
+                    minZ + size / 2 + offset[1]);
+            block.setType(Material.AIR, false);
+            BlockKey key = BlockKey.of(block);
+            intentionalAir.add(key);
+            exitTunnelAir.add(key);
+            exitTunnelBlocks.add(key);
+            return key;
+        }
+
+        private void setExitTunnelStone(int radial, int y, int tangent, int side) {
+            int[] offset = transformBaseCell(radial, tangent, side, this);
+            Block block = world.getBlockAt(minX + size / 2 + offset[0], y,
+                    minZ + size / 2 + offset[1]);
+            block.setType(Material.STONE, false);
+            BlockKey key = BlockKey.of(block);
+            intentionalAir.remove(key);
+            exitTunnelStone.add(key);
+            exitTunnelBlocks.add(key);
+        }
+
+        private void registerShop(Villager villager, int teamId, int category, Location location) {
+            shopPlacements.add(new ShopPlacement(villager.getUniqueId(), teamId, category, location.clone()));
         }
 
         private void buildTeamBase(TeamInfo team, List<Player> teammates, int side) {
@@ -1662,6 +1675,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             boolean duoLayout = teammates.size() >= 2 || (testMatch && !testSolo);
             boolean solo = !duoLayout;
             int bedSlotCount = duoLayout ? 2 : 1;
+            int shopSlotCount = testSolo ? 1 : testMatch ? Math.max(2, teammates.size()) : teammates.size();
             if (baseLayouts.put(team.id, new BaseLayout(side, duoLayout, teammates.size())) != null) {
                 throw new IllegalStateException("Повторно строится база команды " + team.displayName);
             }
@@ -1678,7 +1692,14 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                             throw new IllegalStateException("Базы пересекаются в координатах "
                                     + block.getX() + "," + block.getY() + "," + block.getZ());
                         }
-
+                        boolean shopAccessCell = layer == 1 && x == 10
+                                && ((z == 1 && shopSlotCount >= 1) || (z == 9 && shopSlotCount >= 2));
+                        if (shopAccessCell) {
+                            block.setType(Material.AIR, false);
+                            intentionalAir.add(blockKey);
+                            shopAccessAir.add(blockKey);
+                            continue;
+                        }
                         // The lower half belongs to the teammate. A solo base fills that half and seals the connector.
                         if (solo && layer > 0 && z >= 7) {
                             block.setType(mark == '#' ? Material.BEDROCK : Material.STONE, false);
@@ -1706,6 +1727,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                     }
                 }
             }
+            buildBaseExitTunnel(team.id, side);
 
             List<int[]> bedCells = new ArrayList<>();
             for (int z = 0; z < 15; z++) for (int x = 0; x < 13; x++)
@@ -1785,22 +1807,13 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         private Location traderLocation(int side, int memberIndex) {
             int centerX = minX + size / 2;
             int centerZ = minZ + size / 2;
-            int boothX = 9;
+            int boothX = 11;
             int boothZ = memberIndex == 0 ? 1 : 9;
             int[] offset = transformBaseCell(boothX, boothZ, side, this);
             int floorY = baseFloorY();
             BlockFace facing = rotateFace(BlockFace.WEST, side);
             return new Location(world, centerX + offset[0] + 0.5, floorY + 1,
                     centerZ + offset[1] + 0.5, yawForFacing(facing), 0);
-        }
-
-        private Location workstationLocation(int side, int memberIndex) {
-            int centerX = minX + size / 2;
-            int centerZ = minZ + size / 2;
-            int boothZ = memberIndex == 0 ? 1 : 9;
-            int[] offset = transformBaseCell(8, boothZ, side, this);
-            int floorY = baseFloorY();
-            return new Location(world, centerX + offset[0] + 0.5, floorY + 1, centerZ + offset[1] + 0.5);
         }
 
         private int baseFloorY() {
