@@ -137,6 +137,8 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("block.setType(Material.AIR, false);", SOURCE)
         self.assertIn("validateBuiltMatch(rosters, players);", SOURCE)
         self.assertIn("arena.intentionalAir.contains(key)", SOURCE)
+        self.assertIn("return baseY + height / 2;", SOURCE)
+        self.assertIn("arena.baseFloorY() + layer", SOURCE)
         self.assertIn("Нарушена оболочка/каменное заполнение", SOURCE)
         self.assertIn("Коробка", (ROOT / "bedrock-box-plugin/README.md").read_text(encoding="utf-8"))
 

@@ -670,7 +670,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                         char mark = BASE_BLUEPRINT[layer][z].charAt(x);
                         int[] offset = transformBaseCell(x, z, layout.side(), arena);
                         Block block = arena.world.getBlockAt(arena.minX + arena.size / 2 + offset[0],
-                                arena.baseY + (arena.height - BASE_BLUEPRINT.length) / 2 + layer,
+                                arena.baseFloorY() + layer,
                                 arena.minZ + arena.size / 2 + offset[1]);
                         BlockKey blockKey = BlockKey.of(block);
                         Material expected = arena.workstationBlocks.get(blockKey);
@@ -1640,7 +1640,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         }
 
         private void buildTeamBase(TeamInfo team, List<Player> teammates, int side) {
-            int floorY = baseY + (height - BASE_BLUEPRINT.length) / 2;
+            int floorY = baseFloorY();
             int centerX = minX + size / 2;
             int centerZ = minZ + size / 2;
             boolean duoLayout = teammates.size() >= 2 || (testMatch && !testSolo);
@@ -1760,7 +1760,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             int x = 7;
             int z = memberIndex == 0 ? 5 : 13;
             int[] offset = transformBaseCell(x, z, side, this);
-            int floorY = baseY + (height - BASE_BLUEPRINT.length) / 2;
+            int floorY = baseFloorY();
             BlockFace facing = rotateFace(BlockFace.WEST, side);
             return new Location(world, centerX + offset[0] + 0.5, floorY + 1,
                     centerZ + offset[1] + 0.5, yawForFacing(facing), 0);
@@ -1772,7 +1772,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             int boothX = 9;
             int boothZ = memberIndex == 0 ? 1 : 9;
             int[] offset = transformBaseCell(boothX, boothZ, side, this);
-            int floorY = baseY + (height - BASE_BLUEPRINT.length) / 2;
+            int floorY = baseFloorY();
             BlockFace facing = rotateFace(BlockFace.WEST, side);
             return new Location(world, centerX + offset[0] + 0.5, floorY + 1,
                     centerZ + offset[1] + 0.5, yawForFacing(facing), 0);
@@ -1783,8 +1783,13 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             int centerZ = minZ + size / 2;
             int boothZ = memberIndex == 0 ? 1 : 9;
             int[] offset = transformBaseCell(8, boothZ, side, this);
-            int floorY = baseY + (height - BASE_BLUEPRINT.length) / 2;
+            int floorY = baseFloorY();
             return new Location(world, centerX + offset[0] + 0.5, floorY + 1, centerZ + offset[1] + 0.5);
+        }
+
+        private int baseFloorY() {
+            // In the source map the box spans Y=78..119 and the copied base starts at Y=99 (bottom + 21).
+            return baseY + height / 2;
         }
 
         private boolean isInsideBox(int x, int y, int z) {
