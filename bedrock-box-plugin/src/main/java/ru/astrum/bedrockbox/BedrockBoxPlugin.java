@@ -902,9 +902,9 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         ItemStack specialPick = makeThreeByThreePickaxe();
 
         addOffer(0, "Каменная кирка", new ItemStack(Material.STONE_PICKAXE), cost(Material.COBBLESTONE, 32));
-        addOffer(0, "Эндерняк ×12", new ItemStack(Material.END_STONE, 12),
-                cost(Material.COBBLESTONE, 64), cost(Material.GOLD_INGOT, 2));
-        addOffer(0, "Обсидиан ×10", new ItemStack(Material.OBSIDIAN, 10), cost(Material.COBBLESTONE, 32));
+        addOffer(0, "Эндерняк ×12", new ItemStack(Material.END_STONE, 12), cost(Material.COBBLESTONE, 64));
+        addOffer(0, "Обсидиан ×10", new ItemStack(Material.OBSIDIAN, 10),
+                cost(Material.GOLD_INGOT, 2), cost(Material.COBBLESTONE, 32));
         addOffer(0, "Железный слиток", new ItemStack(Material.IRON_INGOT), cost(Material.COBBLESTONE, 32));
         addOffer(0, "Железная кирка · Эффективность II · Прочность I", ironPick,
                 cost(Material.COBBLESTONE, 64), cost(Material.IRON_INGOT, 2));

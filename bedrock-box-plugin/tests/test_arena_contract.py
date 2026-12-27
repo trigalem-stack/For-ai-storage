@@ -147,8 +147,9 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("arena.registerShop(villager, teamId, category, location);", SOURCE)
         self.assertIn("villager.setProfession(category == 1 ? Villager.Profession.ARMORER : Villager.Profession.TOOLSMITH);", SOURCE)
         self.assertIn('addOffer(0, "Эндерняк ×12", new ItemStack(Material.END_STONE, 12)', SOURCE)
-        self.assertIn("cost(Material.COBBLESTONE, 64), cost(Material.GOLD_INGOT, 2));", SOURCE)
-        self.assertIn('addOffer(0, "Обсидиан ×10", new ItemStack(Material.OBSIDIAN, 10), cost(Material.COBBLESTONE, 32));', SOURCE)
+        self.assertIn('addOffer(0, "Эндерняк ×12", new ItemStack(Material.END_STONE, 12), cost(Material.COBBLESTONE, 64));', SOURCE)
+        self.assertIn('addOffer(0, "Обсидиан ×10", new ItemStack(Material.OBSIDIAN, 10),', SOURCE)
+        self.assertIn('cost(Material.GOLD_INGOT, 2), cost(Material.COBBLESTONE, 32));', SOURCE)
         self.assertIn('case END_STONE -> "Эндерняк";', SOURCE)
         self.assertIn('case OBSIDIAN -> "Обсидиан";', SOURCE)
 
