@@ -376,7 +376,9 @@ class ArenaContractTests(unittest.TestCase):
     def test_base_bedrock_is_preserved_tunnel_is_extended_chests_are_relocated(self):
         builder = SOURCE[SOURCE.index("private void buildTeamBase"):SOURCE.index("private Location playerSpawn")]
         self.assertIn("if (solo && layer > 0 && z >= 7)", builder)
-        self.assertIn("block.setType(mark == '#' ? Material.BEDROCK : Material.STONE, false);", builder)
+        self.assertIn("block.setType(isInsideBox(block.getX(), block.getY(), block.getZ())", builder)
+        self.assertIn("mark == '#' ? Material.BEDROCK : Material.STONE, false);", builder)
+        self.assertIn("mark == '#' && x <= 1 && isInsideBox(block.getX(), block.getY(), block.getZ())", builder)
         self.assertIn("if (mark == 'C')", builder)
         self.assertIn("block.setType(Material.AIR, false);", builder)
         self.assertIn("int chestZ = slot == 0 ? 1 : 9;", builder)
@@ -385,6 +387,9 @@ class ArenaContractTests(unittest.TestCase):
         self.assertNotIn("if (layer == 0 ||", builder)
         validation = SOURCE[SOURCE.index("private void validateBuiltMatch"):SOURCE.index("private Map<Integer, BasePlacement> planTeamBasePlacements")]
         self.assertIn("case '#' -> Material.BEDROCK;", validation)
+        self.assertIn("else if (mark == '#' && x <= 1 && arena.isInsideBox(", validation)
+        self.assertIn("else if (!layout.duo() && layer > 0 && z >= 7 && arena.isInsideBox(", validation)
+        self.assertIn("arena.exitTunnelAir.contains(blockKey)", validation)
         self.assertIn("case 'C' -> Material.AIR;", validation)
         self.assertIn("arena.baseChests.contains(blockKey)", validation)
         self.assertIn("participant.id.equals(participant.base.ownerId)", validation)

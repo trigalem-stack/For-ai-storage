@@ -806,6 +806,10 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                         if (arena.baseChests.contains(blockKey)) expected = Material.CHEST;
                         else if (arena.exitTunnelAir.contains(blockKey) || arena.shopAccessAir.contains(blockKey)) expected = Material.AIR;
                         else if (arena.exitTunnelStone.contains(blockKey)) expected = Material.STONE;
+                        else if (!layout.duo() && layer > 0 && z >= 7 && arena.isInsideBox(
+                                block.getX(), block.getY(), block.getZ())) expected = Material.STONE;
+                        else if (mark == '#' && x <= 1 && arena.isInsideBox(
+                                block.getX(), block.getY(), block.getZ())) expected = Material.STONE;
                         else if (!layout.duo() && layer > 0 && z >= 7)
                             expected = mark == '#' ? Material.BEDROCK : Material.STONE;
                         else expected = switch (mark) {
@@ -1981,9 +1985,17 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                             shopAccessAir.add(blockKey);
                             continue;
                         }
-                        // The lower half belongs to the teammate. A solo base fills that half and seals the connector.
+                        // The lower half belongs to the teammate. In a solo base, seal it with stone
+                        // inside the box, while preserving any original bedrock overhang outside it.
                         if (solo && layer > 0 && z >= 7) {
-                            block.setType(mark == '#' ? Material.BEDROCK : Material.STONE, false);
+                            block.setType(isInsideBox(block.getX(), block.getY(), block.getZ())
+                                    ? Material.STONE : mark == '#' ? Material.BEDROCK : Material.STONE, false);
+                            continue;
+                        }
+                        // The copied inner/back wall of the base must blend into the stone arena;
+                        // preserve the base's actual bedrock, except the part inside the box behind the tunnel.
+                        if (mark == '#' && x <= 1 && isInsideBox(block.getX(), block.getY(), block.getZ())) {
+                            block.setType(Material.STONE, false);
                             continue;
                         }
                         if (mark == '.') {
