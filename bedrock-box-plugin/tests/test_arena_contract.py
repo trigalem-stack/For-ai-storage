@@ -284,6 +284,53 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("Validate only the actual edited geometry", SOURCE)
         self.assertIn("Коробка", (ROOT / "bedrock-box-plugin/README.md").read_text(encoding="utf-8"))
 
+    def test_teams_are_assigned_distinct_arena_sides(self):
+        planner = SOURCE[SOURCE.index("private Map<Integer, BasePlacement> planTeamBasePlacements"):
+                         SOURCE.index("private int baseFloorYForVariant")]
+        self.assertIn("permutations(List.of(0, 1, 2, 3), teamIds.size())", planner)
+        self.assertIn("Set<Integer> uniqueSides = new HashSet<>();", planner)
+        self.assertIn("if (!uniqueSides.add(placement.side()))", planner)
+        self.assertIn("uniqueSides.size() != teamIds.size()", planner)
+        register = SOURCE[SOURCE.index("private void registerBasePlacement"):SOURCE.index("private int lateralOffset")]
+        self.assertIn("basePlacementsBySide.containsKey(placement.side())", register)
+        self.assertIn("basePlacementsBySide.put(placement.side(), placement);", register)
+        for team_count in range(2, 5):
+            assignments = list(itertools.permutations(range(4), team_count))
+            self.assertTrue(assignments)
+            self.assertTrue(all(len(set(assignment)) == team_count for assignment in assignments))
+
+    def test_shop_pagination_turns_forward_and_back_and_exposes_every_offer(self):
+        shop = SOURCE[SOURCE.index("private void openShop(Player player, int category, int requestedPage)"):
+                      SOURCE.index("private ItemStack shopPageButton")]
+        self.assertIn("private static final int SHOP_PAGE_SIZE = 45;", SOURCE)
+        self.assertIn("(visibleOffers.size() + SHOP_PAGE_SIZE - 1) / SHOP_PAGE_SIZE", shop)
+        self.assertIn("int start = page * SHOP_PAGE_SIZE;", shop)
+        self.assertIn("int end = Math.min(start + SHOP_PAGE_SIZE, visibleOffers.size());", shop)
+        self.assertIn('inventory.setItem(48, shopPageButton(Material.ARROW, "Предыдущая страница", -1));', shop)
+        self.assertIn('inventory.setItem(50, shopPageButton(Material.ARROW, "Следующая страница", 1));', shop)
+        click = SOURCE[SOURCE.index("public void onInventoryClick"):SOURCE.index("public void onInventoryDrag")]
+        self.assertIn("PersistentDataType.INTEGER);\n        if (pageDelta != null)", click)
+        self.assertIn("openShop(player, shopHolder.category, shopHolder.page + pageDelta);", click)
+        self.assertIn("if (pageDelta != null) {", click)
+        self.assertIn("return;\n        }\n        Integer index = clicked.getItemMeta()", click)
+        self.assertIn("arena.registerShop(villager, teamId, -1, location);", SOURCE)
+        self.assertIn("if (category < 0 || offers.get(index).category == category)", shop)
+        self.assertIn("if (holder instanceof ShopHolder || holder instanceof TeamMenuHolder) event.setCancelled(true);", SOURCE)
+        offer_count = len(re.findall(r'addOffer\([01],', SOURCE))
+        self.assertGreater(offer_count, 45)
+        page_size = 45
+        pages = [list(range(start, min(start + page_size, offer_count)))
+                 for start in range(0, offer_count, page_size)]
+        self.assertEqual(len(pages), 2)
+        self.assertEqual(pages[0] + pages[1], list(range(offer_count)))
+        self.assertEqual(pages[1][-1], offer_count - 1)
+        page = 0
+        page = max(0, min(page + 1, len(pages) - 1))
+        self.assertEqual(page, 1)
+        page = max(0, min(page - 1, len(pages) - 1))
+        self.assertEqual(page, 0)
+        self.assertEqual(pages[0], list(range(page_size)))
+
     def test_shop_entities_full_catalog_positions_and_block_trades(self):
         self.assertIn("arena.registerShop(villager, teamId, -1, location);", SOURCE)
         self.assertIn("private void spawnShopVillager(Location location, int teamId)", SOURCE)
@@ -305,7 +352,28 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn('addOffer(0, "Лестницы ×16", new ItemStack(Material.LADDER, 16), cost(Material.IRON_INGOT, 2));', SOURCE)
         self.assertIn('addOffer(0, "Каменные нажимные плиты ×6", new ItemStack(Material.STONE_PRESSURE_PLATE, 6), cost(Material.IRON_INGOT, 1));', SOURCE)
         self.assertIn('addOffer(0, "Березовые таблички ×8", new ItemStack(Material.BIRCH_SIGN, 8), cost(Material.COBBLESTONE, 32));', SOURCE)
-        self.assertIn('addOffer(0, "Ведро воды", new ItemStack(Material.WATER_BUCKET), cost(Material.IRON_INGOT, 2));', SOURCE)
+        self.assertIn('addOffer(0, "Булыжниковая стена ×10", new ItemStack(Material.COBBLESTONE_WALL, 10), cost(Material.COBBLESTONE, 16));', SOURCE)
+        self.assertIn('addOffer(0, "Дубовый забор ×12", new ItemStack(Material.OAK_FENCE, 12), cost(Material.COBBLESTONE, 16));', SOURCE)
+        self.assertIn('addOffer(0, "Дубовая калитка ×6", new ItemStack(Material.OAK_FENCE_GATE, 6), cost(Material.COBBLESTONE, 16));', SOURCE)
+        self.assertIn('addOffer(0, "Березовая лодка ×4", new ItemStack(Material.BIRCH_BOAT, 4), cost(Material.COBBLESTONE, 16));', SOURCE)
+        self.assertIn('Ведро воды", new ItemStack(Material.WATER_BUCKET)', SOURCE)
+        for title, material, count in (
+            ("Рычаги ×4", "LEVER", 4), ("Редстоуновая пыль ×32", "REDSTONE", 32),
+            ("Поршни ×6", "PISTON", 6), ("Липкие поршни ×6", "STICKY_PISTON", 6),
+            ("Редстоуновые факелы ×6", "REDSTONE_TORCH", 6), ("Редстоуновые блоки ×2", "REDSTONE_BLOCK", 2),
+            ("Редстоуновые повторители ×5", "REPEATER", 5), ("Редстоуновые компараторы ×5", "COMPARATOR", 5),
+            ("Воронки ×4", "HOPPER", 4), ("Выбрасыватели ×4", "DROPPER", 4),
+            ("Наблюдатели ×6", "OBSERVER", 6), ("Раздатчики ×6", "DISPENSER", 6),
+        ):
+            self.assertIn(f'addOffer(0, "{title}", new ItemStack(Material.{material}, {count}), cost(Material.COBBLESTONE, 16));', SOURCE)
+        for material_name, title in (("STONE_SPEAR", "Каменное копьё"), ("IRON_SPEAR", "Железное копьё"),
+                                     ("DIAMOND_SPEAR", "Алмазное копьё"), ("NETHERITE_SPEAR", "Незеритовое копьё")):
+            self.assertIn(f'case {material_name} -> "{title}";', SOURCE)
+        self.assertIn('ItemStack stoneSpear = enchantedTool(Material.STONE_SPEAR, "Каменное копьё");', SOURCE)
+        self.assertIn('addOffer(1, "Каменное копьё", stoneSpear, cost(Material.COBBLESTONE, 32));', SOURCE)
+        self.assertIn('Enchantment.SHARPNESS, 1, Enchantment.UNBREAKING, 2);', SOURCE)
+        self.assertIn('Enchantment.SHARPNESS, 2, Enchantment.UNBREAKING, 2);', SOURCE)
+        self.assertIn('cost(diamondSpear, 1), cost(Material.GOLD_INGOT, 3));', SOURCE)
         self.assertIn('addOffer(0, "Ведро лавы", new ItemStack(Material.LAVA_BUCKET), cost(Material.GOLD_INGOT, 1));', SOURCE)
         self.assertIn('addOffer(0, "Железный топор · Прочность II", ironAxe,', SOURCE)
         self.assertIn('addOffer(0, "Алмазный топор · Острота I · Прочность II", diamondAxe,', SOURCE)

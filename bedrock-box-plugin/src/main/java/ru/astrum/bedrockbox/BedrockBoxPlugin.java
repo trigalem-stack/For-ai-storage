@@ -94,6 +94,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     private static final List<String> PLAYER_COUNT_MODE_ARGS = List.of("2", "3", "4", "5", "6", "7", "8");
     private static final int ARENA_SIZE = 100;
     private static final int ARENA_HEIGHT = 100;
+    private static final int SHOP_PAGE_SIZE = 45;
     private static final List<HeightVariant> BASE_HEIGHT_VARIANTS = List.of(
             HeightVariant.LOWEST, HeightVariant.LOW, HeightVariant.MIDDLE, HeightVariant.HIGH, HeightVariant.HIGHEST);
     private static final int BASE_EXIT_TUNNEL_LENGTH = 9;
@@ -204,6 +205,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     private final List<Offer> offers = new ArrayList<>();
     private NamespacedKey npcKey;
     private NamespacedKey offerKey;
+    private NamespacedKey shopPageKey;
     private NamespacedKey threeByThreeKey;
     private NamespacedKey teamKey;
     private NamespacedKey shopCategoryKey;
@@ -226,6 +228,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         cleanupStaleMatchWorlds();
         npcKey = new NamespacedKey(this, "shop_villager");
         offerKey = new NamespacedKey(this, "shop_offer");
+        shopPageKey = new NamespacedKey(this, "shop_page");
         threeByThreeKey = new NamespacedKey(this, "three_by_three_pickaxe");
         teamKey = new NamespacedKey(this, "team_choice");
         shopCategoryKey = new NamespacedKey(this, "shop_category");
@@ -938,8 +941,8 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             if (teamShops.size() != expectedShops)
                 throw new IllegalStateException("Неверное число торговцев у " + team.displayName + ": " + teamShops.size());
             long fullCatalogSize = offers.size();
-            if (fullCatalogSize == 0 || fullCatalogSize > 54)
-                throw new IllegalStateException("Полный магазин не помещается в инвентарь жителя: " + fullCatalogSize);
+            if (fullCatalogSize == 0)
+                throw new IllegalStateException("Полный каталог магазина пустой");
             for (int index = 0; index < expectedShops; index++) {
                 final int shopIndex = index;
                 Location expectedLocation = arena.traderLocation(layout.side(), index);
@@ -1054,8 +1057,13 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                 }
             }
         }
-        if (best.size() != teamIds.size())
-            throw new IllegalStateException("Не удалось назначить уникальные стороны и места баз");
+        Set<Integer> uniqueSides = new HashSet<>();
+        for (BasePlacement placement : best.values()) {
+            if (!uniqueSides.add(placement.side()))
+                throw new IllegalStateException("Две команды получили одну сторону арены: " + placement.side());
+        }
+        if (best.size() != teamIds.size() || uniqueSides.size() != teamIds.size())
+            throw new IllegalStateException("Не удалось назначить каждой команде отдельную сторону и место базы");
         previousBasePlacements.putAll(best);
         previousBaseHeightVariant = selectedHeightVariant;
         return best;
@@ -1231,6 +1239,13 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                 Enchantment.UNBREAKING, 2);
         ItemStack diamondAxe = enchantedTool(Material.DIAMOND_AXE, "Алмазный топор · Острота I · Прочность II",
                 Enchantment.SHARPNESS, 1, Enchantment.UNBREAKING, 2);
+        ItemStack stoneSpear = enchantedTool(Material.STONE_SPEAR, "Каменное копьё");
+        ItemStack ironSpear = enchantedTool(Material.IRON_SPEAR, "Железное копьё · Острота I · Прочность II",
+                Enchantment.SHARPNESS, 1, Enchantment.UNBREAKING, 2);
+        ItemStack diamondSpear = enchantedTool(Material.DIAMOND_SPEAR, "Алмазное копьё · Острота II · Прочность II",
+                Enchantment.SHARPNESS, 2, Enchantment.UNBREAKING, 2);
+        ItemStack netheriteSpear = enchantedTool(Material.NETHERITE_SPEAR, "Незеритовое копьё · Острота II · Прочность II",
+                Enchantment.SHARPNESS, 2, Enchantment.UNBREAKING, 2);
 
         addOffer(0, "Каменная кирка", new ItemStack(Material.STONE_PICKAXE), cost(Material.COBBLESTONE, 32));
         addOffer(0, "Эндерняк ×12", new ItemStack(Material.END_STONE, 12), cost(Material.COBBLESTONE, 64));
@@ -1243,6 +1258,22 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         addOffer(0, "Лестницы ×16", new ItemStack(Material.LADDER, 16), cost(Material.IRON_INGOT, 2));
         addOffer(0, "Каменные нажимные плиты ×6", new ItemStack(Material.STONE_PRESSURE_PLATE, 6), cost(Material.IRON_INGOT, 1));
         addOffer(0, "Березовые таблички ×8", new ItemStack(Material.BIRCH_SIGN, 8), cost(Material.COBBLESTONE, 32));
+        addOffer(0, "Булыжниковая стена ×10", new ItemStack(Material.COBBLESTONE_WALL, 10), cost(Material.COBBLESTONE, 16));
+        addOffer(0, "Дубовый забор ×12", new ItemStack(Material.OAK_FENCE, 12), cost(Material.COBBLESTONE, 16));
+        addOffer(0, "Дубовая калитка ×6", new ItemStack(Material.OAK_FENCE_GATE, 6), cost(Material.COBBLESTONE, 16));
+        addOffer(0, "Березовая лодка ×4", new ItemStack(Material.BIRCH_BOAT, 4), cost(Material.COBBLESTONE, 16));
+        addOffer(0, "Рычаги ×4", new ItemStack(Material.LEVER, 4), cost(Material.COBBLESTONE, 16));
+        addOffer(0, "Редстоуновая пыль ×32", new ItemStack(Material.REDSTONE, 32), cost(Material.COBBLESTONE, 16));
+        addOffer(0, "Поршни ×6", new ItemStack(Material.PISTON, 6), cost(Material.COBBLESTONE, 16));
+        addOffer(0, "Липкие поршни ×6", new ItemStack(Material.STICKY_PISTON, 6), cost(Material.COBBLESTONE, 16));
+        addOffer(0, "Редстоуновые факелы ×6", new ItemStack(Material.REDSTONE_TORCH, 6), cost(Material.COBBLESTONE, 16));
+        addOffer(0, "Редстоуновые блоки ×2", new ItemStack(Material.REDSTONE_BLOCK, 2), cost(Material.COBBLESTONE, 16));
+        addOffer(0, "Редстоуновые повторители ×5", new ItemStack(Material.REPEATER, 5), cost(Material.COBBLESTONE, 16));
+        addOffer(0, "Редстоуновые компараторы ×5", new ItemStack(Material.COMPARATOR, 5), cost(Material.COBBLESTONE, 16));
+        addOffer(0, "Воронки ×4", new ItemStack(Material.HOPPER, 4), cost(Material.COBBLESTONE, 16));
+        addOffer(0, "Выбрасыватели ×4", new ItemStack(Material.DROPPER, 4), cost(Material.COBBLESTONE, 16));
+        addOffer(0, "Наблюдатели ×6", new ItemStack(Material.OBSERVER, 6), cost(Material.COBBLESTONE, 16));
+        addOffer(0, "Раздатчики ×6", new ItemStack(Material.DISPENSER, 6), cost(Material.COBBLESTONE, 16));
         addOffer(0, "Ведро воды", new ItemStack(Material.WATER_BUCKET), cost(Material.IRON_INGOT, 2));
         addOffer(0, "Ведро лавы", new ItemStack(Material.LAVA_BUCKET), cost(Material.GOLD_INGOT, 1));
         addOffer(0, "Железный слиток", new ItemStack(Material.IRON_INGOT), cost(Material.COBBLESTONE, 32));
@@ -1321,6 +1352,13 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                 cost(Material.COBBLESTONE, 64), cost(Material.GOLD_INGOT, 2));
         addOffer(1, "Незеритовый меч · Острота I · Прочность II", netheriteSword,
                 cost(diamondSword, 1), cost(Material.GOLD_INGOT, 3));
+        addOffer(1, "Каменное копьё", stoneSpear, cost(Material.COBBLESTONE, 32));
+        addOffer(1, "Железное копьё · Острота I · Прочность II", ironSpear,
+                cost(Material.IRON_INGOT, 1), cost(Material.COBBLESTONE, 64));
+        addOffer(1, "Алмазное копьё · Острота II · Прочность II", diamondSpear,
+                cost(Material.GOLD_INGOT, 2), cost(Material.COBBLESTONE, 64));
+        addOffer(1, "Незеритовое копьё · Острота II · Прочность II", netheriteSpear,
+                cost(diamondSpear, 1), cost(Material.GOLD_INGOT, 3));
         addOffer(1, "Золотые яблоки ×3", new ItemStack(Material.GOLDEN_APPLE, 3), cost(Material.IRON_INGOT, 3));
         addOffer(1, "Стейки ×8", new ItemStack(Material.COOKED_BEEF, 8), cost(Material.COBBLESTONE, 64));
         addOffer(1, "Щит", new ItemStack(Material.SHIELD), cost(Material.COBBLESTONE, 32), cost(Material.IRON_INGOT, 1));
@@ -1381,13 +1419,29 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     }
 
     private void openShop(Player player, int category) {
+        openShop(player, category, 0);
+    }
+
+    private void openShop(Player player, int category, int requestedPage) {
+        List<Integer> visibleOffers = new ArrayList<>();
+        for (int index = 0; index < offers.size(); index++) {
+            if (category < 0 || offers.get(index).category == category) visibleOffers.add(index);
+        }
+        int pageCount = Math.max(1, (visibleOffers.size() + SHOP_PAGE_SIZE - 1) / SHOP_PAGE_SIZE);
+        int page = Math.max(0, Math.min(requestedPage, pageCount - 1));
         ShopHolder holder = new ShopHolder();
-        Inventory inventory = Bukkit.createInventory(holder, 54, ChatColor.DARK_GREEN + "Магазин бедроковой коробки");
+        holder.page = page;
+        holder.category = category;
+        Inventory inventory = Bukkit.createInventory(holder, 54,
+                ChatColor.DARK_GREEN + "Магазин · страница " + (page + 1) + "/" + pageCount);
         holder.inventory = inventory;
+
+        int start = page * SHOP_PAGE_SIZE;
+        int end = Math.min(start + SHOP_PAGE_SIZE, visibleOffers.size());
         int slot = 0;
-        for (int i = 0; i < offers.size() && slot < inventory.getSize(); i++) {
-            Offer offer = offers.get(i);
-            if (category >= 0 && offer.category != category) continue;
+        for (int visibleIndex = start; visibleIndex < end; visibleIndex++) {
+            int offerIndex = visibleOffers.get(visibleIndex);
+            Offer offer = offers.get(offerIndex);
             ItemStack icon = offer.product.clone();
             ItemMeta meta = icon.getItemMeta();
             meta.setDisplayName(ChatColor.GOLD + offer.title);
@@ -1396,11 +1450,34 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             for (Cost cost : offer.costs) lore.add(ChatColor.YELLOW + "• " + cost.amount + " × " + russianMaterial(cost.material));
             lore.add(ChatColor.GREEN + "Нажмите, чтобы купить.");
             meta.setLore(lore);
-            meta.getPersistentDataContainer().set(offerKey, PersistentDataType.INTEGER, i);
+            meta.getPersistentDataContainer().set(offerKey, PersistentDataType.INTEGER, offerIndex);
             icon.setItemMeta(meta);
             inventory.setItem(slot++, icon);
         }
+
+        ItemStack filler = new ItemStack(Material.GRAY_STAINED_GLASS_PANE);
+        ItemMeta fillerMeta = filler.getItemMeta();
+        fillerMeta.setDisplayName(ChatColor.DARK_GRAY + " ");
+        filler.setItemMeta(fillerMeta);
+        for (int controlSlot = SHOP_PAGE_SIZE; controlSlot < inventory.getSize(); controlSlot++)
+            inventory.setItem(controlSlot, filler);
+        if (page > 0) inventory.setItem(48, shopPageButton(Material.ARROW, "Предыдущая страница", -1));
+        ItemStack pageIndicator = new ItemStack(Material.PAPER);
+        ItemMeta pageMeta = pageIndicator.getItemMeta();
+        pageMeta.setDisplayName(ChatColor.YELLOW + "Страница " + (page + 1) + " из " + pageCount);
+        pageIndicator.setItemMeta(pageMeta);
+        inventory.setItem(49, pageIndicator);
+        if (page + 1 < pageCount) inventory.setItem(50, shopPageButton(Material.ARROW, "Следующая страница", 1));
         player.openInventory(inventory);
+    }
+
+    private ItemStack shopPageButton(Material material, String title, int pageDelta) {
+        ItemStack button = new ItemStack(material);
+        ItemMeta meta = button.getItemMeta();
+        meta.setDisplayName(ChatColor.GREEN + title);
+        meta.getPersistentDataContainer().set(shopPageKey, PersistentDataType.INTEGER, pageDelta);
+        button.setItemMeta(meta);
+        return button;
     }
 
     private void purchase(Player player, int offerIndex) {
@@ -1496,6 +1573,25 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             case REDSTONE -> "Редстоун";
             case END_STONE -> "Эндерняк";
             case OBSIDIAN -> "Обсидиан";
+            case COBBLESTONE_WALL -> "Булыжниковая стена";
+            case OAK_FENCE -> "Дубовый забор";
+            case OAK_FENCE_GATE -> "Дубовая калитка";
+            case BIRCH_BOAT -> "Березовая лодка";
+            case LEVER -> "Рычаг";
+            case PISTON -> "Поршень";
+            case STICKY_PISTON -> "Липкий поршень";
+            case REDSTONE_TORCH -> "Редстоуновый факел";
+            case REDSTONE_BLOCK -> "Редстоуновый блок";
+            case REPEATER -> "Редстоуновый повторитель";
+            case COMPARATOR -> "Редстоуновый компаратор";
+            case HOPPER -> "Воронка";
+            case DROPPER -> "Выбрасыватель";
+            case OBSERVER -> "Наблюдатель";
+            case DISPENSER -> "Раздатчик";
+            case STONE_SPEAR -> "Каменное копьё";
+            case IRON_SPEAR -> "Железное копьё";
+            case DIAMOND_SPEAR -> "Алмазное копьё";
+            case NETHERITE_SPEAR -> "Незеритовое копьё";
             case LADDER -> "Лестница";
             case STONE_PRESSURE_PLATE -> "Каменная нажимная плита";
             case BIRCH_SIGN -> "Березовая табличка";
@@ -1688,11 +1784,16 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             if (team != null) selectTeam(player, team);
             return;
         }
-        if (!(holder instanceof ShopHolder)) return;
+        if (!(holder instanceof ShopHolder shopHolder)) return;
         event.setCancelled(true);
         if (!(event.getWhoClicked() instanceof Player player)) return;
         ItemStack clicked = event.getCurrentItem();
         if (clicked == null || !clicked.hasItemMeta()) return;
+        Integer pageDelta = clicked.getItemMeta().getPersistentDataContainer().get(shopPageKey, PersistentDataType.INTEGER);
+        if (pageDelta != null) {
+            openShop(player, shopHolder.category, shopHolder.page + pageDelta);
+            return;
+        }
         Integer index = clicked.getItemMeta().getPersistentDataContainer().get(offerKey, PersistentDataType.INTEGER);
         if (index != null) purchase(player, index);
     }
@@ -2495,6 +2596,8 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
 
     private static final class ShopHolder implements InventoryHolder {
         private Inventory inventory;
+        private int page;
+        private int category;
         @Override public Inventory getInventory() { return inventory; }
     }
 
