@@ -401,10 +401,10 @@ class ArenaContractTests(unittest.TestCase):
     def test_base_bedrock_is_preserved_tunnel_is_extended_chests_are_relocated(self):
         builder = SOURCE[SOURCE.index("private void buildTeamBase"):SOURCE.index("private Location playerSpawn")]
         self.assertIn("if (solo && layer > 0 && z >= 7)", builder)
-        self.assertIn("block.setType(isInsideBox(block.getX(), block.getY(), block.getZ())", builder)
-        self.assertIn("boolean outsideArena = !isInsideBox(block.getX(), block.getY(), block.getZ());", builder)
-        self.assertIn("block.setType(mark == '#' && outsideArena ? Material.BEDROCK : Material.STONE, false);", builder)
-        self.assertIn("case '#' -> arena.isInsideBox(block.getX(), block.getY(), block.getZ())", SOURCE)
+        self.assertIn("boolean keepBoundaryOrOverhangBedrock = mark == '#'", builder)
+        self.assertIn("isArenaShellBlock(block.getX(), block.getY(), block.getZ())", builder)
+        self.assertIn("block.setType(keepBoundaryOrOverhangBedrock ? Material.BEDROCK : Material.STONE, false);", builder)
+        self.assertIn("private boolean isArenaShellBlock(int x, int y, int z)", SOURCE)
         self.assertIn("if (mark == 'C')", builder)
         self.assertIn("block.setType(Material.AIR, false);", builder)
         self.assertIn("int chestZ = slot == 0 ? 1 : 9;", builder)
@@ -412,8 +412,9 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("if (mark == '_' || mark == 'T')", builder)
         self.assertNotIn("if (layer == 0 ||", builder)
         validation = SOURCE[SOURCE.index("private void validateBuiltMatch"):SOURCE.index("private Map<Integer, BasePlacement> planTeamBasePlacements")]
-        self.assertIn("case '#' -> arena.isInsideBox(block.getX(), block.getY(), block.getZ())", validation)
-        self.assertIn("? Material.STONE : Material.BEDROCK;", validation)
+        self.assertIn("case '#' -> !arena.isInsideBox(block.getX(), block.getY(), block.getZ())", validation)
+        self.assertIn("arena.isArenaShellBlock(block.getX(), block.getY(), block.getZ())", validation)
+        self.assertIn("? Material.BEDROCK : Material.STONE;", validation)
         self.assertIn("else if (!layout.duo() && layer > 0 && z >= 7)", validation)
         self.assertIn("arena.exitTunnelAir.contains(blockKey)", validation)
         self.assertIn("case 'C' -> Material.AIR;", validation)
@@ -429,28 +430,33 @@ class ArenaContractTests(unittest.TestCase):
             self.assertGreater(math.dist(chest, bed), 4)
         self.assertNotIn("private static final int BASE_EXIT_TUNNEL_LENGTH = 8;", SOURCE)
 
-    def test_only_the_base_overhang_keeps_copied_bedrock(self):
+    def test_only_overhang_and_box_shell_keep_copied_bedrock(self):
         layers = [FIXTURE_ROWS[index * 15:(index + 1) * 15] for index in range(5)]
         for side in range(4):
             for lateral in (-20, -7, 7, 20):
                 outside_blocks = 0
-                copied_bedrock_inside = 0
+                interior_bedrock_to_stone = 0
+                shell_bedrock_preserved = 0
                 for layer in range(5):
                     for z in range(15):
                         for x in range(13):
                             world_x, world_z = transform(x, z, side, lateral)
                             inside = -42 <= world_x <= 41 and -42 <= world_z <= 41
+                            shell = inside and (world_x in (-42, 41) or world_z in (-42, 41))
                             if not inside:
                                 outside_blocks += 1
-                            if layers[layer][z][x] == "#" and inside:
-                                copied_bedrock_inside += 1
+                            if layers[layer][z][x] == "#" and inside and not shell:
+                                interior_bedrock_to_stone += 1
+                            if layers[layer][z][x] == "#" and (not inside or shell):
+                                shell_bedrock_preserved += 1
                 self.assertEqual(outside_blocks, 75 * 5)
-                self.assertGreater(copied_bedrock_inside, 0)
+                self.assertGreater(interior_bedrock_to_stone, 0)
+                self.assertGreater(shell_bedrock_preserved, 0)
         builder = SOURCE[SOURCE.index("private void buildTeamBase"):SOURCE.index("private Location playerSpawn")]
-        self.assertIn("boolean outsideArena = !isInsideBox(block.getX(), block.getY(), block.getZ());", builder)
-        self.assertIn("block.setType(mark == '#' && outsideArena ? Material.BEDROCK : Material.STONE, false);", builder)
-        self.assertIn("case '#' -> arena.isInsideBox(block.getX(), block.getY(), block.getZ())", SOURCE)
-        self.assertIn("? Material.STONE : Material.BEDROCK;", SOURCE)
+        self.assertIn("boolean keepBoundaryOrOverhangBedrock = mark == '#'", builder)
+        self.assertIn("isArenaShellBlock(block.getX(), block.getY(), block.getZ())", builder)
+        self.assertIn("block.setType(keepBoundaryOrOverhangBedrock ? Material.BEDROCK : Material.STONE, false);", builder)
+        self.assertIn("case '#' -> !arena.isInsideBox(block.getX(), block.getY(), block.getZ())", SOURCE)
 
     def test_3x3x3_pickaxe_breaks_exact_cube_with_protection_events(self):
         offsets = [(x, y, z) for x in range(-1, 2) for y in range(-1, 2) for z in range(-1, 2)]

@@ -840,12 +840,14 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                         else if (arena.exitTunnelAir.contains(blockKey) || arena.shopAccessAir.contains(blockKey)) expected = Material.AIR;
                         else if (arena.exitTunnelStone.contains(blockKey)) expected = Material.STONE;
                         else if (!layout.duo() && layer > 0 && z >= 7)
-                            expected = arena.isInsideBox(block.getX(), block.getY(), block.getZ())
-                                    ? Material.STONE : mark == '#' ? Material.BEDROCK : Material.STONE;
+                            expected = mark == '#' && (!arena.isInsideBox(block.getX(), block.getY(), block.getZ())
+                                    || arena.isArenaShellBlock(block.getX(), block.getY(), block.getZ()))
+                                    ? Material.BEDROCK : Material.STONE;
                         else expected = switch (mark) {
                             case '.' -> Material.AIR;
-                            case '#' -> arena.isInsideBox(block.getX(), block.getY(), block.getZ())
-                                    ? Material.STONE : Material.BEDROCK;
+                            case '#' -> !arena.isInsideBox(block.getX(), block.getY(), block.getZ())
+                                    || arena.isArenaShellBlock(block.getX(), block.getY(), block.getZ())
+                                    ? Material.BEDROCK : Material.STONE;
                             case 's' -> Material.STONE;
                             case 'b', 'h' -> team.bed;
                             case 'C' -> Material.AIR;
@@ -2099,8 +2101,10 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                         // The lower half belongs to the teammate. In a solo base, seal it with stone
                         // inside the box, while preserving any original bedrock overhang outside it.
                         if (solo && layer > 0 && z >= 7) {
-                            block.setType(isInsideBox(block.getX(), block.getY(), block.getZ())
-                                    ? Material.STONE : mark == '#' ? Material.BEDROCK : Material.STONE, false);
+                            boolean keepBoundaryOrOverhangBedrock = mark == '#'
+                                    && (!isInsideBox(block.getX(), block.getY(), block.getZ())
+                                    || isArenaShellBlock(block.getX(), block.getY(), block.getZ()));
+                            block.setType(keepBoundaryOrOverhangBedrock ? Material.BEDROCK : Material.STONE, false);
                             continue;
                         }
                         if (mark == '.') {
@@ -2121,8 +2125,10 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                             block.setBlockData(Bukkit.createBlockData(
                                     "minecraft:stone_brick_slab[type=" + slabType + "]"), false);
                         } else {
-                            boolean outsideArena = !isInsideBox(block.getX(), block.getY(), block.getZ());
-                            block.setType(mark == '#' && outsideArena ? Material.BEDROCK : Material.STONE, false);
+                            boolean keepBoundaryOrOverhangBedrock = mark == '#'
+                                    && (!isInsideBox(block.getX(), block.getY(), block.getZ())
+                                    || isArenaShellBlock(block.getX(), block.getY(), block.getZ()));
+                            block.setType(keepBoundaryOrOverhangBedrock ? Material.BEDROCK : Material.STONE, false);
                         }
                         if (mark == '_' || mark == 'T') {
                             protectedBlocks.add(BlockKey.of(block));
@@ -2224,6 +2230,11 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         private boolean isInsideBox(int x, int y, int z) {
             return x >= minX && x < minX + size && z >= minZ && z < minZ + size
                     && y >= baseY && y < baseY + height;
+        }
+
+        private boolean isArenaShellBlock(int x, int y, int z) {
+            return isInsideBox(x, y, z) && (x == minX || x == minX + size - 1
+                    || z == minZ || z == minZ + size - 1 || y == baseY || y == baseY + height - 1);
         }
 
         private boolean isSafeStanding(Location location) {
