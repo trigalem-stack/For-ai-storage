@@ -92,8 +92,8 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     private static final int MAX_TEAMS = 4;
     private static final int TEAM_CAPACITY = 2;
     private static final List<String> PLAYER_COUNT_MODE_ARGS = List.of("2", "3", "4", "5", "6", "7", "8");
-    private static final int ARENA_SIZE = 84;
-    private static final int ARENA_HEIGHT = 42;
+    private static final int ARENA_SIZE = 100;
+    private static final int ARENA_HEIGHT = 100;
     private static final int BASE_EXIT_TUNNEL_LENGTH = 9;
     private static final int BASE_HEIGHT_LEVEL_COUNT = 12;
     private static final int MAX_HEIGHT_ASSIGNMENTS = 128;
@@ -316,8 +316,24 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                 sender.sendMessage(ChatColor.RED + "Недостаточно прав.");
                 return true;
             }
-            if (arena == null) sender.sendMessage(ChatColor.YELLOW + "Матч сейчас не запущен.");
-            else endGame(null, true);
+            List<UUID> queuedPlayers = new ArrayList<>(queue.keySet());
+            boolean hadMatch = arena != null;
+            if (hadMatch) {
+                endGame(null, true);
+            } else {
+                queue.clear();
+                matchStarting = false;
+                restoreLobbyPlatform();
+                if (testMatch) targetPlayerCount = 4;
+                testMatch = false;
+                testSolo = false;
+            }
+            for (UUID id : queuedPlayers) {
+                Player queuedPlayer = Bukkit.getPlayer(id);
+                if (queuedPlayer != null) queuedPlayer.sendMessage(ChatColor.YELLOW + "Очередь Bedrock Box остановлена администратором.");
+            }
+            if (hadMatch || !queuedPlayers.isEmpty()) sender.sendMessage(ChatColor.GREEN + "Матч остановлен, очередь очищена.");
+            else sender.sendMessage(ChatColor.YELLOW + "Матч и очередь уже остановлены.");
             return true;
         }
         if (args.length > 0 && args[0].equalsIgnoreCase("p")) {
@@ -455,8 +471,8 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             long count = queue.values().stream().filter(value -> value == team.id).count();
             sign.setLine(0, team.color + team.displayName);
             sign.setLine(1, "Команда: " + count + "/" + teamCapacityForMode());
-            sign.setLine(2, "Матч: " + queue.size() + "/" + targetPlayerCount);
-            sign.setLine(3, "ПКМ — выбрать");
+            sign.setLine(2, "ПКМ — выбрать");
+            sign.setLine(3, "");
             sign.update(true, false);
         }
     }
@@ -725,7 +741,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             setupTeamScoreboards();
             String startNotice = testMatch
                     ? "Тест " + (testSolo ? "соло" : "дуо") + " запущен: геометрия базы, безопасный спавн и торговцы проверены."
-                    : "Матч начался! Бедроковая коробка 84×84×42: каменный интерьер, базы по исходной схеме.";
+                    : "Матч начался! Бедроковая коробка 100×100×100: каменный интерьер, базы по исходной схеме.";
             for (Player player : players) player.sendMessage(ChatColor.GREEN + startNotice);
             String matchLabel = testMatch ? "тест " + (testSolo ? "соло" : "дуо") + " (1 игрок)"
                     : targetPlayerCount + " игроков";
@@ -1218,6 +1234,10 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         ItemStack netheritePick = enchantedTool(Material.NETHERITE_PICKAXE, "Незеритовая кирка · Эффективность V · Прочность II",
                 Enchantment.EFFICIENCY, 5, Enchantment.UNBREAKING, 2);
         ItemStack specialPick = makeThreeByThreePickaxe();
+        ItemStack ironAxe = enchantedTool(Material.IRON_AXE, "Железный топор · Прочность II",
+                Enchantment.UNBREAKING, 2);
+        ItemStack diamondAxe = enchantedTool(Material.DIAMOND_AXE, "Алмазный топор · Острота I · Прочность II",
+                Enchantment.SHARPNESS, 1, Enchantment.UNBREAKING, 2);
 
         addOffer(0, "Каменная кирка", new ItemStack(Material.STONE_PICKAXE), cost(Material.COBBLESTONE, 32));
         addOffer(0, "Эндерняк ×12", new ItemStack(Material.END_STONE, 12), cost(Material.COBBLESTONE, 64));
@@ -1227,10 +1247,17 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         addOffer(0, "Дубовые люки ×16", new ItemStack(Material.OAK_TRAPDOOR, 16), cost(Material.IRON_INGOT, 2));
         addOffer(0, "Дубовые двери ×4", new ItemStack(Material.OAK_DOOR, 4), cost(Material.IRON_INGOT, 2));
         addOffer(0, "Дубовые кнопки ×4", new ItemStack(Material.OAK_BUTTON, 4), cost(Material.IRON_INGOT, 1));
-        addOffer(0, "Каменные плиты ×6", new ItemStack(Material.STONE_SLAB, 6), cost(Material.IRON_INGOT, 1));
+        addOffer(0, "Лестницы ×16", new ItemStack(Material.LADDER, 16), cost(Material.IRON_INGOT, 2));
+        addOffer(0, "Каменные нажимные плиты ×6", new ItemStack(Material.STONE_PRESSURE_PLATE, 6), cost(Material.IRON_INGOT, 1));
+        addOffer(0, "Ведро воды", new ItemStack(Material.WATER_BUCKET), cost(Material.IRON_INGOT, 2));
+        addOffer(0, "Ведро лавы", new ItemStack(Material.LAVA_BUCKET), cost(Material.GOLD_INGOT, 1));
         addOffer(0, "Железный слиток", new ItemStack(Material.IRON_INGOT), cost(Material.COBBLESTONE, 32));
         addOffer(0, "Железная кирка · Эффективность II · Прочность I", ironPick,
                 cost(Material.COBBLESTONE, 64), cost(Material.IRON_INGOT, 2));
+        addOffer(0, "Железный топор · Прочность II", ironAxe,
+                cost(Material.IRON_INGOT, 1), cost(Material.COBBLESTONE, 32));
+        addOffer(0, "Алмазный топор · Острота I · Прочность II", diamondAxe,
+                cost(Material.GOLD_INGOT, 2), cost(Material.COBBLESTONE, 32));
         addOffer(0, "Золотой слиток", new ItemStack(Material.GOLD_INGOT),
                 cost(Material.COBBLESTONE, 64), cost(Material.IRON_INGOT, 2));
         addOffer(0, "Алмазная кирка · Эффективность III · Прочность I", diamondPick,
@@ -1300,7 +1327,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                 cost(Material.COBBLESTONE, 64), cost(Material.GOLD_INGOT, 2));
         addOffer(1, "Незеритовый меч · Острота I · Прочность II", netheriteSword,
                 cost(diamondSword, 1), cost(Material.GOLD_INGOT, 3));
-        addOffer(1, "Золотые яблоки ×3", new ItemStack(Material.GOLDEN_APPLE, 3), cost(Material.IRON_INGOT, 1));
+        addOffer(1, "Золотые яблоки ×3", new ItemStack(Material.GOLDEN_APPLE, 3), cost(Material.IRON_INGOT, 3));
         addOffer(1, "Стейки ×8", new ItemStack(Material.COOKED_BEEF, 8), cost(Material.COBBLESTONE, 64));
         addOffer(1, "Щит", new ItemStack(Material.SHIELD), cost(Material.COBBLESTONE, 32), cost(Material.IRON_INGOT, 1));
         addOffer(1, "Лук", new ItemStack(Material.BOW), cost(Material.COBBLESTONE, 64), cost(Material.IRON_INGOT, 1));
@@ -1475,6 +1502,10 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             case REDSTONE -> "Редстоун";
             case END_STONE -> "Эндерняк";
             case OBSIDIAN -> "Обсидиан";
+            case LADDER -> "Лестница";
+            case STONE_PRESSURE_PLATE -> "Каменная нажимная плита";
+            case WATER_BUCKET -> "Ведро воды";
+            case LAVA_BUCKET -> "Ведро лавы";
             case NETHERITE_INGOT -> "Незеритовый слиток";
             case STONE_PICKAXE -> "Каменная кирка";
             case IRON_PICKAXE -> "Железная кирка";
@@ -1892,6 +1923,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         if (arena == null || ending) return;
         matchStarting = false;
         ending = true;
+        queue.clear();
         restoreLobbyPlatform();
         boolean wasTestMatch = testMatch;
         GameArena finishedArena = arena;
@@ -2191,7 +2223,6 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                 protectedBlocks.add(BlockKey.of(foot.getRelative(BlockFace.DOWN)));
                 protectedBlocks.add(BlockKey.of(head.getRelative(BlockFace.DOWN)));
                 protectedBlocks.add(BlockKey.of(chest.getRelative(BlockFace.DOWN)));
-                protectedBlocks.add(BlockKey.of(signBlock.getRelative(BlockFace.DOWN)));
                 if (slot < teammates.size()) {
                     UUID ownerId = teammates.get(slot).getUniqueId();
                     chestOwners.put(BlockKey.of(chest), ownerId);

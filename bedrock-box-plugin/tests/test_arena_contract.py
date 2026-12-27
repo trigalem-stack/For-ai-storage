@@ -11,6 +11,8 @@ FIXTURE = ROOT / "bedrock-box-plugin/tests/fixtures/original-base-5x15x13.txt"
 SOURCE = JAVA.read_text(encoding="utf-8")
 FIXTURE_ROWS = FIXTURE.read_text(encoding="utf-8").splitlines()
 EXIT_TUNNEL_LENGTH = 9
+BOX_SIZE = 100
+BOX_HEIGHT = 100
 
 
 def extract_blueprint():
@@ -20,12 +22,15 @@ def extract_blueprint():
 
 
 def transform(x, z, side, lateral=0):
-    # Integer block coordinates normalized to the original 84x84 box.
+    # Integer block coordinates normalized to the current 100x100 box.
+    half = BOX_SIZE // 2
+    min_coord = -half
+    max_coord = min_coord + BOX_SIZE - 1
     return (
-        (34 + x, -19 + z + lateral),
-        (18 - z + lateral, 34 + x),
-        (-35 - x, 18 - z + lateral),
-        (-19 + z + lateral, -35 - x),
+        (max_coord - 7 + x, -19 + z + lateral),
+        (18 - z + lateral, max_coord - 7 + x),
+        (min_coord + 7 - x, 18 - z + lateral),
+        (-19 + z + lateral, min_coord + 7 - x),
     )[side % 4]
 
 
@@ -92,8 +97,8 @@ class ArenaContractTests(unittest.TestCase):
         self.assertEqual(symbols.count("_"), 2)
 
     def test_base_placement_optimizer_uses_all_sides_lanes_and_heights(self):
-        box_x = set(range(-42, 42))
-        box_z = set(range(-42, 42))
+        box_x = set(range(-(BOX_SIZE // 2), -(BOX_SIZE // 2) + BOX_SIZE))
+        box_z = set(range(-(BOX_SIZE // 2), -(BOX_SIZE // 2) + BOX_SIZE))
         for side in range(4):
             for lateral in (-20, -7, 7, 20):
                 footprint = {transform(x, z, side, lateral) for z in range(15) for x in range(13)}
@@ -141,9 +146,12 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("BASE_HEIGHT_LEVEL_COUNT - 1", planner)
         self.assertIn("previousBasePlacementSignature", planner)
         self.assertIn("bestDifferentFromPrevious", planner)
-        floor_levels = [65 + round((100 - 65) * level / 11) for level in range(12)]
+        base_y = 64
+        min_floor = base_y + 1
+        max_floor = base_y + BOX_HEIGHT - 6
+        floor_levels = [min_floor + round((max_floor - min_floor) * level / 11) for level in range(12)]
         self.assertEqual(len(set(floor_levels)), 12)
-        self.assertEqual((floor_levels[0], floor_levels[-1]), (65, 100))
+        self.assertEqual((floor_levels[0], floor_levels[-1]), (65, 158))
         self.assertIn("placement.side()", SOURCE[SOURCE.index("private void finishMatchStart"):SOURCE.index("private void abortMatchStart")])
 
         transform_code = SOURCE[SOURCE.index("private int[] transformBaseCell"):SOURCE.index("private float yawForFacing")]
@@ -157,7 +165,9 @@ class ArenaContractTests(unittest.TestCase):
 
     def test_any_unique_side_lane_and_height_combination_keeps_bases_and_tunnels_separate(self):
         lanes = (-20, -7, 7, 20)
-        heights = tuple(65 + round((100 - 65) * level / 11) for level in range(12))
+        min_floor = 65
+        max_floor = 64 + BOX_HEIGHT - 6
+        heights = tuple(min_floor + round((max_floor - min_floor) * level / 11) for level in range(12))
         volumes = {
             (side, lane, floor): modified_volume(side, lane, floor)
             for side in range(4) for lane in lanes for floor in heights
@@ -205,9 +215,11 @@ class ArenaContractTests(unittest.TestCase):
             world_spawns = [transform(x, z, side) for x, z in spawns]
             world_shops = [transform(x, z, side) for x, z in shops]
             tunnel_exit = transform(-EXIT_TUNNEL_LENGTH, 5, side)
-            self.assertTrue(all(-42 <= x <= 41 and -42 <= z <= 41 for x, z in world_spawns))
-            self.assertTrue(all(abs(x) > 41 or abs(z) > 41 for x, z in world_shops))
-            self.assertTrue(all(-42 <= value <= 41 for value in tunnel_exit), "туннель должен выходить внутрь оболочки")
+            edge_min = -(BOX_SIZE // 2)
+            edge_max = edge_min + BOX_SIZE - 1
+            self.assertTrue(all(edge_min <= x <= edge_max and edge_min <= z <= edge_max for x, z in world_spawns))
+            self.assertTrue(all(abs(x) > edge_max or abs(z) > edge_max for x, z in world_shops))
+            self.assertTrue(all(edge_min <= value <= edge_max for value in tunnel_exit), "туннель должен выходить внутрь оболочки")
             self.assertEqual(math.dist(world_spawns[0], world_spawns[1]), 8)
 
         self.assertIn("private boolean isSafeStanding(Location location)", SOURCE)
@@ -217,12 +229,15 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("выходной туннель должен быть каменным и без бедрока", SOURCE.lower())
 
     def test_real_box_fill_and_runtime_layout_validation_are_wired(self):
-        total = 84 * 84 * 42
-        stone_interior = 82 * 82 * 40
+        total = BOX_SIZE * BOX_SIZE * BOX_HEIGHT
+        stone_interior = (BOX_SIZE - 2) * (BOX_SIZE - 2) * (BOX_HEIGHT - 2)
         bedrock_shell = total - stone_interior
-        self.assertEqual(total, 296_352)
-        self.assertEqual(stone_interior, 268_960)
-        self.assertEqual(bedrock_shell, 27_392)
+        self.assertEqual(total, 1_000_000)
+        self.assertEqual(stone_interior, 941_192)
+        self.assertEqual(bedrock_shell, 58_808)
+        self.assertIn("private static final int ARENA_SIZE = 100;", SOURCE)
+        self.assertIn("private static final int ARENA_HEIGHT = 100;", SOURCE)
+        self.assertIn("100×100×100", SOURCE)
         self.assertIn("wall || y == minY || y == maxY ? Material.BEDROCK : Material.STONE", SOURCE)
         self.assertIn("new EmptyWorldGenerator(size, height, requestedBaseY)", SOURCE)
         weather = SOURCE[SOURCE.index("private void configurePermanentDayAndSun"):SOURCE.index("private World createMatchWorld")]
@@ -259,7 +274,7 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("private void spawnShopVillager(Location location, int teamId)", SOURCE)
         self.assertIn("villager.setProfession(Villager.Profession.NONE);", SOURCE)
         self.assertIn("int boothX = 11;", SOURCE)
-        self.assertEqual(transform(11, 1, 0)[0], 45)
+        self.assertEqual(transform(11, 1, 0)[0], 53)
         self.assertIn("return new Location(world, centerX + offset[0] + 0.5, floorY + 1,", SOURCE)
         self.assertIn("Math.floor(expectedLocation.getX())", SOURCE)
         self.assertIn("Math.floor(expectedLocation.getZ())", SOURCE)
@@ -272,7 +287,18 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn('addOffer(0, "Дубовые люки ×16", new ItemStack(Material.OAK_TRAPDOOR, 16), cost(Material.IRON_INGOT, 2));', SOURCE)
         self.assertIn('addOffer(0, "Дубовые двери ×4", new ItemStack(Material.OAK_DOOR, 4), cost(Material.IRON_INGOT, 2));', SOURCE)
         self.assertIn('addOffer(0, "Дубовые кнопки ×4", new ItemStack(Material.OAK_BUTTON, 4), cost(Material.IRON_INGOT, 1));', SOURCE)
-        self.assertIn('addOffer(0, "Каменные плиты ×6", new ItemStack(Material.STONE_SLAB, 6), cost(Material.IRON_INGOT, 1));', SOURCE)
+        self.assertIn('addOffer(0, "Лестницы ×16", new ItemStack(Material.LADDER, 16), cost(Material.IRON_INGOT, 2));', SOURCE)
+        self.assertIn('addOffer(0, "Каменные нажимные плиты ×6", new ItemStack(Material.STONE_PRESSURE_PLATE, 6), cost(Material.IRON_INGOT, 1));', SOURCE)
+        self.assertIn('addOffer(0, "Ведро воды", new ItemStack(Material.WATER_BUCKET), cost(Material.IRON_INGOT, 2));', SOURCE)
+        self.assertIn('addOffer(0, "Ведро лавы", new ItemStack(Material.LAVA_BUCKET), cost(Material.GOLD_INGOT, 1));', SOURCE)
+        self.assertIn('addOffer(0, "Железный топор · Прочность II", ironAxe,', SOURCE)
+        self.assertIn('addOffer(0, "Алмазный топор · Острота I · Прочность II", diamondAxe,', SOURCE)
+        self.assertIn('enchantedTool(Material.IRON_AXE, "Железный топор · Прочность II",\n                Enchantment.UNBREAKING, 2)', SOURCE)
+        self.assertIn('enchantedTool(Material.DIAMOND_AXE, "Алмазный топор · Острота I · Прочность II",\n                Enchantment.SHARPNESS, 1, Enchantment.UNBREAKING, 2)', SOURCE)
+        self.assertIn('cost(Material.IRON_INGOT, 1), cost(Material.COBBLESTONE, 32));', SOURCE)
+        self.assertIn('cost(Material.GOLD_INGOT, 2), cost(Material.COBBLESTONE, 32));', SOURCE)
+        self.assertIn('Золотые яблоки ×3", new ItemStack(Material.GOLDEN_APPLE, 3), cost(Material.IRON_INGOT, 3));', SOURCE)
+        self.assertNotIn('addOffer(0, "Каменные плиты ×6", new ItemStack(Material.STONE_SLAB, 6)', SOURCE)
         self.assertIn('addOffer(0, "Эндерняк ×12", new ItemStack(Material.END_STONE, 12), cost(Material.COBBLESTONE, 64));', SOURCE)
         self.assertIn('addOffer(0, "Обсидиан ×10", new ItemStack(Material.OBSIDIAN, 10),', SOURCE)
         self.assertIn('cost(Material.GOLD_INGOT, 2), cost(Material.COBBLESTONE, 32));', SOURCE)
@@ -465,8 +491,10 @@ class ArenaContractTests(unittest.TestCase):
                     for z in range(15):
                         for x in range(13):
                             world_x, world_z = transform(x, z, side, lateral)
-                            inside = -42 <= world_x <= 41 and -42 <= world_z <= 41
-                            shell = inside and (world_x in (-42, 41) or world_z in (-42, 41))
+                            edge_min = -(BOX_SIZE // 2)
+                            edge_max = edge_min + BOX_SIZE - 1
+                            inside = edge_min <= world_x <= edge_max and edge_min <= world_z <= edge_max
+                            shell = inside and (world_x in (edge_min, edge_max) or world_z in (edge_min, edge_max))
                             if not inside:
                                 outside_blocks += 1
                             if layers[layer][z][x] == "#" and inside and not shell:
@@ -507,6 +535,21 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("arena.protectedBlocks.contains(key)", change)
         self.assertIn("lobbyTeamSigns.containsKey(key)", change)
         self.assertIn("event.setCancelled(true);", change)
+        base_builder = SOURCE[SOURCE.index("private void buildTeamBase"):SOURCE.index("private Location playerSpawn")]
+        self.assertIn("protectedBlocks.add(BlockKey.of(signBlock));", base_builder)
+        self.assertNotIn("protectedBlocks.add(BlockKey.of(signBlock.getRelative(BlockFace.DOWN)))", base_builder)
+
+    def test_stop_clears_waiting_queue_and_resets_preparation_state(self):
+        stop_command = SOURCE[SOURCE.index('if (args.length > 0 && args[0].equalsIgnoreCase("stop"))'):
+                              SOURCE.index('if (args.length > 0 && args[0].equalsIgnoreCase("p"))')]
+        self.assertIn("List<UUID> queuedPlayers = new ArrayList<>(queue.keySet());", stop_command)
+        self.assertIn("queue.clear();", stop_command)
+        self.assertIn("matchStarting = false;", stop_command)
+        self.assertIn("restoreLobbyPlatform();", stop_command)
+        end_game = SOURCE[SOURCE.index("private void endGame("):SOURCE.index("private boolean isParticipant")]
+        self.assertIn("queue.clear();", end_game)
+        self.assertIn("arena = null;", end_game)
+        self.assertIn("ending = false;", end_game)
 
     def test_lobby_kiosk_updates_and_restores_blocks(self):
         kiosk = SOURCE[SOURCE.index("private void createLobbyTeamSigns"):SOURCE.index("private void restoreLobbyPlatform")]
@@ -516,6 +559,8 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("lobbyOriginalBlocks.putIfAbsent(BlockKey.of(block), block.getState());", kiosk)
         self.assertIn("sign.getPersistentDataContainer().set(teamKey", kiosk)
         self.assertIn('sign.setLine(1, "Команда: " + count + "/" + teamCapacityForMode());', kiosk)
+        self.assertNotIn('sign.setLine(2, "Матч: "', kiosk)
+        self.assertIn('sign.setLine(2, "ПКМ — выбрать");', kiosk)
         restore = SOURCE[SOURCE.index("private void restoreLobbyPlatform"):SOURCE.index("@EventHandler", SOURCE.index("private void restoreLobbyPlatform"))]
         self.assertIn("original.update(true, false);", restore)
         self.assertIn("lobbyOriginalBlocks.clear();", restore)
