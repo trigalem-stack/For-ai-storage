@@ -1535,7 +1535,8 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     }
 
     private void checkWinner() {
-        if (arena == null || ending) return;
+        // World/chunk preparation is asynchronous; do not interpret the empty participant map as a loss.
+        if (arena == null || ending || matchStarting) return;
         List<Participant> survivors = participants.values().stream().filter(p -> !p.eliminated && Bukkit.getPlayer(p.id) != null).toList();
         if (testMatch && !survivors.isEmpty()) return;
         Set<Integer> survivingTeams = new HashSet<>();

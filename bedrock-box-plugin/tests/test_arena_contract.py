@@ -187,6 +187,7 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("player.setRespawnLocation(participant.spawn, true);", SOURCE)
         self.assertIn("player.setRespawnLocation(respawnLocation, true);", SOURCE)
         winner = SOURCE[SOURCE.index("private void checkWinner()"):SOURCE.index("private void endGame(")]
+        self.assertIn("if (arena == null || ending || matchStarting) return;", winner)
         self.assertIn("if (testMatch && !survivors.isEmpty()) return;", winner)
         self.assertIn("if (survivingTeams.size() > 1) return;", winner)
         self.assertIn("endGame(winner, true);", winner)
