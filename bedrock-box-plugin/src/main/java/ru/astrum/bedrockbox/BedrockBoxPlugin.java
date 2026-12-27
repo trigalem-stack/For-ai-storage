@@ -95,8 +95,6 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     private static final int ARENA_SIZE = 100;
     private static final int ARENA_HEIGHT = 100;
     private static final int BASE_EXIT_TUNNEL_LENGTH = 9;
-    private static final int BASE_HEIGHT_LEVEL_COUNT = 12;
-    private static final int MAX_HEIGHT_ASSIGNMENTS = 128;
     private static final int LOBBY_HEALTH = 20;
     private static final String MATCH_WORLD_PREFIX = "bedrockbox_match_";
     private static final List<TeamInfo> GAME_TEAMS = List.of(
@@ -217,7 +215,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     private boolean matchStarting;
     private GameArena arena;
     private boolean ending;
-    private String previousBasePlacementSignature;
+    private final Map<Integer, BasePlacement> previousBasePlacements = new HashMap<>();
 
     @Override
     public void onEnable() {
@@ -963,6 +961,20 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             }
         }
         List<List<Location>> teamSpawnGroups = new ArrayList<>(teamSpawns.values());
+        Set<Integer> assignedSides = new HashSet<>();
+        Set<Integer> assignedLanes = new HashSet<>();
+        Set<BlockKey> uniqueSpawnBlocks = new HashSet<>();
+        int middleFloorY = middleBaseFloorY(arena);
+        for (int teamId : activeTeams) {
+            BasePlacement placement = arena.basePlacementsByTeam.get(teamId);
+            if (placement == null || placement.floorY() != middleFloorY
+                    || !assignedSides.add(placement.side()) || !assignedLanes.add(placement.lateralOffset()))
+                throw new IllegalStateException("Команды должны иметь разные стороны/места на центральном уровне " + middleFloorY);
+            for (Location spawn : teamSpawns.getOrDefault(teamId, List.of())) {
+                if (!uniqueSpawnBlocks.add(new BlockKey(spawn.getBlockX(), spawn.getBlockY(), spawn.getBlockZ())))
+                    throw new IllegalStateException("Два игрока получили одинаковую точку спавна");
+            }
+        }
         for (int i = 0; i < teamSpawnGroups.size(); i++) {
             for (int j = i + 1; j < teamSpawnGroups.size(); j++) {
                 for (Location firstSpawn : teamSpawnGroups.get(i)) {
@@ -988,97 +1000,62 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         Collections.sort(teamIds);
         if (teamIds.isEmpty()) return Map.of();
 
-        List<List<Integer>> sideAssignments = permutations(List.of(0, 1, 2, 3), teamIds.size());
+        List<List<Integer>> sideAssignments = new ArrayList<>(permutations(List.of(0, 1, 2, 3), teamIds.size()));
         if (teamIds.size() == 2)
             sideAssignments.removeIf(sides -> Math.abs(sides.get(0) - sides.get(1)) != 2);
-        List<List<Integer>> laneAssignments = permutations(List.of(-20, -7, 7, 20), teamIds.size());
+        List<List<Integer>> laneAssignments = new ArrayList<>(permutations(List.of(-20, -7, 7, 20), teamIds.size()));
+
+        List<List<Integer>> rotatedSides = sideAssignments.stream().filter(sides -> {
+            for (int index = 0; index < teamIds.size(); index++) {
+                BasePlacement previous = previousBasePlacements.get(teamIds.get(index));
+                if (previous != null && previous.side() == sides.get(index)) return false;
+            }
+            return true;
+        }).toList();
+        if (!rotatedSides.isEmpty()) sideAssignments = new ArrayList<>(rotatedSides);
+
+        List<List<Integer>> rotatedLanes = laneAssignments.stream().filter(lanes -> {
+            for (int index = 0; index < teamIds.size(); index++) {
+                BasePlacement previous = previousBasePlacements.get(teamIds.get(index));
+                if (previous != null && previous.lateralOffset() == lanes.get(index)) return false;
+            }
+            return true;
+        }).toList();
+        if (!rotatedLanes.isEmpty()) laneAssignments = new ArrayList<>(rotatedLanes);
+
+        int middleFloorY = middleBaseFloorY(arena);
         Random random = new Random();
-        List<List<Integer>> heightAssignments = sampleHeightAssignments(teamIds.size(), random);
-        Map<Integer, BasePlacement> best = new HashMap<>();
-        Map<Integer, BasePlacement> bestDifferentFromPrevious = null;
-        String bestSignature = null;
+        Map<Integer, BasePlacement> best = new LinkedHashMap<>();
         double bestDistanceSquared = -1;
         int equalBestCount = 0;
-        int differentBestCount = 0;
-
         for (List<Integer> sides : sideAssignments) {
             for (List<Integer> lanes : laneAssignments) {
-                for (List<Integer> heights : heightAssignments) {
-                    Map<Integer, BasePlacement> candidate = new LinkedHashMap<>();
-                    for (int index = 0; index < teamIds.size(); index++) {
-                        int minFloorY = arena.baseY + 1;
-                        int maxFloorY = arena.baseY + arena.height - 6;
-                        int floorY = minFloorY + (int) Math.round((maxFloorY - minFloorY)
-                                * heights.get(index) / (double) (BASE_HEIGHT_LEVEL_COUNT - 1));
-                        candidate.put(teamIds.get(index),
-                                new BasePlacement(sides.get(index), lanes.get(index), floorY));
-                    }
-                    double distanceSquared = minimumTeamSpawnDistanceSquared(arena, candidate, rosters);
-                    String signature = placementSignature(candidate, teamIds);
-                    if (distanceSquared > bestDistanceSquared + 1.0e-7) {
-                        bestDistanceSquared = distanceSquared;
-                        best = candidate;
-                        bestSignature = signature;
-                        equalBestCount = 1;
-                        bestDifferentFromPrevious = signature.equals(previousBasePlacementSignature) ? null : candidate;
-                        differentBestCount = bestDifferentFromPrevious == null ? 0 : 1;
-                    } else if (Math.abs(distanceSquared - bestDistanceSquared) <= 1.0e-7) {
-                        if (random.nextInt(++equalBestCount) == 0) {
-                            best = candidate;
-                            bestSignature = signature;
-                        }
-                        if (!signature.equals(previousBasePlacementSignature)
-                                && random.nextInt(++differentBestCount) == 0) {
-                            bestDifferentFromPrevious = candidate;
-                        }
-                    }
+                Map<Integer, BasePlacement> candidate = new LinkedHashMap<>();
+                for (int index = 0; index < teamIds.size(); index++) {
+                    candidate.put(teamIds.get(index),
+                            new BasePlacement(sides.get(index), lanes.get(index), middleFloorY));
+                }
+                double distanceSquared = minimumTeamSpawnDistanceSquared(arena, candidate, rosters);
+                if (distanceSquared > bestDistanceSquared + 1.0e-7) {
+                    bestDistanceSquared = distanceSquared;
+                    best = candidate;
+                    equalBestCount = 1;
+                } else if (Math.abs(distanceSquared - bestDistanceSquared) <= 1.0e-7
+                        && random.nextInt(++equalBestCount) == 0) {
+                    best = candidate;
                 }
             }
         }
-        if (Objects.equals(bestSignature, previousBasePlacementSignature) && bestDifferentFromPrevious != null)
-            best = bestDifferentFromPrevious;
-        previousBasePlacementSignature = placementSignature(best, teamIds);
+        if (best.size() != teamIds.size())
+            throw new IllegalStateException("Не удалось назначить уникальные стороны и места баз");
+        previousBasePlacements.putAll(best);
         return best;
     }
 
-    private List<List<Integer>> sampleHeightAssignments(int teamCount, Random random) {
-        List<Integer> levels = new ArrayList<>();
-        for (int level = 0; level < BASE_HEIGHT_LEVEL_COUNT; level++) levels.add(level);
-        List<List<Integer>> allAssignments = permutations(levels, teamCount);
-        Collections.shuffle(allAssignments, random);
-        if (allAssignments.size() <= MAX_HEIGHT_ASSIGNMENTS) return allAssignments;
-
-        List<List<Integer>> sampled = new ArrayList<>();
-        for (int forcedLevel = 0; forcedLevel < BASE_HEIGHT_LEVEL_COUNT; forcedLevel++) {
-            for (int forcedTeam = 0; forcedTeam < teamCount; forcedTeam++) {
-                List<Integer> assignment = new ArrayList<>(Collections.nCopies(teamCount, -1));
-                assignment.set(forcedTeam, forcedLevel);
-                int nextLevel = (forcedLevel + 1) % BASE_HEIGHT_LEVEL_COUNT;
-                for (int team = 0; team < teamCount; team++) {
-                    if (team == forcedTeam) continue;
-                    while (assignment.contains(nextLevel))
-                        nextLevel = (nextLevel + 1) % BASE_HEIGHT_LEVEL_COUNT;
-                    assignment.set(team, nextLevel);
-                    nextLevel = (nextLevel + 1) % BASE_HEIGHT_LEVEL_COUNT;
-                }
-                if (!sampled.contains(assignment)) sampled.add(assignment);
-            }
-        }
-        for (List<Integer> assignment : allAssignments) {
-            if (sampled.size() >= MAX_HEIGHT_ASSIGNMENTS) break;
-            if (!sampled.contains(assignment)) sampled.add(assignment);
-        }
-        return sampled;
-    }
-
-    private String placementSignature(Map<Integer, BasePlacement> placements, List<Integer> teamIds) {
-        StringBuilder signature = new StringBuilder();
-        for (int teamId : teamIds) {
-            BasePlacement placement = placements.get(teamId);
-            signature.append(teamId).append(':').append(placement.side()).append(':')
-                    .append(placement.lateralOffset()).append(':').append(placement.floorY()).append(';');
-        }
-        return signature.toString();
+    private int middleBaseFloorY(GameArena arena) {
+        int minFloorY = arena.baseY + 1;
+        int maxFloorY = arena.baseY + arena.height - 6;
+        return minFloorY + (maxFloorY - minFloorY) / 2;
     }
 
     private double minimumTeamSpawnDistanceSquared(GameArena arena, Map<Integer, BasePlacement> placements,
