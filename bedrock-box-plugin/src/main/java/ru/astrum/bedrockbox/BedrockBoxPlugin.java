@@ -29,7 +29,10 @@ import org.bukkit.block.Block;
 import org.bukkit.block.BlockState;
 import org.bukkit.block.Sign;
 import org.bukkit.block.data.BlockData;
+import org.bukkit.block.data.Directional;
 import org.bukkit.block.data.type.Bed;
+import org.bukkit.block.data.type.Chest;
+import org.bukkit.block.data.type.Slab;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
@@ -85,6 +88,96 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             new TeamInfo(1, "blue", "Синяя", ChatColor.BLUE, Material.BLUE_BED, Material.BLUE_WOOL),
             new TeamInfo(2, "green", "Зелёная", ChatColor.GREEN, Material.GREEN_BED, Material.GREEN_WOOL),
             new TeamInfo(3, "yellow", "Жёлтая", ChatColor.YELLOW, Material.YELLOW_BED, Material.YELLOW_WOOL));
+
+    // Exact 13×15×5 block palette copied from bedrock korobka.zip.
+    // # bedrock, s stone, _ bottom slab, T top slab, b/h bed parts, C chest, S wall sign, . air.
+    private static final String[][] BASE_BLUEPRINT = {
+            {
+                    "########....#",
+                    "#############",
+                    "#############",
+                    "##sssss######",
+                    "##sssss######",
+                    "##sssss######",
+                    "##sss###....#",
+                    "##sss###....#",
+                    "##sss###....#",
+                    "##sssss######",
+                    "##sssss######",
+                    "##sssss######",
+                    "##sssss######",
+                    "#############",
+                    "########....#"
+            },
+            {
+                    "#############",
+                    "########..T.#",
+                    "##sssss....T#",
+                    "#s..........#",
+                    "#s.........C#",
+                    "#s........bh#",
+                    "#s...ss######",
+                    "#s...ss#....#",
+                    "#s...ss######",
+                    "#s........T.#",
+                    "#s.........T#",
+                    "#s..........#",
+                    "#s.........C#",
+                    "##sssss...bh#",
+                    "#############"
+            },
+            {
+                    "#############",
+                    "########....#",
+                    "##sssss.....#",
+                    "#s..........#",
+                    "#s..........#",
+                    "#s..........#",
+                    "#s...ss######",
+                    "#s...ss#....#",
+                    "#s...ss######",
+                    "#s..........#",
+                    "#s..........#",
+                    "#s..........#",
+                    "#s..........#",
+                    "##sssss.....#",
+                    "#############"
+            },
+            {
+                    "#############",
+                    "########..._#",
+                    "##sssss.....#",
+                    "#s..........#",
+                    "#s..........#",
+                    "#s.........S#",
+                    "#s...ss######",
+                    "#s...ss#....#",
+                    "#s...ss######",
+                    "#s........._#",
+                    "#s..........#",
+                    "#s..........#",
+                    "#s..........#",
+                    "##sssss....S#",
+                    "#############"
+            },
+            {
+                    "########....#",
+                    "#############",
+                    "#############",
+                    "##sssss######",
+                    "##sssss######",
+                    "##sssss######",
+                    "##sss###....#",
+                    "##sss###....#",
+                    "##sss###....#",
+                    "##sssss######",
+                    "##sssss######",
+                    "##sssss######",
+                    "##sssss######",
+                    "####s########",
+                    "########....#"
+            }
+    };
 
     private final LinkedHashMap<UUID, Integer> queue = new LinkedHashMap<>();
     private final Map<UUID, Participant> participants = new HashMap<>();
@@ -359,25 +452,22 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
 
         try {
             arena.build();
-            List<TeamSpots> spots = createSpots(centerX, centerZ, baseY);
+            int sideOffset = baseRotationOffset();
             for (TeamInfo team : GAME_TEAMS) {
                 List<Player> teammates = rosters.get(team.id);
                 if (teammates == null || teammates.isEmpty()) continue;
-                TeamSpots teamSpots = spots.get(team.id);
-                for (int memberIndex = 0; memberIndex < teammates.size(); memberIndex++) {
-                    Player player = teammates.get(memberIndex);
-                    PlayerSpot playerSpot = memberIndex == 0 ? teamSpots.first : teamSpots.second;
+                int side = (team.id + sideOffset) % 4;
+                arena.buildTeamBase(team, teammates, side);
+                spawnShopVillager(arena.traderLocation(side), team.id, -1);
+                for (Player player : teammates) {
                     PlayerState original = PlayerState.capture(player);
-                    BedInfo bed = arena.placePlayerBase(player.getUniqueId(), team.id, team.bed, player.getName(), playerSpot);
                     Participant participant = new Participant(player.getUniqueId(), original, team.id);
-                    participant.base = bed;
-                    participant.spawn = playerSpot.spawn;
+                    participant.base = arena.beds.get(player.getUniqueId());
+                    participant.spawn = participant.base.spawn;
                     participants.put(player.getUniqueId(), participant);
                     preparePlayer(player, participant);
-                    spawnShopVillager(playerSpot.toolsShop, team.id, 0);
-                    spawnShopVillager(playerSpot.gearShop, team.id, 1);
                     teleportInternally(player, participant.spawn);
-                    player.sendMessage(team.color + "База игрока " + player.getName() + ": своя кровать и сундук. Союзники не могут ломать кровати команды.");
+                    player.sendMessage(team.color + "База игрока " + player.getName() + ": личная кровать и сундук. Базы товарищей соединены проходом.");
                 }
             }
             queue.clear();
@@ -407,20 +497,6 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         }
     }
 
-    private List<TeamSpots> createSpots(int centerX, int centerZ, int baseY) {
-        double surfaceY = baseY + arena.mineableLayers + 1;
-        TeamSpots northWest = new TeamSpots(
-                createPlayerSpot(centerX - 29, centerZ - 29, BlockFace.EAST, surfaceY),
-                createPlayerSpot(centerX - 29, centerZ - 17, BlockFace.EAST, surfaceY));
-        List<TeamSpots> spots = new ArrayList<>();
-        int offset = baseRotationOffset();
-        for (int team = 0; team < MAX_TEAMS; team++) {
-            int turns = (team + offset) % 4;
-            spots.add(rotateTeamSpots(northWest, centerX, centerZ, turns));
-        }
-        return spots;
-    }
-
     private int baseRotationOffset() {
         int turns;
         do {
@@ -430,54 +506,28 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         return turns;
     }
 
-    private PlayerSpot createPlayerSpot(int bedX, int bedZ, BlockFace facing, double surfaceY) {
-        Location spawn = new Location(arena.world, bedX + 2.5, surfaceY, bedZ + 0.5);
-        Location tools = new Location(arena.world, bedX + 5.5, surfaceY, bedZ - 1.5);
-        Location gear = new Location(arena.world, bedX + 9.5, surfaceY, bedZ - 1.5);
-        return new PlayerSpot(bedX, bedZ, facing, spawn, bedX + 1, bedZ - 2,
-                bedX + 1, bedZ + 2, tools, gear);
-    }
-
-    private TeamSpots rotateTeamSpots(TeamSpots base, int centerX, int centerZ, int turns) {
-        return new TeamSpots(rotatePlayerSpot(base.first, centerX, centerZ, turns),
-                rotatePlayerSpot(base.second, centerX, centerZ, turns));
-    }
-
-    private PlayerSpot rotatePlayerSpot(PlayerSpot spot, int centerX, int centerZ, int turns) {
-        int dx = spot.bedX - centerX;
-        int dz = spot.bedZ - centerZ;
-        int chestDx = spot.chestX - centerX;
-        int chestDz = spot.chestZ - centerZ;
-        int signDx = spot.signX - centerX;
-        int signDz = spot.signZ - centerZ;
-        BlockFace facing = spot.facing;
+    private int[] transformBaseCell(int x, int z, int turns) {
+        int dx = x - 6;
+        int dz = z - 38;
         for (int i = 0; i < turns; i++) {
-            int nextDx = -dz; dz = dx; dx = nextDx;
-            int nextChestDx = -chestDz; chestDz = chestDx; chestDx = nextChestDx;
-            int nextSignDx = -signDz; signDz = signDx; signDx = nextSignDx;
-            facing = switch (facing) {
+            int next = -dz;
+            dz = dx;
+            dx = next;
+        }
+        return new int[] { dx, dz };
+    }
+
+    private BlockFace rotateFace(BlockFace face, int turns) {
+        for (int i = 0; i < turns; i++) {
+            face = switch (face) {
                 case NORTH -> BlockFace.EAST;
                 case EAST -> BlockFace.SOUTH;
                 case SOUTH -> BlockFace.WEST;
                 case WEST -> BlockFace.NORTH;
-                default -> facing;
+                default -> face;
             };
         }
-        return new PlayerSpot(centerX + dx, centerZ + dz, facing,
-                rotateLocation(spot.spawn, centerX, centerZ, turns),
-                centerX + chestDx, centerZ + chestDz, centerX + signDx, centerZ + signDz,
-                rotateLocation(spot.toolsShop, centerX, centerZ, turns),
-                rotateLocation(spot.gearShop, centerX, centerZ, turns));
-    }
-
-    private Location rotateLocation(Location location, int centerX, int centerZ, int turns) {
-        double dx = location.getX() - centerX;
-        double dz = location.getZ() - centerZ;
-        for (int i = 0; i < turns; i++) {
-            double nextDx = -dz; dz = dx; dx = nextDx;
-        }
-        return new Location(arena.world, centerX + dx, location.getY(), centerZ + dz,
-                location.getYaw() + turns * 90f, location.getPitch());
+        return face;
     }
 
     private void preparePlayer(Player player, Participant participant) {
@@ -519,10 +569,11 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         villager.setInvulnerable(true);
         villager.setCollidable(false);
         villager.setCanPickupItems(false);
-        villager.setProfession(category == 0 ? Villager.Profession.TOOLSMITH : Villager.Profession.ARMORER);
+        villager.setProfession(category == 1 ? Villager.Profession.ARMORER : Villager.Profession.TOOLSMITH);
         villager.setPersistent(true);
         TeamInfo team = TeamInfo.byId(teamId);
-        String shopName = category == 0 ? "Кирки и ресурсы" : "Оружие, броня и еда";
+        String shopName = category < 0 ? "Магазин Bedrock Box"
+                : category == 0 ? "Кирки и ресурсы" : "Оружие, броня и еда";
         villager.setCustomName(ChatColor.GOLD + shopName + " · " + (team == null ? "База" : team.displayName));
         villager.setCustomNameVisible(true);
         villager.getPersistentDataContainer().set(npcKey, PersistentDataType.BYTE, (byte) 1);
@@ -679,7 +730,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         int slot = 0;
         for (int i = 0; i < offers.size() && slot < inventory.getSize(); i++) {
             Offer offer = offers.get(i);
-            if (offer.category != category) continue;
+            if (category >= 0 && offer.category != category) continue;
             ItemStack icon = offer.product.clone();
             ItemMeta meta = icon.getItemMeta();
             meta.setDisplayName(ChatColor.GOLD + offer.title);
@@ -1251,7 +1302,9 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             int x = location.getBlockX();
             int y = location.getBlockY();
             int z = location.getBlockZ();
-            protectedBlocks.add(BlockKey.of(world.getBlockAt(x, y - 1, z)));
+            Block platform = world.getBlockAt(x, y - 1, z);
+            platform.setType(Material.BEDROCK, false);
+            protectedBlocks.add(BlockKey.of(platform));
             for (int dy = 0; dy <= 1; dy++) {
                 protectBedrock(x - 1, y + dy, z);
                 protectBedrock(x + 1, y + dy, z);
@@ -1267,40 +1320,117 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             protectedBlocks.add(BlockKey.of(block));
         }
 
-        private BedInfo placePlayerBase(UUID ownerId, int teamId, Material color, String playerName, PlayerSpot spot) {
+        private void buildTeamBase(TeamInfo team, List<Player> teammates, int side) {
             int surfaceY = baseY + mineableLayers + 1;
-            Block foot = world.getBlockAt(spot.bedX, surfaceY, spot.bedZ);
-            Block head = foot.getRelative(spot.facing);
-            BlockData footData = color.createBlockData();
-            Bed footBed = (Bed) footData;
-            footBed.setFacing(spot.facing);
-            footBed.setPart(Bed.Part.FOOT);
-            Bed headBed = (Bed) footData.clone();
-            headBed.setPart(Bed.Part.HEAD);
-            foot.setBlockData(footBed, false);
-            head.setBlockData(headBed, false);
-
-            Block chest = world.getBlockAt(spot.chestX, surfaceY, spot.chestZ);
-            chest.setType(Material.CHEST, false);
-            Block signBlock = world.getBlockAt(spot.signX, surfaceY, spot.signZ);
-            signBlock.setType(Material.OAK_SIGN, false);
-            if (signBlock.getState() instanceof Sign sign) {
-                sign.setLine(0, "База игрока");
-                sign.setLine(1, "(" + playerName + ")");
-                sign.update(true, false);
+            int centerX = minX + size / 2;
+            int centerZ = minZ + size / 2;
+            int turns = side;
+            for (int layer = 0; layer < BASE_BLUEPRINT.length; layer++) {
+                String[] rows = BASE_BLUEPRINT[layer];
+                for (int z = 0; z < rows.length; z++) {
+                    for (int x = 0; x < rows[z].length(); x++) {
+                        char mark = rows[z].charAt(x);
+                        if (mark == '.' || mark == 'b' || mark == 'h' || mark == 'C' || mark == 'S') continue;
+                        int[] offset = transformBaseCell(x, z, turns);
+                        Block block = world.getBlockAt(centerX + offset[0], surfaceY + layer, centerZ + offset[1]);
+                        block.setType(mark == '#' ? Material.BEDROCK : mark == 's' ? Material.STONE : Material.STONE_BRICK_SLAB, false);
+                        if (mark == '_' || mark == 'T') {
+                            Slab slab = (Slab) block.getBlockData();
+                            slab.setType(mark == 'T' ? Slab.Type.TOP : Slab.Type.BOTTOM);
+                            block.setBlockData(slab, false);
+                        }
+                        if (mark == '#') protectedBlocks.add(BlockKey.of(block));
+                    }
+                }
             }
-            BedInfo info = new BedInfo(ownerId, teamId, color, foot, head, chest, signBlock, spot.spawn);
-            beds.put(ownerId, info);
-            bedOwners.put(BlockKey.of(foot), ownerId);
-            bedOwners.put(BlockKey.of(head), ownerId);
-            chestOwners.put(BlockKey.of(chest), ownerId);
-            protectedBlocks.add(BlockKey.of(chest));
-            protectedBlocks.add(BlockKey.of(signBlock));
-            protectedBlocks.add(BlockKey.of(world.getBlockAt(spot.bedX, surfaceY - 1, spot.bedZ)));
-            protectedBlocks.add(BlockKey.of(world.getBlockAt(head.getX(), surfaceY - 1, head.getZ())));
-            protectedBlocks.add(BlockKey.of(world.getBlockAt(spot.chestX, surfaceY - 1, spot.chestZ)));
-            protectedBlocks.add(BlockKey.of(world.getBlockAt(spot.signX, surfaceY - 1, spot.signZ)));
-            return info;
+
+            List<int[]> bedCells = new ArrayList<>();
+            for (int z = 0; z < 15; z++) for (int x = 0; x < 13; x++)
+                if (BASE_BLUEPRINT[1][z].charAt(x) == 'b') bedCells.add(new int[] {x, z});
+            bedCells.sort((a, b) -> Integer.compare(a[1], b[1]));
+            for (int slot = 0; slot < bedCells.size(); slot++) {
+                int x = bedCells.get(slot)[0];
+                int z = bedCells.get(slot)[1];
+                int[] footOffset = transformBaseCell(x, z, turns);
+                int[] headOffset = transformBaseCell(x + 1, z, turns);
+                BlockFace facing = rotateFace(BlockFace.EAST, turns);
+                Block foot = world.getBlockAt(centerX + footOffset[0], surfaceY + 1, centerZ + footOffset[1]);
+                Block head = world.getBlockAt(centerX + headOffset[0], surfaceY + 1, centerZ + headOffset[1]);
+                Material bedMaterial = team.bed;
+                Bed footData = (Bed) bedMaterial.createBlockData();
+                footData.setFacing(facing);
+                footData.setPart(Bed.Part.FOOT);
+                Bed headData = (Bed) bedMaterial.createBlockData();
+                headData.setFacing(facing);
+                headData.setPart(Bed.Part.HEAD);
+                foot.setBlockData(footData, false);
+                head.setBlockData(headData, false);
+
+                int chestX = 11;
+                int chestZ = z - 1;
+                int signX = 11;
+                int signZ = z;
+                int[] chestOffset = transformBaseCell(chestX, chestZ, turns);
+                int[] signOffset = transformBaseCell(signX, signZ, turns);
+                Block chest = world.getBlockAt(centerX + chestOffset[0], surfaceY + 1, centerZ + chestOffset[1]);
+                chest.setType(Material.CHEST, false);
+                Chest chestData = (Chest) chest.getBlockData();
+                chestData.setFacing(rotateFace(BlockFace.WEST, turns));
+                chest.setBlockData(chestData, false);
+                Block signBlock = world.getBlockAt(centerX + signOffset[0], surfaceY + 3, centerZ + signOffset[1]);
+                signBlock.setType(Material.BIRCH_WALL_SIGN, false);
+                BlockData signData = signBlock.getBlockData();
+                if (signData instanceof Directional directional) {
+                    directional.setFacing(rotateFace(BlockFace.WEST, turns));
+                    signBlock.setBlockData(signData, false);
+                }
+                if (signBlock.getState() instanceof Sign sign) {
+                    sign.setLine(0, "База игрока");
+                    sign.setLine(1, slot < teammates.size()
+                            ? "(" + teammates.get(slot).getName() + ")" : "(ник)");
+                    sign.update(true, false);
+                }
+
+                Block supportFoot = foot.getRelative(BlockFace.DOWN);
+                Block supportHead = head.getRelative(BlockFace.DOWN);
+                Block supportChest = chest.getRelative(BlockFace.DOWN);
+                Block supportSign = signBlock.getRelative(BlockFace.DOWN);
+                protectedBlocks.add(BlockKey.of(foot));
+                protectedBlocks.add(BlockKey.of(head));
+                protectedBlocks.add(BlockKey.of(chest));
+                protectedBlocks.add(BlockKey.of(signBlock));
+                protectedBlocks.add(BlockKey.of(supportFoot));
+                protectedBlocks.add(BlockKey.of(supportHead));
+                protectedBlocks.add(BlockKey.of(supportChest));
+                protectedBlocks.add(BlockKey.of(supportSign));
+                if (slot < teammates.size()) chestOwners.put(BlockKey.of(chest), teammates.get(slot).getUniqueId());
+                if (slot < teammates.size()) {
+                    Player owner = teammates.get(slot);
+                    Location spawn = playerSpawn(turns, slot);
+                    BedInfo info = new BedInfo(owner.getUniqueId(), team.id, bedMaterial, foot, head, chest, signBlock, spawn);
+                    beds.put(owner.getUniqueId(), info);
+                    bedOwners.put(BlockKey.of(foot), owner.getUniqueId());
+                    bedOwners.put(BlockKey.of(head), owner.getUniqueId());
+                }
+            }
+        }
+
+        private Location playerSpawn(int side, int memberIndex) {
+            int centerX = minX + size / 2;
+            int centerZ = minZ + size / 2;
+            int x = 7;
+            int z = memberIndex == 0 ? 5 : 13;
+            int[] offset = transformBaseCell(x, z, side);
+            return new Location(world, centerX + offset[0] + 0.5, baseY + mineableLayers + 2,
+                    centerZ + offset[1] + 0.5, side * 90f, 0);
+        }
+
+        private Location traderLocation(int side) {
+            int centerX = minX + size / 2;
+            int centerZ = minZ + size / 2;
+            int[] offset = transformBaseCell(6, 17, side);
+            return new Location(world, centerX + offset[0] + 0.5, baseY + mineableLayers + 1,
+                    centerZ + offset[1] + 0.5, side * 90f, 0);
         }
 
         private boolean contains(Location location) {
@@ -1336,9 +1466,6 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         }
     }
 
-    private record TeamSpots(PlayerSpot first, PlayerSpot second) { }
-    private record PlayerSpot(int bedX, int bedZ, BlockFace facing, Location spawn, int chestX, int chestZ,
-                              int signX, int signZ, Location toolsShop, Location gearShop) { }
     private record Cost(Material material, int amount, Map<Enchantment, Integer> enchantments) { }
     private record Offer(int category, String title, ItemStack product, List<Cost> costs) { }
     private record BlockKey(int x, int y, int z) {
