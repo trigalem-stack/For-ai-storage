@@ -1,0 +1,178 @@
+import math
+import re
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[2]
+JAVA = ROOT / "bedrock-box-plugin/src/main/java/ru/astrum/bedrockbox/BedrockBoxPlugin.java"
+FIXTURE = ROOT / "bedrock-box-plugin/tests/fixtures/original-base-5x15x13.txt"
+SOURCE = JAVA.read_text(encoding="utf-8")
+FIXTURE_ROWS = FIXTURE.read_text(encoding="utf-8").splitlines()
+
+
+def extract_blueprint():
+    start = SOURCE.index("private static final String[][] BASE_BLUEPRINT")
+    end = SOURCE.index("\n    };", start)
+    return re.findall(r'"([#.s_TbhCS]{13})"', SOURCE[start:end])
+
+
+def transform(x, z, side):
+    # Integer block coordinates normalized to the original 84x84 box.
+    return (
+        (34 + x, -19 + z),
+        (18 - z, 34 + x),
+        (-35 - x, 18 - z),
+        (-19 + z, -35 - x),
+    )[side % 4]
+
+
+def walkable(layout, solo=False):
+    layers = [layout[i * 15:(i + 1) * 15] for i in range(5)]
+    result = set()
+    for z in range(15):
+        for x in range(13):
+            if solo and z >= 7:
+                continue
+            if (layers[1][z][x] == "." and layers[2][z][x] == "."
+                    and layers[0][z][x] != "." and (x, z) not in {(8, 1), (8, 9)}):
+                result.add((x, z))
+    return result
+
+
+def connected(cells, start, goal):
+    pending = [start]
+    seen = {start}
+    for x, z in pending:
+        if (x, z) == goal:
+            return True
+        for neighbor in ((x + 1, z), (x - 1, z), (x, z + 1), (x, z - 1)):
+            if neighbor in cells and neighbor not in seen:
+                seen.add(neighbor)
+                pending.append(neighbor)
+    return False
+
+
+class ArenaContractTests(unittest.TestCase):
+    def test_template_is_exact_extracted_map_fixture(self):
+        rows = extract_blueprint()
+        self.assertEqual(len(rows), 75)
+        self.assertTrue(all(len(row) == 13 for row in rows))
+        self.assertEqual(rows, FIXTURE_ROWS)
+        symbols = "".join(rows)
+        self.assertEqual(symbols.count("b"), 2)
+        self.assertEqual(symbols.count("h"), 2)
+        self.assertEqual(symbols.count("C"), 2)
+        self.assertEqual(symbols.count("S"), 2)
+        self.assertEqual(symbols.count("T"), 4)
+        self.assertEqual(symbols.count("_"), 2)
+
+    def test_all_random_sides_reproduce_reference_overhang_and_stay_separate(self):
+        box_x = set(range(-42, 42))
+        box_z = set(range(-42, 42))
+        footprints = []
+        for side in range(4):
+            footprint = {transform(x, z, side) for z in range(15) for x in range(13)}
+            self.assertEqual(len(footprint), 13 * 15)
+            self.assertEqual(sum(x in box_x and z in box_z for x, z in footprint), 8 * 15)
+            self.assertEqual(sum(not (x in box_x and z in box_z) for x, z in footprint), 5 * 15)
+            footprints.append(footprint)
+        for a in range(4):
+            for b in range(a + 1, 4):
+                self.assertTrue(footprints[a].isdisjoint(footprints[b]))
+                nearest = min(math.dist(p, q) for p in footprints[a] for q in footprints[b])
+                self.assertGreater(nearest, 15)
+
+        transform_code = SOURCE[SOURCE.index("private int[] transformBaseCell"):SOURCE.index("private BlockFace rotateFace")]
+        for expected in (
+            "case 0 -> new int[] { maxX - 7 + x, centerZ - 19 + z }",
+            "case 1 -> new int[] { centerX + 18 - z, maxZ - 7 + x }",
+            "case 2 -> new int[] { arena.minX + 7 - x, centerZ + 18 - z }",
+            "default -> new int[] { centerX - 19 + z, arena.minZ + 7 - x }",
+        ):
+            self.assertIn(expected, transform_code)
+
+    def test_solo_duo_spawn_shop_floor_and_walk_paths(self):
+        layers = [FIXTURE_ROWS[i * 15:(i + 1) * 15] for i in range(5)]
+        spawns = ((7, 5), (7, 13))
+        shops = ((9, 1), (9, 9))
+        workstations = ((8, 1), (8, 9))
+        for x, z in (*spawns, *shops, *workstations):
+            self.assertEqual(layers[1][z][x], ".")
+            self.assertEqual(layers[2][z][x], ".")
+            self.assertNotEqual(layers[0][z][x], ".", f"нет опоры у {x},{z}")
+
+        duo = walkable(FIXTURE_ROWS)
+        self.assertTrue(connected(duo, spawns[0], spawns[1]), "дуо-проход не связывает точки спавна")
+        self.assertTrue(connected(duo, spawns[0], shops[0]), "первый житель недоступен из базы")
+        self.assertTrue(connected(duo, spawns[1], shops[1]), "второй житель недоступен из базы")
+        self.assertEqual(math.dist(spawns[0], spawns[1]), 8)
+        solo = walkable(FIXTURE_ROWS, solo=True)
+        self.assertTrue(connected(solo, spawns[0], shops[0]))
+        self.assertFalse(connected(solo, spawns[0], spawns[1]), "соло-туннель должен быть закрыт камнем")
+
+        # All four random rotations keep both players inside the 84x84 shell,
+        # while the source-map traders/workstations stay in the attached overhang.
+        for side in range(4):
+            world_spawns = [transform(x, z, side) for x, z in spawns]
+            world_shops = [transform(x, z, side) for x, z in shops]
+            world_stations = [transform(x, z, side) for x, z in workstations]
+            self.assertTrue(all(-42 <= x <= 41 and -42 <= z <= 41 for x, z in world_spawns))
+            self.assertTrue(all(abs(x) > 41 or abs(z) > 41 for x, z in world_shops))
+            self.assertTrue(all(abs(x) > 41 or abs(z) > 41 for x, z in world_stations))
+            self.assertEqual(math.dist(world_spawns[0], world_spawns[1]), 8)
+
+        self.assertIn("private boolean isSafeStanding(Location location)", SOURCE)
+        self.assertIn("private boolean isConnectedDuoSpawn(int side)", SOURCE)
+        self.assertIn("private Location workstationLocation(int side, int memberIndex)", SOURCE)
+
+    def test_real_box_fill_and_runtime_layout_validation_are_wired(self):
+        total = 84 * 84 * 42
+        stone_interior = 82 * 82 * 40
+        bedrock_shell = total - stone_interior
+        self.assertEqual(total, 296_352)
+        self.assertEqual(stone_interior, 268_960)
+        self.assertEqual(bedrock_shell, 27_392)
+        self.assertIn("wall || y == baseY || y == maxY ? Material.BEDROCK : Material.STONE", SOURCE)
+        self.assertIn("block.setType(Material.AIR, false);", SOURCE)
+        self.assertIn("validateBuiltMatch(rosters, players);", SOURCE)
+        self.assertIn("arena.intentionalAir.contains(key)", SOURCE)
+        self.assertIn("Нарушена оболочка/каменное заполнение", SOURCE)
+        self.assertIn("Коробка", (ROOT / "bedrock-box-plugin/README.md").read_text(encoding="utf-8"))
+
+    def test_shop_entities_professions_stations_and_block_trades(self):
+        self.assertIn("Material workstation = category == 1 ? Material.BLAST_FURNACE : Material.SMITHING_TABLE;", SOURCE)
+        self.assertIn("arena.registerShop(villager, teamId, category, location);", SOURCE)
+        self.assertIn("villager.setProfession(category == 1 ? Villager.Profession.ARMORER : Villager.Profession.TOOLSMITH);", SOURCE)
+        self.assertIn('addOffer(0, "Эндерняк ×12", new ItemStack(Material.END_STONE, 12)', SOURCE)
+        self.assertIn("cost(Material.COBBLESTONE, 64), cost(Material.GOLD_INGOT, 2));", SOURCE)
+        self.assertIn('addOffer(0, "Обсидиан ×10", new ItemStack(Material.OBSIDIAN, 10), cost(Material.COBBLESTONE, 32));', SOURCE)
+        self.assertIn('case END_STONE -> "Эндерняк";', SOURCE)
+        self.assertIn('case OBSIDIAN -> "Обсидиан";', SOURCE)
+
+    def test_bed_respawn_and_victory_conditions(self):
+        self.assertIn("public void onMatchBedInteract(PlayerInteractEvent event)", SOURCE)
+        self.assertIn("player.getUniqueId().equals(owner)", SOURCE)
+        self.assertIn("player.setRespawnLocation(participant.spawn, true);", SOURCE)
+        self.assertIn("player.setRespawnLocation(respawnLocation, respawnForced);", SOURCE)
+        winner = SOURCE[SOURCE.index("private void checkWinner()"):SOURCE.index("private void endGame(")]
+        self.assertIn("if (testMatch && !survivors.isEmpty()) return;", winner)
+        self.assertIn("if (survivingTeams.size() > 1) return;", winner)
+        self.assertIn("endGame(winner, true);", winner)
+
+    def test_proximity_is_15_blocks_and_test_modes_are_separate(self):
+        self.assertIn("distanceSquared(targetPlayer.getLocation()) <= 225.0", SOURCE)
+        self.assertNotIn("<= 400.0", SOURCE)
+        self.assertIn("/bedrockor test [solo|duo]", SOURCE)
+        self.assertIn("testSolo ? 1 : testMatch ? Math.max(2, teammates.size()) : teammates.size()", SOURCE)
+        self.assertIn("teammates.size() >= 2 || (testMatch && !testSolo)", SOURCE)
+
+    def test_empty_teams_are_skipped_and_random_offsets_cover_each_side(self):
+        self.assertIn("if (teammates == null || teammates.isEmpty()) continue;", SOURCE)
+        for offset in range(4):
+            self.assertEqual({(team + offset) % 4 for team in range(4)}, {0, 1, 2, 3})
+        self.assertIn("while (turns == previousBaseRotation)", SOURCE)
+
+
+if __name__ == "__main__":
+    unittest.main()

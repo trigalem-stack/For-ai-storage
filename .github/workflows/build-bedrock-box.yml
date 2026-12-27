@@ -26,6 +26,8 @@ jobs:
           java-version: '21'
           cache: maven
           cache-dependency-path: bedrock-box-plugin/pom.xml
+      - name: Run arena geometry and game-flow checks
+        run: python3 -m unittest discover -s bedrock-box-plugin/tests -p 'test_*.py' -v
       - name: Compile plugin for Paper 1.21.11
         run: mvn --batch-mode --no-transfer-progress -f bedrock-box-plugin/pom.xml clean verify
       - name: Stage and verify JAR
