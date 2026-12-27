@@ -155,6 +155,8 @@ class ArenaContractTests(unittest.TestCase):
         self.assertNotIn("block.setType(wall || y == baseY || y == maxY ? Material.BEDROCK : Material.STONE, false);", SOURCE)
         self.assertIn("block.setType(Material.AIR, false);", SOURCE)
         self.assertIn("validateBuiltMatch(rosters, players);", SOURCE)
+        self.assertIn("boolean slabOverriddenByPassage = arena.exitTunnelAir.contains(blockKey)", SOURCE)
+        self.assertIn("|| arena.exitTunnelStone.contains(blockKey) || arena.shopAccessAir.contains(blockKey);", SOURCE)
         self.assertIn("return baseY + height / 2;", SOURCE)
         self.assertIn("arena.baseFloorY() + layer", SOURCE)
         self.assertIn("Full-volume", SOURCE)

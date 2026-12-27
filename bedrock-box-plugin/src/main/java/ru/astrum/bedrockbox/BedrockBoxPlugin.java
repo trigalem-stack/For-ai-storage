@@ -764,10 +764,15 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                             if (bed.getPart() != expectedPart || bed.getFacing() != rotateFace(BlockFace.EAST, layout.side()))
                                 throw new IllegalStateException("Неверно развернута кровать базы " + team.displayName);
                         }
-                        if ((mark == '_' || mark == 'T') && (layout.duo() || z < 7)) {
+                        boolean slabOverriddenByPassage = arena.exitTunnelAir.contains(blockKey)
+                                || arena.exitTunnelStone.contains(blockKey) || arena.shopAccessAir.contains(blockKey);
+                        if ((mark == '_' || mark == 'T') && !slabOverriddenByPassage
+                                && (layout.duo() || z < 7)) {
                             String expectedType = mark == 'T' ? "type=top" : "type=bottom";
                             if (!block.getBlockData().getAsString().contains(expectedType))
-                                throw new IllegalStateException("Неверная высота плиты в базе " + team.displayName);
+                                throw new IllegalStateException("Неверная высота плиты в базе " + team.displayName
+                                        + " в " + blockKey + ": ожидалось " + expectedType + ", найдено "
+                                        + block.getBlockData().getAsString());
                         }
                     }
                 }
