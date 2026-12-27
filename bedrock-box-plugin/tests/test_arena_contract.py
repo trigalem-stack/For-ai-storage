@@ -538,6 +538,8 @@ class ArenaContractTests(unittest.TestCase):
         base_builder = SOURCE[SOURCE.index("private void buildTeamBase"):SOURCE.index("private Location playerSpawn")]
         self.assertIn("protectedBlocks.add(BlockKey.of(signBlock));", base_builder)
         self.assertNotIn("protectedBlocks.add(BlockKey.of(signBlock.getRelative(BlockFace.DOWN)))", base_builder)
+        self.assertIn('sign.setLine(2, "");', base_builder)
+        self.assertIn('sign.setLine(3, "");', base_builder)
 
     def test_stop_clears_waiting_queue_and_resets_preparation_state(self):
         stop_command = SOURCE[SOURCE.index('if (args.length > 0 && args[0].equalsIgnoreCase("stop"))'):
@@ -559,8 +561,8 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("lobbyOriginalBlocks.putIfAbsent(BlockKey.of(block), block.getState());", kiosk)
         self.assertIn("sign.getPersistentDataContainer().set(teamKey", kiosk)
         self.assertIn('sign.setLine(1, "Команда: " + count + "/" + teamCapacityForMode());', kiosk)
-        self.assertNotIn('sign.setLine(2, "Матч: "', kiosk)
-        self.assertIn('sign.setLine(2, "ПКМ — выбрать");', kiosk)
+        self.assertIn('sign.setLine(2, "Матч: " + queue.size() + "/" + targetPlayerCount);', kiosk)
+        self.assertIn('sign.setLine(3, "ПКМ — выбрать");', kiosk)
         restore = SOURCE[SOURCE.index("private void restoreLobbyPlatform"):SOURCE.index("@EventHandler", SOURCE.index("private void restoreLobbyPlatform"))]
         self.assertIn("original.update(true, false);", restore)
         self.assertIn("lobbyOriginalBlocks.clear();", restore)

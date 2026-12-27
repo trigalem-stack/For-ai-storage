@@ -471,8 +471,8 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             long count = queue.values().stream().filter(value -> value == team.id).count();
             sign.setLine(0, team.color + team.displayName);
             sign.setLine(1, "Команда: " + count + "/" + teamCapacityForMode());
-            sign.setLine(2, "ПКМ — выбрать");
-            sign.setLine(3, "");
+            sign.setLine(2, "Матч: " + queue.size() + "/" + targetPlayerCount);
+            sign.setLine(3, "ПКМ — выбрать");
             sign.update(true, false);
         }
     }
@@ -2213,6 +2213,8 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                     sign.setLine(0, "База игрока");
                     sign.setLine(1, slot < teammates.size()
                             ? "(" + teammates.get(slot).getName() + ")" : "(тиммейт)");
+                    sign.setLine(2, "");
+                    sign.setLine(3, "");
                     sign.update(true, false);
                 }
 
