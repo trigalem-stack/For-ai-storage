@@ -91,6 +91,7 @@ import org.bukkit.block.BlockFace;
 public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin implements Listener, TabCompleter {
     private static final int MAX_TEAMS = 4;
     private static final int TEAM_CAPACITY = 2;
+    private static final List<String> PLAYER_COUNT_MODE_ARGS = List.of("2", "3", "4", "5", "6", "7", "8");
     private static final int ARENA_SIZE = 84;
     private static final int ARENA_HEIGHT = 42;
     private static final int BASE_EXIT_TUNNEL_LENGTH = 9;
@@ -320,8 +321,8 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             return true;
         }
         if (args.length > 0 && args[0].equalsIgnoreCase("p")) {
-            if (args.length != 2 || !List.of("2", "3", "4").contains(args[1])) {
-                sender.sendMessage(ChatColor.YELLOW + "Использование: /bedrockor p <2|3|4>");
+            if (args.length != 2 || !PLAYER_COUNT_MODE_ARGS.contains(args[1])) {
+                sender.sendMessage(ChatColor.YELLOW + "Использование: /bedrockor p <2|3|4|5|6|7|8>");
                 return true;
             }
             if (arena != null || !queue.isEmpty()) {
@@ -361,7 +362,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             return true;
         }
         if (!(sender instanceof Player player)) {
-            sender.sendMessage("В игре: /bedrockor, /bedrockor team, /bedrockor test solo|duo; режимы /bedrockor p 2|3|4.");
+            sender.sendMessage("В игре: /bedrockor, /bedrockor team, /bedrockor test solo|duo; режимы /bedrockor p 2|3|4|5|6|7|8.");
             return true;
         }
         if (args.length > 0 && args[0].equalsIgnoreCase("leave")) {
@@ -392,7 +393,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             openTeamMenu(player);
             return true;
         }
-        player.sendMessage(ChatColor.YELLOW + "Подсказка: /bedrockor — выбор команды; /bedrockor p 2|3|4 — режим; /bedrockor test solo|duo — проверки баз; /bedrockor leave — выйти.");
+        player.sendMessage(ChatColor.YELLOW + "Подсказка: /bedrockor — выбор команды; /bedrockor p 2|3|4|5|6|7|8 — режим; /bedrockor test solo|duo — проверки баз; /bedrockor leave — выйти.");
         return true;
     }
 
@@ -401,7 +402,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         if (args.length == 1) return List.of("team", "p", "leave", "stop", "join", "test").stream()
                 .filter(value -> value.startsWith(args[0].toLowerCase())).toList();
         if (args.length == 2 && args[0].equalsIgnoreCase("test")) return List.of("solo", "duo");
-        if (args.length == 2 && args[0].equalsIgnoreCase("p")) return List.of("2", "3", "4");
+        if (args.length == 2 && args[0].equalsIgnoreCase("p")) return PLAYER_COUNT_MODE_ARGS;
         if (args.length == 2 && args[0].equalsIgnoreCase("team")) return GAME_TEAMS.stream().map(team -> team.key).toList();
         return List.of();
     }
@@ -545,7 +546,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                 ? "Выберите цвет базы для отдельного теста " + (testSolo ? "соло" : "дуо") + "."
                 : targetPlayerCount == 2
                         ? "Режим на 2 игроков: выберите разные команды, по одному игроку в каждой."
-                        : "Команда вмещает до 2 игроков; матч начнётся при наборе режима в 3 или 4 игрока."));
+                        : "В команде до 2 игроков; матч начнётся при наборе выбранного режима (3–8 игроков)."));
     }
 
     private void selectTeam(Player player, TeamInfo team) {

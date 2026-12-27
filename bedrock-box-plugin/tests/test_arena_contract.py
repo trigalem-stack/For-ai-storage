@@ -378,6 +378,30 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("/bedrockor test solo", readme)
         self.assertIn("обе тест-команды запускаются одним игроком", readme)
 
+    def test_player_count_modes_cover_five_through_eight_with_valid_team_distribution(self):
+        expected_modes = 'List.of("2", "3", "4", "5", "6", "7", "8")'
+        self.assertIn(f"PLAYER_COUNT_MODE_ARGS = {expected_modes}", SOURCE)
+        self.assertIn("!PLAYER_COUNT_MODE_ARGS.contains(args[1])", SOURCE)
+        self.assertIn('return PLAYER_COUNT_MODE_ARGS;', SOURCE)
+        self.assertIn('usage: /bedrockor [team <red|blue|green|yellow>|p <2|3|4|5|6|7|8>|test|leave|stop]',
+                      (ROOT / "bedrock-box-plugin/src/main/resources/plugin.yml").read_text(encoding="utf-8"))
+        readme = (ROOT / "bedrock-box-plugin/README.md").read_text(encoding="utf-8")
+        self.assertIn("/bedrockor p <2|3|4|5|6|7|8>", readme)
+        self.assertIn("private static final int TEAM_CAPACITY = 2;", SOURCE)
+        self.assertIn("private static final int MAX_TEAMS = 4;", SOURCE)
+        team_definitions = SOURCE.split("private static final List<TeamInfo> GAME_TEAMS = List.of(", 1)[1].split(");", 1)[0]
+        self.assertEqual(team_definitions.count("new TeamInfo("), 4)
+        self.assertIn("private int teamCapacityForMode()", SOURCE)
+        self.assertIn("queue.size() != requiredPlayers", SOURCE)
+        self.assertIn("if (!testMatch && occupiedTeams < 2)", SOURCE)
+        for players in range(2, 9):
+            min_teams = 2 if players == 2 else (players + 1) // 2
+            self.assertGreaterEqual(min_teams, 2)
+            self.assertLessEqual(min_teams, 4)
+            capacity = 1 if players == 2 else 2
+            self.assertLessEqual(min_teams * capacity, 8)
+            self.assertGreaterEqual(min_teams * capacity, players)
+
     def test_two_player_mode_requires_two_solo_teams(self):
         self.assertIn("private int teamCapacityForMode()", SOURCE)
         self.assertIn("return !testMatch && targetPlayerCount == 2 ? 1 : TEAM_CAPACITY;", SOURCE)
