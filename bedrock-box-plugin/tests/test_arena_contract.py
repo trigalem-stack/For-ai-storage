@@ -250,6 +250,24 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("if (survivingTeams.size() > 1) return;", winner)
         self.assertIn("endGame(winner, true);", winner)
 
+    def test_team_tags_are_visible_in_player_list_and_removed_after_match(self):
+        visibility = SOURCE[SOURCE.index("private void setupTeamScoreboards()"):SOURCE.index("private void updateTeamVisibility()")]
+        self.assertIn("scoreboard.registerNewTeam(scoreboardTeamName(target.id))", visibility)
+        self.assertIn("tagTeam.addEntry(targetPlayer.getName());", visibility)
+        updater = SOURCE[SOURCE.index("private void updateTeamVisibility()"):SOURCE.index("private NamedTextColor toNamedColor")]
+        self.assertIn('tagTeam.setPrefix(targetTeam == null ? "" : targetTeam.color + "[" + targetTeam.tag + "] ");', updater)
+        self.assertNotIn("teammate && targetTeam != null ?", updater)
+        self.assertIn("teammate || withinFifteenBlocks", updater)
+        cleanup = SOURCE[SOURCE.index("private void clearTeamScoreboards()"):SOURCE.index("private void updateTeamVisibility()")]
+        self.assertIn("team.unregister();", cleanup)
+        self.assertIn("teamScoreboards.clear();", cleanup)
+        end_game = SOURCE[SOURCE.index("private void endGame("):SOURCE.index("private boolean isParticipant")]
+        self.assertIn("participant.original.restore(player, finishedArena, true);", end_game)
+        self.assertIn("clearTeamScoreboards();", end_game)
+        self.assertIn("clearTeamScoreboards();", SOURCE[SOURCE.index("private void abortMatchStart"):SOURCE.index("private void validateBuiltMatch")])
+        team_name = re.search(r'private String scoreboardTeamName.*?return "bb" \+ playerId.*?;', SOURCE, re.S)
+        self.assertIsNotNone(team_name)
+
     def test_proximity_is_15_blocks_and_test_modes_are_separate(self):
         self.assertIn("distanceSquared(targetPlayer.getLocation()) <= 225.0", SOURCE)
         self.assertNotIn("<= 400.0", SOURCE)

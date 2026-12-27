@@ -668,7 +668,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             Player player = Bukkit.getPlayer(participant.id);
             if (player != null) participant.original.restore(player, arena, false);
         }
-        teamScoreboards.clear();
+        clearTeamScoreboards();
         if (arena != null) arena.dispose();
         else if (fallbackWorld != null) disposeMatchWorld(fallbackWorld);
         arena = null;
@@ -1517,6 +1517,13 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         return "bb" + playerId.toString().replace("-", "").substring(0, 10);
     }
 
+    private void clearTeamScoreboards() {
+        for (Scoreboard scoreboard : teamScoreboards.values()) {
+            for (Team team : new ArrayList<>(scoreboard.getTeams())) team.unregister();
+        }
+        teamScoreboards.clear();
+    }
+
     private void updateTeamVisibility() {
         if (arena == null || participants.isEmpty()) return;
         for (Participant viewer : participants.values()) {
@@ -1535,8 +1542,10 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                 tagTeam.setNameTagVisibility(teammate || withinFifteenBlocks
                         ? NameTagVisibility.ALWAYS : NameTagVisibility.NEVER);
                 TeamInfo targetTeam = TeamInfo.byId(target.teamId);
-                tagTeam.setPrefix(teammate && targetTeam != null ? targetTeam.color + "[" + targetTeam.tag + "] " : "");
-                tagTeam.setColor(teammate && targetTeam != null ? targetTeam.color : ChatColor.WHITE);
+                // Scoreboard team prefixes appear in the player list as well as above-head names.
+                // Keep the team tag for every viewer; visibility rules still only affect overhead names.
+                tagTeam.setPrefix(targetTeam == null ? "" : targetTeam.color + "[" + targetTeam.tag + "] ");
+                tagTeam.setColor(targetTeam == null ? ChatColor.WHITE : targetTeam.color);
                 if (teammate && !viewer.id.equals(target.id)) teammateNames.add(targetPlayer.getName());
             }
             TeamInfo ownTeam = TeamInfo.byId(viewer.teamId);
@@ -1606,7 +1615,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         }
         finishedArena.dispose();
         participants.clear();
-        teamScoreboards.clear();
+        clearTeamScoreboards();
         arena = null;
         testMatch = false;
         testSolo = false;
