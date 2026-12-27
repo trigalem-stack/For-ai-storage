@@ -1251,6 +1251,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             int x = location.getBlockX();
             int y = location.getBlockY();
             int z = location.getBlockZ();
+            protectedBlocks.add(BlockKey.of(world.getBlockAt(x, y - 1, z)));
             for (int dy = 0; dy <= 1; dy++) {
                 protectBedrock(x - 1, y + dy, z);
                 protectBedrock(x + 1, y + dy, z);
@@ -1295,6 +1296,10 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             chestOwners.put(BlockKey.of(chest), ownerId);
             protectedBlocks.add(BlockKey.of(chest));
             protectedBlocks.add(BlockKey.of(signBlock));
+            protectedBlocks.add(BlockKey.of(world.getBlockAt(spot.bedX, surfaceY - 1, spot.bedZ)));
+            protectedBlocks.add(BlockKey.of(world.getBlockAt(head.getX(), surfaceY - 1, head.getZ())));
+            protectedBlocks.add(BlockKey.of(world.getBlockAt(spot.chestX, surfaceY - 1, spot.chestZ)));
+            protectedBlocks.add(BlockKey.of(world.getBlockAt(spot.signX, surfaceY - 1, spot.signZ)));
             return info;
         }
 
