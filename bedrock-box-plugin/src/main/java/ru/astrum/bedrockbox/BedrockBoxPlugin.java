@@ -386,8 +386,8 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             targetPlayerCount = 2;
             queue.put(player.getUniqueId(), testTeam.id);
             String layoutName = testSolo ? "соло" : "дуо";
-            player.sendMessage(ChatColor.GOLD + "Запускаю тест " + layoutName + " на стороне команды "
-                    + testTeam.displayName + ". Подготовка арены началась; остановка — /bedrockor stop.");
+            player.sendMessage(ChatColor.GOLD + "Запускаю тест " + layoutName
+                    + ". Подготовка арены началась; остановка — /bedrockor stop.");
             tryStartQueuedMatch();
             return true;
         }
@@ -1096,22 +1096,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
 
         PlacementCandidate selected = candidates.get(random.nextInt(candidates.size()));
         Map<Integer, BasePlacement> placements = selected.placements();
-        getLogger().info("Высоты баз выдаются перемешанным циклом из пяти уровней без повторов до полного круга; "
-                + "для матча выпало " + selectedHeightVariant + " (Y=" + sharedFloorY + ").");
-        String nearestBaseDistance = Double.isInfinite(selected.minimumDistanceSquared())
-                ? "соперников в этом тесте нет"
-                : Math.round(Math.sqrt(selected.minimumDistanceSquared()) * 10.0) / 10.0 + " блока";
-        getLogger().info("Распределение сторон/мест рассчитано по " + candidates.size()
-                + " согласованным вариантам с расстоянием между командами строго больше 50 блоков; "
-                + "все варианты на 50 блоках и ближе имеют шанс 0%. Ближайшие базы в выбранном варианте: "
-                + nearestBaseDistance + ".");
-        for (int teamId : teamIds) {
-            BasePlacement placement = placements.get(teamId);
-            getLogger().info("Команда " + teamId + " получила сторону " + (placement.side() + 1)
-                    + ", полосу " + placement.lateralOffset() + "; шанс этой пары в допустимом распределении "
-                    + placementPairChance(teamId, placement, candidates) + ". "
-                    + placementChanceSummary(teamId, candidates));
-        }
+        getLogger().info("Расстановка баз для матча рассчитана.");
 
         Set<Integer> uniqueSides = new HashSet<>();
         for (BasePlacement placement : placements.values()) {
@@ -1162,33 +1147,6 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             }
         }
         return candidates;
-    }
-
-    private String placementPairChance(int teamId, BasePlacement placement, List<PlacementCandidate> candidates) {
-        long matches = candidates.stream().filter(candidate -> {
-            BasePlacement option = candidate.placements().get(teamId);
-            return option.side() == placement.side() && option.lateralOffset() == placement.lateralOffset();
-        }).count();
-        return Math.round(matches * 1000.0 / candidates.size()) / 10.0 + "%";
-    }
-
-    private String placementChanceSummary(int teamId, List<PlacementCandidate> candidates) {
-        StringBuilder summary = new StringBuilder("Варианты этой команды: ");
-        boolean first = true;
-        for (int side = 0; side < 4; side++) {
-            for (int lane : List.of(-20, -7, 7, 20)) {
-                int selectedSide = side;
-                long matches = candidates.stream().filter(candidate -> {
-                    BasePlacement option = candidate.placements().get(teamId);
-                    return option.side() == selectedSide && option.lateralOffset() == lane;
-                }).count();
-                if (!first) summary.append(", ");
-                first = false;
-                summary.append(selectedSide + 1).append('/').append(lane).append('=').append(
-                        Math.round(matches * 1000.0 / candidates.size()) / 10.0).append('%');
-            }
-        }
-        return summary.toString();
     }
 
     private int baseFloorYForVariant(GameArena arena, HeightVariant variant) {
@@ -1376,11 +1334,11 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         addOffer(0, "Эндерняк ×12", new ItemStack(Material.END_STONE, 12), cost(Material.COBBLESTONE, 64));
         addOffer(0, "Обсидиан ×10", new ItemStack(Material.OBSIDIAN, 10),
                 cost(Material.GOLD_INGOT, 2), cost(Material.COBBLESTONE, 32));
-        addOffer(0, "Дубовые ступени ×8", new ItemStack(Material.OAK_STAIRS, 8), cost(Material.IRON_INGOT, 1));
+        addOffer(0, "Дубовые ступени ×8", new ItemStack(Material.OAK_STAIRS, 8), cost(Material.COBBLESTONE, 16));
         addOffer(0, "Дубовые люки ×16", new ItemStack(Material.OAK_TRAPDOOR, 16), cost(Material.COBBLESTONE, 16));
         addOffer(0, "Дубовые двери ×4", new ItemStack(Material.OAK_DOOR, 4), cost(Material.COBBLESTONE, 16));
         addOffer(0, "Железные люки ×6", new ItemStack(Material.IRON_TRAPDOOR, 6), cost(Material.COBBLESTONE, 16));
-        addOffer(0, "Дубовые кнопки ×4", new ItemStack(Material.OAK_BUTTON, 4), cost(Material.IRON_INGOT, 1));
+        addOffer(0, "Дубовые кнопки ×4", new ItemStack(Material.OAK_BUTTON, 4), cost(Material.COBBLESTONE, 16));
         addOffer(0, "Каменные кнопки ×4", new ItemStack(Material.STONE_BUTTON, 4), cost(Material.COBBLESTONE, 16));
         addOffer(0, "Железные двери ×4", new ItemStack(Material.IRON_DOOR, 4), cost(Material.COBBLESTONE, 32));
         addOffer(0, "Дубовые плиты ×6", new ItemStack(Material.OAK_SLAB, 6), cost(Material.COBBLESTONE, 16));
@@ -1403,6 +1361,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         addOffer(0, "Рельсы ×12", new ItemStack(Material.RAIL, 12), cost(Material.COBBLESTONE, 16));
         addOffer(0, "Компостер", new ItemStack(Material.COMPOSTER), cost(Material.COBBLESTONE, 16));
         addOffer(0, "Заострённые капельники ×8", new ItemStack(Material.POINTED_DRIPSTONE, 8), cost(Material.COBBLESTONE, 16));
+        addOffer(0, "Крюки для растяжки ×6", new ItemStack(Material.TRIPWIRE_HOOK, 6), cost(Material.COBBLESTONE, 16));
         addOffer(0, "Рычаги ×4", new ItemStack(Material.LEVER, 4), cost(Material.COBBLESTONE, 16));
         addOffer(0, "Редстоуновая пыль ×32", new ItemStack(Material.REDSTONE, 32), cost(Material.COBBLESTONE, 16));
         addOffer(0, "Поршни ×6", new ItemStack(Material.PISTON, 6), cost(Material.COBBLESTONE, 16));
@@ -1484,6 +1443,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         addOffer(1, "Незеритовые ботинки · Защита I · Прочность II", netheriteBoots,
                 cost(diamondBoots, 1), cost(Material.GOLD_INGOT, 3));
 
+        ItemStack knockbackStick = enchantedTool(Material.STICK, "Палка · Отдача II", Enchantment.KNOCKBACK, 2);
         ItemStack ironSword = enchantedTool(Material.IRON_SWORD, "Железный меч · Прочность I", Enchantment.UNBREAKING, 1);
         ItemStack diamondSword = enchantedTool(Material.DIAMOND_SWORD, "Алмазный меч · Острота I · Прочность I",
                 Enchantment.SHARPNESS, 1, Enchantment.UNBREAKING, 1);
@@ -1495,6 +1455,8 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                 cost(Material.COBBLESTONE, 64), cost(Material.GOLD_INGOT, 2));
         addOffer(1, "Незеритовый меч · Острота I · Прочность II", netheriteSword,
                 cost(diamondSword, 1), cost(Material.GOLD_INGOT, 3));
+        addOffer(1, "Палка · Отдача II", knockbackStick,
+                cost(Material.IRON_INGOT, 3), cost(Material.COBBLESTONE, 32));
         addOffer(1, "Каменное копьё", stoneSpear, cost(Material.COBBLESTONE, 32));
         addOffer(1, "Железное копьё · Острота I · Прочность II", ironSpear,
                 cost(Material.IRON_INGOT, 1), cost(Material.COBBLESTONE, 64));
@@ -1567,7 +1529,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             case STONE_PICKAXE, IRON_PICKAXE, DIAMOND_PICKAXE, NETHERITE_PICKAXE,
                     IRON_AXE, DIAMOND_AXE, DIAMOND_SHOVEL, END_STONE, OBSIDIAN,
                     WATER_BUCKET, LAVA_BUCKET, IRON_INGOT, GOLD_INGOT -> 1;
-            case STRING, POINTED_DRIPSTONE, IRON_TRAPDOOR, SLIME_BLOCK, HONEY_BLOCK, ARMOR_STAND,
+            case STRING, POINTED_DRIPSTONE, IRON_TRAPDOOR, TRIPWIRE_HOOK, SLIME_BLOCK, HONEY_BLOCK, ARMOR_STAND,
                     HOPPER_MINECART, RAIL, COMPOSTER, LEVER, REDSTONE, PISTON, STICKY_PISTON,
                     REDSTONE_TORCH, REDSTONE_BLOCK, REPEATER, COMPARATOR, HOPPER, DROPPER,
                     OBSERVER, DISPENSER -> 3;
@@ -1777,6 +1739,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             case END_STONE -> "Эндерняк";
             case OBSIDIAN -> "Обсидиан";
             case STRING -> "Нить";
+            case TRIPWIRE_HOOK -> "Крюк для растяжки";
             case SAND -> "Песок";
             case SLIME_BLOCK -> "Слизневый блок";
             case HONEY_BLOCK -> "Медовый блок";
