@@ -170,6 +170,14 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("testSolo ? 1 : testMatch ? Math.max(2, teammates.size()) : teammates.size()", SOURCE)
         self.assertIn("teammates.size() >= 2 || (testMatch && !testSolo)", SOURCE)
 
+    def test_two_player_mode_requires_two_solo_teams(self):
+        self.assertIn("private int teamCapacityForMode()", SOURCE)
+        self.assertIn("return !testMatch && targetPlayerCount == 2 ? 1 : TEAM_CAPACITY;", SOURCE)
+        self.assertIn("Режим на 2 игроков: выберите разные команды, по одному игроку в каждой.", SOURCE)
+        self.assertIn("Режим на 2 игроков требует две команды по одному игроку", SOURCE)
+        self.assertIn("обе базы должны быть соло", SOURCE)
+        self.assertIn("targetPlayerCount == 2", SOURCE)
+
     def test_empty_teams_are_skipped_and_random_offsets_cover_each_side(self):
         self.assertIn("if (teammates == null || teammates.isEmpty()) continue;", SOURCE)
         for offset in range(4):

@@ -306,7 +306,10 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             testMatch = false;
             testSolo = false;
             targetPlayerCount = Integer.parseInt(args[1]);
-            Bukkit.broadcastMessage(ChatColor.AQUA + "Bedrock Box: выбран режим на " + targetPlayerCount + " игроков. Команды: /bedrockor");
+            String modeDescription = targetPlayerCount == 2
+                    ? "режим на 2 игроков: по одному игроку в каждой из двух команд"
+                    : "режим на " + targetPlayerCount + " игроков; в команде до двух участников";
+            Bukkit.broadcastMessage(ChatColor.AQUA + "Bedrock Box: выбран " + modeDescription + ". Команды: /bedrockor");
             if (sender instanceof Player player) createLobbyTeamSigns(player);
             return true;
         }
@@ -445,7 +448,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             if (Objects.equals(queue.get(player.getUniqueId()), team.id)) count--;
             ItemStack icon = new ItemStack(team.wool);
             ItemMeta meta = icon.getItemMeta();
-            meta.setDisplayName(team.color + team.displayName + ChatColor.GRAY + " (" + count + "/" + TEAM_CAPACITY + ")");
+            meta.setDisplayName(team.color + team.displayName + ChatColor.GRAY + " (" + count + "/" + teamCapacityForMode() + ")");
             meta.setLore(List.of(ChatColor.YELLOW + "Нажмите, чтобы выбрать эту команду.",
                     ChatColor.GRAY + "Игроков в матче: " + queue.size() + "/" + targetPlayerCount));
             meta.getPersistentDataContainer().set(teamKey, PersistentDataType.INTEGER, team.id);
@@ -455,7 +458,9 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         player.openInventory(inventory);
         player.sendMessage(ChatColor.GRAY + (testMatch
                 ? "Выберите цвет базы для отдельного теста " + (testSolo ? "соло" : "дуо") + "."
-                : "Команда вмещает до 2 игроков; матч начнётся при наборе режима в 2, 3 или 4 игрока."));
+                : targetPlayerCount == 2
+                        ? "Режим на 2 игроков: выберите разные команды, по одному игроку в каждой."
+                        : "Команда вмещает до 2 игроков; матч начнётся при наборе режима в 3 или 4 игрока."));
     }
 
     private void selectTeam(Player player, TeamInfo team) {
@@ -471,8 +476,9 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         }
         long teamCount = queue.values().stream().filter(value -> value == team.id).count();
         if (Objects.equals(oldTeam, team.id)) teamCount--;
-        if (teamCount >= TEAM_CAPACITY) {
-            player.sendMessage(ChatColor.RED + team.displayName + " команда уже заполнена (2/2).");
+        int teamCapacity = teamCapacityForMode();
+        if (teamCount >= teamCapacity) {
+            player.sendMessage(ChatColor.RED + team.displayName + " команда уже заполнена (" + teamCapacity + "/" + teamCapacity + ").");
             return;
         }
         queue.put(id, team.id);
@@ -480,6 +486,10 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         player.sendMessage(team.color + "Вы выбрали команду " + team.displayName + ".");
         broadcastQueue();
         tryStartQueuedMatch();
+    }
+
+    private int teamCapacityForMode() {
+        return !testMatch && targetPlayerCount == 2 ? 1 : TEAM_CAPACITY;
     }
 
     private void tryStartQueuedMatch() {
@@ -501,7 +511,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         for (TeamInfo team : GAME_TEAMS) {
             long count = queue.values().stream().filter(value -> value == team.id).count();
             if (counts.length() > 0) counts.append(ChatColor.DARK_GRAY).append(" | ");
-            counts.append(team.color).append(team.displayName).append(" ").append(count).append("/").append(TEAM_CAPACITY);
+            counts.append(team.color).append(team.displayName).append(" ").append(count).append("/").append(teamCapacityForMode());
         }
         String message = ChatColor.GOLD + "Bedrock Box: " + ChatColor.YELLOW + queue.size() + "/" + targetPlayerCount
                 + ChatColor.GRAY + " игроков — " + counts + ChatColor.GRAY + ". /bedrockor team — сменить команду; /bedrockor leave — выйти.";
@@ -611,11 +621,17 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
 
     private void validateBuiltMatch(Map<Integer, List<Player>> rosters, List<Player> players) {
         if (arena == null) throw new IllegalStateException("Арена отсутствует при проверке матча");
+        if (!testMatch && targetPlayerCount == 2
+                && (rosters.size() != 2 || rosters.values().stream().anyMatch(members -> members == null || members.size() != 1))) {
+            throw new IllegalStateException("Режим на 2 игроков требует две команды по одному игроку");
+        }
         Set<Integer> activeTeams = new HashSet<>();
         for (Map.Entry<Integer, List<Player>> entry : rosters.entrySet())
             if (entry.getValue() != null && !entry.getValue().isEmpty()) activeTeams.add(entry.getKey());
         if (!arena.baseLayouts.keySet().equals(activeTeams))
             throw new IllegalStateException("Базы построены не для тех команд, что участвуют в матче");
+        if (!testMatch && targetPlayerCount == 2 && arena.baseLayouts.values().stream().anyMatch(BaseLayout::duo))
+            throw new IllegalStateException("В режиме на 2 игроков обе базы должны быть соло");
         if (arena.baseFootprint.size() != activeTeams.size() * 13 * 15 * 5)
             throw new IllegalStateException("Размер отпечатка баз не совпадает со схемой 13×15×5");
         if (arena.beds.size() != players.size() || arena.bedOwners.size() != players.size() * 2)
