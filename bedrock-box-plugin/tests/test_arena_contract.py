@@ -133,10 +133,17 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("permutations(List.of(0, 1, 2, 3), teamIds.size())", planner)
         self.assertIn("Math.abs(sides.get(0) - sides.get(1)) != 2", planner)
         self.assertIn("permutations(List.of(-20, -7, 7, 20), teamIds.size())", planner)
-        self.assertIn("permutations(List.of(0, 1, 2, 3), teamIds.size())", planner)
+        self.assertIn("sampleHeightAssignments(teamIds.size(), random)", planner)
+        self.assertIn("BASE_HEIGHT_LEVEL_COUNT = 12", SOURCE)
+        self.assertIn("MAX_HEIGHT_ASSIGNMENTS = 128", SOURCE)
         self.assertIn("distanceSquared > bestDistanceSquared", planner)
         self.assertIn("minimumTeamSpawnDistanceSquared", planner)
-        self.assertIn("int floorY = minFloorY + (int) Math.round((maxFloorY - minFloorY) * heights.get(index) / 3.0);", planner)
+        self.assertIn("BASE_HEIGHT_LEVEL_COUNT - 1", planner)
+        self.assertIn("previousBasePlacementSignature", planner)
+        self.assertIn("bestDifferentFromPrevious", planner)
+        floor_levels = [65 + round((100 - 65) * level / 11) for level in range(12)]
+        self.assertEqual(len(set(floor_levels)), 12)
+        self.assertEqual((floor_levels[0], floor_levels[-1]), (65, 100))
         self.assertIn("placement.side()", SOURCE[SOURCE.index("private void finishMatchStart"):SOURCE.index("private void abortMatchStart")])
 
         transform_code = SOURCE[SOURCE.index("private int[] transformBaseCell"):SOURCE.index("private float yawForFacing")]
@@ -150,7 +157,7 @@ class ArenaContractTests(unittest.TestCase):
 
     def test_any_unique_side_lane_and_height_combination_keeps_bases_and_tunnels_separate(self):
         lanes = (-20, -7, 7, 20)
-        heights = (65, 77, 88, 100)
+        heights = tuple(65 + round((100 - 65) * level / 11) for level in range(12))
         volumes = {
             (side, lane, floor): modified_volume(side, lane, floor)
             for side in range(4) for lane in lanes for floor in heights
@@ -218,6 +225,13 @@ class ArenaContractTests(unittest.TestCase):
         self.assertEqual(bedrock_shell, 27_392)
         self.assertIn("wall || y == minY || y == maxY ? Material.BEDROCK : Material.STONE", SOURCE)
         self.assertIn("new EmptyWorldGenerator(size, height, requestedBaseY)", SOURCE)
+        weather = SOURCE[SOURCE.index("private void configurePermanentDayAndSun"):SOURCE.index("private World createMatchWorld")]
+        self.assertIn("GameRule.DO_DAYLIGHT_CYCLE, false", weather)
+        self.assertIn("GameRule.DO_WEATHER_CYCLE, false", weather)
+        self.assertIn("world.setTime(1000L);", weather)
+        self.assertIn("world.setStorm(false);", weather)
+        self.assertIn("world.setThundering(false);", weather)
+        self.assertIn("configurePermanentDayAndSun(world);", SOURCE)
         self.assertIn("world.setKeepSpawnInMemory(false);", SOURCE)
         self.assertIn("double safeOutside = size + 128.5;", SOURCE)
         self.assertIn("The actual match spawn is set to the arena center after createWorld() returns.", SOURCE)
@@ -234,6 +248,8 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("int floorY = baseFloorY(side);", SOURCE)
         self.assertIn("arena.baseFloorY(layout.side()) + layer", SOURCE)
         self.assertIn("int maxFloorY = arena.baseY + arena.height - 6;", SOURCE)
+        self.assertIn("int floorY = minFloorY + (int) Math.round((maxFloorY - minFloorY)", SOURCE)
+        self.assertIn("* heights.get(index) / (double) (BASE_HEIGHT_LEVEL_COUNT - 1)", SOURCE)
         self.assertIn("Full-volume", SOURCE)
         self.assertIn("Validate only the actual edited geometry", SOURCE)
         self.assertIn("Коробка", (ROOT / "bedrock-box-plugin/README.md").read_text(encoding="utf-8"))
@@ -252,6 +268,11 @@ class ArenaContractTests(unittest.TestCase):
         self.assertNotIn("BLAST_FURNACE", SOURCE)
         self.assertNotIn("buildVillagerStall", SOURCE)
         self.assertIn('addOffer(0, "Эндерняк ×12", new ItemStack(Material.END_STONE, 12)', SOURCE)
+        self.assertIn('addOffer(0, "Дубовые ступени ×8", new ItemStack(Material.OAK_STAIRS, 8), cost(Material.IRON_INGOT, 1));', SOURCE)
+        self.assertIn('addOffer(0, "Дубовые люки ×16", new ItemStack(Material.OAK_TRAPDOOR, 16), cost(Material.IRON_INGOT, 2));', SOURCE)
+        self.assertIn('addOffer(0, "Дубовые двери ×4", new ItemStack(Material.OAK_DOOR, 4), cost(Material.IRON_INGOT, 2));', SOURCE)
+        self.assertIn('addOffer(0, "Дубовые кнопки ×4", new ItemStack(Material.OAK_BUTTON, 4), cost(Material.IRON_INGOT, 1));', SOURCE)
+        self.assertIn('addOffer(0, "Каменные плиты ×6", new ItemStack(Material.STONE_SLAB, 6), cost(Material.IRON_INGOT, 1));', SOURCE)
         self.assertIn('addOffer(0, "Эндерняк ×12", new ItemStack(Material.END_STONE, 12), cost(Material.COBBLESTONE, 64));', SOURCE)
         self.assertIn('addOffer(0, "Обсидиан ×10", new ItemStack(Material.OBSIDIAN, 10),', SOURCE)
         self.assertIn('cost(Material.GOLD_INGOT, 2), cost(Material.COBBLESTONE, 32));', SOURCE)
@@ -307,9 +328,13 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("player.setRespawnLocation(participant.spawn, true);", SOURCE)
         self.assertIn("player.setRespawnLocation(respawnLocation, true);", SOURCE)
         death = SOURCE[SOURCE.index("public void onPlayerDeath"):SOURCE.index("public void onPlayerRespawn")]
+        self.assertIn("participant.diedWithBedAvailable = participant.base != null && participant.base.alive", death)
         self.assertIn("event.setKeepInventory(false);", death)
         self.assertNotIn("event.getDrops().clear();", death)
         respawn = SOURCE[SOURCE.index("public void onPlayerRespawn"):SOURCE.index("public void onEntityExplosion")]
+        self.assertIn("boolean respawnWithBed = participant.diedWithBedAvailable && !participant.eliminated;", respawn)
+        self.assertIn("if (respawnWithBed)", respawn)
+        self.assertNotIn("if (participant.base.alive && !participant.eliminated)", respawn)
         self.assertIn("player.getInventory().setItem(0, new ItemStack(Material.WOODEN_PICKAXE));", respawn)
         winner = SOURCE[SOURCE.index("private void checkWinner()"):SOURCE.index("private void endGame(")]
         self.assertIn("if (arena == null || ending || matchStarting) return;", winner)
@@ -377,8 +402,9 @@ class ArenaContractTests(unittest.TestCase):
         builder = SOURCE[SOURCE.index("private void buildTeamBase"):SOURCE.index("private Location playerSpawn")]
         self.assertIn("if (solo && layer > 0 && z >= 7)", builder)
         self.assertIn("block.setType(isInsideBox(block.getX(), block.getY(), block.getZ())", builder)
-        self.assertIn("mark == '#' ? Material.BEDROCK : Material.STONE, false);", builder)
-        self.assertIn("mark == '#' && x <= 1 && isInsideBox(block.getX(), block.getY(), block.getZ())", builder)
+        self.assertIn("boolean outsideArena = !isInsideBox(block.getX(), block.getY(), block.getZ());", builder)
+        self.assertIn("block.setType(mark == '#' && outsideArena ? Material.BEDROCK : Material.STONE, false);", builder)
+        self.assertIn("case '#' -> arena.isInsideBox(block.getX(), block.getY(), block.getZ())", SOURCE)
         self.assertIn("if (mark == 'C')", builder)
         self.assertIn("block.setType(Material.AIR, false);", builder)
         self.assertIn("int chestZ = slot == 0 ? 1 : 9;", builder)
@@ -386,9 +412,9 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("if (mark == '_' || mark == 'T')", builder)
         self.assertNotIn("if (layer == 0 ||", builder)
         validation = SOURCE[SOURCE.index("private void validateBuiltMatch"):SOURCE.index("private Map<Integer, BasePlacement> planTeamBasePlacements")]
-        self.assertIn("case '#' -> Material.BEDROCK;", validation)
-        self.assertIn("else if (mark == '#' && x <= 1 && arena.isInsideBox(", validation)
-        self.assertIn("else if (!layout.duo() && layer > 0 && z >= 7 && arena.isInsideBox(", validation)
+        self.assertIn("case '#' -> arena.isInsideBox(block.getX(), block.getY(), block.getZ())", validation)
+        self.assertIn("? Material.STONE : Material.BEDROCK;", validation)
+        self.assertIn("else if (!layout.duo() && layer > 0 && z >= 7)", validation)
         self.assertIn("arena.exitTunnelAir.contains(blockKey)", validation)
         self.assertIn("case 'C' -> Material.AIR;", validation)
         self.assertIn("arena.baseChests.contains(blockKey)", validation)
@@ -402,6 +428,29 @@ class ArenaContractTests(unittest.TestCase):
         for chest, bed in (((8, 1), (10, 5)), ((8, 9), (10, 13))):
             self.assertGreater(math.dist(chest, bed), 4)
         self.assertNotIn("private static final int BASE_EXIT_TUNNEL_LENGTH = 8;", SOURCE)
+
+    def test_only_the_base_overhang_keeps_copied_bedrock(self):
+        layers = [FIXTURE_ROWS[index * 15:(index + 1) * 15] for index in range(5)]
+        for side in range(4):
+            for lateral in (-20, -7, 7, 20):
+                outside_blocks = 0
+                copied_bedrock_inside = 0
+                for layer in range(5):
+                    for z in range(15):
+                        for x in range(13):
+                            world_x, world_z = transform(x, z, side, lateral)
+                            inside = -42 <= world_x <= 41 and -42 <= world_z <= 41
+                            if not inside:
+                                outside_blocks += 1
+                            if layers[layer][z][x] == "#" and inside:
+                                copied_bedrock_inside += 1
+                self.assertEqual(outside_blocks, 75 * 5)
+                self.assertGreater(copied_bedrock_inside, 0)
+        builder = SOURCE[SOURCE.index("private void buildTeamBase"):SOURCE.index("private Location playerSpawn")]
+        self.assertIn("boolean outsideArena = !isInsideBox(block.getX(), block.getY(), block.getZ());", builder)
+        self.assertIn("block.setType(mark == '#' && outsideArena ? Material.BEDROCK : Material.STONE, false);", builder)
+        self.assertIn("case '#' -> arena.isInsideBox(block.getX(), block.getY(), block.getZ())", SOURCE)
+        self.assertIn("? Material.STONE : Material.BEDROCK;", SOURCE)
 
     def test_3x3x3_pickaxe_breaks_exact_cube_with_protection_events(self):
         offsets = [(x, y, z) for x in range(-1, 2) for y in range(-1, 2) for z in range(-1, 2)]
@@ -417,6 +466,17 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("arena.protectedBlocks.contains(key)", breaker)
         self.assertIn("arena.bedOwners.containsKey(key)", breaker)
         self.assertIn("target.getType() == Material.BEDROCK", breaker)
+
+    def test_managed_signs_cannot_be_opened_or_changed(self):
+        interact = SOURCE[SOURCE.index("public void onProtectedSignInteract"):SOURCE.index("public void onTeamSignClick")]
+        self.assertIn("Action.RIGHT_CLICK_BLOCK", interact)
+        self.assertIn("arena.protectedBlocks.contains(BlockKey.of(event.getClickedBlock()))", interact)
+        self.assertIn("event.setCancelled(true);", interact)
+        change = SOURCE[SOURCE.index("public void onProtectedSignChange"):SOURCE.index("public void onTeamSignClick")]
+        self.assertIn("SignChangeEvent event", change)
+        self.assertIn("arena.protectedBlocks.contains(key)", change)
+        self.assertIn("lobbyTeamSigns.containsKey(key)", change)
+        self.assertIn("event.setCancelled(true);", change)
 
     def test_lobby_kiosk_updates_and_restores_blocks(self):
         kiosk = SOURCE[SOURCE.index("private void createLobbyTeamSigns"):SOURCE.index("private void restoreLobbyPlatform")]
@@ -435,11 +495,15 @@ class ArenaContractTests(unittest.TestCase):
     def test_rejoin_does_not_eliminate_active_participant_and_dead_bed_still_eliminates_on_death(self):
         quit_handler = SOURCE[SOURCE.index("public void onQuit"):SOURCE.index("public void onJoin")]
         self.assertNotIn("participant.eliminated = true", quit_handler)
-        self.assertIn("Keep a disconnected participant in the match roster", quit_handler)
+        self.assertIn("Keep a disconnected participant and their last safe arena position", quit_handler)
+        self.assertIn("participant.reconnectLocation = lastLocation.clone();", quit_handler)
         join_handler = SOURCE[SOURCE.index("public void onJoin"):SOURCE.index("private void setupTeamScoreboards")]
         self.assertIn("if (participant.eliminated)", join_handler)
         self.assertIn("player.setGameMode(GameMode.SURVIVAL);", join_handler)
         self.assertIn("player.setRespawnLocation(null, true);", join_handler)
+        self.assertIn("Location reconnectLocation = participant.reconnectLocation;", join_handler)
+        self.assertIn("teleportInternally(player, reconnectLocation);", join_handler)
+        self.assertIn("arena.isPlayableLocation(reconnectLocation)", join_handler)
         respawn = SOURCE[SOURCE.index("public void onPlayerRespawn"):SOURCE.index("public void onEntityExplosion")]
         self.assertIn("participant.eliminated = true;", respawn)
         winner = SOURCE[SOURCE.index("private void checkWinner()"):SOURCE.index("private void endGame(")]

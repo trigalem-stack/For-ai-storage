@@ -59,6 +59,7 @@ import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.block.BlockPistonExtendEvent;
 import org.bukkit.event.block.BlockPistonRetractEvent;
+import org.bukkit.event.block.SignChangeEvent;
 import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
@@ -93,6 +94,8 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     private static final int ARENA_SIZE = 84;
     private static final int ARENA_HEIGHT = 42;
     private static final int BASE_EXIT_TUNNEL_LENGTH = 9;
+    private static final int BASE_HEIGHT_LEVEL_COUNT = 12;
+    private static final int MAX_HEIGHT_ASSIGNMENTS = 128;
     private static final int LOBBY_HEALTH = 20;
     private static final String MATCH_WORLD_PREFIX = "bedrockbox_match_";
     private static final List<TeamInfo> GAME_TEAMS = List.of(
@@ -213,6 +216,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     private boolean matchStarting;
     private GameArena arena;
     private boolean ending;
+    private String previousBasePlacementSignature;
 
     @Override
     public void onEnable() {
@@ -239,6 +243,14 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         restoreLobbyPlatform();
     }
 
+    private void configurePermanentDayAndSun(World world) {
+        world.setGameRule(GameRule.DO_DAYLIGHT_CYCLE, false);
+        world.setGameRule(GameRule.DO_WEATHER_CYCLE, false);
+        world.setTime(1000L);
+        world.setStorm(false);
+        world.setThundering(false);
+    }
+
     private World createMatchWorld(int size, int height, int requestedBaseY) {
         String worldName = MATCH_WORLD_PREFIX + UUID.randomUUID().toString().replace("-", "");
         World world = new WorldCreator(worldName)
@@ -250,6 +262,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         int baseY = Math.max(world.getMinHeight() + 1,
                 Math.min(world.getMaxHeight() - height - 1, requestedBaseY));
         world.setSpawnLocation(new Location(world, 0.5, baseY + 1, 0.5));
+        configurePermanentDayAndSun(world);
         world.setKeepSpawnInMemory(false);
         world.setAutoSave(false);
         world.setDifficulty(Difficulty.NORMAL);
@@ -471,6 +484,26 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             player.sendMessage(ChatColor.GREEN + "Точка возрождения установлена только на вашей кровати.");
         } else {
             player.sendMessage(ChatColor.RED + "Чужая кровать и кровать тиммейта не меняют вашу точку возрождения.");
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onProtectedSignInteract(PlayerInteractEvent event) {
+        if (event.getAction() != Action.RIGHT_CLICK_BLOCK || event.getClickedBlock() == null
+                || !(event.getClickedBlock().getState() instanceof Sign)) return;
+        if (arena != null && arena.protectedBlocks.contains(BlockKey.of(event.getClickedBlock()))) {
+            event.setCancelled(true);
+            event.getPlayer().sendMessage(ChatColor.RED + "Текст таблички базы нельзя менять.");
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onProtectedSignChange(SignChangeEvent event) {
+        BlockKey key = BlockKey.of(event.getBlock());
+        boolean protectedArenaSign = arena != null && arena.protectedBlocks.contains(key);
+        if (protectedArenaSign || lobbyTeamSigns.containsKey(key)) {
+            event.setCancelled(true);
+            event.getPlayer().sendMessage(ChatColor.RED + "Текст этой таблички нельзя менять.");
         }
     }
 
@@ -806,15 +839,13 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                         if (arena.baseChests.contains(blockKey)) expected = Material.CHEST;
                         else if (arena.exitTunnelAir.contains(blockKey) || arena.shopAccessAir.contains(blockKey)) expected = Material.AIR;
                         else if (arena.exitTunnelStone.contains(blockKey)) expected = Material.STONE;
-                        else if (!layout.duo() && layer > 0 && z >= 7 && arena.isInsideBox(
-                                block.getX(), block.getY(), block.getZ())) expected = Material.STONE;
-                        else if (mark == '#' && x <= 1 && arena.isInsideBox(
-                                block.getX(), block.getY(), block.getZ())) expected = Material.STONE;
                         else if (!layout.duo() && layer > 0 && z >= 7)
-                            expected = mark == '#' ? Material.BEDROCK : Material.STONE;
+                            expected = arena.isInsideBox(block.getX(), block.getY(), block.getZ())
+                                    ? Material.STONE : mark == '#' ? Material.BEDROCK : Material.STONE;
                         else expected = switch (mark) {
                             case '.' -> Material.AIR;
-                            case '#' -> Material.BEDROCK;
+                            case '#' -> arena.isInsideBox(block.getX(), block.getY(), block.getZ())
+                                    ? Material.STONE : Material.BEDROCK;
                             case 's' -> Material.STONE;
                             case 'b', 'h' -> team.bed;
                             case 'C' -> Material.AIR;
@@ -942,11 +973,14 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         if (teamIds.size() == 2)
             sideAssignments.removeIf(sides -> Math.abs(sides.get(0) - sides.get(1)) != 2);
         List<List<Integer>> laneAssignments = permutations(List.of(-20, -7, 7, 20), teamIds.size());
-        List<List<Integer>> heightAssignments = permutations(List.of(0, 1, 2, 3), teamIds.size());
         Random random = new Random();
+        List<List<Integer>> heightAssignments = sampleHeightAssignments(teamIds.size(), random);
         Map<Integer, BasePlacement> best = new HashMap<>();
+        Map<Integer, BasePlacement> bestDifferentFromPrevious = null;
+        String bestSignature = null;
         double bestDistanceSquared = -1;
         int equalBestCount = 0;
+        int differentBestCount = 0;
 
         for (List<Integer> sides : sideAssignments) {
             for (List<Integer> lanes : laneAssignments) {
@@ -955,23 +989,77 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                     for (int index = 0; index < teamIds.size(); index++) {
                         int minFloorY = arena.baseY + 1;
                         int maxFloorY = arena.baseY + arena.height - 6;
-                        int floorY = minFloorY + (int) Math.round((maxFloorY - minFloorY) * heights.get(index) / 3.0);
+                        int floorY = minFloorY + (int) Math.round((maxFloorY - minFloorY)
+                                * heights.get(index) / (double) (BASE_HEIGHT_LEVEL_COUNT - 1));
                         candidate.put(teamIds.get(index),
                                 new BasePlacement(sides.get(index), lanes.get(index), floorY));
                     }
                     double distanceSquared = minimumTeamSpawnDistanceSquared(arena, candidate, rosters);
+                    String signature = placementSignature(candidate, teamIds);
                     if (distanceSquared > bestDistanceSquared + 1.0e-7) {
                         bestDistanceSquared = distanceSquared;
                         best = candidate;
+                        bestSignature = signature;
                         equalBestCount = 1;
-                    } else if (Math.abs(distanceSquared - bestDistanceSquared) <= 1.0e-7
-                            && random.nextInt(++equalBestCount) == 0) {
-                        best = candidate;
+                        bestDifferentFromPrevious = signature.equals(previousBasePlacementSignature) ? null : candidate;
+                        differentBestCount = bestDifferentFromPrevious == null ? 0 : 1;
+                    } else if (Math.abs(distanceSquared - bestDistanceSquared) <= 1.0e-7) {
+                        if (random.nextInt(++equalBestCount) == 0) {
+                            best = candidate;
+                            bestSignature = signature;
+                        }
+                        if (!signature.equals(previousBasePlacementSignature)
+                                && random.nextInt(++differentBestCount) == 0) {
+                            bestDifferentFromPrevious = candidate;
+                        }
                     }
                 }
             }
         }
+        if (Objects.equals(bestSignature, previousBasePlacementSignature) && bestDifferentFromPrevious != null)
+            best = bestDifferentFromPrevious;
+        previousBasePlacementSignature = placementSignature(best, teamIds);
         return best;
+    }
+
+    private List<List<Integer>> sampleHeightAssignments(int teamCount, Random random) {
+        List<Integer> levels = new ArrayList<>();
+        for (int level = 0; level < BASE_HEIGHT_LEVEL_COUNT; level++) levels.add(level);
+        List<List<Integer>> allAssignments = permutations(levels, teamCount);
+        Collections.shuffle(allAssignments, random);
+        if (allAssignments.size() <= MAX_HEIGHT_ASSIGNMENTS) return allAssignments;
+
+        List<List<Integer>> sampled = new ArrayList<>();
+        for (int forcedLevel = 0; forcedLevel < BASE_HEIGHT_LEVEL_COUNT; forcedLevel++) {
+            for (int forcedTeam = 0; forcedTeam < teamCount; forcedTeam++) {
+                List<Integer> assignment = new ArrayList<>(Collections.nCopies(teamCount, -1));
+                assignment.set(forcedTeam, forcedLevel);
+                int nextLevel = (forcedLevel + 1) % BASE_HEIGHT_LEVEL_COUNT;
+                for (int team = 0; team < teamCount; team++) {
+                    if (team == forcedTeam) continue;
+                    while (assignment.contains(nextLevel))
+                        nextLevel = (nextLevel + 1) % BASE_HEIGHT_LEVEL_COUNT;
+                    assignment.set(team, nextLevel);
+                    nextLevel = (nextLevel + 1) % BASE_HEIGHT_LEVEL_COUNT;
+                }
+                if (!sampled.contains(assignment)) sampled.add(assignment);
+            }
+        }
+        for (List<Integer> assignment : allAssignments) {
+            if (sampled.size() >= MAX_HEIGHT_ASSIGNMENTS) break;
+            if (!sampled.contains(assignment)) sampled.add(assignment);
+        }
+        return sampled;
+    }
+
+    private String placementSignature(Map<Integer, BasePlacement> placements, List<Integer> teamIds) {
+        StringBuilder signature = new StringBuilder();
+        for (int teamId : teamIds) {
+            BasePlacement placement = placements.get(teamId);
+            signature.append(teamId).append(':').append(placement.side()).append(':')
+                    .append(placement.lateralOffset()).append(':').append(placement.floorY()).append(';');
+        }
+        return signature.toString();
     }
 
     private double minimumTeamSpawnDistanceSquared(GameArena arena, Map<Integer, BasePlacement> placements,
@@ -1132,6 +1220,11 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         addOffer(0, "Эндерняк ×12", new ItemStack(Material.END_STONE, 12), cost(Material.COBBLESTONE, 64));
         addOffer(0, "Обсидиан ×10", new ItemStack(Material.OBSIDIAN, 10),
                 cost(Material.GOLD_INGOT, 2), cost(Material.COBBLESTONE, 32));
+        addOffer(0, "Дубовые ступени ×8", new ItemStack(Material.OAK_STAIRS, 8), cost(Material.IRON_INGOT, 1));
+        addOffer(0, "Дубовые люки ×16", new ItemStack(Material.OAK_TRAPDOOR, 16), cost(Material.IRON_INGOT, 2));
+        addOffer(0, "Дубовые двери ×4", new ItemStack(Material.OAK_DOOR, 4), cost(Material.IRON_INGOT, 2));
+        addOffer(0, "Дубовые кнопки ×4", new ItemStack(Material.OAK_BUTTON, 4), cost(Material.IRON_INGOT, 1));
+        addOffer(0, "Каменные плиты ×6", new ItemStack(Material.STONE_SLAB, 6), cost(Material.IRON_INGOT, 1));
         addOffer(0, "Железный слиток", new ItemStack(Material.IRON_INGOT), cost(Material.COBBLESTONE, 32));
         addOffer(0, "Железная кирка · Эффективность II · Прочность I", ironPick,
                 cost(Material.COBBLESTONE, 64), cost(Material.IRON_INGOT, 2));
@@ -1585,6 +1678,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     public void onPlayerDeath(PlayerDeathEvent event) {
         Participant participant = participants.get(event.getEntity().getUniqueId());
         if (participant == null || arena == null) return;
+        participant.diedWithBedAvailable = participant.base != null && participant.base.alive && !participant.eliminated;
         event.setKeepInventory(false);
         event.setKeepLevel(false);
     }
@@ -1593,7 +1687,9 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     public void onPlayerRespawn(PlayerRespawnEvent event) {
         Participant participant = participants.get(event.getPlayer().getUniqueId());
         if (participant == null || arena == null || participant.base == null) return;
-        if (participant.base.alive && !participant.eliminated) {
+        boolean respawnWithBed = participant.diedWithBedAvailable && !participant.eliminated;
+        participant.diedWithBedAvailable = false;
+        if (respawnWithBed) {
             event.setRespawnLocation(participant.spawn);
             Bukkit.getScheduler().runTask(this, () -> {
                 if (arena != null && participants.containsKey(event.getPlayer().getUniqueId())) {
@@ -1606,7 +1702,9 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                     player.setFoodLevel(20);
                     player.setSaturation(20f);
                     applyNightVision(player);
-                    player.sendMessage(ChatColor.GREEN + "Ваша кровать цела — вы возродились на базе с деревянной киркой.");
+                    player.sendMessage(participant.base.alive
+                            ? ChatColor.GREEN + "Кровать была цела в момент смерти — вы возродились на базе с деревянной киркой."
+                            : ChatColor.YELLOW + "Кровать сломали, пока вы ожидали возрождения; вы всё равно возродились один раз. Следующая смерть выбьет вас из матча.");
                 }
             });
         } else {
@@ -1635,8 +1733,14 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         UUID id = event.getPlayer().getUniqueId();
+        Participant participant = participants.get(id);
+        if (participant != null && arena != null) {
+            Location lastLocation = event.getPlayer().getLocation();
+            if (lastLocation.getWorld().equals(arena.world) && arena.isPlayableLocation(lastLocation))
+                participant.reconnectLocation = lastLocation.clone();
+        }
         if (queue.remove(id) != null) broadcastQueue();
-        // Keep a disconnected participant in the match roster. They may rejoin while the match is active.
+        // Keep a disconnected participant and their last safe arena position while the match continues.
     }
 
     @EventHandler
@@ -1656,6 +1760,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                 Scoreboard scoreboard = teamScoreboards.get(id);
                 if (scoreboard != null) player.setScoreboard(scoreboard);
                 if (participant.eliminated) {
+                    participant.reconnectLocation = null;
                     player.setGameMode(GameMode.SPECTATOR);
                     teleportInternally(player, arena.spectatorSpawn());
                     player.sendMessage(ChatColor.RED + "Вы уже выбыли из матча и вернулись зрителем.");
@@ -1667,8 +1772,13 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                     } else {
                         player.setRespawnLocation(null, true);
                     }
-                    teleportInternally(player, participant.spawn);
-                    player.sendMessage(ChatColor.GREEN + "Вы вернулись в продолжающийся матч.");
+                    Location reconnectLocation = participant.reconnectLocation;
+                    if (reconnectLocation == null || reconnectLocation.getWorld() == null
+                            || !reconnectLocation.getWorld().equals(arena.world)
+                            || !arena.isPlayableLocation(reconnectLocation)) reconnectLocation = participant.spawn;
+                    participant.reconnectLocation = null;
+                    teleportInternally(player, reconnectLocation);
+                    player.sendMessage(ChatColor.GREEN + "Вы вернулись в матч на место выхода.");
                 }
                 checkWinner();
             });
@@ -1888,6 +1998,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
 
         private void build() {
             // Chunks are asynchronously prepared before any block access in the arena.
+            configurePermanentDayAndSun(world);
             world.setDifficulty(Difficulty.NORMAL);
             world.setGameRule(GameRule.DO_MOB_SPAWNING, false);
         }
@@ -1992,12 +2103,6 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                                     ? Material.STONE : mark == '#' ? Material.BEDROCK : Material.STONE, false);
                             continue;
                         }
-                        // The copied inner/back wall of the base must blend into the stone arena;
-                        // preserve the base's actual bedrock, except the part inside the box behind the tunnel.
-                        if (mark == '#' && x <= 1 && isInsideBox(block.getX(), block.getY(), block.getZ())) {
-                            block.setType(Material.STONE, false);
-                            continue;
-                        }
                         if (mark == '.') {
                             block.setType(Material.AIR, false);
                             intentionalAir.add(blockKey);
@@ -2016,7 +2121,8 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                             block.setBlockData(Bukkit.createBlockData(
                                     "minecraft:stone_brick_slab[type=" + slabType + "]"), false);
                         } else {
-                            block.setType(mark == '#' ? Material.BEDROCK : Material.STONE, false);
+                            boolean outsideArena = !isInsideBox(block.getX(), block.getY(), block.getZ());
+                            block.setType(mark == '#' && outsideArena ? Material.BEDROCK : Material.STONE, false);
                         }
                         if (mark == '_' || mark == 'T') {
                             protectedBlocks.add(BlockKey.of(block));
@@ -2298,6 +2404,8 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         private final int teamId;
         private BedInfo base;
         private Location spawn;
+        private Location reconnectLocation;
+        private boolean diedWithBedAvailable;
         private boolean eliminated;
         private Participant(UUID id, PlayerState original, int teamId) {
             this.id = id;
