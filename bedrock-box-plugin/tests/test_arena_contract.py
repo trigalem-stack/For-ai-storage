@@ -9,7 +9,7 @@ JAVA = ROOT / "bedrock-box-plugin/src/main/java/ru/astrum/bedrockbox/BedrockBoxP
 FIXTURE = ROOT / "bedrock-box-plugin/tests/fixtures/original-base-5x15x13.txt"
 SOURCE = JAVA.read_text(encoding="utf-8")
 FIXTURE_ROWS = FIXTURE.read_text(encoding="utf-8").splitlines()
-EXIT_TUNNEL_LENGTH = 8
+EXIT_TUNNEL_LENGTH = 9
 
 
 def extract_blueprint():
@@ -42,8 +42,11 @@ def walkable(layout, solo=False):
     result.add((10, 1))
     if not solo:
         result.add((10, 9))
-    # The back wall is opened into an 8-block inward stone passage, two blocks high and three wide.
+    # The back wall and one extra block beyond the previous end are opened, two blocks high and three wide.
     result.update((x, z) for x in range(-EXIT_TUNNEL_LENGTH, 2) for z in range(4, 7))
+    # Relocated chests occupy side pockets beside shops, away from bed-defense blocks.
+    result.discard((8, 1))
+    result.discard((8, 9))
     return result
 
 
@@ -88,7 +91,7 @@ class ArenaContractTests(unittest.TestCase):
             for b in range(a + 1, 4):
                 self.assertTrue(footprints[a].isdisjoint(footprints[b]))
                 nearest = min(math.dist(p, q) for p in footprints[a] for q in footprints[b])
-                self.assertGreater(nearest, 15)
+                self.assertGreater(nearest, 40)
 
         # Team ids rotate over all four side positions; verify solo and duo spawn points remain separated.
         for rotation in range(4):
@@ -101,7 +104,7 @@ class ArenaContractTests(unittest.TestCase):
                 for other_spawns in team_spawns[team_index + 1:]:
                     for first in spawns:
                         for second in other_spawns:
-                            self.assertGreater(math.dist(first, second), 15)
+                            self.assertGreater(math.dist(first, second), 50)
 
         transform_code = SOURCE[SOURCE.index("private int[] transformBaseCell"):SOURCE.index("private BlockFace rotateFace")]
         for expected in (
@@ -244,6 +247,11 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("player.getUniqueId().equals(owner)", SOURCE)
         self.assertIn("player.setRespawnLocation(participant.spawn, true);", SOURCE)
         self.assertIn("player.setRespawnLocation(respawnLocation, true);", SOURCE)
+        death = SOURCE[SOURCE.index("public void onPlayerDeath"):SOURCE.index("public void onPlayerRespawn")]
+        self.assertIn("event.setKeepInventory(false);", death)
+        self.assertNotIn("event.getDrops().clear();", death)
+        respawn = SOURCE[SOURCE.index("public void onPlayerRespawn"):SOURCE.index("public void onEntityExplosion")]
+        self.assertIn("player.getInventory().setItem(0, new ItemStack(Material.WOODEN_PICKAXE));", respawn)
         winner = SOURCE[SOURCE.index("private void checkWinner()"):SOURCE.index("private void endGame(")]
         self.assertIn("if (arena == null || ending || matchStarting) return;", winner)
         self.assertIn("if (testMatch && !survivors.isEmpty()) return;", winner)
@@ -299,6 +307,80 @@ class ArenaContractTests(unittest.TestCase):
         for offset in range(4):
             self.assertEqual({(team + offset) % 4 for team in range(4)}, {0, 1, 2, 3})
         self.assertIn("while (turns == previousBaseRotation)", SOURCE)
+
+    def test_base_bedrock_is_preserved_tunnel_is_extended_chests_are_relocated(self):
+        builder = SOURCE[SOURCE.index("private void buildTeamBase"):SOURCE.index("private Location playerSpawn")]
+        self.assertIn("if (solo && layer > 0 && z >= 7)", builder)
+        self.assertIn("block.setType(mark == '#' ? Material.BEDROCK : Material.STONE, false);", builder)
+        self.assertIn("if (mark == 'C')", builder)
+        self.assertIn("block.setType(Material.AIR, false);", builder)
+        self.assertIn("int chestZ = slot == 0 ? 1 : 9;", builder)
+        self.assertIn("transformBaseCell(8, chestZ, side, this)", builder)
+        self.assertIn("if (mark == '_' || mark == 'T')", builder)
+        self.assertNotIn("if (layer == 0 ||", builder)
+        validation = SOURCE[SOURCE.index("private void validateBuiltMatch"):SOURCE.index("private int baseRotationOffset")]
+        self.assertIn("case '#' -> Material.BEDROCK;", validation)
+        self.assertIn("case 'C' -> Material.AIR;", validation)
+        self.assertIn("arena.baseChests.contains(blockKey)", validation)
+        self.assertIn("participant.id.equals(participant.base.ownerId)", validation)
+        self.assertIn("participant.base.teamId != entry.getKey()", validation)
+        self.assertIn("transformBaseCell(8, chestZ, layout.side(), arena)", validation)
+        self.assertIn("BASE_EXIT_TUNNEL_LENGTH = 9", SOURCE)
+        for chest, bed in (((8, 1), (10, 5)), ((8, 9), (10, 13))):
+            self.assertGreater(math.dist(chest, bed), 4)
+        self.assertNotIn("private static final int BASE_EXIT_TUNNEL_LENGTH = 8;", SOURCE)
+
+    def test_3x3x3_pickaxe_breaks_exact_cube_with_protection_events(self):
+        offsets = [(x, y, z) for x in range(-1, 2) for y in range(-1, 2) for z in range(-1, 2)]
+        self.assertEqual(len(offsets), 27)
+        self.assertEqual(sum(point != (0, 0, 0) for point in offsets), 26)
+        breaker = SOURCE[SOURCE.index("private void breakCube"):SOURCE.index("private boolean isThreeByThree")]
+        for loop in ("for (int dx = -1; dx <= 1; dx++)", "for (int dy = -1; dy <= 1; dy++)", "for (int dz = -1; dz <= 1; dz++)"):
+            self.assertIn(loop, breaker)
+        self.assertIn("if (dx == 0 && dy == 0 && dz == 0) continue;", breaker)
+        self.assertIn("new BlockBreakEvent(target, player)", breaker)
+        self.assertIn("Bukkit.getPluginManager().callEvent(extraEvent);", breaker)
+        self.assertIn("finally {\n                extraBreakGuard.remove(key);", breaker)
+        self.assertIn("arena.protectedBlocks.contains(key)", breaker)
+        self.assertIn("arena.bedOwners.containsKey(key)", breaker)
+        self.assertIn("target.getType() == Material.BEDROCK", breaker)
+
+    def test_lobby_kiosk_updates_and_restores_blocks(self):
+        kiosk = SOURCE[SOURCE.index("private void createLobbyTeamSigns"):SOURCE.index("private void restoreLobbyPlatform")]
+        self.assertIn("for (int dx = -2; dx <= 2; dx++)", kiosk)
+        self.assertIn("for (int dz = -2; dz <= 2; dz++)", kiosk)
+        self.assertIn("Material.SMOOTH_STONE", kiosk)
+        self.assertIn("lobbyOriginalBlocks.putIfAbsent(BlockKey.of(block), block.getState());", kiosk)
+        self.assertIn("sign.getPersistentDataContainer().set(teamKey", kiosk)
+        self.assertIn('sign.setLine(1, "Команда: " + count + "/" + teamCapacityForMode());', kiosk)
+        restore = SOURCE[SOURCE.index("private void restoreLobbyPlatform"):SOURCE.index("@EventHandler", SOURCE.index("private void restoreLobbyPlatform"))]
+        self.assertIn("original.update(true, false);", restore)
+        self.assertIn("lobbyOriginalBlocks.clear();", restore)
+        self.assertIn("restoreLobbyPlatform();", SOURCE[SOURCE.index("private void finishMatchStart"):SOURCE.index("private void abortMatchStart")])
+        self.assertIn("if (queue.isEmpty()) {\n            restoreLobbyPlatform();", SOURCE)
+
+    def test_rejoin_does_not_eliminate_active_participant_and_dead_bed_still_eliminates_on_death(self):
+        quit_handler = SOURCE[SOURCE.index("public void onQuit"):SOURCE.index("public void onJoin")]
+        self.assertNotIn("participant.eliminated = true", quit_handler)
+        self.assertIn("Keep a disconnected participant in the match roster", quit_handler)
+        join_handler = SOURCE[SOURCE.index("public void onJoin"):SOURCE.index("private void setupTeamScoreboards")]
+        self.assertIn("if (participant.eliminated)", join_handler)
+        self.assertIn("player.setGameMode(GameMode.SURVIVAL);", join_handler)
+        self.assertIn("player.setRespawnLocation(null, true);", join_handler)
+        respawn = SOURCE[SOURCE.index("public void onPlayerRespawn"):SOURCE.index("public void onEntityExplosion")]
+        self.assertIn("participant.eliminated = true;", respawn)
+        winner = SOURCE[SOURCE.index("private void checkWinner()"):SOURCE.index("private void endGame(")]
+        self.assertIn("filter(p -> !p.eliminated)", winner)
+        self.assertNotIn("Bukkit.getPlayer(p.id) != null", winner)
+
+    def test_villager_name_hidden_and_player_movement_allows_base_overhang(self):
+        villager = SOURCE[SOURCE.index("private void spawnShopVillager"):SOURCE.index("private void buildOffers")]
+        self.assertIn("villager.setCustomNameVisible(false);", villager)
+        move = SOURCE[SOURCE.index("public void onPlayerMove"):SOURCE.index("public void onCreatureSpawn")]
+        self.assertIn("arena.isPlayableLocation(to)", move)
+        playable = SOURCE[SOURCE.index("private boolean isPlayableLocation"):SOURCE.index("private Location clamp")]
+        self.assertIn("int baseOverhang = 6;", playable)
+        self.assertIn("y >= baseY + 1", playable)
 
 
 if __name__ == "__main__":
