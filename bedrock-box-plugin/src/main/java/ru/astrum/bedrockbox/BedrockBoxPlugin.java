@@ -257,8 +257,8 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                 return true;
             }
             testMatch = true;
-            targetPlayerCount = 1;
-            player.sendMessage(ChatColor.GOLD + "Тестовый режим: один игрок, победитель не определяется до вашей смерти или /bedrockor stop.");
+            targetPlayerCount = 2;
+            player.sendMessage(ChatColor.GOLD + "Тестовый режим дуо: вы один запускаете полную базу на 2 игрока; победитель не определяется до вашей смерти или /bedrockor stop.");
             openTeamMenu(player);
             return true;
         }
@@ -364,7 +364,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             inventory.setItem(slots[i], icon);
         }
         player.openInventory(inventory);
-        player.sendMessage(ChatColor.GRAY + (testMatch ? "Выберите цвет базы для одиночного теста." : "Команда вмещает до 2 игроков; матч начнётся при наборе режима в 2, 3 или 4 игрока."));
+        player.sendMessage(ChatColor.GRAY + (testMatch ? "Выберите цвет базы для теста дуо на одного игрока." : "Команда вмещает до 2 игроков; матч начнётся при наборе режима в 2, 3 или 4 игрока."));
     }
 
     private void selectTeam(Player player, TeamInfo team) {
@@ -392,7 +392,8 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     }
 
     private void tryStartQueuedMatch() {
-        if (queue.size() != targetPlayerCount) return;
+        int requiredPlayers = testMatch ? 1 : targetPlayerCount;
+        if (queue.size() != requiredPlayers) return;
         long occupiedTeams = queue.values().stream().distinct().count();
         if (!testMatch && occupiedTeams < 2) {
             for (UUID id : queue.keySet()) {
@@ -421,7 +422,8 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
 
     private void startGame() {
         queue.entrySet().removeIf(entry -> Bukkit.getPlayer(entry.getKey()) == null);
-        if (queue.size() != targetPlayerCount || (!testMatch && queue.values().stream().distinct().count() < 2)) return;
+        int requiredPlayers = testMatch ? 1 : targetPlayerCount;
+        if (queue.size() != requiredPlayers || (!testMatch && queue.values().stream().distinct().count() < 2)) return;
 
         Map<Integer, List<Player>> rosters = new LinkedHashMap<>();
         List<Player> players = new ArrayList<>();
@@ -431,7 +433,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             players.add(player);
             rosters.computeIfAbsent(entry.getValue(), ignored -> new ArrayList<>()).add(player);
         }
-        if (players.size() != targetPlayerCount) {
+        if (players.size() != requiredPlayers) {
             broadcastQueue();
             return;
         }
@@ -472,8 +474,13 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             }
             queue.clear();
             setupTeamScoreboards();
-            for (Player player : players) player.sendMessage(ChatColor.GREEN + "Матч начался! Бедроковая коробка 84×84×42, внутри только камень.");
-            Bukkit.broadcastMessage(ChatColor.DARK_AQUA + "Bedrock Box начался: " + targetPlayerCount + " игроков, " + rosters.size() + " команд.");
+            String startNotice = testMatch
+                    ? "Тест дуо запущен: база на 2 места и соединительный проход готовы к проверке."
+                    : "Матч начался! Бедроковая коробка 84×84×42, внутри только камень.";
+            for (Player player : players) player.sendMessage(ChatColor.GREEN + startNotice);
+            String matchLabel = testMatch ? "тест дуо (1 игрок)" : targetPlayerCount + " игроков";
+            Bukkit.broadcastMessage(ChatColor.DARK_AQUA + "Bedrock Box начался: " + matchLabel
+                    + ", " + rosters.size() + " команд.");
         } catch (Exception exception) {
             getLogger().severe("Не удалось создать Bedrock Box: " + exception.getMessage());
             exception.printStackTrace();
