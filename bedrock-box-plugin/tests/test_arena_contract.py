@@ -323,7 +323,7 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("case 'C' -> Material.AIR;", validation)
         self.assertIn("arena.baseChests.contains(blockKey)", validation)
         self.assertIn("participant.id.equals(participant.base.ownerId)", validation)
-        self.assertIn("participant.base.teamId != entry.getKey()", validation)
+        self.assertIn("participant.base.teamId != teamId", validation)
         self.assertIn("transformBaseCell(8, chestZ, layout.side(), arena)", validation)
         self.assertIn("BASE_EXIT_TUNNEL_LENGTH = 9", SOURCE)
         for chest, bed in (((8, 1), (10, 5)), ((8, 9), (10, 13))):

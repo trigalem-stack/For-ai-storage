@@ -858,7 +858,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                 Participant participant = participants.get(members.get(member).getUniqueId());
                 if (participant == null || participant.spawn.distanceSquared(spawns.get(member)) > 0.01
                         || participant.base == null || !participant.base.alive
-                        || !participant.id.equals(participant.base.ownerId) || participant.base.teamId != entry.getKey())
+                        || !participant.id.equals(participant.base.ownerId) || participant.base.teamId != teamId)
                     throw new IllegalStateException("Игрок не привязан к своей кровати/спавну: " + members.get(member).getName());
                 int chestZ = member == 0 ? 1 : 9;
                 int[] chestOffset = transformBaseCell(8, chestZ, layout.side(), arena);
