@@ -232,14 +232,18 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         if (arena != null) endGame(null, false);
     }
 
-    private World createMatchWorld() {
+    private World createMatchWorld(int size, int height, int requestedBaseY) {
         String worldName = MATCH_WORLD_PREFIX + UUID.randomUUID().toString().replace("-", "");
-        WorldCreator creator = new WorldCreator(worldName)
+        World world = new WorldCreator(worldName)
                 .environment(World.Environment.NORMAL)
                 .generateStructures(false)
-                .generator(new EmptyWorldGenerator());
-        World world = creator.createWorld();
+                .generator(new EmptyWorldGenerator(size, height, requestedBaseY))
+                .createWorld();
         if (world == null) throw new IllegalStateException("Paper не создал временный мир матча");
+        int baseY = Math.max(world.getMinHeight() + 1,
+                Math.min(world.getMaxHeight() - height - 1, requestedBaseY));
+        world.setSpawnLocation(new Location(world, 0.5, baseY + 1, 0.5));
+        world.setKeepSpawnInMemory(false);
         world.setAutoSave(false);
         world.setDifficulty(Difficulty.NORMAL);
         world.setGameRule(GameRule.DO_MOB_SPAWNING, false);
@@ -545,7 +549,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         World matchWorld = null;
 
         try {
-            matchWorld = createMatchWorld();
+            matchWorld = createMatchWorld(size, height, getConfig().getInt("arena.base-y", 64));
             World world = matchWorld;
             int minBaseY = world.getMinHeight() + 1;
             int maxBaseY = world.getMaxHeight() - height - 1;
@@ -641,30 +645,9 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         if (outsideFootprint != activeTeams.size() * 75L * 5L)
             throw new IllegalStateException("Выступ базы за внешнюю грань не равен исходной карте: " + outsideFootprint);
 
-        int maxX = arena.minX + arena.size - 1;
-        int maxZ = arena.minZ + arena.size - 1;
-        int maxY = arena.baseY + arena.height - 1;
-        for (int x = arena.minX; x <= maxX; x++) {
-            for (int z = arena.minZ; z <= maxZ; z++) {
-                for (int y = arena.baseY; y <= maxY; y++) {
-                    Block block = arena.world.getBlockAt(x, y, z);
-                    BlockKey key = BlockKey.of(block);
-                    boolean expectedAir = arena.intentionalAir.contains(key);
-                    if (block.getType().isAir() != expectedAir) {
-                        throw new IllegalStateException("Пустота/заполнение коробки не совпали в " + x + "," + y + "," + z
-                                + " (ожидалась " + (expectedAir ? "пустота схемы" : "блок") + ", найдено " + block.getType() + ")");
-                    }
-                    if (!arena.baseFootprint.contains(key)) {
-                        boolean boundary = x == arena.minX || x == maxX || z == arena.minZ || z == maxZ
-                                || y == arena.baseY || y == maxY;
-                        Material expected = boundary ? Material.BEDROCK : Material.STONE;
-                        if (block.getType() != expected)
-                            throw new IllegalStateException("Нарушена оболочка/каменное заполнение в "
-                                    + x + "," + y + "," + z + ": " + block.getType());
-                    }
-                }
-            }
-        }
+        // The immutable chunk generator defines the box and its bedrock shell. Full-volume
+        // verification here used to inspect 296,352 blocks on the main thread and stall the server.
+        // Validate only the actual edited geometry below (bases, beds, shops and tunnels).
 
         for (BlockKey key : arena.exitTunnelBlocks) {
             Material material = arena.world.getBlockAt(key.x, key.y, key.z).getType();
@@ -1599,23 +1582,10 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         }
 
         private void build() {
-            int maxX = minX + size - 1;
-            int maxZ = minZ + size - 1;
-            int maxY = baseY + height - 1;
-            for (int cx = minX >> 4; cx <= maxX >> 4; cx++)
-                for (int cz = minZ >> 4; cz <= maxZ >> 4; cz++) world.getChunkAt(cx, cz).load();
-
+            // The custom chunk generator creates the box on demand. Loading every arena chunk here
+            // would synchronously generate the entire 84 x 84 x 42 volume on the server thread.
             world.setDifficulty(Difficulty.NORMAL);
             world.setGameRule(GameRule.DO_MOB_SPAWNING, false);
-            for (int x = minX; x <= maxX; x++) {
-                for (int z = minZ; z <= maxZ; z++) {
-                    boolean wall = x == minX || x == maxX || z == minZ || z == maxZ;
-                    for (int y = baseY; y <= maxY; y++) {
-                        Block block = world.getBlockAt(x, y, z);
-                        block.setType(wall || y == baseY || y == maxY ? Material.BEDROCK : Material.STONE, false);
-                    }
-                }
-            }
         }
 
         private void buildBaseExitTunnel(int teamId, int side) {
@@ -1898,9 +1868,55 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     }
 
     private static final class EmptyWorldGenerator extends ChunkGenerator {
+        private final int size;
+        private final int height;
+        private final int requestedBaseY;
+
+        private EmptyWorldGenerator(int size, int height, int requestedBaseY) {
+            this.size = size;
+            this.height = height;
+            this.requestedBaseY = requestedBaseY;
+        }
+
+        private int floorY(World world) {
+            return Math.max(world.getMinHeight() + 1,
+                    Math.min(world.getMaxHeight() - height - 1, requestedBaseY));
+        }
+
+        @Override
+        public Location getFixedSpawnLocation(World world, Random random) {
+            // Keep Paper's mandatory initial spawn-area preparation away from the playable box.
+            // The actual match spawn is set to the arena center after createWorld() returns.
+            double safeOutside = size + 128.5;
+            return new Location(world, safeOutside, floorY(world) + 1, safeOutside);
+        }
+
         @Override
         public ChunkData generateChunkData(World world, Random random, int chunkX, int chunkZ, BiomeGrid biome) {
-            return createChunkData(world);
+            ChunkData data = createChunkData(world);
+            int minX = -(size / 2);
+            int minZ = -(size / 2);
+            int maxX = minX + size - 1;
+            int maxZ = minZ + size - 1;
+            int minY = floorY(world);
+            int maxY = minY + height - 1;
+            int worldChunkX = chunkX << 4;
+            int worldChunkZ = chunkZ << 4;
+
+            for (int localX = 0; localX < 16; localX++) {
+                int x = worldChunkX + localX;
+                if (x < minX || x > maxX) continue;
+                for (int localZ = 0; localZ < 16; localZ++) {
+                    int z = worldChunkZ + localZ;
+                    if (z < minZ || z > maxZ) continue;
+                    boolean wall = x == minX || x == maxX || z == minZ || z == maxZ;
+                    for (int y = minY; y <= maxY; y++) {
+                        Material material = wall || y == minY || y == maxY ? Material.BEDROCK : Material.STONE;
+                        data.setBlock(localX, y, localZ, material);
+                    }
+                }
+            }
+            return data;
         }
     }
 
