@@ -772,7 +772,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         if (arena.shopPlacements.size() != shopVillagers.size())
             throw new IllegalStateException("Не все созданные жители зарегистрированы для проверки");
 
-        List<Location> teamAnchors = new ArrayList<>();
+        Map<Integer, List<Location>> teamSpawns = new HashMap<>();
         for (int teamId : activeTeams) {
             BaseLayout layout = arena.baseLayouts.get(teamId);
             List<Player> members = rosters.get(teamId);
@@ -873,7 +873,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                         && participant.original == null)
                     throw new IllegalStateException("Не сохранено состояние игрока перед матчем");
             }
-            teamAnchors.addAll(spawns);
+            teamSpawns.put(teamId, spawns);
 
             List<ShopPlacement> teamShops = shopsByTeam.getOrDefault(teamId, List.of());
             int expectedShops = testSolo ? 1 : testMatch ? Math.max(2, members.size()) : members.size();
@@ -905,10 +905,15 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                     throw new IllegalStateException("Житель-магазин не появился на своей площадке команды " + team.displayName);
             }
         }
-        for (int i = 0; i < teamAnchors.size(); i++) {
-            for (int j = i + 1; j < teamAnchors.size(); j++) {
-                if (teamAnchors.get(i).distanceSquared(teamAnchors.get(j)) <= 2500.0)
-                    throw new IllegalStateException("Спавны баз разных команд должны быть не ближе 50 блоков друг к другу");
+        List<List<Location>> teamSpawnGroups = new ArrayList<>(teamSpawns.values());
+        for (int i = 0; i < teamSpawnGroups.size(); i++) {
+            for (int j = i + 1; j < teamSpawnGroups.size(); j++) {
+                for (Location firstSpawn : teamSpawnGroups.get(i)) {
+                    for (Location secondSpawn : teamSpawnGroups.get(j)) {
+                        if (firstSpawn.distanceSquared(secondSpawn) <= 2500.0)
+                            throw new IllegalStateException("Спавны разных команд должны быть не ближе 50 блоков друг к другу");
+                    }
+                }
             }
         }
         for (Player player : players) {

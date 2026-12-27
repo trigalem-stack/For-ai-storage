@@ -326,6 +326,9 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("participant.base.teamId != teamId", validation)
         self.assertIn("transformBaseCell(8, chestZ, layout.side(), arena)", validation)
         self.assertIn("BASE_EXIT_TUNNEL_LENGTH = 9", SOURCE)
+        self.assertIn("Map<Integer, List<Location>> teamSpawns", validation)
+        self.assertIn("teamSpawns.put(teamId, spawns);", validation)
+        self.assertIn("List<List<Location>> teamSpawnGroups", validation)
         for chest, bed in (((8, 1), (10, 5)), ((8, 9), (10, 13))):
             self.assertGreater(math.dist(chest, bed), 4)
         self.assertNotIn("private static final int BASE_EXIT_TUNNEL_LENGTH = 8;", SOURCE)
