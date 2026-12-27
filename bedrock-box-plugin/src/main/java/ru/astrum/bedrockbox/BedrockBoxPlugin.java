@@ -1971,7 +1971,6 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         private final Collection<PotionEffect> effects;
         private final Scoreboard scoreboard;
         private final Location respawnLocation;
-        private final boolean respawnForced;
 
         private PlayerState(Player player) {
             location = player.getLocation().clone();
@@ -1992,7 +1991,6 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             scoreboard = player.getScoreboard();
             Location currentRespawn = player.getRespawnLocation();
             respawnLocation = currentRespawn == null ? null : currentRespawn.clone();
-            respawnForced = player.isRespawnLocationForced();
         }
 
         private static PlayerState capture(Player player) { return new PlayerState(player); }
@@ -2026,7 +2024,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             player.setHealth(lobbyKit ? LOBBY_HEALTH : Math.max(1.0, Math.min(health, restoredMaxHealth)));
             if (allowFlight && flying) player.setFlying(true);
             player.setScoreboard(scoreboard);
-            player.setRespawnLocation(respawnLocation, respawnForced);
+            player.setRespawnLocation(respawnLocation, true);
             Location returnTo = location;
             if (oldArena != null) oldArenaPluginTeleport(player, returnTo);
             else player.teleport(returnTo);

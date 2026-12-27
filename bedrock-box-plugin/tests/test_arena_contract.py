@@ -154,7 +154,7 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("public void onMatchBedInteract(PlayerInteractEvent event)", SOURCE)
         self.assertIn("player.getUniqueId().equals(owner)", SOURCE)
         self.assertIn("player.setRespawnLocation(participant.spawn, true);", SOURCE)
-        self.assertIn("player.setRespawnLocation(respawnLocation, respawnForced);", SOURCE)
+        self.assertIn("player.setRespawnLocation(respawnLocation, true);", SOURCE)
         winner = SOURCE[SOURCE.index("private void checkWinner()"):SOURCE.index("private void endGame(")]
         self.assertIn("if (testMatch && !survivors.isEmpty()) return;", winner)
         self.assertIn("if (survivingTeams.size() > 1) return;", winner)
