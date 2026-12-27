@@ -94,6 +94,8 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     private static final List<String> PLAYER_COUNT_MODE_ARGS = List.of("2", "3", "4", "5", "6", "7", "8");
     private static final int ARENA_SIZE = 100;
     private static final int ARENA_HEIGHT = 100;
+    private static final double MIN_TEAM_SPAWN_DISTANCE_SQUARED = 2500.0;
+    private static final long MATCH_PREPARATION_TIMEOUT_TICKS = 20L * 120L;
     private static final int SHOP_PAGE_SIZE = 45;
     private static final List<HeightVariant> BASE_HEIGHT_VARIANTS = List.of(
             HeightVariant.LOWEST, HeightVariant.LOW, HeightVariant.MIDDLE, HeightVariant.HIGH, HeightVariant.HIGHEST);
@@ -360,25 +362,32 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             return true;
         }
         if (args.length > 0 && args[0].equalsIgnoreCase("test")) {
-            if (args.length > 2 || (args.length == 2
+            if (args.length > 3 || (args.length >= 2
                     && !args[1].equalsIgnoreCase("solo") && !args[1].equalsIgnoreCase("duo"))) {
-                sender.sendMessage(ChatColor.YELLOW + "Использование: /bedrockor test [solo|duo] (по умолчанию duo)");
+                sender.sendMessage(ChatColor.YELLOW + "Использование: /bedrockor test [solo|duo] [red|blue|green|yellow]");
                 return true;
             }
             if (!(sender instanceof Player player)) {
-                sender.sendMessage(ChatColor.RED + "Тестовый матч нужно запускать игроком: /bedrockor test [solo|duo]");
+                sender.sendMessage(ChatColor.RED + "Тестовый матч нужно запускать игроком: /bedrockor test [solo|duo] [team]");
                 return true;
             }
-            if (arena != null || !queue.isEmpty()) {
+            if (arena != null || !queue.isEmpty() || matchStarting) {
                 player.sendMessage(ChatColor.RED + "Тест доступен только при пустой очереди и без активного матча.");
                 return true;
             }
+            TeamInfo testTeam = args.length == 3 ? TeamInfo.fromName(args[2]) : GAME_TEAMS.get(0);
+            if (testTeam == null) {
+                player.sendMessage(ChatColor.RED + "Команда для теста не найдена. Используйте red, blue, green или yellow.");
+                return true;
+            }
             testMatch = true;
-            testSolo = args.length == 2 && args[1].equalsIgnoreCase("solo");
+            testSolo = args.length >= 2 && args[1].equalsIgnoreCase("solo");
             targetPlayerCount = 2;
+            queue.put(player.getUniqueId(), testTeam.id);
             String layoutName = testSolo ? "соло" : "дуо";
-            player.sendMessage(ChatColor.GOLD + "Тест " + layoutName + ": один игрок запускает базу, жителей и проверки; остановка — /bedrockor stop.");
-            openTeamMenu(player);
+            player.sendMessage(ChatColor.GOLD + "Запускаю тест " + layoutName + " на стороне команды "
+                    + testTeam.displayName + ". Подготовка арены началась; остановка — /bedrockor stop.");
+            tryStartQueuedMatch();
             return true;
         }
         if (!(sender instanceof Player player)) {
@@ -424,6 +433,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         if (args.length == 2 && args[0].equalsIgnoreCase("test")) return List.of("solo", "duo");
         if (args.length == 2 && args[0].equalsIgnoreCase("p")) return PLAYER_COUNT_MODE_ARGS;
         if (args.length == 2 && args[0].equalsIgnoreCase("team")) return GAME_TEAMS.stream().map(team -> team.key).toList();
+        if (args.length == 3 && args[0].equalsIgnoreCase("test")) return GAME_TEAMS.stream().map(team -> team.key).toList();
         return List.of();
     }
 
@@ -660,6 +670,8 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         matchStarting = true;
         World matchWorld = null;
         try {
+            getLogger().info("Подготовка матча: " + players.size() + " игрок(ов), " + rosters.size()
+                    + " команд, коробка " + size + "×" + size + "×" + height + ".");
             matchWorld = createMatchWorld(size, height, getConfig().getInt("arena.base-y", 64));
             int minBaseY = matchWorld.getMinHeight() + 1;
             int maxBaseY = matchWorld.getMaxHeight() - height - 1;
@@ -669,6 +681,11 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             GameArena matchArena = new GameArena(matchWorld, minX, minZ, baseY, size, height);
             arena = matchArena;
             matchArena.build();
+            getLogger().info("Мир арены " + matchWorld.getName() + " создан; загружаю чанки перед размещением баз.");
+            Bukkit.getScheduler().runTaskLater(this, () -> {
+                if (arena == matchArena && matchStarting)
+                    abortMatchStart(new IllegalStateException("Подготовка арены не завершилась за 120 секунд"));
+            }, MATCH_PREPARATION_TIMEOUT_TICKS);
             preloadArenaChunks(matchArena, rosters, players);
         } catch (Exception exception) {
             abortMatchStart(exception, matchWorld);
@@ -762,8 +779,13 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     }
 
     private void abortMatchStart(Exception exception, World fallbackWorld) {
-        getLogger().severe("Не удалось создать Bedrock Box: " + exception.getMessage());
+        String reason = exception.getMessage() == null ? exception.getClass().getSimpleName() : exception.getMessage();
+        getLogger().severe("Не удалось создать Bedrock Box: " + reason);
         exception.printStackTrace();
+        for (UUID id : queue.keySet()) {
+            Player player = Bukkit.getPlayer(id);
+            if (player != null) player.sendMessage(ChatColor.RED + "Старт арены отменён: " + reason);
+        }
         for (UUID id : shopVillagers) {
             Entity entity = Bukkit.getEntity(id);
             if (entity != null) entity.remove();
@@ -987,7 +1009,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             for (int j = i + 1; j < teamSpawnGroups.size(); j++) {
                 for (Location firstSpawn : teamSpawnGroups.get(i)) {
                     for (Location secondSpawn : teamSpawnGroups.get(j)) {
-                        if (firstSpawn.distanceSquared(secondSpawn) <= 2500.0)
+                        if (firstSpawn.distanceSquared(secondSpawn) <= MIN_TEAM_SPAWN_DISTANCE_SQUARED)
                             throw new IllegalStateException("Спавны разных команд должны быть не ближе 50 блоков друг к другу");
                     }
                 }
@@ -1008,65 +1030,122 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         Collections.sort(teamIds);
         if (teamIds.isEmpty()) return Map.of();
 
-        List<List<Integer>> sideAssignments = new ArrayList<>(permutations(List.of(0, 1, 2, 3), teamIds.size()));
+        List<List<Integer>> allSideAssignments = new ArrayList<>(permutations(List.of(0, 1, 2, 3), teamIds.size()));
         if (teamIds.size() == 2)
-            sideAssignments.removeIf(sides -> Math.abs(sides.get(0) - sides.get(1)) != 2);
-        List<List<Integer>> laneAssignments = new ArrayList<>(permutations(List.of(-20, -7, 7, 20), teamIds.size()));
+            allSideAssignments.removeIf(sides -> Math.abs(sides.get(0) - sides.get(1)) != 2);
+        List<List<Integer>> allLaneAssignments = new ArrayList<>(permutations(List.of(-20, -7, 7, 20), teamIds.size()));
+        List<List<Integer>> sideAssignments = avoidPreviousSides(teamIds, allSideAssignments);
+        List<List<Integer>> laneAssignments = avoidPreviousLanes(teamIds, allLaneAssignments);
 
-        List<List<Integer>> rotatedSides = sideAssignments.stream().filter(sides -> {
+        Random random = new Random();
+        // All five height variants are equally likely on every match: exactly 20% each.
+        HeightVariant selectedHeightVariant = BASE_HEIGHT_VARIANTS.get(random.nextInt(BASE_HEIGHT_VARIANTS.size()));
+        int sharedFloorY = baseFloorYForVariant(arena, selectedHeightVariant);
+        List<PlacementCandidate> candidates = collectFarPlacementCandidates(
+                arena, rosters, teamIds, sideAssignments, laneAssignments, sharedFloorY);
+        if (candidates.isEmpty() && (sideAssignments != allSideAssignments || laneAssignments != allLaneAssignments)) {
+            // Prefer new sides/lanes, but never let that preference make a valid distant arena impossible.
+            candidates = collectFarPlacementCandidates(
+                    arena, rosters, teamIds, allSideAssignments, allLaneAssignments, sharedFloorY);
+        }
+        if (candidates.isEmpty())
+            throw new IllegalStateException("Не найдено размещение баз дальше 50 блоков друг от друга; близкие варианты исключены (0%)");
+
+        PlacementCandidate selected = candidates.get(random.nextInt(candidates.size()));
+        Map<Integer, BasePlacement> placements = selected.placements();
+        getLogger().info("Шансы высоты базы: LOWEST=20%, LOW=20%, MIDDLE=20%, HIGH=20%, HIGHEST=20%; "
+                + "для матча выпало " + selectedHeightVariant + " (Y=" + sharedFloorY + ").");
+        String nearestBaseDistance = Double.isInfinite(selected.minimumDistanceSquared())
+                ? "соперников в этом тесте нет"
+                : Math.round(Math.sqrt(selected.minimumDistanceSquared()) * 10.0) / 10.0 + " блока";
+        getLogger().info("Распределение сторон/мест рассчитано по " + candidates.size()
+                + " согласованным вариантам с расстоянием между командами строго больше 50 блоков; "
+                + "все варианты на 50 блоках и ближе имеют шанс 0%. Ближайшие базы в выбранном варианте: "
+                + nearestBaseDistance + ".");
+        for (int teamId : teamIds) {
+            BasePlacement placement = placements.get(teamId);
+            getLogger().info("Команда " + teamId + " получила сторону " + (placement.side() + 1)
+                    + ", полосу " + placement.lateralOffset() + "; шанс этой пары в допустимом распределении "
+                    + placementPairChance(teamId, placement, candidates) + ". "
+                    + placementChanceSummary(teamId, candidates));
+        }
+
+        Set<Integer> uniqueSides = new HashSet<>();
+        for (BasePlacement placement : placements.values()) {
+            if (!uniqueSides.add(placement.side()))
+                throw new IllegalStateException("Две команды получили одну сторону арены: " + placement.side());
+        }
+        if (placements.size() != teamIds.size() || uniqueSides.size() != teamIds.size())
+            throw new IllegalStateException("Не удалось назначить каждой команде отдельную сторону и место базы");
+        previousBasePlacements.putAll(placements);
+        previousBaseHeightVariant = selectedHeightVariant;
+        return placements;
+    }
+
+    private List<List<Integer>> avoidPreviousSides(List<Integer> teamIds, List<List<Integer>> assignments) {
+        List<List<Integer>> rotated = assignments.stream().filter(sides -> {
             for (int index = 0; index < teamIds.size(); index++) {
                 BasePlacement previous = previousBasePlacements.get(teamIds.get(index));
                 if (previous != null && previous.side() == sides.get(index)) return false;
             }
             return true;
         }).toList();
-        if (!rotatedSides.isEmpty()) sideAssignments = new ArrayList<>(rotatedSides);
+        return rotated.isEmpty() ? assignments : new ArrayList<>(rotated);
+    }
 
-        List<List<Integer>> rotatedLanes = laneAssignments.stream().filter(lanes -> {
+    private List<List<Integer>> avoidPreviousLanes(List<Integer> teamIds, List<List<Integer>> assignments) {
+        List<List<Integer>> rotated = assignments.stream().filter(lanes -> {
             for (int index = 0; index < teamIds.size(); index++) {
                 BasePlacement previous = previousBasePlacements.get(teamIds.get(index));
                 if (previous != null && previous.lateralOffset() == lanes.get(index)) return false;
             }
             return true;
         }).toList();
-        if (!rotatedLanes.isEmpty()) laneAssignments = new ArrayList<>(rotatedLanes);
+        return rotated.isEmpty() ? assignments : new ArrayList<>(rotated);
+    }
 
-        Random random = new Random();
-        List<HeightVariant> availableHeightVariants = BASE_HEIGHT_VARIANTS.stream()
-                .filter(variant -> variant != previousBaseHeightVariant).toList();
-        HeightVariant selectedHeightVariant = availableHeightVariants.get(random.nextInt(availableHeightVariants.size()));
-        int sharedFloorY = baseFloorYForVariant(arena, selectedHeightVariant);
-        Map<Integer, BasePlacement> best = new LinkedHashMap<>();
-        double bestDistanceSquared = -1;
-        int equalBestCount = 0;
+    private List<PlacementCandidate> collectFarPlacementCandidates(GameArena arena,
+            Map<Integer, List<Player>> rosters, List<Integer> teamIds,
+            List<List<Integer>> sideAssignments, List<List<Integer>> laneAssignments, int sharedFloorY) {
+        List<PlacementCandidate> candidates = new ArrayList<>();
         for (List<Integer> sides : sideAssignments) {
             for (List<Integer> lanes : laneAssignments) {
-                Map<Integer, BasePlacement> candidate = new LinkedHashMap<>();
-                for (int index = 0; index < teamIds.size(); index++) {
-                    candidate.put(teamIds.get(index),
-                            new BasePlacement(sides.get(index), lanes.get(index), sharedFloorY));
-                }
-                double distanceSquared = minimumTeamSpawnDistanceSquared(arena, candidate, rosters);
-                if (distanceSquared > bestDistanceSquared + 1.0e-7) {
-                    bestDistanceSquared = distanceSquared;
-                    best = candidate;
-                    equalBestCount = 1;
-                } else if (Math.abs(distanceSquared - bestDistanceSquared) <= 1.0e-7
-                        && random.nextInt(++equalBestCount) == 0) {
-                    best = candidate;
-                }
+                Map<Integer, BasePlacement> placements = new LinkedHashMap<>();
+                for (int index = 0; index < teamIds.size(); index++)
+                    placements.put(teamIds.get(index), new BasePlacement(sides.get(index), lanes.get(index), sharedFloorY));
+                double minimumDistanceSquared = minimumTeamSpawnDistanceSquared(arena, placements, rosters);
+                if (minimumDistanceSquared > MIN_TEAM_SPAWN_DISTANCE_SQUARED)
+                    candidates.add(new PlacementCandidate(Map.copyOf(placements), minimumDistanceSquared));
             }
         }
-        Set<Integer> uniqueSides = new HashSet<>();
-        for (BasePlacement placement : best.values()) {
-            if (!uniqueSides.add(placement.side()))
-                throw new IllegalStateException("Две команды получили одну сторону арены: " + placement.side());
+        return candidates;
+    }
+
+    private String placementPairChance(int teamId, BasePlacement placement, List<PlacementCandidate> candidates) {
+        long matches = candidates.stream().filter(candidate -> {
+            BasePlacement option = candidate.placements().get(teamId);
+            return option.side() == placement.side() && option.lateralOffset() == placement.lateralOffset();
+        }).count();
+        return Math.round(matches * 1000.0 / candidates.size()) / 10.0 + "%";
+    }
+
+    private String placementChanceSummary(int teamId, List<PlacementCandidate> candidates) {
+        StringBuilder summary = new StringBuilder("Варианты этой команды: ");
+        boolean first = true;
+        for (int side = 0; side < 4; side++) {
+            for (int lane : List.of(-20, -7, 7, 20)) {
+                int selectedSide = side;
+                long matches = candidates.stream().filter(candidate -> {
+                    BasePlacement option = candidate.placements().get(teamId);
+                    return option.side() == selectedSide && option.lateralOffset() == lane;
+                }).count();
+                if (!first) summary.append(", ");
+                first = false;
+                summary.append(selectedSide + 1).append('/').append(lane).append('=').append(
+                        Math.round(matches * 1000.0 / candidates.size()) / 10.0).append('%');
+            }
         }
-        if (best.size() != teamIds.size() || uniqueSides.size() != teamIds.size())
-            throw new IllegalStateException("Не удалось назначить каждой команде отдельную сторону и место базы");
-        previousBasePlacements.putAll(best);
-        previousBaseHeightVariant = selectedHeightVariant;
-        return best;
+        return summary.toString();
     }
 
     private int baseFloorYForVariant(GameArena arena, HeightVariant variant) {
@@ -1239,6 +1318,9 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                 Enchantment.UNBREAKING, 2);
         ItemStack diamondAxe = enchantedTool(Material.DIAMOND_AXE, "Алмазный топор · Острота I · Прочность II",
                 Enchantment.SHARPNESS, 1, Enchantment.UNBREAKING, 2);
+        ItemStack diamondShovel = enchantedTool(Material.DIAMOND_SHOVEL,
+                "Алмазная лопата · Эффективность III · Прочность II",
+                Enchantment.EFFICIENCY, 3, Enchantment.UNBREAKING, 2);
         ItemStack stoneSpear = enchantedTool(Material.STONE_SPEAR, "Каменное копьё");
         ItemStack ironSpear = enchantedTool(Material.IRON_SPEAR, "Железное копьё · Острота I · Прочность II",
                 Enchantment.SHARPNESS, 1, Enchantment.UNBREAKING, 2);
@@ -1262,6 +1344,9 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         addOffer(0, "Дубовый забор ×12", new ItemStack(Material.OAK_FENCE, 12), cost(Material.COBBLESTONE, 16));
         addOffer(0, "Дубовая калитка ×6", new ItemStack(Material.OAK_FENCE_GATE, 6), cost(Material.COBBLESTONE, 16));
         addOffer(0, "Березовая лодка ×4", new ItemStack(Material.BIRCH_BOAT, 4), cost(Material.COBBLESTONE, 16));
+        addOffer(0, "Нити ×16", new ItemStack(Material.STRING, 16), cost(Material.COBBLESTONE, 16));
+        addOffer(0, "Песок ×16", new ItemStack(Material.SAND, 16), cost(Material.COBBLESTONE, 16));
+        addOffer(0, "Заострённые капельники ×8", new ItemStack(Material.POINTED_DRIPSTONE, 8), cost(Material.COBBLESTONE, 16));
         addOffer(0, "Рычаги ×4", new ItemStack(Material.LEVER, 4), cost(Material.COBBLESTONE, 16));
         addOffer(0, "Редстоуновая пыль ×32", new ItemStack(Material.REDSTONE, 32), cost(Material.COBBLESTONE, 16));
         addOffer(0, "Поршни ×6", new ItemStack(Material.PISTON, 6), cost(Material.COBBLESTONE, 16));
@@ -1283,6 +1368,8 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                 cost(Material.IRON_INGOT, 1), cost(Material.COBBLESTONE, 32));
         addOffer(0, "Алмазный топор · Острота I · Прочность II", diamondAxe,
                 cost(Material.GOLD_INGOT, 2), cost(Material.COBBLESTONE, 32));
+        addOffer(0, "Алмазная лопата · Эффективность III · Прочность II", diamondShovel,
+                cost(Material.IRON_INGOT, 1), cost(Material.COBBLESTONE, 32));
         addOffer(0, "Золотой слиток", new ItemStack(Material.GOLD_INGOT),
                 cost(Material.COBBLESTONE, 64), cost(Material.IRON_INGOT, 2));
         addOffer(0, "Алмазная кирка · Эффективность III · Прочность I", diamondPick,
@@ -1573,6 +1660,10 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             case REDSTONE -> "Редстоун";
             case END_STONE -> "Эндерняк";
             case OBSIDIAN -> "Обсидиан";
+            case STRING -> "Нить";
+            case SAND -> "Песок";
+            case POINTED_DRIPSTONE -> "Заострённый капельник";
+            case DIAMOND_SHOVEL -> "Алмазная лопата";
             case COBBLESTONE_WALL -> "Булыжниковая стена";
             case OAK_FENCE -> "Дубовый забор";
             case OAK_FENCE_GATE -> "Дубовая калитка";
@@ -2516,6 +2607,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     private record Cost(Material material, int amount, Map<Enchantment, Integer> enchantments) { }
     private record Offer(int category, String title, ItemStack product, List<Cost> costs) { }
     private record BasePlacement(int side, int lateralOffset, int floorY) { }
+    private record PlacementCandidate(Map<Integer, BasePlacement> placements, double minimumDistanceSquared) { }
     private record BaseLayout(int side, boolean duo, int playerCount) { }
     private record ShopPlacement(UUID villagerId, int teamId, int category, Location location) { }
     private record BlockKey(int x, int y, int z) {

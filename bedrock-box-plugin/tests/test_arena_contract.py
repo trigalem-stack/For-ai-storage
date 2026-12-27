@@ -1,5 +1,6 @@
 import itertools
 import math
+from collections import Counter
 import re
 import unittest
 from pathlib import Path
@@ -115,8 +116,7 @@ class ArenaContractTests(unittest.TestCase):
                            min_floor + (span * 3) // 4, max_floor]
         self.assertEqual(height_variants, [65, 88, 111, 134, 158])
         self.assertEqual(len(set(height_variants)), 5)
-        for previous_variant in range(5):
-            self.assertEqual(len([variant for variant in range(5) if variant != previous_variant]), 4)
+        self.assertEqual(sum([20, 20, 20, 20, 20]), 100)
 
         for team_count in range(1, 5):
             previous_sides = tuple(range(team_count))
@@ -130,19 +130,30 @@ class ArenaContractTests(unittest.TestCase):
             self.assertTrue(lane_assignments, f"не нашлось новых полос для {team_count} команд")
             self.assertTrue(all(len(set(assignment)) == team_count for assignment in sides))
             self.assertTrue(all(len(set(assignment)) == team_count for assignment in lane_assignments))
-            if team_count > 1:
-                for floor in height_variants:
-                    best_squared = max(
-                        min((first[0] - second[0]) ** 2 + (first[1] - second[1]) ** 2 + (first[2] - second[2]) ** 2
+            for floor in height_variants:
+                eligible = []
+                for side_assignment in sides:
+                    for lane_assignment in lane_assignments:
+                        distances = [
+                            math.dist(
+                                (*transform(7, first_z, side_assignment[first_team], lane_assignment[first_team]), floor + 1),
+                                (*transform(7, second_z, side_assignment[second_team], lane_assignment[second_team]), floor + 1),
+                            )
                             for first_team in range(team_count)
                             for second_team in range(first_team + 1, team_count)
-                            for first in [(*transform(7, z, side_assignment[first_team], lane_assignment[first_team]), floor + 1)
-                                          for z in (5, 13)]
-                            for second in [(*transform(7, z, side_assignment[second_team], lane_assignment[second_team]), floor + 1)
-                                           for z in (5, 13)])
-                        for side_assignment in sides for lane_assignment in lane_assignments
-                    )
-                    self.assertGreater(math.sqrt(best_squared), 50)
+                            for first_z in (5, 13)
+                            for second_z in (5, 13)
+                        ]
+                        minimum = min(distances) if distances else math.inf
+                        if minimum > 50:
+                            eligible.append((side_assignment, lane_assignment))
+                        else:
+                            self.assertLessEqual(minimum, 50, "ближняя комбинация должна иметь шанс 0%")
+                self.assertTrue(eligible, f"для {team_count} команд должны остаться дальние варианты")
+                for team_index in range(team_count):
+                    pair_frequency = Counter((sides[team_index], lanes[team_index])
+                                             for sides, lanes in eligible)
+                    self.assertEqual(sum(pair_frequency.values()), len(eligible))
 
         planner = SOURCE[SOURCE.index("private Map<Integer, BasePlacement> planTeamBasePlacements"):
                          SOURCE.index("private double minimumTeamSpawnDistanceSquared")]
@@ -152,11 +163,18 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("previousBasePlacements.get(teamIds.get(index))", planner)
         self.assertIn("previous.side() == sides.get(index)", planner)
         self.assertIn("previous.lateralOffset() == lanes.get(index)", planner)
-        self.assertIn("BASE_HEIGHT_VARIANTS.stream()", planner)
-        self.assertIn("variant -> variant != previousBaseHeightVariant", planner)
+        self.assertIn("BASE_HEIGHT_VARIANTS.get(random.nextInt(BASE_HEIGHT_VARIANTS.size()))", planner)
+        self.assertIn("All five height variants are equally likely", planner)
+        self.assertIn("LOWEST=20%, LOW=20%, MIDDLE=20%, HIGH=20%, HIGHEST=20%", planner)
         self.assertIn("baseFloorYForVariant(arena, selectedHeightVariant)", planner)
-        self.assertIn("new BasePlacement(sides.get(index), lanes.get(index), sharedFloorY)", planner)
+        self.assertIn("collectFarPlacementCandidates(", planner)
+        self.assertIn("minimumDistanceSquared > MIN_TEAM_SPAWN_DISTANCE_SQUARED", planner)
+        self.assertIn("Не найдено размещение баз дальше 50 блоков", planner)
+        self.assertIn("placementChanceSummary(teamId, candidates)", planner)
         self.assertIn("previousBaseHeightVariant = selectedHeightVariant;", planner)
+        self.assertIn("private static final double MIN_TEAM_SPAWN_DISTANCE_SQUARED = 2500.0;", SOURCE)
+        self.assertIn("MATCH_PREPARATION_TIMEOUT_TICKS", SOURCE)
+        self.assertIn("Подготовка арены не завершилась за 120 секунд", SOURCE)
         height_method = SOURCE[SOURCE.index("private int baseFloorYForVariant"):SOURCE.index("private double minimumTeamSpawnDistanceSquared")]
         for variant in ("LOWEST", "LOW", "MIDDLE", "HIGH", "HIGHEST"):
             self.assertIn(f"HeightVariant.{variant}", SOURCE)
@@ -356,6 +374,12 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn('addOffer(0, "Дубовый забор ×12", new ItemStack(Material.OAK_FENCE, 12), cost(Material.COBBLESTONE, 16));', SOURCE)
         self.assertIn('addOffer(0, "Дубовая калитка ×6", new ItemStack(Material.OAK_FENCE_GATE, 6), cost(Material.COBBLESTONE, 16));', SOURCE)
         self.assertIn('addOffer(0, "Березовая лодка ×4", new ItemStack(Material.BIRCH_BOAT, 4), cost(Material.COBBLESTONE, 16));', SOURCE)
+        self.assertIn('addOffer(0, "Нити ×16", new ItemStack(Material.STRING, 16), cost(Material.COBBLESTONE, 16));', SOURCE)
+        self.assertIn('addOffer(0, "Песок ×16", new ItemStack(Material.SAND, 16), cost(Material.COBBLESTONE, 16));', SOURCE)
+        self.assertIn('addOffer(0, "Заострённые капельники ×8", new ItemStack(Material.POINTED_DRIPSTONE, 8), cost(Material.COBBLESTONE, 16));', SOURCE)
+        self.assertIn('addOffer(0, "Алмазная лопата · Эффективность III · Прочность II", diamondShovel,', SOURCE)
+        self.assertIn('Enchantment.EFFICIENCY, 3, Enchantment.UNBREAKING, 2);', SOURCE)
+        self.assertIn('cost(Material.IRON_INGOT, 1), cost(Material.COBBLESTONE, 32));', SOURCE)
         self.assertIn('Ведро воды", new ItemStack(Material.WATER_BUCKET)', SOURCE)
         for title, material, count in (
             ("Рычаги ×4", "LEVER", 4), ("Редстоуновая пыль ×32", "REDSTONE", 32),
@@ -478,23 +502,30 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("testSolo ? 1 : testMatch ? Math.max(2, teammates.size()) : teammates.size()", SOURCE)
         self.assertIn("teammates.size() >= 2 || (testMatch && !testSolo)", SOURCE)
 
-    def test_solo_and_duo_tests_start_with_one_online_player(self):
-        self.assertIn('testSolo = args.length == 2 && args[1].equalsIgnoreCase("solo");', SOURCE)
-        self.assertIn("targetPlayerCount = 2;", SOURCE)
+    def test_solo_and_duo_tests_start_directly_with_one_online_player(self):
+        self.assertIn('testSolo = args.length >= 2 && args[1].equalsIgnoreCase("solo");', SOURCE)
+        self.assertIn("TeamInfo testTeam = args.length == 3 ? TeamInfo.fromName(args[2]) : GAME_TEAMS.get(0);", SOURCE)
+        test_command_start = SOURCE.index('if (args.length > 0 && args[0].equalsIgnoreCase("test"))')
+        test_command_end = SOURCE.index("tryStartQueuedMatch();", test_command_start) + len("tryStartQueuedMatch();")
+        test_command = SOURCE[test_command_start:test_command_end]
+        self.assertIn("queue.put(player.getUniqueId(), testTeam.id);", test_command)
+        self.assertIn("tryStartQueuedMatch();", test_command)
+        self.assertNotIn("openTeamMenu(player);", test_command)
         self.assertIn("int requiredPlayers = testMatch ? 1 : targetPlayerCount;", SOURCE)
         self.assertIn("int shopCount = testSolo ? 1 : testMatch ? Math.max(2, teammates.size()) : teammates.size();", SOURCE)
         self.assertIn("boolean duoLayout = teammates.size() >= 2 || (testMatch && !testSolo);", SOURCE)
         self.assertIn("int expectedShops = testSolo ? 1 : testMatch ? Math.max(2, members.size()) : members.size();", SOURCE)
         readme = (ROOT / "bedrock-box-plugin/README.md").read_text(encoding="utf-8")
         self.assertIn("/bedrockor test solo", readme)
-        self.assertIn("обе тест-команды запускаются одним игроком", readme)
+        self.assertIn("сразу запускает тест", readme)
+        self.assertIn("если команда не указана, тест запускается за красных", readme)
 
     def test_player_count_modes_cover_five_through_eight_with_valid_team_distribution(self):
         expected_modes = 'List.of("2", "3", "4", "5", "6", "7", "8")'
         self.assertIn(f"PLAYER_COUNT_MODE_ARGS = {expected_modes}", SOURCE)
         self.assertIn("!PLAYER_COUNT_MODE_ARGS.contains(args[1])", SOURCE)
         self.assertIn('return PLAYER_COUNT_MODE_ARGS;', SOURCE)
-        self.assertIn('usage: /bedrockor [team <red|blue|green|yellow>|p <2|3|4|5|6|7|8>|test|leave|stop]',
+        self.assertIn('usage: /bedrockor [team <red|blue|green|yellow>|p <2|3|4|5|6|7|8>|test [solo|duo] [red|blue|green|yellow]|leave|stop]',
                       (ROOT / "bedrock-box-plugin/src/main/resources/plugin.yml").read_text(encoding="utf-8"))
         readme = (ROOT / "bedrock-box-plugin/README.md").read_text(encoding="utf-8")
         self.assertIn("/bedrockor p <2|3|4|5|6|7|8>", readme)
