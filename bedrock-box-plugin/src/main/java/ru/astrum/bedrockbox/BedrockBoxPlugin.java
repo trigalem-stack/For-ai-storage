@@ -1339,6 +1339,10 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         addOffer(0, "Дубовые кнопки ×4", new ItemStack(Material.OAK_BUTTON, 4), cost(Material.IRON_INGOT, 1));
         addOffer(0, "Каменные кнопки ×4", new ItemStack(Material.STONE_BUTTON, 4), cost(Material.COBBLESTONE, 16));
         addOffer(0, "Железные двери ×4", new ItemStack(Material.IRON_DOOR, 4), cost(Material.COBBLESTONE, 32));
+        addOffer(0, "Дубовые плиты ×6", new ItemStack(Material.OAK_SLAB, 6), cost(Material.COBBLESTONE, 16));
+        addOffer(0, "Каменные полублоки ×16", new ItemStack(Material.STONE_SLAB, 16), cost(Material.COBBLESTONE, 8));
+        addOffer(0, "Деревянные полублоки ×12", new ItemStack(Material.OAK_SLAB, 12), cost(Material.COBBLESTONE, 16));
+        addOffer(0, "Каменные ступени ×8", new ItemStack(Material.STONE_STAIRS, 8), cost(Material.COBBLESTONE, 8));
         addOffer(0, "Лестницы ×16", new ItemStack(Material.LADDER, 16), cost(Material.COBBLESTONE, 16));
         addOffer(0, "Каменные нажимные плиты ×6", new ItemStack(Material.STONE_PRESSURE_PLATE, 6), cost(Material.COBBLESTONE, 16));
         addOffer(0, "Березовые таблички ×8", new ItemStack(Material.BIRCH_SIGN, 8), cost(Material.COBBLESTONE, 16));
@@ -1668,6 +1672,9 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             case DIAMOND_SHOVEL -> "Алмазная лопата";
             case STONE_BUTTON -> "Каменная кнопка";
             case IRON_DOOR -> "Железная дверь";
+            case OAK_SLAB -> "Дубовая плита";
+            case STONE_SLAB -> "Каменная плита";
+            case STONE_STAIRS -> "Каменные ступени";
             case COBBLESTONE_WALL -> "Булыжниковая стена";
             case OAK_FENCE -> "Дубовый забор";
             case OAK_FENCE_GATE -> "Дубовая калитка";
