@@ -5,7 +5,7 @@
     <modelVersion>4.0.0</modelVersion>
     <groupId>ru.astrum</groupId>
     <artifactId>BedrockBox</artifactId>
-    <version>1.0-1.21.11</version>
+    <version>1.1-1.21.11</version>
     <packaging>jar</packaging>
     <properties>
         <maven.compiler.release>21</maven.compiler.release>
@@ -26,7 +26,7 @@
         </dependency>
     </dependencies>
     <build>
-        <finalName>BedrockBox-1.0-1.21.11</finalName>
+        <finalName>BedrockBox-1.1-1.21.11</finalName>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
