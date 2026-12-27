@@ -1147,6 +1147,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     }
 
     private boolean matchesCost(ItemStack item, Cost cost) {
+        // Damage and custom display names are intentionally ignored: worn equipment is valid currency.
         if (item == null || item.getType() != cost.material) return false;
         for (Map.Entry<Enchantment, Integer> required : cost.enchantments.entrySet()) {
             if (item.getEnchantmentLevel(required.getKey()) < required.getValue()) return false;
@@ -1186,6 +1187,22 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             case RAW_GOLD -> "Самородное золото";
             case GOLD_INGOT -> "Золотой слиток";
             case RAW_COPPER -> "Сырая медь";
+            case COPPER_HELMET -> "Медный шлем";
+            case COPPER_CHESTPLATE -> "Медный нагрудник";
+            case COPPER_LEGGINGS -> "Медные поножи";
+            case COPPER_BOOTS -> "Медные ботинки";
+            case IRON_HELMET -> "Железный шлем";
+            case IRON_CHESTPLATE -> "Железный нагрудник";
+            case IRON_LEGGINGS -> "Железные поножи";
+            case IRON_BOOTS -> "Железные ботинки";
+            case DIAMOND_HELMET -> "Алмазный шлем";
+            case DIAMOND_CHESTPLATE -> "Алмазный нагрудник";
+            case DIAMOND_LEGGINGS -> "Алмазные поножи";
+            case DIAMOND_BOOTS -> "Алмазные ботинки";
+            case NETHERITE_HELMET -> "Незеритовый шлем";
+            case NETHERITE_CHESTPLATE -> "Незеритовый нагрудник";
+            case NETHERITE_LEGGINGS -> "Незеритовые поножи";
+            case NETHERITE_BOOTS -> "Незеритовые ботинки";
             case DIAMOND -> "Алмаз";
             case EMERALD -> "Изумруд";
             case LAPIS_LAZULI -> "Лазурит";
@@ -1196,10 +1213,12 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             case STONE_PICKAXE -> "Каменная кирка";
             case IRON_PICKAXE -> "Железная кирка";
             case DIAMOND_PICKAXE -> "Алмазная кирка";
+            case NETHERITE_PICKAXE -> "Незеритовая кирка";
             case WOODEN_SWORD -> "Деревянный меч";
             case STONE_SWORD -> "Каменный меч";
             case IRON_SWORD -> "Железный меч";
             case DIAMOND_SWORD -> "Алмазный меч";
+            case NETHERITE_SWORD -> "Незеритовый меч";
             case STONE_AXE -> "Каменный топор";
             case IRON_AXE -> "Железный топор";
             case DIAMOND_AXE -> "Алмазный топор";

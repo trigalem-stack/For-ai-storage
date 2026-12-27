@@ -90,6 +90,19 @@ class ArenaContractTests(unittest.TestCase):
                 nearest = min(math.dist(p, q) for p in footprints[a] for q in footprints[b])
                 self.assertGreater(nearest, 15)
 
+        # Team ids rotate over all four side positions; verify solo and duo spawn points remain separated.
+        for rotation in range(4):
+            sides = [(team_id + rotation) % 4 for team_id in range(4)]
+            self.assertEqual(set(sides), {0, 1, 2, 3})
+            team_spawns = [[transform(7, 5, side), transform(7, 13, side)] for side in sides]
+            for team_index, spawns in enumerate(team_spawns):
+                for x, z in spawns:
+                    self.assertTrue(-42 <= x <= 41 and -42 <= z <= 41)
+                for other_spawns in team_spawns[team_index + 1:]:
+                    for first in spawns:
+                        for second in other_spawns:
+                            self.assertGreater(math.dist(first, second), 15)
+
         transform_code = SOURCE[SOURCE.index("private int[] transformBaseCell"):SOURCE.index("private BlockFace rotateFace")]
         for expected in (
             "case 0 -> new int[] { maxX - 7 + x, centerZ - 19 + z }",
@@ -182,6 +195,49 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn('cost(Material.GOLD_INGOT, 2), cost(Material.COBBLESTONE, 32));', SOURCE)
         self.assertIn('case END_STONE -> "Эндерняк";', SOURCE)
         self.assertIn('case OBSIDIAN -> "Обсидиан";', SOURCE)
+        for material_name, russian in {
+            "COPPER_HELMET": "Медный шлем",
+            "COPPER_CHESTPLATE": "Медный нагрудник",
+            "COPPER_LEGGINGS": "Медные поножи",
+            "COPPER_BOOTS": "Медные ботинки",
+            "DIAMOND_HELMET": "Алмазный шлем",
+            "DIAMOND_CHESTPLATE": "Алмазный нагрудник",
+            "DIAMOND_LEGGINGS": "Алмазные поножи",
+            "DIAMOND_BOOTS": "Алмазные ботинки",
+            "NETHERITE_HELMET": "Незеритовый шлем",
+            "NETHERITE_CHESTPLATE": "Незеритовый нагрудник",
+            "NETHERITE_LEGGINGS": "Незеритовые поножи",
+            "NETHERITE_BOOTS": "Незеритовые ботинки",
+            "NETHERITE_PICKAXE": "Незеритовая кирка",
+            "NETHERITE_SWORD": "Незеритовый меч",
+        }.items():
+            self.assertIn(f'case {material_name} -> "{russian}";', SOURCE)
+        offer_titles = re.findall(r'addOffer\([01], "([^"]+)"', SOURCE)
+        self.assertGreaterEqual(len(offer_titles), 30)
+        self.assertFalse(any(re.search(r"\b(diamond|helmet|chestplate|leggings|boots|sword|pickaxe)\b", title, re.I)
+                             for title in offer_titles))
+        build_offers = SOURCE[SOURCE.index("private void buildOffers()"):SOURCE.index("private void addOffer(")]
+        item_variables = dict(re.findall(
+            r'ItemStack\s+(\w+)\s*=\s*(?:enchantedTool|enchantedArmor|new ItemStack)\(Material\.(\w+)',
+            build_offers))
+        used_cost_materials = set()
+        for cost_name in re.findall(r'cost\((?:Material\.)?(\w+)\s*,', build_offers):
+            used_cost_materials.add(cost_name if cost_name.isupper() else item_variables[cost_name])
+        material_translations = SOURCE[SOURCE.index("private String russianMaterial"):SOURCE.index("@EventHandler", SOURCE.index("private String russianMaterial"))]
+        translated_materials = set(re.findall(r'case\s+(\w+)\s*->', material_translations))
+        self.assertTrue(used_cost_materials)
+        self.assertFalse(used_cost_materials - translated_materials,
+                         f"Непереведённые материалы цен: {sorted(used_cost_materials - translated_materials)}")
+
+        storage_methods = SOURCE[SOURCE.index("private boolean hasAllCosts"):SOURCE.index("private String russianMaterial")]
+        self.assertIn("inventory.getStorageContents()", storage_methods)
+        self.assertNotIn("getItemInOffHand", storage_methods)
+        self.assertNotIn("getArmorContents", storage_methods)
+        matches_cost = storage_methods[storage_methods.index("private boolean matchesCost"):]
+        self.assertIn("Damage and custom display names are intentionally ignored", matches_cost)
+        self.assertNotIn("getDurability", matches_cost)
+        self.assertNotIn("getDamage", matches_cost)
+        self.assertIn("consumeCosts(player.getInventory(), offer.costs);", SOURCE)
 
     def test_bed_respawn_and_victory_conditions(self):
         self.assertIn("public void onMatchBedInteract(PlayerInteractEvent event)", SOURCE)
