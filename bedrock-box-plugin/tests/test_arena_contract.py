@@ -52,8 +52,7 @@ def walkable(layout, solo=False):
     # The back wall and one extra block beyond the previous end are opened, two blocks high and three wide.
     result.update((x, z) for x in range(-EXIT_TUNNEL_LENGTH, 2) for z in range(4, 7))
     # Relocated chests occupy side pockets beside shops, away from bed-defense blocks.
-    result.discard((8, 1))
-    result.discard((8, 9))
+    result.difference_update({(8, 1), (9, 1), (8, 9), (9, 9)})
     return result
 
 
@@ -67,6 +66,11 @@ def modified_volume(side, lateral, floor_y):
         for radial in range(-EXIT_TUNNEL_LENGTH, 2):
             for tangent in range(3, 8):
                 cells.add((*transform(radial, tangent, side, lateral), y))
+    # Two extra bedrock layers on the outer face of every base, for all four rotations.
+    for y in range(floor_y, floor_y + 5):
+        for z in range(15):
+            for radial in (13, 14):
+                cells.add((*transform(radial, z, side, lateral), y))
     return cells
 
 
@@ -265,7 +269,19 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("private static final int ARENA_SIZE = 100;", SOURCE)
         self.assertIn("private static final int ARENA_HEIGHT = 100;", SOURCE)
         self.assertIn("100×100×100", SOURCE)
-        self.assertIn("wall || y == minY || y == maxY ? Material.BEDROCK : Material.STONE", SOURCE)
+        self.assertIn("private static final int EXTERNAL_BEDROCK_LAYERS = 2;", SOURCE)
+        outer_volume = (BOX_SIZE + 4) * (BOX_SIZE + 4) * (BOX_HEIGHT + 4)
+        self.assertEqual(outer_volume, 1_124_864)
+        self.assertEqual(outer_volume - stone_interior, 183_672)
+        generator = SOURCE[SOURCE.index("public ChunkData generateChunkData"):SOURCE.index("private enum HeightVariant")]
+        self.assertIn("outerMinX = minX - EXTERNAL_BEDROCK_LAYERS", generator)
+        self.assertIn("outerMaxX = maxX + EXTERNAL_BEDROCK_LAYERS", generator)
+        self.assertIn("outsideCore || outsideCoreLayer || wall || y == minY || y == maxY", generator)
+        self.assertIn("private static final int BASE_EXTERNAL_BEDROCK_LAYERS = 2;", SOURCE)
+        self.assertIn("buildBaseOuterBedrock(side, floorY);", SOURCE)
+        self.assertIn("private void buildBaseOuterBedrock(int side, int floorY)", SOURCE)
+        self.assertIn("private boolean isSpectatorWithinBoundary(Location location)", SOURCE)
+        self.assertIn("arena.isSpectatorWithinBoundary(to)", SOURCE)
         self.assertIn("new EmptyWorldGenerator(size, height, requestedBaseY)", SOURCE)
         weather = SOURCE[SOURCE.index("private void configurePermanentDayAndSun"):SOURCE.index("private World createMatchWorld")]
         self.assertIn("GameRule.DO_DAYLIGHT_CYCLE, false", weather)
@@ -302,6 +318,16 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("Validate only the actual edited geometry", SOURCE)
         self.assertIn("Коробка", (ROOT / "bedrock-box-plugin/README.md").read_text(encoding="utf-8"))
 
+    def test_spectators_are_clamped_inside_the_arena_bedrock_boundary(self):
+        move = SOURCE[SOURCE.index("public void onPlayerMove"):SOURCE.index("public void onCreatureSpawn")]
+        self.assertIn("event.getPlayer().getGameMode() == GameMode.SPECTATOR", move)
+        self.assertIn("arena.isSpectatorWithinBoundary(to)", move)
+        self.assertIn("event.setTo(arena.clamp(to));", move)
+        boundary = SOURCE[SOURCE.index("private boolean isSpectatorWithinBoundary"):SOURCE.index("private boolean isPlayableLocation")]
+        self.assertIn("x > minX && x < minX + size - 1", boundary)
+        self.assertIn("z > minZ && z < minZ + size - 1", boundary)
+        self.assertIn("y > baseY && y < baseY + height - 1", boundary)
+
     def test_teams_are_assigned_distinct_arena_sides(self):
         planner = SOURCE[SOURCE.index("private Map<Integer, BasePlacement> planTeamBasePlacements"):
                          SOURCE.index("private int baseFloorYForVariant")]
@@ -316,6 +342,63 @@ class ArenaContractTests(unittest.TestCase):
             assignments = list(itertools.permutations(range(4), team_count))
             self.assertTrue(assignments)
             self.assertTrue(all(len(set(assignment)) == team_count for assignment in assignments))
+
+    def test_shop_first_page_prioritizes_gear_and_food_before_building_and_mechanisms(self):
+        shop = SOURCE[SOURCE.index("private void openShop(Player player, int category, int requestedPage)"):
+                      SOURCE.index("private ItemStack shopPageButton")]
+        self.assertIn("visibleOffers.sort(Comparator.comparingInt((Integer index) -> shopOfferPriority(offers.get(index)))", shop)
+        priority = SOURCE[SOURCE.index("private int shopOfferPriority"):SOURCE.index("private void openShop(Player player, int category)")]
+        self.assertIn("if (offer.category == 1) return 0;", priority)
+        self.assertIn("case STRING, POINTED_DRIPSTONE, IRON_TRAPDOOR, SLIME_BLOCK, HONEY_BLOCK, ARMOR_STAND", priority)
+        raw_offers = re.findall(r'addOffer\(([01]),\s*"([^"]+)"', SOURCE)
+        self.assertGreater(len(raw_offers), 45)
+        essentials = {
+            "Каменная кирка", "Эндерняк ×12", "Обсидиан ×10", "Ведро воды", "Ведро лавы",
+            "Железный слиток", "Железная кирка · Эффективность II · Прочность I",
+            "Железный топор · Прочность II", "Алмазный топор · Острота I · Прочность II",
+            "Алмазная лопата · Эффективность III · Прочность II", "Золотой слиток",
+            "Алмазная кирка · Эффективность III · Прочность I",
+            "Незеритовая кирка · Эффективность V · Прочность II", "Несокрушимая 3×3×3 · Эффективность IV",
+        }
+        mechanisms = {title for _, title in raw_offers if any(word in title.lower() for word in
+                      ("редстоун", "поршень", "воронк", "выбрасывател", "наблюдател", "раздатчик",
+                       "рычаг", "нити", "капельник", "железные люки", "слизневые блоки", "медовые блоки",
+                       "стойки для брони", "вагонетки с воронкой", "рельсы", "компостер"))}
+        def offer_priority(offer):
+            category, title = offer
+            if category == "1": return 0
+            if title in essentials: return 1
+            if title in mechanisms: return 3
+            return 2
+        ordered = [offer for _, offer in sorted(enumerate(raw_offers), key=lambda pair: (offer_priority(pair[1]), pair[0]))]
+        first_page = ordered[:45]
+        self.assertTrue(essentials.issubset({title for _, title in first_page}))
+        self.assertTrue(all(category == "1" or title in essentials for category, title in first_page[:43]))
+        self.assertTrue(mechanisms.isdisjoint({title for _, title in first_page}))
+        self.assertTrue(mechanisms.issubset({title for _, title in ordered[45:]}))
+        self.assertTrue(any("яблоки" in title.lower() or "стейки" in title.lower()
+                            for _, title in first_page))
+
+    def test_purchases_use_vanilla_names_without_breaking_enchanted_upgrade_trades(self):
+        purchase = SOURCE[SOURCE.index("private void purchase(Player player, int offerIndex)"):
+                          SOURCE.index("private boolean hasAllCosts")]
+        self.assertIn("ItemStack purchased = offer.product.clone();", purchase)
+        self.assertIn("purchasedMeta.hasDisplayName()", purchase)
+        self.assertIn("purchasedMeta.setDisplayName(null);", purchase)
+        self.assertIn("player.getInventory().addItem(purchased)", purchase)
+        self.assertIn("canFitProduct(player.getInventory(), offer.product, offer.costs)", purchase)
+        self.assertLess(purchase.index("canFitProduct(player.getInventory(), offer.product, offer.costs)"),
+                        purchase.index("consumeCosts(player.getInventory(), offer.costs)"))
+        self.assertIn("Недостаточно места в инвентаре для покупки", purchase)
+        self.assertIn("private boolean canFitProduct(PlayerInventory inventory, ItemStack product, List<Cost> costs)", SOURCE)
+        self.assertIn("matchesCost(item, cost)", SOURCE[SOURCE.index("private boolean canFitProduct"):SOURCE.index("private boolean hasAllCosts")])
+        matches = SOURCE[SOURCE.index("private boolean matchesCost"):SOURCE.index("private void consumeCosts")]
+        self.assertIn("item.getType() != cost.material", matches)
+        self.assertIn("item.getEnchantmentLevel(required.getKey()) < required.getValue()", matches)
+        self.assertNotIn("getDisplayName", matches)
+        item_cost = SOURCE[SOURCE.index("private Cost cost(ItemStack item, int amount)"):SOURCE.index("private int shopOfferPriority")]
+        self.assertIn("Map.copyOf(item.getEnchantments())", item_cost)
+        self.assertNotIn("getDisplayName", item_cost)
 
     def test_shop_pagination_turns_forward_and_back_and_exposes_every_offer(self):
         shop = SOURCE[SOURCE.index("private void openShop(Player player, int category, int requestedPage)"):
@@ -369,6 +452,8 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn('addOffer(0, "Дубовые кнопки ×4", new ItemStack(Material.OAK_BUTTON, 4), cost(Material.IRON_INGOT, 1));', SOURCE)
         self.assertIn('addOffer(0, "Каменные кнопки ×4", new ItemStack(Material.STONE_BUTTON, 4), cost(Material.COBBLESTONE, 16));', SOURCE)
         self.assertIn('addOffer(0, "Железные двери ×4", new ItemStack(Material.IRON_DOOR, 4), cost(Material.COBBLESTONE, 32));', SOURCE)
+        self.assertIn('addOffer(0, "Железные люки ×6", new ItemStack(Material.IRON_TRAPDOOR, 6), cost(Material.COBBLESTONE, 16));', SOURCE)
+        self.assertIn('case IRON_TRAPDOOR -> "Железный люк";', SOURCE)
         self.assertIn('addOffer(0, "Дубовые плиты ×6", new ItemStack(Material.OAK_SLAB, 6), cost(Material.COBBLESTONE, 16));', SOURCE)
         self.assertIn('addOffer(0, "Каменные полублоки ×16", new ItemStack(Material.STONE_SLAB, 16), cost(Material.COBBLESTONE, 8));', SOURCE)
         self.assertIn('addOffer(0, "Деревянные полублоки ×12", new ItemStack(Material.OAK_SLAB, 12), cost(Material.COBBLESTONE, 16));', SOURCE)
@@ -387,11 +472,18 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn('addOffer(0, "Березовая лодка ×4", new ItemStack(Material.BIRCH_BOAT, 4), cost(Material.COBBLESTONE, 16));', SOURCE)
         self.assertIn('addOffer(0, "Нити ×16", new ItemStack(Material.STRING, 16), cost(Material.COBBLESTONE, 16));', SOURCE)
         self.assertIn('addOffer(0, "Песок ×16", new ItemStack(Material.SAND, 16), cost(Material.COBBLESTONE, 16));', SOURCE)
+        for title, material, count in (
+            ("Слизневые блоки ×8", "SLIME_BLOCK", 8), ("Медовые блоки ×8", "HONEY_BLOCK", 8),
+            ("Стойки для брони ×4", "ARMOR_STAND", 4), ("Вагонетки с воронкой ×4", "HOPPER_MINECART", 4),
+            ("Рельсы ×12", "RAIL", 12),
+        ):
+            self.assertIn(f'addOffer(0, "{title}", new ItemStack(Material.{material}, {count}), cost(Material.COBBLESTONE, 16));', SOURCE)
+        self.assertIn('addOffer(0, "Компостер", new ItemStack(Material.COMPOSTER), cost(Material.COBBLESTONE, 16));', SOURCE)
         self.assertIn('addOffer(0, "Заострённые капельники ×8", new ItemStack(Material.POINTED_DRIPSTONE, 8), cost(Material.COBBLESTONE, 16));', SOURCE)
         self.assertIn('addOffer(0, "Алмазная лопата · Эффективность III · Прочность II", diamondShovel,', SOURCE)
         self.assertIn('Enchantment.EFFICIENCY, 3, Enchantment.UNBREAKING, 2);', SOURCE)
         self.assertIn('cost(Material.IRON_INGOT, 1), cost(Material.COBBLESTONE, 32));', SOURCE)
-        self.assertIn('Ведро воды", new ItemStack(Material.WATER_BUCKET)', SOURCE)
+        self.assertIn('addOffer(0, "Ведро воды", new ItemStack(Material.WATER_BUCKET), cost(Material.IRON_INGOT, 2));', SOURCE)
         for title, material, count in (
             ("Рычаги ×4", "LEVER", 4), ("Редстоуновая пыль ×32", "REDSTONE", 32),
             ("Поршни ×6", "PISTON", 6), ("Липкие поршни ×6", "STICKY_PISTON", 6),
@@ -409,7 +501,7 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn('Enchantment.SHARPNESS, 1, Enchantment.UNBREAKING, 2);', SOURCE)
         self.assertIn('Enchantment.SHARPNESS, 2, Enchantment.UNBREAKING, 2);', SOURCE)
         self.assertIn('cost(diamondSpear, 1), cost(Material.GOLD_INGOT, 3));', SOURCE)
-        self.assertIn('addOffer(0, "Ведро лавы", new ItemStack(Material.LAVA_BUCKET), cost(Material.GOLD_INGOT, 1));', SOURCE)
+        self.assertIn('addOffer(0, "Ведро лавы", new ItemStack(Material.LAVA_BUCKET), cost(Material.IRON_INGOT, 3));', SOURCE)
         self.assertIn('addOffer(0, "Железный топор · Прочность II", ironAxe,', SOURCE)
         self.assertIn('addOffer(0, "Алмазный топор · Острота I · Прочность II", diamondAxe,', SOURCE)
         self.assertIn('enchantedTool(Material.IRON_AXE, "Железный топор · Прочность II",\n                Enchantment.UNBREAKING, 2)', SOURCE)
@@ -582,6 +674,11 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("isArenaShellBlock(block.getX(), block.getY(), block.getZ())", builder)
         self.assertIn("block.setType(keepBoundaryOrOverhangBedrock ? Material.BEDROCK : Material.STONE, false);", builder)
         self.assertIn("private boolean isArenaShellBlock(int x, int y, int z)", SOURCE)
+        self.assertIn("buildBaseOuterBedrock(side, floorY);", builder)
+        self.assertIn("for (int layer = 0; layer < BASE_EXTERNAL_BEDROCK_LAYERS; layer++)", builder)
+        self.assertIn("block.setType(Material.BEDROCK, false);", builder)
+        self.assertIn("BASE_EXTERNAL_BEDROCK_LAYERS * 15 * BASE_BLUEPRINT.length", SOURCE)
+        self.assertIn("BASE_EXTERNAL_BEDROCK_LAYERS * 15L * BASE_BLUEPRINT.length", SOURCE)
         self.assertIn("if (mark == 'C')", builder)
         self.assertIn("block.setType(Material.AIR, false);", builder)
         self.assertIn("int chestZ = slot == 0 ? 1 : 9;", builder)
@@ -599,12 +696,27 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("participant.id.equals(participant.base.ownerId)", validation)
         self.assertIn("participant.base.teamId != teamId", validation)
         self.assertIn("transformBaseCell(8, chestZ, layout.side(), arena)", validation)
+        self.assertIn("transformBaseCell(9, chestZ, side, this)", builder)
+        self.assertIn("chestData.setType(Chest.Type.RIGHT);", builder)
+        self.assertIn("pairedChestData.setType(Chest.Type.LEFT);", builder)
+        self.assertIn("rotateFace(BlockFace.SOUTH, side)", builder)
+        self.assertIn("rotateFace(BlockFace.SOUTH, layout.side())", validation)
+        self.assertIn("chestOwners.put(BlockKey.of(pairedChest), ownerId);", builder)
+        self.assertIn("chestOwners.size() != players.size() * 2", validation)
+        self.assertIn("chestData.getType() != Chest.Type.RIGHT", validation)
+        self.assertIn("pairedChestData.getType() != Chest.Type.LEFT", validation)
         self.assertIn("BASE_EXIT_TUNNEL_LENGTH = 9", SOURCE)
         self.assertIn("Map<Integer, List<Location>> teamSpawns", validation)
         self.assertIn("teamSpawns.put(teamId, spawns);", validation)
         self.assertIn("List<List<Location>> teamSpawnGroups", validation)
         for chest, bed in (((8, 1), (10, 5)), ((8, 9), (10, 13))):
             self.assertGreater(math.dist(chest, bed), 4)
+        base_layers = [FIXTURE_ROWS[index * 15:(index + 1) * 15] for index in range(5)]
+        for chest_z in (1, 9):
+            for chest_x in (8, 9):
+                self.assertEqual(base_layers[1][chest_z][chest_x], ".")
+                self.assertEqual(base_layers[2][chest_z][chest_x], ".")
+                self.assertNotEqual(base_layers[1][chest_z - 1][chest_x], ".")
         self.assertNotIn("private static final int BASE_EXIT_TUNNEL_LENGTH = 8;", SOURCE)
 
     def test_only_overhang_and_box_shell_keep_copied_bedrock(self):
