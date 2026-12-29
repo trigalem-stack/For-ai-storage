@@ -101,8 +101,12 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     private static final List<HeightVariant> BASE_HEIGHT_VARIANTS = List.of(
             HeightVariant.LOWEST, HeightVariant.LOW, HeightVariant.MIDDLE, HeightVariant.HIGH, HeightVariant.HIGHEST);
     private static final int BASE_EXIT_TUNNEL_LENGTH = 9;
-    private static final int TRIO_OUTER_TUNNEL_LENGTH = 13;
-    private static final int TRIO_BASE_RADIAL_OFFSET = 12 + BASE_EXTERNAL_BEDROCK_LAYERS + TRIO_OUTER_TUNNEL_LENGTH;
+    private static final int BASE_RADIAL_WIDTH = 13;
+    private static final int BASE_TANGENT_LENGTH = 15;
+    private static final int TRIO_SIDE_EXTENSION_TANGENT_LENGTH = 7;
+    private static final int TRIO_FIRST_BERTH_TANGENT = 5;
+    private static final int TRIO_SECOND_BERTH_TANGENT = 13;
+    private static final int TRIO_THIRD_BERTH_TANGENT = 20;
     private static final double MAX_TRIO_TEAM_SPAWN_DISTANCE_SQUARED = 900.0;
     private static final int LOBBY_HEALTH = 20;
     private static final String MATCH_WORLD_PREFIX = "bedrockbox_match_";
@@ -112,7 +116,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             new TeamInfo(2, "green", "Зелёная", ChatColor.GREEN, Material.GREEN_BED, Material.GREEN_WOOL),
             new TeamInfo(3, "yellow", "Жёлтая", ChatColor.YELLOW, Material.YELLOW_BED, Material.YELLOW_WOOL));
 
-    // Exact 13×15×5 base palette copied from bedrock korobka.zip.
+    // Exact 13×15×5 duo-base palette copied from the original base fixture.
     // # bedrock, s stone, _ bottom slab, T top slab, b/h bed, C chest, S sign, . air.
     private static final String[][] BASE_BLUEPRINT = {
             {
@@ -199,6 +203,31 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                     "##sssss#####.",
                     "####s#######.",
                     "########....."
+            }
+    };
+
+    // Seven tangent rows transcribed from the user's saved 26.3 world: the third berth
+    // is a side wing attached to the Duo base, not a remote copy behind a bedrock tunnel.
+    private static final String[][] TRIO_EXTENSION_BLUEPRINT = {
+            {
+                    ".ssssss#.....", ".ssssss#####.", ".ssssss#####.", ".ssssss#####.",
+                    ".ssssss#####.", ".ssssss#####.", "............."
+            },
+            {
+                    ".s...ss#####.", ".s......CC..#", ".s.........T#", ".s..........#",
+                    ".s..........#", ".ssssss...bh#", ".......#####."
+            },
+            {
+                    ".s...ss#####.", ".s..........#", ".s..........#", ".s..........#",
+                    ".s..........#", ".ssssss.....#", ".......#####."
+            },
+            {
+                    ".s...ss#####.", ".s........._#", ".s..........#", ".s..........#",
+                    ".s..........#", ".ssssss....S#", ".......#####."
+            },
+            {
+                    ".ssssss......", ".ssssss#####.", ".ssssss#####.", ".ssssss#####.",
+                    ".ssssss#####.", ".ssssss#####.", "............."
             }
     };
 
@@ -642,19 +671,23 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     }
 
     private static int baseSpawnXForSlot(int memberIndex) {
-        return switch (memberIndex) {
-            case 0, 1 -> 7;
-            case 2 -> TRIO_BASE_RADIAL_OFFSET + 7;
-            default -> throw new IllegalArgumentException("Для базы доступно три места спавна: " + memberIndex);
-        };
+        if (memberIndex < 0 || memberIndex > 2)
+            throw new IllegalArgumentException("Для базы доступно три места спавна: " + memberIndex);
+        return 7;
     }
 
     private static int baseSpawnZForSlot(int memberIndex) {
         return switch (memberIndex) {
-            case 0, 2 -> 5;
-            case 1 -> 13;
+            case 0 -> TRIO_FIRST_BERTH_TANGENT;
+            case 1 -> TRIO_SECOND_BERTH_TANGENT;
+            case 2 -> TRIO_THIRD_BERTH_TANGENT;
             default -> throw new IllegalArgumentException("Для базы доступно три места спавна: " + memberIndex);
         };
+    }
+
+    private static boolean isTrioSideConnectorCell(int layer, int radial, int tangent) {
+        return layer >= 1 && layer <= 3 && radial >= 2 && radial <= 4
+                && tangent >= 13 && tangent <= 14;
     }
 
     private void tryStartQueuedMatch() {
@@ -871,21 +904,19 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             throw new IllegalStateException("Базы построены не для тех команд, что участвуют в матче");
         if (!testMatch && targetPlayerCount == 2 && arena.baseLayouts.values().stream().anyMatch(BaseLayout::duo))
             throw new IllegalStateException("В режиме на 2 игроков обе базы должны быть соло");
-        int baseFootprintPerTeam = 13 * 15 * 5 + BASE_EXIT_TUNNEL_LENGTH * 3 * 2
-                + BASE_EXTERNAL_BEDROCK_LAYERS * 15 * BASE_BLUEPRINT.length;
         long expectedFootprint = 0;
         long expectedBaseOverhang = 0;
         for (BaseLayout layout : arena.baseLayouts.values()) {
             boolean trio = layout.playerCount() >= 3;
-            long trioOuterTunnelAir = (TRIO_BASE_RADIAL_OFFSET - 12L - BASE_EXTERNAL_BEDROCK_LAYERS - 1L)
-                    * 3L * 2L;
-            long trioOuterBaseAndBedrock = 13L * 15L * BASE_BLUEPRINT.length
-                    + BASE_EXTERNAL_BEDROCK_LAYERS * 15L * BASE_BLUEPRINT.length;
-            expectedFootprint += baseFootprintPerTeam
-                    + (trio ? trioOuterTunnelAir + trioOuterBaseAndBedrock : 0);
-            expectedBaseOverhang += 75L * 5L
-                    + BASE_EXTERNAL_BEDROCK_LAYERS * 15L * BASE_BLUEPRINT.length
-                    + (trio ? trioOuterTunnelAir + trioOuterBaseAndBedrock : 0);
+            int tangentLength = BASE_TANGENT_LENGTH
+                    + (trio ? TRIO_SIDE_EXTENSION_TANGENT_LENGTH : 0);
+            long blueprintVolume = (long) BASE_RADIAL_WIDTH * tangentLength * BASE_BLUEPRINT.length;
+            long externalBedrockVolume = (long) BASE_EXTERNAL_BEDROCK_LAYERS
+                    * tangentLength * BASE_BLUEPRINT.length;
+            expectedFootprint += blueprintVolume + BASE_EXIT_TUNNEL_LENGTH * 3L * 2L
+                    + externalBedrockVolume;
+            expectedBaseOverhang += (BASE_RADIAL_WIDTH - 8L) * tangentLength * BASE_BLUEPRINT.length
+                    + externalBedrockVolume;
         }
         if (arena.baseFootprint.size() != expectedFootprint)
             throw new IllegalStateException("Размер отпечатка баз/выходного туннеля не совпадает со схемой");
@@ -898,36 +929,18 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             throw new IllegalStateException("Выступ/усиление базы за внешнюю грань не совпадает с расчётом: " + outsideFootprint);
         for (BaseLayout layout : arena.baseLayouts.values()) {
             int floorY = arena.baseFloorY(layout.side());
+            int tangentLength = BASE_TANGENT_LENGTH
+                    + (layout.playerCount() >= 3 ? TRIO_SIDE_EXTENSION_TANGENT_LENGTH : 0);
             for (int extraLayer = 0; extraLayer < BASE_EXTERNAL_BEDROCK_LAYERS; extraLayer++) {
                 for (int yLayer = 0; yLayer < BASE_BLUEPRINT.length; yLayer++) {
-                    int tangentLength = 15;
                     for (int tangent = 0; tangent < tangentLength; tangent++) {
-                        int[] offset = transformBaseCell(13 + extraLayer, tangent, layout.side(), arena);
+                        int[] offset = transformBaseCell(BASE_RADIAL_WIDTH + extraLayer, tangent, layout.side(), arena);
                         Block block = arena.world.getBlockAt(arena.minX + arena.size / 2 + offset[0],
                                 floorY + yLayer, arena.minZ + arena.size / 2 + offset[1]);
                         BlockKey key = BlockKey.of(block);
-                        Material expected = arena.trioTunnelAir.contains(key) ? Material.AIR : Material.BEDROCK;
-                        if (block.getType() != expected || !arena.baseFootprint.contains(key))
-                            throw new IllegalStateException("Наружные слои бедрока базы/прохода повреждены у стороны "
-                                    + layout.side());
-                    }
-                }
-            }
-        }
-        for (BaseLayout layout : arena.baseLayouts.values()) {
-            if (layout.playerCount() < 3) continue;
-            int floorY = arena.baseFloorY(layout.side());
-            for (int layer = 0; layer < BASE_EXTERNAL_BEDROCK_LAYERS; layer++) {
-                int radial = TRIO_BASE_RADIAL_OFFSET + 13 + layer;
-                for (int yLayer = 0; yLayer < BASE_BLUEPRINT.length; yLayer++) {
-                    for (int tangent = 0; tangent < 15; tangent++) {
-                        int[] offset = transformBaseCell(radial, tangent, layout.side(), arena);
-                        Block block = arena.world.getBlockAt(arena.minX + arena.size / 2 + offset[0],
-                                floorY + yLayer, arena.minZ + arena.size / 2 + offset[1]);
-                        if (block.getType() != Material.BEDROCK
-                                || !arena.baseFootprint.contains(BlockKey.of(block)))
-                            throw new IllegalStateException("Бедроковый выступ третьей копии повреждён у стороны "
-                                    + layout.side());
+                        if (block.getType() != Material.BEDROCK || !arena.baseFootprint.contains(key))
+                            throw new IllegalStateException("Наружные слои бедрока базы повреждены у стороны "
+                                    + layout.side() + ": " + key);
                     }
                 }
             }
@@ -944,14 +957,6 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             if (material.isAir() != arena.exitTunnelAir.contains(key))
                 throw new IllegalStateException("Проход внутреннего выходного туннеля перекрыт: " + key);
         }
-        for (BlockKey key : arena.trioTunnelBlocks) {
-            Material material = arena.world.getBlockAt(key.x, key.y, key.z).getType();
-            Material expected = arena.trioTunnelAir.contains(key) ? Material.AIR : Material.BEDROCK;
-            if (material != expected)
-                throw new IllegalStateException("Наружный соединительный туннель должен иметь бедроковую оболочку: "
-                        + key + ", ожидалось " + expected + ", найдено " + material);
-        }
-
         Map<Integer, List<ShopPlacement>> shopsByTeam = new HashMap<>();
         for (ShopPlacement shop : arena.shopPlacements)
             shopsByTeam.computeIfAbsent(shop.teamId(), ignored -> new ArrayList<>()).add(shop);
@@ -967,10 +972,14 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             if (team == null) throw new IllegalStateException("Неизвестная команда базы: " + teamId);
             int expectedChestCount = layout.playerCount();
             for (int chestSlot = 0; chestSlot < expectedChestCount; chestSlot++) {
-                int chestZ = chestSlot == 1 ? 9 : 1;
-                int chestModuleOffset = chestSlot == 2 ? TRIO_BASE_RADIAL_OFFSET : 0;
+                int chestZ = switch (chestSlot) {
+                    case 0 -> 1;
+                    case 1 -> 9;
+                    case 2 -> BASE_TANGENT_LENGTH + 1;
+                    default -> throw new IllegalStateException("Неизвестное место двойного сундука: " + chestSlot);
+                };
                 for (int half = 0; half < 2; half++) {
-                    int[] chestOffset = transformBaseCell(chestModuleOffset + 8 + half, chestZ, layout.side(), arena);
+                    int[] chestOffset = transformBaseCell(8 + half, chestZ, layout.side(), arena);
                     Block chest = arena.world.getBlockAt(arena.minX + arena.size / 2 + chestOffset[0],
                             arena.baseFloorY(layout.side()) + 1, arena.minZ + arena.size / 2 + chestOffset[1]);
                     if (!arena.baseChests.contains(BlockKey.of(chest)) || chest.getType() != Material.CHEST
@@ -983,8 +992,8 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             }
 
             for (int layer = 0; layer < BASE_BLUEPRINT.length; layer++) {
-                for (int z = 0; z < 15; z++) {
-                    for (int x = 0; x < 13; x++) {
+                for (int z = 0; z < BASE_TANGENT_LENGTH; z++) {
+                    for (int x = 0; x < BASE_RADIAL_WIDTH; x++) {
                         char mark = BASE_BLUEPRINT[layer][z].charAt(x);
                         int[] offset = transformBaseCell(x, z, layout.side(), arena);
                         Block block = arena.world.getBlockAt(arena.minX + arena.size / 2 + offset[0],
@@ -993,8 +1002,8 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                         BlockKey blockKey = BlockKey.of(block);
                         Material expected;
                         if (arena.baseChests.contains(blockKey)) expected = Material.CHEST;
-                        else if (arena.trioConnectorBlocks.contains(blockKey))
-                            expected = layer == 0 || layer == 3 || layer == 4 ? Material.BEDROCK : Material.AIR;
+                        else if (layout.playerCount() >= 3 && isTrioSideConnectorCell(layer, x, z))
+                            expected = Material.AIR;
                         else if (arena.exitTunnelAir.contains(blockKey) || arena.shopAccessAir.contains(blockKey)) expected = Material.AIR;
                         else if (arena.exitTunnelStone.contains(blockKey)) expected = Material.STONE;
                         else if (!layout.duo() && layer > 0 && z >= 7)
@@ -1038,71 +1047,59 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             }
 
             if (layout.playerCount() >= 3) {
-                // Validate the third member's separate copy of the original duo-base blueprint.
-                for (int layer = 0; layer < BASE_BLUEPRINT.length; layer++) {
-                    for (int z = 0; z < 15; z++) {
-                        for (int x = 0; x < 13; x++) {
-                            char mark = BASE_BLUEPRINT[layer][z].charAt(x);
-                            int[] offset = transformBaseCell(TRIO_BASE_RADIAL_OFFSET + x, z, layout.side(), arena);
+                for (int layer = 0; layer < TRIO_EXTENSION_BLUEPRINT.length; layer++) {
+                    for (int extensionZ = 0; extensionZ < TRIO_SIDE_EXTENSION_TANGENT_LENGTH; extensionZ++) {
+                        int tangent = BASE_TANGENT_LENGTH + extensionZ;
+                        for (int x = 0; x < BASE_RADIAL_WIDTH; x++) {
+                            char mark = TRIO_EXTENSION_BLUEPRINT[layer][extensionZ].charAt(x);
+                            int[] offset = transformBaseCell(x, tangent, layout.side(), arena);
                             Block block = arena.world.getBlockAt(arena.minX + arena.size / 2 + offset[0],
                                     arena.baseFloorY(layout.side()) + layer,
                                     arena.minZ + arena.size / 2 + offset[1]);
                             BlockKey key = BlockKey.of(block);
                             if (!arena.baseFootprint.contains(key))
-                                throw new IllegalStateException("Копия дуо-базы для третьего игрока отсутствует в отпечатке: " + key);
-                            Material expected;
-                            if (arena.trioConnectorBlocks.contains(key)) {
-                                expected = layer == 0 || layer == 3 || layer == 4 ? Material.BEDROCK : Material.AIR;
-                            } else if (x == 0 || x == 12 || z == 0 || z == 14) {
-                                expected = Material.BEDROCK;
-                            } else if (arena.baseChests.contains(key)) {
-                                expected = Material.CHEST;
-                            } else if (arena.shopAccessAir.contains(key)) {
-                                expected = Material.AIR;
-                            } else if (mark == 'b' || mark == 'h') {
-                                expected = z == 5 ? team.bed : Material.BEDROCK;
-                            } else if (mark == 'S') {
-                                expected = z == 5 ? Material.BIRCH_WALL_SIGN : Material.BEDROCK;
-                            } else {
-                                expected = switch (mark) {
-                                    case '#' -> Material.BEDROCK;
-                                    case 's' -> Material.STONE;
-                                    case '.', 'C' -> layer == 0 || layer == 4
-                                            ? Material.BEDROCK : Material.AIR;
-                                    case '_' , 'T' -> Material.STONE_BRICK_SLAB;
-                                    default -> throw new IllegalStateException("Неизвестная ячейка копии дуо-базы: " + mark);
-                                };
-                            }
+                                throw new IllegalStateException("Боковое крыло третьего места отсутствует в отпечатке: " + key);
+                            Material expected = arena.baseChests.contains(key) ? Material.CHEST
+                                    : arena.shopAccessAir.contains(key) ? Material.AIR
+                                    : switch (mark) {
+                                        case '.' -> Material.AIR;
+                                        case '#' -> !arena.isInsideBox(block.getX(), block.getY(), block.getZ())
+                                                || arena.isArenaShellBlock(block.getX(), block.getY(), block.getZ())
+                                                ? Material.BEDROCK : Material.STONE;
+                                        case 's' -> Material.STONE;
+                                        case 'b', 'h' -> team.bed;
+                                        case 'C' -> Material.AIR;
+                                        case 'S' -> Material.BIRCH_WALL_SIGN;
+                                        case '_', 'T' -> Material.STONE_BRICK_SLAB;
+                                        default -> throw new IllegalStateException("Неизвестная ячейка бокового крыла: " + mark);
+                                    };
                             if (block.getType() != expected)
-                                throw new IllegalStateException("Копия дуо-базы " + team.displayName + " не совпала в " + key
-                                        + ": ожидалось " + expected + ", найдено " + block.getType());
-                            if ((mark == 'b' || mark == 'h') && z == 5) {
+                                throw new IllegalStateException("Боковое крыло базы " + team.displayName + " не совпало в "
+                                        + key + ": ожидалось " + expected + ", найдено " + block.getType());
+                            if (mark == 'b' || mark == 'h') {
                                 Bed bed = (Bed) block.getBlockData();
                                 Bed.Part expectedPart = mark == 'b' ? Bed.Part.FOOT : Bed.Part.HEAD;
                                 if (bed.getPart() != expectedPart
                                         || bed.getFacing() != rotateFace(BlockFace.EAST, layout.side()))
-                                    throw new IllegalStateException("Неверно ориентирована кровать третьего игрока: " + key);
+                                    throw new IllegalStateException("Неверно ориентирована кровать бокового крыла: " + key);
                             }
-                            if ((mark == '_' || mark == 'T') && !arena.baseChests.contains(key)
-                                    && !arena.trioConnectorBlocks.contains(key) && !arena.shopAccessAir.contains(key)) {
+                            if (mark == '_' || mark == 'T') {
                                 String expectedType = mark == 'T' ? "type=top" : "type=bottom";
                                 if (!block.getBlockData().getAsString().contains(expectedType))
-                                    throw new IllegalStateException("Неверная высота плиты в копии дуо-базы: " + key);
+                                    throw new IllegalStateException("Неверная высота плиты бокового крыла: " + key);
                             }
                         }
                     }
                 }
-                for (int radial : new int[] {12, TRIO_BASE_RADIAL_OFFSET, TRIO_BASE_RADIAL_OFFSET + 1}) {
-                    for (int tangent = 4; tangent <= 6; tangent++) {
-                        for (int layer = 0; layer < BASE_BLUEPRINT.length; layer++) {
+                for (int layer = 1; layer <= 3; layer++) {
+                    for (int radial = 2; radial <= 4; radial++) {
+                        for (int tangent = 13; tangent <= 14; tangent++) {
                             int[] offset = transformBaseCell(radial, tangent, layout.side(), arena);
                             Block block = arena.world.getBlockAt(arena.minX + arena.size / 2 + offset[0],
                                     arena.baseFloorY(layout.side()) + layer,
                                     arena.minZ + arena.size / 2 + offset[1]);
-                            Material expected = layer == 0 || layer == 3 || layer == 4
-                                    ? Material.BEDROCK : Material.AIR;
-                            if (!arena.trioConnectorBlocks.contains(BlockKey.of(block)) || block.getType() != expected)
-                                throw new IllegalStateException("Порт бедрокового туннеля перекрыт: "
+                            if (!arena.trioSideConnectorAir.contains(BlockKey.of(block)) || !block.getType().isAir())
+                                throw new IllegalStateException("Проход в боковое крыло третьего игрока закрыт: "
                                         + BlockKey.of(block));
                         }
                     }
@@ -1140,10 +1137,14 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                         || participant.base == null || !participant.base.alive
                         || !participant.id.equals(participant.base.ownerId) || participant.base.teamId != teamId)
                     throw new IllegalStateException("Игрок не привязан к своей кровати/спавну: " + members.get(member).getName());
-                int chestZ = member == 1 ? 9 : 1;
-                int chestModuleOffset = member == 2 ? TRIO_BASE_RADIAL_OFFSET : 0;
-                int[] chestOffset = transformBaseCell(chestModuleOffset + 8, chestZ, layout.side(), arena);
-                int[] pairedChestOffset = transformBaseCell(chestModuleOffset + 9, chestZ, layout.side(), arena);
+                int chestZ = switch (member) {
+                    case 0 -> 1;
+                    case 1 -> 9;
+                    case 2 -> BASE_TANGENT_LENGTH + 1;
+                    default -> throw new IllegalStateException("Неизвестное место двойного сундука: " + member);
+                };
+                int[] chestOffset = transformBaseCell(8, chestZ, layout.side(), arena);
+                int[] pairedChestOffset = transformBaseCell(9, chestZ, layout.side(), arena);
                 Block expectedChest = arena.world.getBlockAt(arena.minX + arena.size / 2 + chestOffset[0],
                         arena.baseFloorY(layout.side()) + 1, arena.minZ + arena.size / 2 + chestOffset[1]);
                 Block pairedChest = arena.world.getBlockAt(arena.minX + arena.size / 2 + pairedChestOffset[0],
@@ -2504,9 +2505,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         private final Set<BlockKey> protectedBlocks = new HashSet<>();
         private final Set<BlockKey> baseSignUnderBlocks = new HashSet<>();
         private final Set<BlockKey> baseFootprint = new HashSet<>();
-        private final Set<BlockKey> trioConnectorBlocks = new HashSet<>();
-        private final Set<BlockKey> trioTunnelBlocks = new HashSet<>();
-        private final Set<BlockKey> trioTunnelAir = new HashSet<>();
+        private final Set<BlockKey> trioSideConnectorAir = new HashSet<>();
         private final Set<BlockKey> intentionalAir = new HashSet<>();
         private final Set<BlockKey> exitTunnelAir = new HashSet<>();
         private final Set<BlockKey> shopAccessAir = new HashSet<>();
@@ -2662,6 +2661,12 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                             shopAccessAir.add(blockKey);
                             continue;
                         }
+                        if (playerSlots >= 3 && isTrioSideConnectorCell(layer, x, z)) {
+                            block.setType(Material.AIR, false);
+                            intentionalAir.add(blockKey);
+                            trioSideConnectorAir.add(blockKey);
+                            continue;
+                        }
                         // The lower half belongs to the teammate. In a solo base, seal it with stone
                         // inside the box, while preserving any original bedrock overhang outside it.
                         if (solo && layer > 0 && z >= 7) {
@@ -2700,23 +2705,25 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                     }
                 }
             }
-            if (playerSlots >= 3) buildTrioBaseCopy(side, floorY);
-            buildBaseOuterBedrock(side, floorY);
-            if (playerSlots >= 3) buildTrioOuterBedrock(side, floorY);
+            if (playerSlots >= 3) buildTrioSideExtension(side, floorY);
+            buildBaseOuterBedrock(side, floorY, playerSlots >= 3);
             buildBaseExitTunnel(team.id, side);
-            if (playerSlots >= 3) buildTrioOuterTunnel(side, floorY);
 
             List<int[]> bedCells = new ArrayList<>();
-            for (int z = 0; z < 15; z++) for (int x = 0; x < 13; x++)
+            for (int z = 0; z < BASE_TANGENT_LENGTH; z++) for (int x = 0; x < BASE_RADIAL_WIDTH; x++)
                 if (BASE_BLUEPRINT[1][z].charAt(x) == 'b') bedCells.add(new int[] {x, z});
+            if (bedSlotCount >= 3) {
+                for (int extensionZ = 0; extensionZ < TRIO_SIDE_EXTENSION_TANGENT_LENGTH; extensionZ++)
+                    for (int x = 0; x < BASE_RADIAL_WIDTH; x++)
+                        if (TRIO_EXTENSION_BLUEPRINT[1][extensionZ].charAt(x) == 'b')
+                            bedCells.add(new int[] {x, BASE_TANGENT_LENGTH + extensionZ});
+            }
             bedCells.sort((a, b) -> Integer.compare(a[1], b[1]));
-            if (bedSlotCount >= 3) bedCells.add(new int[] {10, 5});
             for (int slot = 0; slot < bedCells.size() && slot < bedSlotCount; slot++) {
                 int x = bedCells.get(slot)[0];
                 int z = bedCells.get(slot)[1];
-                int moduleRadialOffset = slot == 2 ? TRIO_BASE_RADIAL_OFFSET : 0;
-                int[] footOffset = transformBaseCell(moduleRadialOffset + x, z, side, this);
-                int[] headOffset = transformBaseCell(moduleRadialOffset + x + 1, z, side, this);
+                int[] footOffset = transformBaseCell(x, z, side, this);
+                int[] headOffset = transformBaseCell(x + 1, z, side, this);
                 BlockFace facing = rotateFace(BlockFace.EAST, side);
                 Block foot = world.getBlockAt(centerX + footOffset[0], floorY + 1, centerZ + footOffset[1]);
                 Block head = world.getBlockAt(centerX + headOffset[0], floorY + 1, centerZ + headOffset[1]);
@@ -2730,10 +2737,15 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                 foot.setBlockData(footData, false);
                 head.setBlockData(headData, false);
 
-                int chestZ = slot == 1 ? 9 : 1;
-                int[] chestOffset = transformBaseCell(moduleRadialOffset + 8, chestZ, side, this);
-                int[] pairedChestOffset = transformBaseCell(moduleRadialOffset + 9, chestZ, side, this);
-                int[] signOffset = transformBaseCell(moduleRadialOffset + 11, z, side, this);
+                int chestZ = switch (slot) {
+                    case 0 -> 1;
+                    case 1 -> 9;
+                    case 2 -> BASE_TANGENT_LENGTH + 1;
+                    default -> throw new IllegalStateException("Неизвестное место игрока: " + slot);
+                };
+                int[] chestOffset = transformBaseCell(8, chestZ, side, this);
+                int[] pairedChestOffset = transformBaseCell(9, chestZ, side, this);
+                int[] signOffset = transformBaseCell(11, z, side, this);
                 Block chest = world.getBlockAt(centerX + chestOffset[0], floorY + 1, centerZ + chestOffset[1]);
                 Block pairedChest = world.getBlockAt(centerX + pairedChestOffset[0], floorY + 1,
                         centerZ + pairedChestOffset[1]);
@@ -2791,158 +2803,64 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             }
         }
 
-        private void buildTrioBaseCopy(int side, int floorY) {
+        private void buildTrioSideExtension(int side, int floorY) {
             int centerX = minX + size / 2;
             int centerZ = minZ + size / 2;
-
-            // Continue the original base's outward bedrock overhang with a full duo-base copy.
-            // The copy faces back toward the original base; its only doorway is the bedrock tunnel.
-            for (int layer = 0; layer < BASE_BLUEPRINT.length; layer++) {
-                for (int z = 0; z < 15; z++) {
-                    for (int x = 0; x < 13; x++) {
-                        char mark = BASE_BLUEPRINT[layer][z].charAt(x);
-                        int[] offset = transformBaseCell(TRIO_BASE_RADIAL_OFFSET + x, z, side, this);
+            for (int layer = 0; layer < TRIO_EXTENSION_BLUEPRINT.length; layer++) {
+                for (int extensionZ = 0; extensionZ < TRIO_SIDE_EXTENSION_TANGENT_LENGTH; extensionZ++) {
+                    int tangent = BASE_TANGENT_LENGTH + extensionZ;
+                    for (int x = 0; x < BASE_RADIAL_WIDTH; x++) {
+                        char mark = TRIO_EXTENSION_BLUEPRINT[layer][extensionZ].charAt(x);
+                        int[] offset = transformBaseCell(x, tangent, side, this);
                         Block block = world.getBlockAt(centerX + offset[0], floorY + layer, centerZ + offset[1]);
                         BlockKey key = BlockKey.of(block);
                         if (!baseFootprint.add(key))
-                            throw new IllegalStateException("Внешняя копия дуо-базы пересеклась с другой частью: " + key);
+                            throw new IllegalStateException("Боковое крыло трио пересеклось с базой или туннелем: " + key);
 
-                        boolean trioDoorway = layer >= 1 && layer <= 2 && x == 0 && z >= 4 && z <= 6;
-                        boolean exposedCopyEdge = x == 0 || x == 12 || z == 0 || z == 14;
-                        if (exposedCopyEdge && !trioDoorway) {
-                            block.setType(Material.BEDROCK, false);
-                            intentionalAir.remove(key);
-                            continue;
-                        }
-                        boolean thirdShopAccess = layer == 1 && x == 10 && z == 1;
+                        boolean thirdShopAccess = layer == 1 && x == 10 && tangent == BASE_TANGENT_LENGTH + 1;
                         if (thirdShopAccess) {
                             block.setType(Material.AIR, false);
                             intentionalAir.add(key);
                             shopAccessAir.add(key);
                             continue;
                         }
-                        if ((layer == 0 || layer == 4) && mark == '.') {
-                            // The copy stands over the void: seal template floor/roof gaps in bedrock.
-                            block.setType(Material.BEDROCK, false);
-                            intentionalAir.remove(key);
+                        if (mark == '.') {
+                            block.setType(Material.AIR, false);
+                            intentionalAir.add(key);
+                            if (layer == 0) protectedBlocks.add(key);
                             continue;
                         }
-                        if (mark == '.' || mark == 'C') {
+                        if (mark == 'C') {
                             block.setType(Material.AIR, false);
                             intentionalAir.add(key);
                             continue;
                         }
-                        if (mark == 'b' || mark == 'h' || mark == 'S') {
-                            if (z == 5) continue; // The first copied berth belongs to teammate three.
-                            block.setType(Material.BEDROCK, false);
-                            intentionalAir.remove(key);
-                            continue;
-                        }
+                        if (mark == 'b' || mark == 'h' || mark == 'S') continue;
                         if (mark == '_' || mark == 'T') {
                             String slabType = mark == 'T' ? "top" : "bottom";
                             block.setBlockData(Bukkit.createBlockData(
                                     "minecraft:stone_brick_slab[type=" + slabType + "]"), false);
                             protectedBlocks.add(key);
                         } else {
-                            block.setType(mark == '#' ? Material.BEDROCK : Material.STONE, false);
+                            boolean keepBoundaryOrOverhangBedrock = mark == '#'
+                                    && (!isInsideBox(block.getX(), block.getY(), block.getZ())
+                                    || isArenaShellBlock(block.getX(), block.getY(), block.getZ()));
+                            block.setType(keepBoundaryOrOverhangBedrock ? Material.BEDROCK : Material.STONE, false);
                         }
                     }
                 }
             }
-
-            // Entry is on the inner-facing radial wall. Keep a solid bedrock sill and lintel;
-            // only the two standing layers are air and meet the separately built tunnel.
-            for (int tangent = 4; tangent <= 6; tangent++) {
-                for (int layer = 0; layer < BASE_BLUEPRINT.length; layer++) {
-                    int[] offset = transformBaseCell(TRIO_BASE_RADIAL_OFFSET, tangent, side, this);
-                    Block block = world.getBlockAt(centerX + offset[0], floorY + layer, centerZ + offset[1]);
-                    BlockKey key = BlockKey.of(block);
-                    if (!baseFootprint.contains(key))
-                        throw new IllegalStateException("Вход в копию не входит в её отпечаток: " + key);
-                    trioConnectorBlocks.add(key);
-                    if (layer == 1 || layer == 2) {
-                        block.setType(Material.AIR, false);
-                        intentionalAir.add(key);
-                    } else {
-                        block.setType(Material.BEDROCK, false);
-                        intentionalAir.remove(key);
-                    }
-                }
-            }
         }
 
-        private void buildTrioOuterBedrock(int side, int floorY) {
+        private void buildBaseOuterBedrock(int side, int floorY, boolean trioExtension) {
             int centerX = minX + size / 2;
             int centerZ = minZ + size / 2;
-            for (int layer = 0; layer < BASE_EXTERNAL_BEDROCK_LAYERS; layer++) {
-                for (int y = 0; y < BASE_BLUEPRINT.length; y++) {
-                    for (int tangent = 0; tangent < 15; tangent++) {
-                        int radial = TRIO_BASE_RADIAL_OFFSET + BASE_BLUEPRINT[0][0].length() + layer;
-                        int[] offset = transformBaseCell(radial, tangent, side, this);
-                        Block block = world.getBlockAt(centerX + offset[0], floorY + y, centerZ + offset[1]);
-                        BlockKey key = BlockKey.of(block);
-                        if (!baseFootprint.add(key))
-                            throw new IllegalStateException("Внешний бедрок копии дуо-базы пересёкся с другой частью: " + key);
-                        block.setType(Material.BEDROCK, false);
-                    }
-                }
-            }
-        }
-
-        private void buildTrioOuterTunnel(int side, int floorY) {
-            int centerX = minX + size / 2;
-            int centerZ = minZ + size / 2;
-            for (int radial = 12; radial <= TRIO_BASE_RADIAL_OFFSET + 1; radial++) {
-                for (int tangent = 4; tangent <= 6; tangent++) {
-                    setTrioTunnelBedrock(radial, floorY, tangent, side);
-                    setTrioTunnelBedrock(radial, floorY + 3, tangent, side);
-                    for (int level = 1; level <= 2; level++) {
-                        int[] offset = transformBaseCell(radial, tangent, side, this);
-                        Block block = world.getBlockAt(centerX + offset[0], floorY + level, centerZ + offset[1]);
-                        BlockKey key = BlockKey.of(block);
-                        block.setType(Material.AIR, false);
-                        intentionalAir.add(key);
-                        trioTunnelBlocks.add(key);
-                        trioTunnelAir.add(key);
-                        if (!baseFootprint.contains(key)) baseFootprint.add(key);
-                    }
-                }
-                for (int level = 1; level <= 2; level++) {
-                    setTrioTunnelBedrock(radial, floorY + level, 3, side);
-                    setTrioTunnelBedrock(radial, floorY + level, 7, side);
-                }
-            }
-            for (int radial : new int[] {12, TRIO_BASE_RADIAL_OFFSET, TRIO_BASE_RADIAL_OFFSET + 1}) {
-                for (int tangent = 4; tangent <= 6; tangent++) {
-                    for (int layer = 0; layer < BASE_BLUEPRINT.length; layer++) {
-                        int[] offset = transformBaseCell(radial, tangent, side, this);
-                        Block block = world.getBlockAt(centerX + offset[0], floorY + layer, centerZ + offset[1]);
-                        trioConnectorBlocks.add(BlockKey.of(block));
-                    }
-                }
-            }
-        }
-
-        private void setTrioTunnelBedrock(int radial, int y, int tangent, int side) {
-            int centerX = minX + size / 2;
-            int centerZ = minZ + size / 2;
-            int[] offset = transformBaseCell(radial, tangent, side, this);
-            Block block = world.getBlockAt(centerX + offset[0], y, centerZ + offset[1]);
-            block.setType(Material.BEDROCK, false);
-            BlockKey key = BlockKey.of(block);
-            intentionalAir.remove(key);
-            trioTunnelBlocks.add(key);
-        }
-
-        private void buildBaseOuterBedrock(int side, int floorY) {
-            int centerX = minX + size / 2;
-            int centerZ = minZ + size / 2;
-            int baseWidth = BASE_BLUEPRINT[0][0].length();
-            int tangentLength = 15;
+            int tangentLength = BASE_TANGENT_LENGTH
+                    + (trioExtension ? TRIO_SIDE_EXTENSION_TANGENT_LENGTH : 0);
             for (int layer = 0; layer < BASE_EXTERNAL_BEDROCK_LAYERS; layer++) {
                 for (int y = 0; y < BASE_BLUEPRINT.length; y++) {
                     for (int tangent = 0; tangent < tangentLength; tangent++) {
-                        int[] offset = transformBaseCell(baseWidth + layer, tangent, side, this);
+                        int[] offset = transformBaseCell(BASE_RADIAL_WIDTH + layer, tangent, side, this);
                         Block block = world.getBlockAt(centerX + offset[0], floorY + y, centerZ + offset[1]);
                         BlockKey key = BlockKey.of(block);
                         if (!baseFootprint.add(key))
@@ -2972,8 +2890,13 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             int centerZ = minZ + size / 2;
             if (memberIndex < 0 || memberIndex > 2)
                 throw new IllegalArgumentException("Для базы доступно три места магазина: " + memberIndex);
-            int boothX = memberIndex == 2 ? TRIO_BASE_RADIAL_OFFSET + 11 : 11;
-            int boothZ = memberIndex == 1 ? 9 : 1;
+            int boothX = 11;
+            int boothZ = switch (memberIndex) {
+                case 0 -> 1;
+                case 1 -> 9;
+                case 2 -> BASE_TANGENT_LENGTH + 1;
+                default -> throw new IllegalArgumentException("Для базы доступно три места магазина: " + memberIndex);
+            };
             int[] offset = transformBaseCell(boothX, boothZ, side, this);
             int floorY = baseFloorY(side);
             BlockFace facing = rotateFace(BlockFace.WEST, side);

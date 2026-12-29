@@ -8,8 +8,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 JAVA = ROOT / "bedrock-box-plugin/src/main/java/ru/astrum/bedrockbox/BedrockBoxPlugin.java"
 FIXTURE = ROOT / "bedrock-box-plugin/tests/fixtures/original-base-5x15x13.txt"
+TRIO_EXTENSION_FIXTURE = ROOT / "bedrock-box-plugin/tests/fixtures/trio-side-extension-5x7x13.txt"
 SOURCE = JAVA.read_text(encoding="utf-8")
 FIXTURE_ROWS = FIXTURE.read_text(encoding="utf-8").splitlines()
+TRIO_EXTENSION_ROWS = TRIO_EXTENSION_FIXTURE.read_text(encoding="utf-8").splitlines()
 EXIT_TUNNEL_LENGTH = 9
 BOX_SIZE = 100
 BOX_HEIGHT = 100
@@ -19,6 +21,12 @@ def extract_blueprint():
     start = SOURCE.index("private static final String[][] BASE_BLUEPRINT")
     end = SOURCE.index("\n    };", start)
     return re.findall(r'"([#.s_TbhCS]{13})"', SOURCE[start:end])
+
+
+def extract_trio_extension():
+    start = SOURCE.index("private static final String[][] TRIO_EXTENSION_BLUEPRINT")
+    end = SOURCE.index("\n    };", start)
+    return re.findall(r'"([.#s_TbhCS]{13})"', SOURCE[start:end])
 
 
 def transform(x, z, side, lateral=0):
@@ -55,10 +63,11 @@ def walkable(layout, solo=False):
     return result
 
 
-def modified_volume(side, lateral, floor_y):
+def modified_volume(side, lateral, floor_y, trio=False):
     cells = set()
+    tangent_length = 15 + (7 if trio else 0)
     for y in range(floor_y, floor_y + 5):
-        for z in range(15):
+        for z in range(tangent_length):
             for x in range(13):
                 cells.add((*transform(x, z, side, lateral), y))
     for y in range(floor_y, floor_y + 4):
@@ -67,7 +76,7 @@ def modified_volume(side, lateral, floor_y):
                 cells.add((*transform(radial, tangent, side, lateral), y))
     # Two extra bedrock layers on the outer face of every base, for all four rotations.
     for y in range(floor_y, floor_y + 5):
-        for z in range(15):
+        for z in range(tangent_length):
             for radial in (13, 14):
                 cells.add((*transform(radial, z, side, lateral), y))
     return cells
@@ -99,6 +108,20 @@ class ArenaContractTests(unittest.TestCase):
         self.assertEqual(symbols.count("S"), 2)
         self.assertEqual(symbols.count("T"), 4)
         self.assertEqual(symbols.count("_"), 2)
+
+    def test_trio_side_extension_matches_the_uploaded_saved_world_fixture(self):
+        rows = extract_trio_extension()
+        self.assertEqual(len(rows), 35)
+        self.assertTrue(all(len(row) == 13 for row in rows))
+        self.assertEqual(rows, TRIO_EXTENSION_ROWS)
+        layers = [rows[i * 7:(i + 1) * 7] for i in range(5)]
+        self.assertEqual(layers[1][5][10:12], "bh")
+        self.assertEqual(layers[1][1][8:10], "CC")
+        self.assertEqual(layers[3][5][11], "S")
+        self.assertEqual(sum(row.count("b") for row in rows), 1)
+        self.assertEqual(sum(row.count("h") for row in rows), 1)
+        self.assertEqual(sum(row.count("C") for row in rows), 2)
+        self.assertEqual(sum(row.count("S") for row in rows), 1)
 
     def test_base_placement_optimizer_uses_unique_sides_lanes_and_five_height_variants(self):
         box_x = set(range(-(BOX_SIZE // 2), -(BOX_SIZE // 2) + BOX_SIZE))
@@ -271,11 +294,10 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("outerMaxX = maxX + EXTERNAL_BEDROCK_LAYERS", generator)
         self.assertIn("outsideCore || outsideCoreLayer || wall || y == minY || y == maxY", generator)
         self.assertIn("private static final int BASE_EXTERNAL_BEDROCK_LAYERS = 2;", SOURCE)
-        self.assertIn("buildBaseOuterBedrock(side, floorY);", SOURCE)
-        self.assertIn("private void buildBaseOuterBedrock(int side, int floorY)", SOURCE)
-        self.assertIn("TRIO_OUTER_TUNNEL_LENGTH = 13", SOURCE)
-        self.assertIn("TRIO_BASE_RADIAL_OFFSET = 12 + BASE_EXTERNAL_BEDROCK_LAYERS + TRIO_OUTER_TUNNEL_LENGTH", SOURCE)
-        self.assertIn("private void buildTrioOuterTunnel(int side, int floorY)", SOURCE)
+        self.assertIn("buildBaseOuterBedrock(side, floorY, playerSlots >= 3);", SOURCE)
+        self.assertIn("private void buildBaseOuterBedrock(int side, int floorY, boolean trioExtension)", SOURCE)
+        self.assertIn("TRIO_SIDE_EXTENSION_TANGENT_LENGTH = 7", SOURCE)
+        self.assertIn("private void buildTrioSideExtension(int side, int floorY)", SOURCE)
         self.assertIn("private boolean isSpectatorWithinBoundary(Location location)", SOURCE)
         self.assertIn("arena.isSpectatorWithinBoundary(to)", SOURCE)
         self.assertIn("new EmptyWorldGenerator(size, height, requestedBaseY)", SOURCE)
@@ -433,8 +455,10 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("arena.registerShop(villager, teamId, -1, location);", SOURCE)
         self.assertIn("private void spawnShopVillager(Location location, int teamId)", SOURCE)
         self.assertIn("villager.setProfession(Villager.Profession.NONE);", SOURCE)
-        self.assertIn("memberIndex == 2 ? TRIO_BASE_RADIAL_OFFSET + 11 : 11", SOURCE)
+        self.assertIn("int boothX = 11;", SOURCE)
+        self.assertIn("case 2 -> BASE_TANGENT_LENGTH + 1;", SOURCE)
         self.assertEqual(transform(11, 1, 0)[0], 53)
+        self.assertEqual(transform(11, 16, 0), (53, -3))
         self.assertEqual(transform(-15, 1, 0)[0], 27)
         self.assertIn("return new Location(world, centerX + offset[0] + 0.5, floorY + 1,", SOURCE)
         self.assertIn("Math.floor(expectedLocation.getX())", SOURCE)
@@ -616,113 +640,85 @@ class ArenaContractTests(unittest.TestCase):
             self.assertGreater(math.sqrt(best_single_team_squared), 50,
                                f"одна команда должна удаляться от центра, высота {cycle_height}")
 
-    def test_trio_copy_extends_outer_bedrock_and_connects_only_by_bedrock_tunnel(self):
+    def test_trio_side_wing_matches_uploaded_geometry_and_connects_all_slots(self):
         rows = extract_blueprint()
         layers = [rows[index * 15:(index + 1) * 15] for index in range(5)]
+        extension_rows = extract_trio_extension()
+        extension = [extension_rows[index * 7:(index + 1) * 7] for index in range(5)]
         self.assertEqual(len(rows), 75)
-        self.assertTrue(all(len(row) == 13 for row in rows))
-
-        module_offset = 27  # Past the duo shell and a 13-block outer tunnel.
-        copied_walkable = set()
-        for z in range(15):
-            for x in range(13):
-                boundary = x in (0, 12) or z in (0, 14)
-                doorway = x == 0 and 4 <= z <= 6
-                if boundary and not doorway:
-                    continue
-                if layers[1][z][x] in ".C" and layers[2][z][x] in ".C" and layers[0][z][x] != ".":
-                    copied_walkable.add((module_offset + x, z))
-        copied_walkable.add((module_offset + 10, 1))
-        copied_walkable.update((module_offset + 1, z) for z in range(4, 7))  # tunnel clears the inner liner
-        copied_walkable.difference_update({(module_offset + 8, 1), (module_offset + 9, 1)})
-        copied_walkable.update((module_offset, z) for z in range(4, 7))  # only tunnel doorway
+        self.assertEqual(len(extension_rows), 35)
+        self.assertTrue(all(len(row) == 13 for row in (*rows, *extension_rows)))
 
         trio_walkable = walkable(FIXTURE_ROWS)
-        trio_walkable.update((radial, z) for radial in range(12, module_offset + 2) for z in range(4, 7))
-        trio_walkable.update(copied_walkable)
-        trio_spawns = ((7, 5), (7, 13), (module_offset + 7, 5))
+        for extension_z in range(7):
+            tangent = 15 + extension_z
+            for radial in range(13):
+                if (extension[1][extension_z][radial] in ".C"
+                        and extension[2][extension_z][radial] in ".C"
+                        and extension[0][extension_z][radial] != "."):
+                    trio_walkable.add((radial, tangent))
+        # The uploaded map opens a 3-wide, 2-high doorway through the original side wall.
+        trio_walkable.update((radial, tangent) for radial in range(2, 5) for tangent in (13, 14))
+        trio_walkable.add((10, 16))  # third shop access
+        trio_walkable.difference_update({(8, 16), (9, 16)})  # third double chest occupies its niche
+        trio_spawns = ((7, 5), (7, 13), (7, 20))
+        trio_shops = ((11, 1), (11, 9), (11, 16))
         for spawn in trio_spawns:
             self.assertTrue(connected(trio_walkable, spawn, (-EXIT_TUNNEL_LENGTH, 5)),
-                            f"спавн {spawn} должен иметь проход через базу к обычному выходному туннелю")
-        outer_tunnel_cells = {(radial, tangent) for radial in range(13, module_offset + 2)
-                              for tangent in range(4, 7)}
-        without_tunnel = trio_walkable - outer_tunnel_cells
-        self.assertFalse(connected(without_tunnel, trio_spawns[0], trio_spawns[2]),
-                         "исходная дуо-база и третья копия должны соединяться только внешним туннелем")
-        self.assertTrue(connected(trio_walkable, trio_spawns[2], (module_offset + 11, 1)),
-                        "магазин третьего игрока должен быть доступен внутри копии")
+                            f"спавн {spawn} должен соединяться с каменным внутренним туннелем")
+        self.assertTrue(connected(trio_walkable, trio_spawns[2], trio_shops[2]),
+                        "магазин третьего игрока должен быть доступен из бокового крыла")
+        self.assertTrue(connected(trio_walkable, trio_spawns[0], trio_spawns[2]),
+                        "третье место должно соединяться с исходной дуо-базой через боковой проём")
         for first in range(3):
             for second in range(first + 1, 3):
                 self.assertLessEqual(math.dist(trio_spawns[first], trio_spawns[second]), 30)
 
         helper = SOURCE[SOURCE.index("private static int baseSpawnXForSlot"):SOURCE.index("private void tryStartQueuedMatch")]
-        self.assertIn("case 2 -> TRIO_BASE_RADIAL_OFFSET + 7;", helper)
-        self.assertIn("case 0, 2 -> 5;", helper)
-        self.assertIn("baseSpawnXForSlot(slot)", SOURCE)
-        self.assertIn("baseSpawnXForSlot(firstSlot)", SOURCE)
-        self.assertIn("baseSpawnXForSlot(secondSlot)", SOURCE)
+        self.assertIn("return 7;", helper)
+        self.assertIn("case 0 -> TRIO_FIRST_BERTH_TANGENT;", helper)
+        self.assertIn("case 1 -> TRIO_SECOND_BERTH_TANGENT;", helper)
+        self.assertIn("case 2 -> TRIO_THIRD_BERTH_TANGENT;", helper)
+        self.assertIn("TRIO_THIRD_BERTH_TANGENT = 20", SOURCE)
+        self.assertIn("isTrioSideConnectorCell", SOURCE)
+        self.assertIn("trioSideConnectorAir.add(blockKey)", SOURCE)
 
         trader = SOURCE[SOURCE.index("private Location traderLocation"):SOURCE.index("private boolean isInsideBox")]
-        self.assertIn("memberIndex == 2 ? TRIO_BASE_RADIAL_OFFSET + 11 : 11", trader)
-        self.assertIn("int boothZ = memberIndex == 1 ? 9 : 1;", trader)
-        trio_builder = SOURCE[SOURCE.index("private void buildTrioBaseCopy"):SOURCE.index("private void buildBaseOuterBedrock")]
-        self.assertIn("BASE_BLUEPRINT[layer][z].charAt(x)", trio_builder)
-        self.assertIn("TRIO_BASE_RADIAL_OFFSET + x", trio_builder)
-        self.assertIn("x == 0 && z >= 4 && z <= 6", trio_builder)
-        self.assertIn("block.setType(Material.BEDROCK, false);", trio_builder)
-        self.assertIn("The copy faces back toward the original base", trio_builder)
-        self.assertIn("private void buildTrioOuterBedrock(int side, int floorY)", trio_builder)
-        self.assertIn("private void buildTrioOuterTunnel(int side, int floorY)", trio_builder)
-        self.assertIn("private void setTrioTunnelBedrock", trio_builder)
-        self.assertIn("trioTunnelAir.add(key)", trio_builder)
-        self.assertIn("if ((layer == 0 || layer == 4) && mark == '.')", trio_builder)
-        self.assertNotIn("TRIO_EXTENSION_BLUEPRINT", SOURCE)
-        self.assertIn("TRIO_OUTER_TUNNEL_LENGTH = 13", SOURCE)
-        self.assertIn("TRIO_BASE_RADIAL_OFFSET = 12 + BASE_EXTERNAL_BEDROCK_LAYERS + TRIO_OUTER_TUNNEL_LENGTH", SOURCE)
-        inward_tunnel = SOURCE[SOURCE.index("private void buildBaseExitTunnel"):SOURCE.index("private BlockKey setExitTunnelAir")]
-        self.assertIn("int tunnelLength = BASE_EXIT_TUNNEL_LENGTH;", inward_tunnel)
-        self.assertNotIn("TRIO_OUTER_TUNNEL_LENGTH", inward_tunnel)
+        self.assertIn("int boothX = 11;", trader)
+        self.assertIn("case 2 -> BASE_TANGENT_LENGTH + 1;", trader)
+        trio_builder = SOURCE[SOURCE.index("private void buildTrioSideExtension"):SOURCE.index("private void buildBaseOuterBedrock")]
+        self.assertIn("TRIO_EXTENSION_BLUEPRINT[layer][extensionZ].charAt(x)", trio_builder)
+        self.assertIn("BASE_TANGENT_LENGTH + extensionZ", trio_builder)
+        self.assertIn("boolean thirdShopAccess = layer == 1 && x == 10", trio_builder)
+        self.assertIn("private void buildBaseOuterBedrock(int side, int floorY, boolean trioExtension)", SOURCE)
+        self.assertIn("trioExtension ? TRIO_SIDE_EXTENSION_TANGENT_LENGTH : 0", SOURCE)
+        self.assertNotIn("TRIO_BASE_RADIAL_OFFSET", SOURCE)
+        self.assertNotIn("trioTunnelBlocks", SOURCE)
+        self.assertNotIn("buildTrioOuterTunnel", SOURCE)
         self.assertIn("MAX_TRIO_TEAM_SPAWN_DISTANCE_SQUARED = 900.0", SOURCE)
-        self.assertIn("int chestZ = slot == 1 ? 9 : 1;", SOURCE)
-        self.assertIn("int moduleRadialOffset = slot == 2 ? TRIO_BASE_RADIAL_OFFSET : 0;", SOURCE)
+        self.assertIn("case 2 -> BASE_TANGENT_LENGTH + 1;", SOURCE)
+        self.assertIn("int chestZ = switch (slot)", SOURCE)
+        self.assertIn("transformBaseCell(8, chestZ, side, this)", SOURCE)
         self.assertIn("baseFootprint.contains(new BlockKey(x, y, z))", SOURCE)
         self.assertIn("arena.retainBaseFootprintChunks();", SOURCE)
+
         edge_min, edge_max = -(BOX_SIZE // 2), BOX_SIZE // 2 - 1
         for side in range(4):
             for lane in (-20, -7, 7, 20):
-                module_blocks = [transform(module_offset + x, z, side, lane)
-                                 for x in range(13) for z in range(15)]
-                outer_bedrock = [transform(module_offset + radial, z, side, lane)
-                                 for radial in (13, 14) for z in range(15)]
+                module_blocks = [transform(x, tangent, side, lane)
+                                 for x in range(13) for tangent in range(15, 22)]
+                inside_module = sum(edge_min <= x <= edge_max and edge_min <= z <= edge_max
+                                    for x, z in module_blocks)
+                self.assertEqual(inside_module, 8 * 7)
+                self.assertEqual(len(module_blocks) - inside_module, 5 * 7)
+                outer_bedrock = [transform(radial, tangent, side, lane)
+                                 for radial in (13, 14) for tangent in range(22)]
                 self.assertTrue(all(x < edge_min or x > edge_max or z < edge_min or z > edge_max
-                                    for x, z in module_blocks + outer_bedrock),
-                                "копия и её наружный бедрок должны продолжать внешний выступ")
-
-        def base_volume(side, lane, trio, floor_y):
-            cells = set()
-            for y in range(floor_y, floor_y + 5):
-                for z in range(15):
-                    for x in range(13):
-                        cells.add((*transform(x, z, side, lane), y))
-                    for radial in (13, 14):
-                        cells.add((*transform(radial, z, side, lane), y))
-                if trio:
-                    for z in range(15):
-                        for x in range(13):
-                            cells.add((*transform(module_offset + x, z, side, lane), y))
-                        for radial in (module_offset + 13, module_offset + 14):
-                            cells.add((*transform(radial, z, side, lane), y))
-            for y in range(floor_y, floor_y + 4):
-                for radial in range(-EXIT_TUNNEL_LENGTH, 2):
-                    for tangent in range(3, 8):
-                        cells.add((*transform(radial, tangent, side, lane), y))
-                if trio:
-                    for radial in range(12, module_offset + 2):
-                        for tangent in range(3, 8):
-                            cells.add((*transform(radial, tangent, side, lane), y))
-            return cells
+                                    for x, z in outer_bedrock),
+                                "наружный бедрок бокового крыла должен продолжать выступ базы")
 
         lanes = (-20, -7, 7, 20)
+        floors = (0, 23, 46, 69)
         for side_a in range(4):
             for side_b in range(4):
                 if side_a == side_b:
@@ -731,11 +727,9 @@ class ArenaContractTests(unittest.TestCase):
                     for lane_b in lanes:
                         if lane_a == lane_b:
                             continue
-                        for trio_a in (False, True):
-                            for trio_b in (False, True):
-                                for floor_a, floor_b in ((0, 23), (23, 46), (46, 69), (69, 0)):
-                                    self.assertTrue(base_volume(side_a, lane_a, trio_a, floor_a).isdisjoint(
-                                        base_volume(side_b, lane_b, trio_b, floor_b)))
+                        for floor_a, floor_b in ((0, 23), (23, 46), (46, 69), (69, 0)):
+                            self.assertTrue(modified_volume(side_a, lane_a, floor_a, True).isdisjoint(
+                                modified_volume(side_b, lane_b, floor_b, True)))
 
     def test_bed_respawn_and_victory_conditions(self):
         self.assertIn("public void onMatchBedInteract(PlayerInteractEvent event)", SOURCE)
@@ -799,7 +793,7 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("int expectedShops = layout.playerCount();", SOURCE)
         self.assertIn('testTrio = args.length >= 2 && args[1].equalsIgnoreCase("trio");', SOURCE)
         self.assertIn("targetPlayerCount = testTrio ? 3 : 2;", SOURCE)
-        self.assertIn("buildTrioBaseCopy(side, floorY)", SOURCE)
+        self.assertIn("buildTrioSideExtension(side, floorY)", SOURCE)
         readme = (ROOT / "bedrock-box-plugin/README.md").read_text(encoding="utf-8")
         self.assertIn("/bedrockor test solo", readme)
         self.assertIn("/bedrockor test trio", readme)
@@ -864,50 +858,49 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("arena.registerBasePlacement", SOURCE)
         self.assertNotIn("baseRotationOffset", SOURCE)
 
-    def test_base_bedrock_is_preserved_outer_trio_tunnel_is_lined_chests_are_relocated(self):
+    def test_base_bedrock_is_preserved_trio_side_wing_and_chests_match_uploaded_map(self):
         builder = SOURCE[SOURCE.index("private void buildTeamBase"):SOURCE.index("private Location playerSpawn")]
         self.assertIn("if (solo && layer > 0 && z >= 7)", builder)
         self.assertIn("boolean keepBoundaryOrOverhangBedrock = mark == '#'", builder)
         self.assertIn("isArenaShellBlock(block.getX(), block.getY(), block.getZ())", builder)
         self.assertIn("block.setType(keepBoundaryOrOverhangBedrock ? Material.BEDROCK : Material.STONE, false);", builder)
         self.assertIn("private boolean isArenaShellBlock(int x, int y, int z)", SOURCE)
-        self.assertIn("buildBaseOuterBedrock(side, floorY);", builder)
-        self.assertIn("buildTrioBaseCopy(side, floorY)", builder)
+        self.assertIn("buildBaseOuterBedrock(side, floorY, playerSlots >= 3);", builder)
+        self.assertIn("buildTrioSideExtension(side, floorY)", builder)
         self.assertIn("playerSlots >= 3", builder)
         outer_shell = SOURCE[SOURCE.index("private void buildBaseOuterBedrock"):SOURCE.index("private Location playerSpawn")]
         self.assertIn("for (int layer = 0; layer < BASE_EXTERNAL_BEDROCK_LAYERS; layer++)", outer_shell)
         self.assertIn("block.setType(Material.BEDROCK, false);", outer_shell)
-        self.assertIn("BASE_EXTERNAL_BEDROCK_LAYERS * 15 * BASE_BLUEPRINT.length", SOURCE)
-        self.assertIn("BASE_EXTERNAL_BEDROCK_LAYERS * 15L * BASE_BLUEPRINT.length", SOURCE)
-        self.assertIn("long trioOuterTunnelAir", SOURCE)
-        self.assertIn("long trioOuterBaseAndBedrock", SOURCE)
-        self.assertIn("expectedBaseOverhang += 75L * 5L", SOURCE)
+        self.assertIn("TRIO_SIDE_EXTENSION_TANGENT_LENGTH", SOURCE)
+        self.assertIn("(BASE_RADIAL_WIDTH - 8L) * tangentLength * BASE_BLUEPRINT.length", SOURCE)
+        self.assertNotIn("trioOuterTunnelAir", SOURCE)
+        self.assertNotIn("trioOuterBaseAndBedrock", SOURCE)
         self.assertIn("if (mark == 'C')", builder)
         self.assertIn("block.setType(Material.AIR, false);", builder)
-        self.assertIn("int moduleRadialOffset = slot == 2 ? TRIO_BASE_RADIAL_OFFSET : 0;", builder)
-        self.assertIn("int chestZ = slot == 1 ? 9 : 1;", builder)
-        self.assertIn("transformBaseCell(moduleRadialOffset + 8, chestZ, side, this)", builder)
+        self.assertIn("int chestZ = switch (slot)", builder)
+        self.assertIn("case 2 -> BASE_TANGENT_LENGTH + 1;", builder)
+        self.assertIn("transformBaseCell(8, chestZ, side, this)", builder)
         self.assertIn("if (mark == '_' || mark == 'T')", builder)
-        copy_builder = SOURCE[SOURCE.index("private void buildTrioBaseCopy"):SOURCE.index("private void buildBaseOuterBedrock")]
+        extension_builder = SOURCE[SOURCE.index("private void buildTrioSideExtension"):SOURCE.index("private void buildBaseOuterBedrock")]
         validation = SOURCE[SOURCE.index("private void validateBuiltMatch"):SOURCE.index("private Map<Integer, BasePlacement> planTeamBasePlacements")]
-        self.assertIn("layer == 0 || layer == 4) && mark == '.'", copy_builder)
-        self.assertIn("TRIO_BASE_RADIAL_OFFSET, tangent", copy_builder)
-        self.assertIn("Material.BEDROCK", copy_builder)
-        self.assertIn("private void buildTrioOuterTunnel(int side, int floorY)", copy_builder)
-        self.assertIn("private void setTrioTunnelBedrock", copy_builder)
-        self.assertIn("TRIO_BASE_RADIAL_OFFSET + BASE_BLUEPRINT[0][0].length() + layer", copy_builder)
-        self.assertIn("trioTunnelAir.contains(key)", validation)
+        self.assertIn("TRIO_EXTENSION_BLUEPRINT[layer][extensionZ].charAt(x)", extension_builder)
+        self.assertIn("BASE_TANGENT_LENGTH + extensionZ", extension_builder)
+        self.assertIn("if (playerSlots >= 3) buildTrioSideExtension(side, floorY);", builder)
+        self.assertIn("isTrioSideConnectorCell(layer, x, z)", builder)
+        self.assertIn("trioSideConnectorAir.contains(BlockKey.of(block))", validation)
         self.assertIn("case '#' -> !arena.isInsideBox(block.getX(), block.getY(), block.getZ())", validation)
         self.assertIn("arena.isArenaShellBlock(block.getX(), block.getY(), block.getZ())", validation)
         self.assertIn("? Material.BEDROCK : Material.STONE;", validation)
         self.assertIn("else if (!layout.duo() && layer > 0 && z >= 7)", validation)
+        self.assertIn("TRIO_EXTENSION_BLUEPRINT[layer][extensionZ].charAt(x)", validation)
+        self.assertIn("TRIO_THIRD_BERTH_TANGENT = 20", SOURCE)
         self.assertIn("arena.exitTunnelAir.contains(blockKey)", validation)
         self.assertIn("case 'C' -> Material.AIR;", validation)
         self.assertIn("arena.baseChests.contains(blockKey)", validation)
         self.assertIn("participant.id.equals(participant.base.ownerId)", validation)
         self.assertIn("participant.base.teamId != teamId", validation)
-        self.assertIn("transformBaseCell(chestModuleOffset + 8, chestZ, layout.side(), arena)", validation)
-        self.assertIn("transformBaseCell(moduleRadialOffset + 9, chestZ, side, this)", builder)
+        self.assertIn("transformBaseCell(8 + half, chestZ, layout.side(), arena)", validation)
+        self.assertIn("transformBaseCell(9, chestZ, side, this)", builder)
         self.assertIn("chestData.setType(Chest.Type.RIGHT);", builder)
         self.assertIn("pairedChestData.setType(Chest.Type.LEFT);", builder)
         self.assertIn("rotateFace(BlockFace.SOUTH, side)", builder)
