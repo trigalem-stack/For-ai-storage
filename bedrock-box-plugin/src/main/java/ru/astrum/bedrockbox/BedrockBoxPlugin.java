@@ -32,6 +32,7 @@ import org.bukkit.GameRule;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.Particle;
 import org.bukkit.Tag;
 import org.bukkit.World;
 import org.bukkit.WorldCreator;
@@ -291,6 +292,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         getCommand("bedrockor").setTabCompleter(this);
         Bukkit.getScheduler().runTaskTimer(this, this::checkWinner, 20L, 20L);
         Bukkit.getScheduler().runTaskTimer(this, this::updateTeamVisibility, 10L, 10L);
+        Bukkit.getScheduler().runTaskTimer(this, this::updateMarkerHighlights, 10L, 10L);
         Bukkit.getScheduler().runTaskTimer(this, this::refreshNightVision, 20L, 20L * 30);
         getLogger().info("BedrockBox for Paper 1.21.11 enabled.");
     }
@@ -2405,6 +2407,38 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         }
         pendingMarkerNames.remove(playerId);
         owner.sendMessage(ChatColor.GREEN + "Метка создана: " + name + ". Её видите только вы.");
+    }
+
+    private void updateMarkerHighlights() {
+        if (arena == null || markerDisplays.isEmpty()) return;
+        double[][] corners = {
+                {0, 0, 0}, {1, 0, 0}, {0, 1, 0}, {1, 1, 0},
+                {0, 0, 1}, {1, 0, 1}, {0, 1, 1}, {1, 1, 1}
+        };
+        for (Map.Entry<BlockKey, MarkerInfo> entry : markerDisplays.entrySet()) {
+            Player owner = Bukkit.getPlayer(entry.getValue().ownerId());
+            if (owner == null || !owner.getWorld().equals(arena.world)) continue;
+            BlockKey key = entry.getKey();
+            Location center = new Location(arena.world, key.x() + 0.5, key.y() + 0.5, key.z() + 0.5);
+            if (owner.getLocation().distanceSquared(center) > 32 * 32) continue;
+            for (double[] corner : corners) {
+                owner.spawnParticle(Particle.END_ROD,
+                        new Location(arena.world, key.x() + corner[0], key.y() + corner[1], key.z() + corner[2]),
+                        1, 0, 0, 0, 0);
+            }
+            for (int first = 0; first < corners.length; first++) {
+                for (int second = first + 1; second < corners.length; second++) {
+                    double[] a = corners[first];
+                    double[] b = corners[second];
+                    double difference = Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
+                    if (difference != 1) continue;
+                    owner.spawnParticle(Particle.END_ROD,
+                            new Location(arena.world, key.x() + (a[0] + b[0]) / 2,
+                                    key.y() + (a[1] + b[1]) / 2, key.z() + (a[2] + b[2]) / 2),
+                            1, 0, 0, 0, 0);
+                }
+            }
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)

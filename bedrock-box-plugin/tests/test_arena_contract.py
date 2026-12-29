@@ -550,6 +550,8 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn('onMarkerNameChat(AsyncPlayerChatEvent event)', SOURCE)
         self.assertIn('codePoints > 5', SOURCE)
         self.assertIn('text.setSeeThrough(false);', SOURCE)
+        self.assertIn('owner.spawnParticle(Particle.END_ROD', SOURCE)
+        self.assertIn('owner.getLocation().distanceSquared(center) > 32 * 32', SOURCE)
         self.assertIn('onEnderPearlBoundaryTeleport(PlayerTeleportEvent event)', SOURCE)
         self.assertIn('!arena.isWithinTeamBaseBoundary(target, participant.teamId)', SOURCE)
         self.assertIn('event.setTo(participant.spawn.clone());', SOURCE)
