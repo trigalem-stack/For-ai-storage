@@ -547,6 +547,12 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn('onFurnaceSmelt(FurnaceSmeltEvent event)', SOURCE)
         self.assertIn('onInventoryMoveItem(InventoryMoveItemEvent event)', SOURCE)
         self.assertIn('isArenaFurnaceView(event.getView().getTopInventory())', SOURCE)
+        furnace_click = SOURCE[SOURCE.index('public void onInventoryClick'):SOURCE.index('public void onInventoryDrag')]
+        self.assertIn('event.getRawSlot() < furnaceSlots', furnace_click)
+        self.assertIn('InventoryAction.MOVE_TO_OTHER_INVENTORY', furnace_click)
+        self.assertIn('InventoryAction.COLLECT_TO_CURSOR', furnace_click)
+        furnace_drag = SOURCE[SOURCE.index('public void onInventoryDrag'):SOURCE.index('public void onMarkerNameChat')]
+        self.assertIn('event.getRawSlots().stream().anyMatch(slot -> slot < furnaceSlots)', furnace_drag)
         self.assertIn('setVisibleByDefault(false)', SOURCE)
         self.assertIn('owner.showEntity(this, display);', SOURCE)
         self.assertIn('onMarkerNameChat(AsyncPlayerChatEvent event)', SOURCE)
@@ -555,13 +561,15 @@ class ArenaContractTests(unittest.TestCase):
         self.assertNotIn('spawnParticle(Particle.END_ROD', SOURCE)
         self.assertIn('BlockDisplay.class', SOURCE)
         self.assertIn('marker.setGlowing(true);', SOURCE)
+        self.assertIn('new Vector3f(1.02f, 1.02f, 1.02f)', SOURCE)
         self.assertIn('owner.showEntity(this, outline);', SOURCE)
         self.assertIn('onEnderPearlBoundaryTeleport(PlayerTeleportEvent event)', SOURCE)
         self.assertIn('!arena.isWithinTeamBaseBoundary(target, participant.teamId)', SOURCE)
         self.assertIn('event.setTo(participant.spawn.clone());', SOURCE)
         self.assertIn('onMatchTeleportBoundary(PlayerTeleportEvent event)', SOURCE)
         self.assertIn('private boolean isInsideBoxBoundary(Location location)', SOURCE)
-        self.assertIn('arena.isPlayableLocation(to) && arena.isInsideBoxBoundary(to)', SOURCE)
+        self.assertIn('arena.isPlayableLocation(to)', SOURCE)
+        self.assertIn('arena.isInsideBoxBoundary(to) || arena.isWithinTeamBaseBoundary(to, participant.teamId)', SOURCE)
         self.assertIn('private boolean isWithinTeamBaseBoundary(Location location, int teamId)', SOURCE)
 
     def test_netherite_and_diamond_leggings_prices_and_3x3_recipe(self):

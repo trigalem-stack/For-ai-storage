@@ -43,6 +43,9 @@ import org.bukkit.block.data.Directional;
 import org.bukkit.block.data.type.Bed;
 import org.bukkit.block.data.type.Chest;
 import org.bukkit.command.Command;
+import org.bukkit.util.Transformation;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
 import org.bukkit.enchantments.Enchantment;
@@ -66,6 +69,7 @@ import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.inventory.InventoryAction;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.inventory.InventoryMoveItemEvent;
@@ -2249,7 +2253,8 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         Participant participant = participants.get(event.getPlayer().getUniqueId());
         if (participant == null) return;
         Location target = event.getTo();
-        if (arena.isInsideBoxBoundary(target)) return;
+        if (arena.isInsideBoxBoundary(target)
+                || (!participant.eliminated && arena.isWithinTeamBaseBoundary(target, participant.teamId))) return;
         Location safeLocation = participant.eliminated ? arena.spectatorSpawn() : participant.spawn;
         if (safeLocation != null) event.setTo(safeLocation.clone());
         event.getPlayer().sendMessage(ChatColor.RED + "Покидать границы базы или коробки нельзя — возвращаем вас на безопасный спавн.");
@@ -2257,7 +2262,8 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onPlayerMove(PlayerMoveEvent event) {
-        if (arena == null || !isParticipant(event.getPlayer()) || internalTeleports.contains(event.getPlayer().getUniqueId())) return;
+        Participant participant = participants.get(event.getPlayer().getUniqueId());
+        if (arena == null || participant == null || internalTeleports.contains(event.getPlayer().getUniqueId())) return;
         Location to = event.getTo();
         if (to == null) return;
         if (event.getPlayer().getGameMode() == GameMode.SPECTATOR) {
@@ -2265,7 +2271,8 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             event.setTo(arena.clamp(to));
             return;
         }
-        if (arena.isPlayableLocation(to) && arena.isInsideBoxBoundary(to)) return;
+        if (arena.isPlayableLocation(to)
+                && (arena.isInsideBoxBoundary(to) || arena.isWithinTeamBaseBoundary(to, participant.teamId))) return;
         event.setTo(arena.clamp(to));
     }
 
@@ -2340,7 +2347,10 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onInventoryClick(InventoryClickEvent event) {
         if (isArenaFurnaceView(event.getView().getTopInventory())) {
-            event.setCancelled(true);
+            int furnaceSlots = event.getView().getTopInventory().getSize();
+            if (event.getRawSlot() < furnaceSlots
+                    || event.getAction() == InventoryAction.MOVE_TO_OTHER_INVENTORY
+                    || event.getAction() == InventoryAction.COLLECT_TO_CURSOR) event.setCancelled(true);
             return;
         }
         Object holder = event.getView().getTopInventory().getHolder();
@@ -2371,7 +2381,8 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onInventoryDrag(InventoryDragEvent event) {
         if (isArenaFurnaceView(event.getView().getTopInventory())) {
-            event.setCancelled(true);
+            int furnaceSlots = event.getView().getTopInventory().getSize();
+            if (event.getRawSlots().stream().anyMatch(slot -> slot < furnaceSlots)) event.setCancelled(true);
             return;
         }
         Object holder = event.getView().getTopInventory().getHolder();
@@ -2419,6 +2430,8 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         owner.showEntity(this, display);
         BlockDisplay outline = arena.world.spawn(block.getLocation(), BlockDisplay.class, marker -> {
             marker.setBlock(Material.STONE.createBlockData());
+            marker.setTransformation(new Transformation(new Vector3f(-0.01f, -0.01f, -0.01f),
+                    new Quaternionf(), new Vector3f(1.02f, 1.02f, 1.02f), new Quaternionf()));
             marker.setGlowing(true);
             marker.setVisibleByDefault(false);
             marker.setPersistent(false);
