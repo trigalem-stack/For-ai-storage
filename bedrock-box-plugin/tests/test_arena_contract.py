@@ -21,6 +21,12 @@ def extract_blueprint():
     return re.findall(r'"([#.s_TbhCS]{13})"', SOURCE[start:end])
 
 
+def extract_trio_blueprint():
+    start = SOURCE.index("private static final String[][] TRIO_EXTENSION_BLUEPRINT")
+    end = SOURCE.index("\n    };", start)
+    return re.findall(r'"([#.s_TbhCS]{13})"', SOURCE[start:end])
+
+
 def transform(x, z, side, lateral=0):
     # Integer block coordinates normalized to the current 100x100 box.
     half = BOX_SIZE // 2
@@ -271,8 +277,8 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("outerMaxX = maxX + EXTERNAL_BEDROCK_LAYERS", generator)
         self.assertIn("outsideCore || outsideCoreLayer || wall || y == minY || y == maxY", generator)
         self.assertIn("private static final int BASE_EXTERNAL_BEDROCK_LAYERS = 2;", SOURCE)
-        self.assertIn("buildBaseOuterBedrock(side, floorY);", SOURCE)
-        self.assertIn("private void buildBaseOuterBedrock(int side, int floorY)", SOURCE)
+        self.assertIn("buildBaseOuterBedrock(side, floorY, playerSlots >= 3);", SOURCE)
+        self.assertIn("private void buildBaseOuterBedrock(int side, int floorY, boolean trio)", SOURCE)
         self.assertIn("private boolean isSpectatorWithinBoundary(Location location)", SOURCE)
         self.assertIn("arena.isSpectatorWithinBoundary(to)", SOURCE)
         self.assertIn("new EmptyWorldGenerator(size, height, requestedBaseY)", SOURCE)
@@ -430,8 +436,9 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("arena.registerShop(villager, teamId, -1, location);", SOURCE)
         self.assertIn("private void spawnShopVillager(Location location, int teamId)", SOURCE)
         self.assertIn("villager.setProfession(Villager.Profession.NONE);", SOURCE)
-        self.assertIn("int boothX = 11;", SOURCE)
+        self.assertIn("int boothX = memberIndex == 2 ? 10 : 11;", SOURCE)
         self.assertEqual(transform(11, 1, 0)[0], 53)
+        self.assertEqual(transform(10, 16, 0)[0], 52)
         self.assertIn("return new Location(world, centerX + offset[0] + 0.5, floorY + 1,", SOURCE)
         self.assertIn("Math.floor(expectedLocation.getX())", SOURCE)
         self.assertIn("Math.floor(expectedLocation.getZ())", SOURCE)
@@ -612,6 +619,63 @@ class ArenaContractTests(unittest.TestCase):
             self.assertGreater(math.sqrt(best_single_team_squared), 50,
                                f"одна команда должна удаляться от центра, высота {cycle_height}")
 
+    def test_trio_base_has_a_third_bed_spawn_shop_and_open_tunnel_path(self):
+        trio_rows = extract_trio_blueprint()
+        self.assertEqual(len(trio_rows), 35)
+        self.assertTrue(all(len(row) == 13 for row in trio_rows))
+        trio_layers = [trio_rows[i * 7:(i + 1) * 7] for i in range(5)]
+        self.assertEqual("".join(trio_rows).count("b"), 1)
+        self.assertEqual("".join(trio_rows).count("h"), 1)
+        self.assertEqual("".join(trio_rows).count("C"), 2)
+        self.assertEqual("".join(trio_rows).count("S"), 1)
+        trio_walkable = walkable(FIXTURE_ROWS)
+        trio_walkable.update((x, 14) for x in range(8, 12))
+        for z in range(7):
+            for x in range(7, 12):
+                if (trio_layers[1][z][x] == "." and trio_layers[2][z][x] == "."
+                        and trio_layers[0][z][x] == "s"):
+                    trio_walkable.add((x, 15 + z))
+        trio_spawns = ((7, 5), (7, 13), (7, 18))
+        for spawn in trio_spawns:
+            self.assertTrue(connected(trio_walkable, spawn, (-EXIT_TUNNEL_LENGTH, 5)))
+        self.assertTrue(connected(trio_walkable, trio_spawns[2], (10, 16)), "третья лавка должна быть доступна")
+        for first in range(3):
+            for second in range(first + 1, 3):
+                self.assertLessEqual(math.dist(trio_spawns[first], trio_spawns[second]), 15)
+
+        planner = SOURCE[SOURCE.index("private Location playerSpawn"):SOURCE.index("private Location traderLocation")]
+        self.assertIn("baseSpawnZForSlot(memberIndex)", planner)
+        self.assertIn("case 0 -> 5;", SOURCE[SOURCE.index("private static int baseSpawnZForSlot"):SOURCE.index("private void tryStartQueuedMatch")])
+        self.assertIn("case 1 -> 13;", SOURCE[SOURCE.index("private static int baseSpawnZForSlot"):SOURCE.index("private void tryStartQueuedMatch")])
+        self.assertIn("case 2 -> 18;", SOURCE[SOURCE.index("private static int baseSpawnZForSlot"):SOURCE.index("private void tryStartQueuedMatch")])
+        self.assertIn("baseSpawnZForSlot(slot)", SOURCE)
+        self.assertIn("baseSpawnZForSlot(firstSlot)", SOURCE)
+        self.assertIn("baseSpawnZForSlot(secondSlot)", SOURCE)
+        self.assertNotIn("slot == 0 ? 5 : 13", SOURCE)
+        trader = SOURCE[SOURCE.index("private Location traderLocation"):SOURCE.index("private boolean isInsideBox")]
+        self.assertIn("case 0 -> 1; case 1 -> 9; default -> 16;", trader)
+        self.assertIn("memberIndex == 2 ? 10 : 11", trader)
+        trio_builder = SOURCE[SOURCE.index("private void buildTrioExtension"):SOURCE.index("private void buildBaseOuterBedrock")]
+        self.assertIn("TRIO_EXTENSION_BLUEPRINT", trio_builder)
+        self.assertIn("Open a four-wide, three-high connector", trio_builder)
+        self.assertIn("areTeamSpawnsConnected", SOURCE)
+        self.assertIn("layout.playerCount() >= 3", SOURCE)
+        self.assertIn("int chestZ = switch (member) { case 0 -> 1; case 1 -> 9; default -> 20; };", SOURCE)
+        self.assertIn("int chestZ = switch (chestSlot) { case 0 -> 1; case 1 -> 9; default -> 20; };", SOURCE)
+
+        def trio_footprint(side, lane):
+            local = {(x, z) for z in range(15) for x in range(13)}
+            local.update((x, z) for z in range(15, 22) for x in range(6, 13))
+            local.update((x, z) for z in range(22) for x in (13, 14))
+            local.update((x, z) for z in range(3, 8) for x in range(-9, 0))
+            return {transform(x, z, side, lane) for x, z in local}
+
+        for sides in itertools.permutations(range(4)):
+            for lanes in itertools.permutations((-20, -7, 7, 20)):
+                footprints = [trio_footprint(side, lane) for side, lane in zip(sides, lanes)]
+                self.assertTrue(all(footprints[a].isdisjoint(footprints[b])
+                                    for a in range(4) for b in range(a + 1, 4)))
+
     def test_bed_respawn_and_victory_conditions(self):
         self.assertIn("public void onMatchBedInteract(PlayerInteractEvent event)", SOURCE)
         self.assertIn("player.getUniqueId().equals(owner)", SOURCE)
@@ -653,11 +717,12 @@ class ArenaContractTests(unittest.TestCase):
     def test_proximity_is_15_blocks_and_test_modes_are_separate(self):
         self.assertIn("distanceSquared(targetPlayer.getLocation()) <= 225.0", SOURCE)
         self.assertNotIn("<= 400.0", SOURCE)
-        self.assertIn("/bedrockor test [solo|duo]", SOURCE)
-        self.assertIn("testSolo ? 1 : testMatch ? Math.max(2, teammates.size()) : teammates.size()", SOURCE)
-        self.assertIn("teammates.size() >= 2 || (testMatch && !testSolo)", SOURCE)
+        self.assertIn("/bedrockor test [solo|duo|trio]", SOURCE)
+        self.assertIn("private int basePlayerSlots(List<Player> teammates)", SOURCE)
+        self.assertIn("if (testMatch) return testSolo ? 1 : testTrio ? 3 : 2;", SOURCE)
+        self.assertIn("boolean duoLayout = baseSlots >= 2;", SOURCE)
 
-    def test_solo_and_duo_tests_start_directly_with_one_online_player(self):
+    def test_solo_duo_and_trio_tests_start_directly_with_one_online_player(self):
         self.assertIn('testSolo = args.length >= 2 && args[1].equalsIgnoreCase("solo");', SOURCE)
         self.assertIn("TeamInfo testTeam = args.length == 3 ? TeamInfo.fromName(args[2]) : GAME_TEAMS.get(0);", SOURCE)
         test_command_start = SOURCE.index('if (args.length > 0 && args[0].equalsIgnoreCase("test"))')
@@ -667,41 +732,60 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("tryStartQueuedMatch();", test_command)
         self.assertNotIn("openTeamMenu(player);", test_command)
         self.assertIn("int requiredPlayers = testMatch ? 1 : targetPlayerCount;", SOURCE)
-        self.assertIn("int shopCount = testSolo ? 1 : testMatch ? Math.max(2, teammates.size()) : teammates.size();", SOURCE)
-        self.assertIn("boolean duoLayout = teammates.size() >= 2 || (testMatch && !testSolo);", SOURCE)
-        self.assertIn("int expectedShops = testSolo ? 1 : testMatch ? Math.max(2, members.size()) : members.size();", SOURCE)
+        self.assertIn("int baseSlots = basePlayerSlots(teammates);", SOURCE)
+        self.assertIn("int shopCount = baseSlots;", SOURCE)
+        self.assertIn("boolean duoLayout = baseSlots >= 2;", SOURCE)
+        self.assertIn("int expectedShops = layout.playerCount();", SOURCE)
+        self.assertIn('testTrio = args.length >= 2 && args[1].equalsIgnoreCase("trio");', SOURCE)
+        self.assertIn("targetPlayerCount = testTrio ? 3 : 2;", SOURCE)
+        self.assertIn("TRIO_EXTENSION_BLUEPRINT", SOURCE)
         readme = (ROOT / "bedrock-box-plugin/README.md").read_text(encoding="utf-8")
         self.assertIn("/bedrockor test solo", readme)
+        self.assertIn("/bedrockor test trio", readme)
         self.assertIn("сразу запускает тест", readme)
         self.assertIn("если команда не указана, тест запускается за красных", readme)
 
-    def test_player_count_modes_cover_five_through_eight_with_valid_team_distribution(self):
-        expected_modes = 'List.of("2", "3", "4", "5", "6", "7", "8")'
+    def test_player_count_modes_cover_two_through_twelve_with_valid_team_distribution(self):
+        expected_modes = 'List.of("2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12")'
         self.assertIn(f"PLAYER_COUNT_MODE_ARGS = {expected_modes}", SOURCE)
         self.assertIn("!PLAYER_COUNT_MODE_ARGS.contains(args[1])", SOURCE)
         self.assertIn('return PLAYER_COUNT_MODE_ARGS;', SOURCE)
-        self.assertIn('usage: /bedrockor [team <red|blue|green|yellow>|p <2|3|4|5|6|7|8>|test [solo|duo] [red|blue|green|yellow]|leave|stop]',
-                      (ROOT / "bedrock-box-plugin/src/main/resources/plugin.yml").read_text(encoding="utf-8"))
+        usage = (ROOT / "bedrock-box-plugin/src/main/resources/plugin.yml").read_text(encoding="utf-8")
+        self.assertIn("p <2|3|4|5|6|7|8|9|10|11|12>", usage)
         readme = (ROOT / "bedrock-box-plugin/README.md").read_text(encoding="utf-8")
-        self.assertIn("/bedrockor p <2|3|4|5|6|7|8>", readme)
-        self.assertIn("private static final int TEAM_CAPACITY = 2;", SOURCE)
+        self.assertIn("/bedrockor p 2|3|4|5|6|7|8|9|10|11|12", readme)
+        self.assertIn("private static final int TEAM_CAPACITY = 3;", SOURCE)
         self.assertIn("private static final int MAX_TEAMS = 4;", SOURCE)
+        self.assertIn("return targetPlayerCount >= 4 ? TEAM_CAPACITY : 2;", SOURCE)
         team_definitions = SOURCE.split("private static final List<TeamInfo> GAME_TEAMS = List.of(", 1)[1].split(");", 1)[0]
         self.assertEqual(team_definitions.count("new TeamInfo("), 4)
         self.assertIn("private int teamCapacityForMode()", SOURCE)
         self.assertIn("queue.size() != requiredPlayers", SOURCE)
         self.assertIn("if (!testMatch && occupiedTeams < 2)", SOURCE)
-        for players in range(2, 9):
-            min_teams = 2 if players == 2 else (players + 1) // 2
-            self.assertGreaterEqual(min_teams, 2)
-            self.assertLessEqual(min_teams, 4)
-            capacity = 1 if players == 2 else 2
-            self.assertLessEqual(min_teams * capacity, 8)
+        for players in range(2, 13):
+            capacity = 1 if players == 2 else 2 if players == 3 else 3
+            min_teams = max(2, math.ceil(players / capacity))
+            max_teams = min(players, 4)
+            self.assertLessEqual(min_teams, max_teams, f"{players} игроков помещаются не более чем в 4 команды")
+            self.assertLessEqual(min_teams * capacity, 12)
             self.assertGreaterEqual(min_teams * capacity, players)
+            distribution = [min(capacity, players - index * capacity) for index in range(min_teams)]
+            self.assertEqual(sum(distribution), players)
+            self.assertTrue(all(1 <= size <= capacity for size in distribution))
+
+    def test_full_match_queue_rejects_additional_players_with_clear_message(self):
+        selection = SOURCE[SOURCE.index("private void selectTeam"):SOURCE.index("private int teamCapacityForMode")]
+        self.assertIn("if (oldTeam == null && queue.size() >= targetPlayerCount)", selection)
+        self.assertIn("Набор уже заполнен", selection)
+        self.assertIn("Изменить команду может игрок, уже стоящий в очереди", selection)
+        self.assertIn("if (teamCount >= teamCapacity)", selection)
+        self.assertIn("команда уже заполнена", selection)
+        self.assertIn("queue.size() != requiredPlayers", SOURCE)
 
     def test_two_player_mode_requires_two_solo_teams(self):
         self.assertIn("private int teamCapacityForMode()", SOURCE)
-        self.assertIn("return !testMatch && targetPlayerCount == 2 ? 1 : TEAM_CAPACITY;", SOURCE)
+        self.assertIn("if (targetPlayerCount == 2) return 1;", SOURCE)
+        self.assertIn("return targetPlayerCount >= 4 ? TEAM_CAPACITY : 2;", SOURCE)
         self.assertIn("Режим на 2 игроков: выберите разные команды, по одному игроку в каждой.", SOURCE)
         self.assertIn("Режим на 2 игроков требует две команды по одному игроку", SOURCE)
         self.assertIn("обе базы должны быть соло", SOURCE)
@@ -726,17 +810,21 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("isArenaShellBlock(block.getX(), block.getY(), block.getZ())", builder)
         self.assertIn("block.setType(keepBoundaryOrOverhangBedrock ? Material.BEDROCK : Material.STONE, false);", builder)
         self.assertIn("private boolean isArenaShellBlock(int x, int y, int z)", SOURCE)
-        self.assertIn("buildBaseOuterBedrock(side, floorY);", builder)
+        self.assertIn("buildBaseOuterBedrock(side, floorY, playerSlots >= 3);", builder)
+        self.assertIn("buildTrioExtension(side, floorY)", builder)
+        self.assertIn("playerSlots >= 3", builder)
         self.assertIn("for (int layer = 0; layer < BASE_EXTERNAL_BEDROCK_LAYERS; layer++)", builder)
         self.assertIn("block.setType(Material.BEDROCK, false);", builder)
         self.assertIn("BASE_EXTERNAL_BEDROCK_LAYERS * 15 * BASE_BLUEPRINT.length", SOURCE)
-        self.assertIn("BASE_EXTERNAL_BEDROCK_LAYERS * 15L * BASE_BLUEPRINT.length", SOURCE)
+        self.assertIn("BASE_EXTERNAL_BEDROCK_LAYERS * 7L * BASE_BLUEPRINT.length", SOURCE)
+        self.assertIn("BASE_EXTERNAL_BEDROCK_LAYERS * (trio ? 22L : 15L) * BASE_BLUEPRINT.length", SOURCE)
+        self.assertIn("7L * 7L * BASE_BLUEPRINT.length", SOURCE)
         self.assertIn("if (mark == 'C')", builder)
         self.assertIn("block.setType(Material.AIR, false);", builder)
-        self.assertIn("int chestZ = slot == 0 ? 1 : 9;", builder)
+        self.assertIn("int chestZ = switch (slot) { case 0 -> 1; case 1 -> 9; default -> 20; };", builder)
         self.assertIn("transformBaseCell(8, chestZ, side, this)", builder)
         self.assertIn("if (mark == '_' || mark == 'T')", builder)
-        self.assertNotIn("if (layer == 0 ||", builder)
+        self.assertIn("if (layer == 0 || layer == 4)", builder)
         validation = SOURCE[SOURCE.index("private void validateBuiltMatch"):SOURCE.index("private Map<Integer, BasePlacement> planTeamBasePlacements")]
         self.assertIn("case '#' -> !arena.isInsideBox(block.getX(), block.getY(), block.getZ())", validation)
         self.assertIn("arena.isArenaShellBlock(block.getX(), block.getY(), block.getZ())", validation)
@@ -890,7 +978,11 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("for (int dx = -2; dx <= 2; dx++)", kiosk)
         self.assertIn("for (int dz = -2; dz <= 2; dz++)", kiosk)
         self.assertIn("Material.SMOOTH_STONE", kiosk)
-        self.assertIn("lobbyOriginalBlocks.putIfAbsent(BlockKey.of(block), block.getState());", kiosk)
+        self.assertIn("lobbyOriginalBlocks.putIfAbsent(lobbyKey, block.getState());", kiosk)
+        self.assertIn("lobbyProtectedBlocks.add(lobbyKey);", kiosk)
+        block_break = SOURCE[SOURCE.index("public void onBedrockBoxBreak"):SOURCE.index("private void breakCube")]
+        self.assertIn("lobbyProtectedBlocks.contains(BlockKey.of(event.getBlock()))", block_break)
+        self.assertIn("event.setCancelled(true);", block_break)
         self.assertIn("sign.getPersistentDataContainer().set(teamKey", kiosk)
         self.assertIn('sign.setLine(1, "Команда: " + count + "/" + teamCapacityForMode());', kiosk)
         self.assertNotIn('sign.setLine(2, "Матч: "', kiosk)

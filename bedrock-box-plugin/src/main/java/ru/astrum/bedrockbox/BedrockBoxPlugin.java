@@ -89,8 +89,8 @@ import org.bukkit.block.BlockFace;
 
 public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin implements Listener, TabCompleter {
     private static final int MAX_TEAMS = 4;
-    private static final int TEAM_CAPACITY = 2;
-    private static final List<String> PLAYER_COUNT_MODE_ARGS = List.of("2", "3", "4", "5", "6", "7", "8");
+    private static final int TEAM_CAPACITY = 3;
+    private static final List<String> PLAYER_COUNT_MODE_ARGS = List.of("2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12");
     private static final int ARENA_SIZE = 100;
     private static final int ARENA_HEIGHT = 100;
     private static final int EXTERNAL_BEDROCK_LAYERS = 2;
@@ -199,6 +199,31 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             }
     };
 
+    // Trio-only 7×7 room added behind the original two-player base; markers match the base palette.
+    // The main base exit tunnel remains the shared route for all three spawn rooms.
+    private static final String[][] TRIO_EXTENSION_BLUEPRINT = {
+            {
+                    "......sssssss", "......sssssss", "......sssssss", "......sssssss",
+                    "......sssssss", "......sssssss", "......sssssss"
+            },
+            {
+                    "......#.....#", "......#.....#", "......#.....#", "......#..bh.#",
+                    "......#.....#", "......#.CC..#", "......#######"
+            },
+            {
+                    "......#.....#", "......#.....#", "......#.....#", "......#.....#",
+                    "......#.....#", "......#.....#", "......#######"
+            },
+            {
+                    "......#.....#", "......#.....#", "......#.....#", "......#....S#",
+                    "......#.....#", "......#.....#", "......#######"
+            },
+            {
+                    "......#######", "......#######", "......#######", "......#######",
+                    "......#######", "......#######", "......#######"
+            }
+    };
+
     private final LinkedHashMap<UUID, Integer> queue = new LinkedHashMap<>();
     private final Map<UUID, Participant> participants = new HashMap<>();
     private final Map<UUID, PlayerState> pendingRestore = new HashMap<>();
@@ -215,10 +240,12 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     private final Map<UUID, Scoreboard> teamScoreboards = new HashMap<>();
     private final Map<BlockKey, BlockState> lobbyOriginalBlocks = new LinkedHashMap<>();
     private final Map<BlockKey, Integer> lobbyTeamSigns = new LinkedHashMap<>();
+    private final Set<BlockKey> lobbyProtectedBlocks = new HashSet<>();
     private World lobbyPlatformWorld;
     private int targetPlayerCount = 4;
     private boolean testMatch;
     private boolean testSolo;
+    private boolean testTrio;
     private boolean matchStarting;
     private GameArena arena;
     private boolean ending;
@@ -344,6 +371,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                 if (testMatch) targetPlayerCount = 4;
                 testMatch = false;
                 testSolo = false;
+                testTrio = false;
             }
             for (UUID id : queuedPlayers) {
                 Player queuedPlayer = Bukkit.getPlayer(id);
@@ -354,7 +382,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         }
         if (args.length > 0 && args[0].equalsIgnoreCase("p")) {
             if (args.length != 2 || !PLAYER_COUNT_MODE_ARGS.contains(args[1])) {
-                sender.sendMessage(ChatColor.YELLOW + "Использование: /bedrockor p <2|3|4|5|6|7|8>");
+                sender.sendMessage(ChatColor.YELLOW + "Использование: /bedrockor p <2|3|4|5|6|7|8|9|10|11|12>");
                 return true;
             }
             if (arena != null || !queue.isEmpty()) {
@@ -363,22 +391,24 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             }
             testMatch = false;
             testSolo = false;
+            testTrio = false;
             targetPlayerCount = Integer.parseInt(args[1]);
             String modeDescription = targetPlayerCount == 2
                     ? "режим на 2 игроков: по одному игроку в каждой из двух команд"
-                    : "режим на " + targetPlayerCount + " игроков; в команде до двух участников";
+                    : "режим на " + targetPlayerCount + " игроков; в команде до " + teamCapacityForMode() + " участников";
             Bukkit.broadcastMessage(ChatColor.AQUA + "Bedrock Box: выбран " + modeDescription + ". Команды: /bedrockor");
             if (sender instanceof Player player) createLobbyTeamSigns(player);
             return true;
         }
         if (args.length > 0 && args[0].equalsIgnoreCase("test")) {
             if (args.length > 3 || (args.length >= 2
-                    && !args[1].equalsIgnoreCase("solo") && !args[1].equalsIgnoreCase("duo"))) {
-                sender.sendMessage(ChatColor.YELLOW + "Использование: /bedrockor test [solo|duo] [red|blue|green|yellow]");
+                    && !args[1].equalsIgnoreCase("solo") && !args[1].equalsIgnoreCase("duo")
+                    && !args[1].equalsIgnoreCase("trio"))) {
+                sender.sendMessage(ChatColor.YELLOW + "Использование: /bedrockor test [solo|duo|trio] [red|blue|green|yellow]");
                 return true;
             }
             if (!(sender instanceof Player player)) {
-                sender.sendMessage(ChatColor.RED + "Тестовый матч нужно запускать игроком: /bedrockor test [solo|duo] [team]");
+                sender.sendMessage(ChatColor.RED + "Тестовый матч нужно запускать игроком: /bedrockor test [solo|duo|trio] [team]");
                 return true;
             }
             if (arena != null || !queue.isEmpty() || matchStarting) {
@@ -392,16 +422,17 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             }
             testMatch = true;
             testSolo = args.length >= 2 && args[1].equalsIgnoreCase("solo");
-            targetPlayerCount = 2;
+            testTrio = args.length >= 2 && args[1].equalsIgnoreCase("trio");
+            targetPlayerCount = testTrio ? 3 : 2;
             queue.put(player.getUniqueId(), testTeam.id);
-            String layoutName = testSolo ? "соло" : "дуо";
+            String layoutName = testSolo ? "соло" : testTrio ? "трио" : "дуо";
             player.sendMessage(ChatColor.GOLD + "Запускаю тест " + layoutName
                     + ". Подготовка арены началась; остановка — /bedrockor stop.");
             tryStartQueuedMatch();
             return true;
         }
         if (!(sender instanceof Player player)) {
-            sender.sendMessage("В игре: /bedrockor, /bedrockor team, /bedrockor test solo|duo; режимы /bedrockor p 2|3|4|5|6|7|8.");
+            sender.sendMessage("В игре: /bedrockor, /bedrockor team, /bedrockor test solo|duo|trio; режимы /bedrockor p 2|3|4|5|6|7|8|9|10|11|12.");
             return true;
         }
         if (args.length > 0 && args[0].equalsIgnoreCase("leave")) {
@@ -432,7 +463,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             openTeamMenu(player);
             return true;
         }
-        player.sendMessage(ChatColor.YELLOW + "Подсказка: /bedrockor — выбор команды; /bedrockor p 2|3|4|5|6|7|8 — режим; /bedrockor test solo|duo — проверки баз; /bedrockor leave — выйти.");
+        player.sendMessage(ChatColor.YELLOW + "Подсказка: /bedrockor — выбор команды; /bedrockor p 2|3|4|5|6|7|8|9|10|11|12 — режим; /bedrockor test solo|duo|trio — проверки баз; /bedrockor leave — выйти.");
         return true;
     }
 
@@ -440,7 +471,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (args.length == 1) return List.of("team", "p", "leave", "stop", "join", "test").stream()
                 .filter(value -> value.startsWith(args[0].toLowerCase())).toList();
-        if (args.length == 2 && args[0].equalsIgnoreCase("test")) return List.of("solo", "duo");
+        if (args.length == 2 && args[0].equalsIgnoreCase("test")) return List.of("solo", "duo", "trio");
         if (args.length == 2 && args[0].equalsIgnoreCase("p")) return PLAYER_COUNT_MODE_ARGS;
         if (args.length == 2 && args[0].equalsIgnoreCase("team")) return GAME_TEAMS.stream().map(team -> team.key).toList();
         if (args.length == 3 && args[0].equalsIgnoreCase("test")) return GAME_TEAMS.stream().map(team -> team.key).toList();
@@ -462,7 +493,9 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
             for (int dy = 0; dy <= 4; dy++) {
                 Block block = world.getBlockAt(centerX + dx, floorY + dy, centerZ + dz);
-                lobbyOriginalBlocks.putIfAbsent(BlockKey.of(block), block.getState());
+                BlockKey lobbyKey = BlockKey.of(block);
+                lobbyOriginalBlocks.putIfAbsent(lobbyKey, block.getState());
+                lobbyProtectedBlocks.add(lobbyKey);
                 if (dy == 0) block.setType(Material.SMOOTH_STONE, false);
                 else block.setType(Material.AIR, false);
             }
@@ -507,6 +540,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         }
         lobbyOriginalBlocks.clear();
         lobbyTeamSigns.clear();
+        lobbyProtectedBlocks.clear();
         lobbyPlatformWorld = null;
     }
 
@@ -583,10 +617,10 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         }
         player.openInventory(inventory);
         player.sendMessage(ChatColor.GRAY + (testMatch
-                ? "Выберите цвет базы для отдельного теста " + (testSolo ? "соло" : "дуо") + "."
+                ? "Выберите цвет базы для отдельного теста " + (testSolo ? "соло" : testTrio ? "трио" : "дуо") + "."
                 : targetPlayerCount == 2
                         ? "Режим на 2 игроков: выберите разные команды, по одному игроку в каждой."
-                        : "В команде до 2 игроков; матч начнётся при наборе выбранного режима (3–8 игроков)."));
+                        : "В команде до " + teamCapacityForMode() + " игроков; матч начнётся при наборе выбранного режима (3–12 игроков)."));
     }
 
     private void selectTeam(Player player, TeamInfo team) {
@@ -619,7 +653,23 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     }
 
     private int teamCapacityForMode() {
-        return !testMatch && targetPlayerCount == 2 ? 1 : TEAM_CAPACITY;
+        if (testMatch) return testSolo ? 1 : testTrio ? 3 : 2;
+        if (targetPlayerCount == 2) return 1;
+        return targetPlayerCount >= 4 ? TEAM_CAPACITY : 2;
+    }
+
+    private int basePlayerSlots(List<Player> teammates) {
+        if (testMatch) return testSolo ? 1 : testTrio ? 3 : 2;
+        return Math.max(1, teammates.size());
+    }
+
+    private static int baseSpawnZForSlot(int memberIndex) {
+        return switch (memberIndex) {
+            case 0 -> 5;
+            case 1 -> 13;
+            case 2 -> 18;
+            default -> throw new IllegalArgumentException("Для базы доступно три места спавна: " + memberIndex);
+        };
     }
 
     private void tryStartQueuedMatch() {
@@ -743,9 +793,10 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                 if (teammates == null || teammates.isEmpty()) continue;
                 BasePlacement placement = basePlacements.get(team.id);
                 int side = placement.side();
-                boolean duoLayout = teammates.size() >= 2 || (testMatch && !testSolo);
-                arena.buildTeamBase(team, teammates, side);
-                int shopCount = testSolo ? 1 : testMatch ? Math.max(2, teammates.size()) : teammates.size();
+                int baseSlots = basePlayerSlots(teammates);
+                boolean duoLayout = baseSlots >= 2;
+                arena.buildTeamBase(team, teammates, side, baseSlots);
+                int shopCount = baseSlots;
                 for (int memberIndex = 0; memberIndex < shopCount; memberIndex++) {
                     // One NPC per player/bed slot; every NPC exposes the complete catalog.
                     spawnShopVillager(arena.traderLocation(side, memberIndex), team.id);
@@ -770,11 +821,12 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             validateBuiltMatch(rosters, players);
             queue.clear();
             setupTeamScoreboards();
+            String testLayoutName = testSolo ? "соло" : testTrio ? "трио" : "дуо";
             String startNotice = testMatch
-                    ? "Тест " + (testSolo ? "соло" : "дуо") + " запущен: геометрия базы, безопасный спавн и торговцы проверены."
+                    ? "Тест " + testLayoutName + " запущен: геометрия базы, безопасный спавн и торговцы проверены."
                     : "Матч начался! Бедроковая коробка 100×100×100: каменный интерьер, базы по исходной схеме.";
             for (Player player : players) player.sendMessage(ChatColor.GREEN + startNotice);
-            String matchLabel = testMatch ? "тест " + (testSolo ? "соло" : "дуо") + " (1 игрок)"
+            String matchLabel = testMatch ? "тест " + testLayoutName + " (1 игрок)"
                     : targetPlayerCount + " игроков";
             matchStarting = false;
             Bukkit.broadcastMessage(ChatColor.DARK_AQUA + "Bedrock Box начался: " + matchLabel
@@ -815,6 +867,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         if (testMatch) targetPlayerCount = 4;
         testMatch = false;
         testSolo = false;
+        testTrio = false;
         matchStarting = false;
         Bukkit.broadcastMessage(ChatColor.RED + "Bedrock Box не смог запуститься; игроки возвращены. Проверьте логи сервера.");
     }
@@ -834,21 +887,33 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             throw new IllegalStateException("В режиме на 2 игроков обе базы должны быть соло");
         int baseFootprintPerTeam = 13 * 15 * 5 + BASE_EXIT_TUNNEL_LENGTH * 3 * 2
                 + BASE_EXTERNAL_BEDROCK_LAYERS * 15 * BASE_BLUEPRINT.length;
-        if (arena.baseFootprint.size() != activeTeams.size() * baseFootprintPerTeam)
+        long expectedFootprint = 0;
+        long expectedBaseOverhang = 0;
+        for (BaseLayout layout : arena.baseLayouts.values()) {
+            boolean trio = layout.playerCount() >= 3;
+            expectedFootprint += baseFootprintPerTeam
+                    + (trio ? 7L * 7L * BASE_BLUEPRINT.length
+                            + BASE_EXTERNAL_BEDROCK_LAYERS * 7L * BASE_BLUEPRINT.length : 0);
+            expectedBaseOverhang += 75L * 5L
+                    + BASE_EXTERNAL_BEDROCK_LAYERS * (trio ? 22L : 15L) * BASE_BLUEPRINT.length
+                    + (trio ? 5L * 7L * BASE_BLUEPRINT.length : 0);
+        }
+        if (arena.baseFootprint.size() != expectedFootprint)
             throw new IllegalStateException("Размер отпечатка баз/выходного туннеля не совпадает со схемой");
         if (arena.beds.size() != players.size() || arena.bedOwners.size() != players.size() * 2
                 || arena.chestOwners.size() != players.size() * 2)
             throw new IllegalStateException("Кровати и двойные сундуки игроков не связаны один-к-одному с участниками матча");
 
         long outsideFootprint = arena.baseFootprint.stream().filter(key -> !arena.isInsideBox(key.x, key.y, key.z)).count();
-        long expectedBaseOverhang = 75L * 5L + BASE_EXTERNAL_BEDROCK_LAYERS * 15L * BASE_BLUEPRINT.length;
-        if (outsideFootprint != activeTeams.size() * expectedBaseOverhang)
+        if (outsideFootprint != expectedBaseOverhang)
             throw new IllegalStateException("Выступ/усиление базы за внешнюю грань не совпадает с расчётом: " + outsideFootprint);
         for (BaseLayout layout : arena.baseLayouts.values()) {
             int floorY = arena.baseFloorY(layout.side());
             for (int extraLayer = 0; extraLayer < BASE_EXTERNAL_BEDROCK_LAYERS; extraLayer++) {
                 for (int yLayer = 0; yLayer < BASE_BLUEPRINT.length; yLayer++) {
-                    for (int tangent = 0; tangent < 15; tangent++) {
+                    int tangentLength = layout.playerCount() >= 3
+                            ? 15 + TRIO_EXTENSION_BLUEPRINT[0].length : 15;
+                    for (int tangent = 0; tangent < tangentLength; tangent++) {
                         int[] offset = transformBaseCell(13 + extraLayer, tangent, layout.side(), arena);
                         Block block = arena.world.getBlockAt(arena.minX + arena.size / 2 + offset[0],
                                 floorY + yLayer, arena.minZ + arena.size / 2 + offset[1]);
@@ -882,12 +947,12 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         for (int teamId : activeTeams) {
             BaseLayout layout = arena.baseLayouts.get(teamId);
             List<Player> members = rosters.get(teamId);
-            int slots = layout.duo() ? 2 : 1;
+            int slots = layout.playerCount();
             TeamInfo team = TeamInfo.byId(teamId);
             if (team == null) throw new IllegalStateException("Неизвестная команда базы: " + teamId);
-            int expectedChestCount = layout.duo() ? 2 : 1;
+            int expectedChestCount = layout.playerCount();
             for (int chestSlot = 0; chestSlot < expectedChestCount; chestSlot++) {
-                int chestZ = chestSlot == 0 ? 1 : 9;
+                int chestZ = switch (chestSlot) { case 0 -> 1; case 1 -> 9; default -> 20; };
                 for (int half = 0; half < 2; half++) {
                     int[] chestOffset = transformBaseCell(8 + half, chestZ, layout.side(), arena);
                     Block chest = arena.world.getBlockAt(arena.minX + arena.size / 2 + chestOffset[0],
@@ -912,6 +977,8 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                         BlockKey blockKey = BlockKey.of(block);
                         Material expected;
                         if (arena.baseChests.contains(blockKey)) expected = Material.CHEST;
+                        else if (arena.trioConnectorBlocks.contains(blockKey))
+                            expected = layer == 0 || layer == 4 ? Material.STONE : Material.AIR;
                         else if (arena.exitTunnelAir.contains(blockKey) || arena.shopAccessAir.contains(blockKey)) expected = Material.AIR;
                         else if (arena.exitTunnelStone.contains(blockKey)) expected = Material.STONE;
                         else if (!layout.duo() && layer > 0 && z >= 7)
@@ -954,6 +1021,54 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                 }
             }
 
+            if (layout.playerCount() >= 3) {
+                for (int layer = 0; layer < TRIO_EXTENSION_BLUEPRINT.length; layer++) {
+                    for (int z = 0; z < TRIO_EXTENSION_BLUEPRINT[layer].length; z++) {
+                        for (int x = 6; x <= 12; x++) {
+                            char mark = TRIO_EXTENSION_BLUEPRINT[layer][z].charAt(x);
+                            int[] offset = transformBaseCell(x, 15 + z, layout.side(), arena);
+                            Block block = arena.world.getBlockAt(arena.minX + arena.size / 2 + offset[0],
+                                    arena.baseFloorY(layout.side()) + layer,
+                                    arena.minZ + arena.size / 2 + offset[1]);
+                            BlockKey key = BlockKey.of(block);
+                            if (!arena.baseFootprint.contains(key))
+                                throw new IllegalStateException("Трио-комната отсутствует в отпечатке базы: " + key);
+                            Material expected = arena.baseChests.contains(key) ? Material.CHEST : switch (mark) {
+                                case '#' -> !arena.isInsideBox(block.getX(), block.getY(), block.getZ())
+                                        || arena.isArenaShellBlock(block.getX(), block.getY(), block.getZ())
+                                        ? Material.BEDROCK : Material.STONE;
+                                case 's' -> Material.STONE;
+                                case '.' , 'C' -> Material.AIR;
+                                case 'b', 'h' -> team.bed;
+                                case 'S' -> Material.BIRCH_WALL_SIGN;
+                                default -> throw new IllegalStateException("Неизвестная ячейка трио-базы: " + mark);
+                            };
+                            if (block.getType() != expected)
+                                throw new IllegalStateException("Трио-комната " + team.displayName + " не совпала в " + key
+                                        + ": ожидалось " + expected + ", найдено " + block.getType());
+                            if (mark == 'b' || mark == 'h') {
+                                Bed bed = (Bed) block.getBlockData();
+                                Bed.Part expectedPart = mark == 'b' ? Bed.Part.FOOT : Bed.Part.HEAD;
+                                if (bed.getPart() != expectedPart
+                                        || bed.getFacing() != rotateFace(BlockFace.EAST, layout.side()))
+                                    throw new IllegalStateException("Неверно развернута третья кровать базы " + team.displayName);
+                            }
+                        }
+                    }
+                }
+                for (int layer = 0; layer < BASE_BLUEPRINT.length; layer++) {
+                    for (int x = 8; x <= 11; x++) {
+                        int[] offset = transformBaseCell(x, 14, layout.side(), arena);
+                        Block block = arena.world.getBlockAt(arena.minX + arena.size / 2 + offset[0],
+                                arena.baseFloorY(layout.side()) + layer,
+                                arena.minZ + arena.size / 2 + offset[1]);
+                        Material expected = layer == 0 || layer == 4 ? Material.STONE : Material.AIR;
+                        if (!arena.trioConnectorBlocks.contains(BlockKey.of(block)) || block.getType() != expected)
+                            throw new IllegalStateException("Соединительный проход в третью базу перекрыт: " + BlockKey.of(block));
+                    }
+                }
+            }
+
             List<Location> spawns = new ArrayList<>();
             for (int slot = 0; slot < slots; slot++) {
                 Location spawn = arena.playerSpawn(layout.side(), slot);
@@ -964,18 +1079,26 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             }
             Location exit = arena.baseExits.get(teamId);
             if (exit == null || !arena.isInsideBox(exit.getBlockX(), exit.getBlockY(), exit.getBlockZ())
-                    || !arena.isSafeStanding(exit) || !arena.isConnectedStanding(spawns.get(0), exit))
-                throw new IllegalStateException("Из " + team.displayName + " базы нет безопасного прохода в каменный туннель");
-            if (layout.duo() && (spawns.get(0).distanceSquared(spawns.get(1)) > 225.0
-                    || !arena.isConnectedDuoSpawn(layout.side())))
-                throw new IllegalStateException("Спавны тиммейтов далеко друг от друга или проход закрыт: " + team.displayName);
+                    || !arena.isSafeStanding(exit)
+                    || spawns.stream().anyMatch(spawn -> !arena.isConnectedStanding(spawn, exit)))
+                throw new IllegalStateException("Из " + team.displayName + " базы нет безопасного прохода для каждого тиммейта");
+            if (layout.playerCount() >= 2) {
+                for (int first = 0; first < spawns.size(); first++) {
+                    for (int second = first + 1; second < spawns.size(); second++) {
+                        if (spawns.get(first).distanceSquared(spawns.get(second)) > 225.0)
+                            throw new IllegalStateException("Спавны тиммейтов далеко друг от друга: " + team.displayName);
+                    }
+                }
+                if (!arena.areTeamSpawnsConnected(layout.side(), layout.playerCount()))
+                    throw new IllegalStateException("Проход между спавнами тиммейтов закрыт: " + team.displayName);
+            }
             for (int member = 0; member < members.size(); member++) {
                 Participant participant = participants.get(members.get(member).getUniqueId());
                 if (participant == null || participant.spawn.distanceSquared(spawns.get(member)) > 0.01
                         || participant.base == null || !participant.base.alive
                         || !participant.id.equals(participant.base.ownerId) || participant.base.teamId != teamId)
                     throw new IllegalStateException("Игрок не привязан к своей кровати/спавну: " + members.get(member).getName());
-                int chestZ = member == 0 ? 1 : 9;
+                int chestZ = switch (member) { case 0 -> 1; case 1 -> 9; default -> 20; };
                 int[] chestOffset = transformBaseCell(8, chestZ, layout.side(), arena);
                 int[] pairedChestOffset = transformBaseCell(9, chestZ, layout.side(), arena);
                 Block expectedChest = arena.world.getBlockAt(arena.minX + arena.size / 2 + chestOffset[0],
@@ -1000,7 +1123,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             teamSpawns.put(teamId, spawns);
 
             List<ShopPlacement> teamShops = shopsByTeam.getOrDefault(teamId, List.of());
-            int expectedShops = testSolo ? 1 : testMatch ? Math.max(2, members.size()) : members.size();
+            int expectedShops = layout.playerCount();
             if (teamShops.size() != expectedShops)
                 throw new IllegalStateException("Неверное число торговцев у " + team.displayName + ": " + teamShops.size());
             long fullCatalogSize = offers.size();
@@ -1165,13 +1288,13 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         if (teamIds.size() == 1) {
             int teamId = teamIds.get(0);
             BasePlacement placement = placements.get(teamId);
-            int slots = rosters.get(teamId).size() >= 2 || (testMatch && !testSolo) ? 2 : 1;
+            int slots = basePlayerSlots(rosters.get(teamId));
             double centerX = arena.minX + arena.size / 2.0;
             double centerY = arena.baseY + arena.height / 2.0;
             double centerZ = arena.minZ + arena.size / 2.0;
             double minimumFromCenter = Double.MAX_VALUE;
             for (int slot = 0; slot < slots; slot++) {
-                int[] offset = transformBaseCell(7, slot == 0 ? 5 : 13,
+                int[] offset = transformBaseCell(7, baseSpawnZForSlot(slot),
                         placement.side(), arena, placement.lateralOffset());
                 double dx = arena.minX + arena.size / 2.0 + offset[0] + 0.5 - centerX;
                 double dy = placement.floorY() + 1.0 - centerY;
@@ -1184,16 +1307,16 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         for (int firstIndex = 0; firstIndex < teamIds.size(); firstIndex++) {
             int firstTeam = teamIds.get(firstIndex);
             BasePlacement firstPlacement = placements.get(firstTeam);
-            int firstSlots = rosters.get(firstTeam).size() >= 2 || (testMatch && !testSolo) ? 2 : 1;
+            int firstSlots = basePlayerSlots(rosters.get(firstTeam));
             for (int secondIndex = firstIndex + 1; secondIndex < teamIds.size(); secondIndex++) {
                 int secondTeam = teamIds.get(secondIndex);
                 BasePlacement secondPlacement = placements.get(secondTeam);
-                int secondSlots = rosters.get(secondTeam).size() >= 2 || (testMatch && !testSolo) ? 2 : 1;
+                int secondSlots = basePlayerSlots(rosters.get(secondTeam));
                 for (int firstSlot = 0; firstSlot < firstSlots; firstSlot++) {
-                    int[] firstOffset = transformBaseCell(7, firstSlot == 0 ? 5 : 13,
+                    int[] firstOffset = transformBaseCell(7, baseSpawnZForSlot(firstSlot),
                             firstPlacement.side(), arena, firstPlacement.lateralOffset());
                     for (int secondSlot = 0; secondSlot < secondSlots; secondSlot++) {
-                        int[] secondOffset = transformBaseCell(7, secondSlot == 0 ? 5 : 13,
+                        int[] secondOffset = transformBaseCell(7, baseSpawnZForSlot(secondSlot),
                                 secondPlacement.side(), arena, secondPlacement.lateralOffset());
                         double dx = firstOffset[0] - secondOffset[0];
                         double dy = firstPlacement.floorY() - secondPlacement.floorY();
@@ -1812,6 +1935,11 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onBedrockBoxBreak(BlockBreakEvent event) {
+        if (lobbyPlatformWorld != null && event.getBlock().getWorld().equals(lobbyPlatformWorld)
+                && lobbyProtectedBlocks.contains(BlockKey.of(event.getBlock()))) {
+            event.setCancelled(true);
+            return;
+        }
         if (event.getBlock().getState() instanceof Sign sign
                 && sign.getPersistentDataContainer().has(teamKey, PersistentDataType.INTEGER)) {
             event.setCancelled(true);
@@ -2304,6 +2432,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         arena = null;
         testMatch = false;
         testSolo = false;
+        testTrio = false;
         if (wasTestMatch) targetPlayerCount = 4;
         ending = false;
     }
@@ -2332,6 +2461,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         private final Set<BlockKey> protectedBlocks = new HashSet<>();
         private final Set<BlockKey> baseSignUnderBlocks = new HashSet<>();
         private final Set<BlockKey> baseFootprint = new HashSet<>();
+        private final Set<BlockKey> trioConnectorBlocks = new HashSet<>();
         private final Set<BlockKey> intentionalAir = new HashSet<>();
         private final Set<BlockKey> exitTunnelAir = new HashSet<>();
         private final Set<BlockKey> shopAccessAir = new HashSet<>();
@@ -2441,15 +2571,17 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             shopPlacements.add(new ShopPlacement(villager.getUniqueId(), teamId, category, location.clone()));
         }
 
-        private void buildTeamBase(TeamInfo team, List<Player> teammates, int side) {
+        private void buildTeamBase(TeamInfo team, List<Player> teammates, int side, int playerSlots) {
             int floorY = baseFloorY(side);
             int centerX = minX + size / 2;
             int centerZ = minZ + size / 2;
-            boolean duoLayout = teammates.size() >= 2 || (testMatch && !testSolo);
+            boolean duoLayout = playerSlots >= 2;
             boolean solo = !duoLayout;
-            int bedSlotCount = duoLayout ? 2 : 1;
-            int shopSlotCount = testSolo ? 1 : testMatch ? Math.max(2, teammates.size()) : teammates.size();
-            if (baseLayouts.put(team.id, new BaseLayout(side, duoLayout, teammates.size())) != null) {
+            int bedSlotCount = playerSlots;
+            int shopSlotCount = playerSlots;
+            if (playerSlots < 1 || playerSlots > 3)
+                throw new IllegalStateException("Поддерживается от одной до трёх базовых позиций на команду");
+            if (baseLayouts.put(team.id, new BaseLayout(side, duoLayout, playerSlots)) != null) {
                 throw new IllegalStateException("Повторно строится база команды " + team.displayName);
             }
 
@@ -2511,13 +2643,15 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                     }
                 }
             }
-            buildBaseOuterBedrock(side, floorY);
+            if (playerSlots >= 3) buildTrioExtension(side, floorY);
+            buildBaseOuterBedrock(side, floorY, playerSlots >= 3);
             buildBaseExitTunnel(team.id, side);
 
             List<int[]> bedCells = new ArrayList<>();
             for (int z = 0; z < 15; z++) for (int x = 0; x < 13; x++)
                 if (BASE_BLUEPRINT[1][z].charAt(x) == 'b') bedCells.add(new int[] {x, z});
             bedCells.sort((a, b) -> Integer.compare(a[1], b[1]));
+            if (bedSlotCount >= 3) bedCells.add(new int[] {9, 18});
             for (int slot = 0; slot < bedCells.size() && slot < bedSlotCount; slot++) {
                 int x = bedCells.get(slot)[0];
                 int z = bedCells.get(slot)[1];
@@ -2536,7 +2670,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                 foot.setBlockData(footData, false);
                 head.setBlockData(headData, false);
 
-                int chestZ = slot == 0 ? 1 : 9;
+                int chestZ = switch (slot) { case 0 -> 1; case 1 -> 9; default -> 20; };
                 int[] chestOffset = transformBaseCell(8, chestZ, side, this);
                 int[] pairedChestOffset = transformBaseCell(9, chestZ, side, this);
                 int[] signOffset = transformBaseCell(11, z, side, this);
@@ -2597,13 +2731,60 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             }
         }
 
-        private void buildBaseOuterBedrock(int side, int floorY) {
+        private void buildTrioExtension(int side, int floorY) {
+            int centerX = minX + size / 2;
+            int centerZ = minZ + size / 2;
+            for (int layer = 0; layer < TRIO_EXTENSION_BLUEPRINT.length; layer++) {
+                for (int z = 0; z < TRIO_EXTENSION_BLUEPRINT[layer].length; z++) {
+                    for (int x = 6; x <= 12; x++) {
+                        char mark = TRIO_EXTENSION_BLUEPRINT[layer][z].charAt(x);
+                        int[] offset = transformBaseCell(x, 15 + z, side, this);
+                        Block block = world.getBlockAt(centerX + offset[0], floorY + layer, centerZ + offset[1]);
+                        BlockKey key = BlockKey.of(block);
+                        if (!baseFootprint.add(key))
+                            throw new IllegalStateException("Трио-комната пересеклась с другой частью базы: " + key);
+                        if (mark == '.' || mark == 'C') {
+                            block.setType(Material.AIR, false);
+                            intentionalAir.add(key);
+                        } else if (mark == 'b' || mark == 'h' || mark == 'S') {
+                            // Beds and the wall sign are installed with their ownership and facing below.
+                        } else {
+                            boolean preserveBedrock = mark == '#'
+                                    && (!isInsideBox(block.getX(), block.getY(), block.getZ())
+                                    || isArenaShellBlock(block.getX(), block.getY(), block.getZ()));
+                            block.setType(preserveBedrock ? Material.BEDROCK : Material.STONE, false);
+                            intentionalAir.remove(key);
+                        }
+                    }
+                }
+            }
+
+            // Open a four-wide, three-high connector from the original base into the new room.
+            for (int layer = 0; layer < BASE_BLUEPRINT.length; layer++) {
+                for (int x = 8; x <= 11; x++) {
+                    int[] offset = transformBaseCell(x, 14, side, this);
+                    Block block = world.getBlockAt(centerX + offset[0], floorY + layer, centerZ + offset[1]);
+                    BlockKey key = BlockKey.of(block);
+                    trioConnectorBlocks.add(key);
+                    if (layer == 0 || layer == 4) {
+                        block.setType(Material.STONE, false);
+                        intentionalAir.remove(key);
+                    } else {
+                        block.setType(Material.AIR, false);
+                        intentionalAir.add(key);
+                    }
+                }
+            }
+        }
+
+        private void buildBaseOuterBedrock(int side, int floorY, boolean trio) {
             int centerX = minX + size / 2;
             int centerZ = minZ + size / 2;
             int baseWidth = BASE_BLUEPRINT[0][0].length();
+            int tangentLength = trio ? 15 + TRIO_EXTENSION_BLUEPRINT[0].length : 15;
             for (int layer = 0; layer < BASE_EXTERNAL_BEDROCK_LAYERS; layer++) {
                 for (int y = 0; y < BASE_BLUEPRINT.length; y++) {
-                    for (int tangent = 0; tangent < 15; tangent++) {
+                    for (int tangent = 0; tangent < tangentLength; tangent++) {
                         int[] offset = transformBaseCell(baseWidth + layer, tangent, side, this);
                         Block block = world.getBlockAt(centerX + offset[0], floorY + y, centerZ + offset[1]);
                         BlockKey key = BlockKey.of(block);
@@ -2618,8 +2799,10 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         private Location playerSpawn(int side, int memberIndex) {
             int centerX = minX + size / 2;
             int centerZ = minZ + size / 2;
+            if (memberIndex < 0 || memberIndex > 2)
+                throw new IllegalArgumentException("Для базы доступно три места спавна: " + memberIndex);
             int x = 7;
-            int z = memberIndex == 0 ? 5 : 13;
+            int z = baseSpawnZForSlot(memberIndex);
             int[] offset = transformBaseCell(x, z, side, this);
             int floorY = baseFloorY(side);
             BlockFace facing = rotateFace(BlockFace.WEST, side);
@@ -2630,8 +2813,8 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         private Location traderLocation(int side, int memberIndex) {
             int centerX = minX + size / 2;
             int centerZ = minZ + size / 2;
-            int boothX = 11;
-            int boothZ = memberIndex == 0 ? 1 : 9;
+            int boothX = memberIndex == 2 ? 10 : 11;
+            int boothZ = switch (memberIndex) { case 0 -> 1; case 1 -> 9; default -> 16; };
             int[] offset = transformBaseCell(boothX, boothZ, side, this);
             int floorY = baseFloorY(side);
             BlockFace facing = rotateFace(BlockFace.WEST, side);
@@ -2660,6 +2843,12 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
 
         private boolean isConnectedDuoSpawn(int side) {
             return isConnectedStanding(playerSpawn(side, 0), playerSpawn(side, 1));
+        }
+
+        private boolean areTeamSpawnsConnected(int side, int playerSlots) {
+            for (int slot = 0; slot < playerSlots; slot++)
+                if (!isConnectedStanding(playerSpawn(side, slot), playerSpawn(side, 0))) return false;
+            return true;
         }
 
         private boolean isConnectedStanding(Location start, Location target) {

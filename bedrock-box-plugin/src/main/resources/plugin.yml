@@ -5,7 +5,7 @@ api-version: '1.21.11'
 commands:
   bedrockor:
     description: Выбор режима и запуск Bedrock Box
-    usage: /bedrockor [team <red|blue|green|yellow>|p <2|3|4|5|6|7|8>|test [solo|duo] [red|blue|green|yellow]|leave|stop]
+    usage: /bedrockor [team <red|blue|green|yellow>|p <2|3|4|5|6|7|8|9|10|11|12>|test [solo|duo|trio] [red|blue|green|yellow]|leave|stop]
 permissions:
   bedrockbox.admin:
     description: Останавливать матч Bedrock Box
