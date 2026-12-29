@@ -527,6 +527,34 @@ class ArenaContractTests(unittest.TestCase):
         self.assertTrue(any("яблоки" in title.lower() or "стейки" in title.lower()
                             for _, title in first_page))
 
+    def test_new_shop_items_private_markers_furnace_lock_and_ender_pearl_boundaries(self):
+        for expected in (
+            'addOffer(0, "Дубовая калитка ×6", new ItemStack(Material.OAK_FENCE_GATE, 6), cost(Material.COBBLESTONE, 16));',
+            'addOffer(0, "Белый баннер ×6", new ItemStack(Material.WHITE_BANNER, 6), cost(Material.COBBLESTONE, 16));',
+            'addOffer(0, "Эндер-жемчуг", new ItemStack(Material.ENDER_PEARL), cost(Material.IRON_INGOT, 2));',
+            'addOffer(0, "Паутина ×4", new ItemStack(Material.COBWEB, 4), cost(Material.IRON_INGOT, 3));',
+            'addOffer(0, "Печи ×4", new ItemStack(Material.FURNACE, 4), cost(Material.COBBLESTONE, 16));',
+            'addOffer(0, "Камень ×12", new ItemStack(Material.STONE, 12), cost(Material.COBBLESTONE, 16));',
+            'addOffer(0, "Магмовые блоки ×2", new ItemStack(Material.MAGMA_BLOCK, 2), cost(Material.COBBLESTONE, 32));',
+            'addOffer(0, "Песок душ ×2", new ItemStack(Material.SOUL_SAND, 2), cost(Material.COBBLESTONE, 16));',
+        ):
+            self.assertIn(expected, SOURCE)
+        self.assertIn('cost(Material.COBBLESTONE, 32));', SOURCE[SOURCE.index('addOffer(0, "Обозначающий блок"'):])
+        self.assertIn('Enchantment.UNBREAKING, 1, Enchantment.FLAME, 1);', SOURCE)
+        self.assertIn('onFurnaceBurn(FurnaceBurnEvent event)', SOURCE)
+        self.assertIn('onFurnaceSmelt(FurnaceSmeltEvent event)', SOURCE)
+        self.assertIn('onInventoryMoveItem(InventoryMoveItemEvent event)', SOURCE)
+        self.assertIn('isArenaFurnaceView(event.getView().getTopInventory())', SOURCE)
+        self.assertIn('setVisibleByDefault(false)', SOURCE)
+        self.assertIn('owner.showEntity(this, display);', SOURCE)
+        self.assertIn('onMarkerNameChat(AsyncPlayerChatEvent event)', SOURCE)
+        self.assertIn('codePoints > 5', SOURCE)
+        self.assertIn('text.setSeeThrough(false);', SOURCE)
+        self.assertIn('onEnderPearlBoundaryTeleport(PlayerTeleportEvent event)', SOURCE)
+        self.assertIn('!arena.isWithinTeamBaseBoundary(target, participant.teamId)', SOURCE)
+        self.assertIn('event.setTo(participant.spawn.clone());', SOURCE)
+        self.assertIn('private boolean isWithinTeamBaseBoundary(Location location, int teamId)', SOURCE)
+
     def test_netherite_and_diamond_leggings_prices_and_3x3_recipe(self):
         self.assertIn('addOffer(0, "Незеритовая кирка · Эффективность V · Прочность II", netheritePick,\n'
                       '                cost(diamondPick, 1), cost(Material.GOLD_INGOT, 5));', SOURCE)
@@ -585,9 +613,9 @@ class ArenaContractTests(unittest.TestCase):
         page_size = 45
         pages = [list(range(start, min(start + page_size, offer_count)))
                  for start in range(0, offer_count, page_size)]
-        self.assertEqual(len(pages), 2)
-        self.assertEqual(pages[0] + pages[1], list(range(offer_count)))
-        self.assertEqual(pages[1][-1], offer_count - 1)
+        self.assertEqual(len(pages), (offer_count + page_size - 1) // page_size)
+        self.assertEqual([index for page_items in pages for index in page_items], list(range(offer_count)))
+        self.assertEqual(pages[-1][-1], offer_count - 1)
         page = 0
         page = max(0, min(page + 1, len(pages) - 1))
         self.assertEqual(page, 1)

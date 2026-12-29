@@ -17,6 +17,7 @@ import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CompletionException;
 import java.util.stream.Stream;
 import net.kyori.adventure.text.Component;
@@ -48,6 +49,7 @@ import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
+import org.bukkit.entity.TextDisplay;
 import org.bukkit.entity.Villager;
 import org.bukkit.generator.ChunkGenerator;
 import org.bukkit.event.EventHandler;
@@ -65,12 +67,18 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.inventory.InventoryMoveItemEvent;
+import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.inventory.FurnaceBurnEvent;
+import org.bukkit.event.inventory.FurnaceSmeltEvent;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.event.player.PlayerTeleportEvent;
+import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.inventory.Inventory;
@@ -82,6 +90,7 @@ import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scoreboard.NameTagVisibility;
+import org.bukkit.entity.Display;
 import org.bukkit.scoreboard.Scoreboard;
 import org.bukkit.scoreboard.ScoreboardManager;
 import org.bukkit.scoreboard.Team;
@@ -234,6 +243,8 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
 
     private final LinkedHashMap<UUID, Integer> queue = new LinkedHashMap<>();
     private final Map<UUID, Participant> participants = new HashMap<>();
+    private final Map<UUID, BlockKey> pendingMarkerNames = new ConcurrentHashMap<>();
+    private final Map<BlockKey, MarkerInfo> markerDisplays = new HashMap<>();
     private final Map<UUID, PlayerState> pendingRestore = new HashMap<>();
     private final Set<UUID> shopVillagers = new HashSet<>();
     private final Set<UUID> internalTeleports = new HashSet<>();
@@ -245,6 +256,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     private NamespacedKey threeByThreeKey;
     private NamespacedKey teamKey;
     private NamespacedKey shopCategoryKey;
+    private NamespacedKey markerBlockKey;
     private final Map<UUID, Scoreboard> teamScoreboards = new HashMap<>();
     private final Map<BlockKey, BlockState> lobbyOriginalBlocks = new LinkedHashMap<>();
     private final Map<BlockKey, Integer> lobbyTeamSigns = new LinkedHashMap<>();
@@ -272,6 +284,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         threeByThreeKey = new NamespacedKey(this, "three_by_three_pickaxe");
         teamKey = new NamespacedKey(this, "team_choice");
         shopCategoryKey = new NamespacedKey(this, "shop_category");
+        markerBlockKey = new NamespacedKey(this, "marker_block");
         buildOffers();
         getServer().getPluginManager().registerEvents(this, this);
         getCommand("bedrockor").setExecutor(this);
@@ -886,6 +899,12 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             if (entity != null) entity.remove();
         }
         shopVillagers.clear();
+        for (MarkerInfo marker : markerDisplays.values()) {
+            Entity entity = Bukkit.getEntity(marker.displayId());
+            if (entity != null) entity.remove();
+        }
+        markerDisplays.clear();
+        pendingMarkerNames.clear();
         for (Participant participant : participants.values()) {
             Player player = Bukkit.getPlayer(participant.id);
             if (player != null) participant.original.restore(player, arena, false);
@@ -1545,6 +1564,19 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         addOffer(0, "Булыжниковая стена ×10", new ItemStack(Material.COBBLESTONE_WALL, 10), cost(Material.COBBLESTONE, 16));
         addOffer(0, "Дубовый забор ×12", new ItemStack(Material.OAK_FENCE, 12), cost(Material.COBBLESTONE, 16));
         addOffer(0, "Дубовая калитка ×6", new ItemStack(Material.OAK_FENCE_GATE, 6), cost(Material.COBBLESTONE, 16));
+        addOffer(0, "Белый баннер ×6", new ItemStack(Material.WHITE_BANNER, 6), cost(Material.COBBLESTONE, 16));
+        addOffer(0, "Эндер-жемчуг", new ItemStack(Material.ENDER_PEARL), cost(Material.IRON_INGOT, 2));
+        addOffer(0, "Паутина ×4", new ItemStack(Material.COBWEB, 4), cost(Material.IRON_INGOT, 3));
+        addOffer(0, "Печи ×4", new ItemStack(Material.FURNACE, 4), cost(Material.COBBLESTONE, 16));
+        addOffer(0, "Камень ×12", new ItemStack(Material.STONE, 12), cost(Material.COBBLESTONE, 16));
+        addOffer(0, "Магмовые блоки ×2", new ItemStack(Material.MAGMA_BLOCK, 2), cost(Material.COBBLESTONE, 32));
+        addOffer(0, "Песок душ ×2", new ItemStack(Material.SOUL_SAND, 2), cost(Material.COBBLESTONE, 16));
+        ItemStack markerBlock = new ItemStack(Material.STONE);
+        ItemMeta markerMeta = markerBlock.getItemMeta();
+        markerMeta.setDisplayName(ChatColor.YELLOW + "Обозначающий блок");
+        markerMeta.getPersistentDataContainer().set(markerBlockKey, PersistentDataType.BYTE, (byte) 1);
+        markerBlock.setItemMeta(markerMeta);
+        addOffer(0, "Обозначающий блок", markerBlock, cost(Material.COBBLESTONE, 32));
         addOffer(0, "Березовая лодка ×4", new ItemStack(Material.BIRCH_BOAT, 4), cost(Material.COBBLESTONE, 16));
         addOffer(0, "Нити ×16", new ItemStack(Material.STRING, 16), cost(Material.COBBLESTONE, 16));
         addOffer(0, "Песок ×16", new ItemStack(Material.SAND, 16), cost(Material.COBBLESTONE, 16));
@@ -1661,7 +1693,13 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         addOffer(1, "Золотые яблоки ×3", new ItemStack(Material.GOLDEN_APPLE, 3), cost(Material.IRON_INGOT, 3));
         addOffer(1, "Стейки ×8", new ItemStack(Material.COOKED_BEEF, 8), cost(Material.COBBLESTONE, 64));
         addOffer(1, "Щит", new ItemStack(Material.SHIELD), cost(Material.COBBLESTONE, 32), cost(Material.IRON_INGOT, 1));
-        addOffer(1, "Лук", new ItemStack(Material.BOW), cost(Material.COBBLESTONE, 64), cost(Material.IRON_INGOT, 1));
+        ItemStack unbreakingBow = enchantedTool(Material.BOW, "Лук · Прочность I", Enchantment.UNBREAKING, 1);
+        ItemStack flameBow = enchantedTool(Material.BOW, "Лук · Прочность I · Воспламенение I",
+                Enchantment.UNBREAKING, 1, Enchantment.FLAME, 1);
+        addOffer(1, "Лук · Прочность I", unbreakingBow,
+                cost(Material.COBBLESTONE, 64), cost(Material.IRON_INGOT, 1));
+        addOffer(1, "Лук · Прочность I · Воспламенение I", flameBow,
+                cost(Material.IRON_INGOT, 2), cost(Material.COBBLESTONE, 32));
         addOffer(1, "Стрелы ×16", new ItemStack(Material.ARROW, 16), cost(Material.COBBLESTONE, 32));
     }
 
@@ -1814,7 +1852,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         consumeCosts(player.getInventory(), offer.costs);
         ItemStack purchased = offer.product.clone();
         ItemMeta purchasedMeta = purchased.getItemMeta();
-        if (purchasedMeta != null && purchasedMeta.hasDisplayName()) {
+        if (purchasedMeta != null && purchasedMeta.hasDisplayName() && !isMarkerBlock(purchased)) {
             purchasedMeta.setDisplayName(null);
             purchased.setItemMeta(purchasedMeta);
         }
@@ -1843,7 +1881,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         }
         ItemStack normalizedProduct = product.clone();
         ItemMeta normalizedMeta = normalizedProduct.getItemMeta();
-        if (normalizedMeta != null && normalizedMeta.hasDisplayName()) {
+        if (normalizedMeta != null && normalizedMeta.hasDisplayName() && !isMarkerBlock(normalizedProduct)) {
             normalizedMeta.setDisplayName(null);
             normalizedProduct.setItemMeta(normalizedMeta);
         }
@@ -2021,6 +2059,14 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             event.setCancelled(true);
             return;
         }
+        MarkerInfo marker = markerDisplays.remove(key);
+        if (marker != null) {
+            Entity display = Bukkit.getEntity(marker.displayId());
+            if (display != null) display.remove();
+        }
+        if (pendingMarkerNames.containsValue(key)) {
+            pendingMarkerNames.entrySet().removeIf(entry -> entry.getValue().equals(key));
+        }
         UUID bedOwner = arena.bedOwners.get(key);
         if (bedOwner != null) {
             event.setCancelled(true);
@@ -2082,6 +2128,11 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                 && item.getItemMeta().getPersistentDataContainer().has(threeByThreeKey, PersistentDataType.BYTE);
     }
 
+    private boolean isMarkerBlock(ItemStack item) {
+        return item != null && item.hasItemMeta()
+                && item.getItemMeta().getPersistentDataContainer().has(markerBlockKey, PersistentDataType.BYTE);
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onBlockPlace(BlockPlaceEvent event) {
         if (arena == null || !arena.contains(event.getBlock().getLocation())) return;
@@ -2098,6 +2149,18 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         if (isExposedBaseOverhang(event.getBlock()) && isRedstoneComponent(placedBlock.getType())) {
             event.setCancelled(true);
             event.getPlayer().sendMessage(ChatColor.RED + "Редстоун нельзя размещать в выступающей части базы.");
+            return;
+        }
+        if (isMarkerBlock(event.getItemInHand())) {
+            UUID playerId = event.getPlayer().getUniqueId();
+            if (pendingMarkerNames.containsKey(playerId)) {
+                event.setCancelled(true);
+                event.getPlayer().sendMessage(ChatColor.RED + "Сначала напишите обозначение для предыдущего блока.");
+                return;
+            }
+            BlockKey markerKey = BlockKey.of(placedBlock);
+            pendingMarkerNames.put(playerId, markerKey);
+            event.getPlayer().sendMessage(ChatColor.YELLOW + "Напишите в чат до 5 символов — что обозначает этот блок. Текст будет виден только вам.");
         }
     }
 
@@ -2160,6 +2223,19 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         return arena.contains(block.getLocation()) && !arena.isInterior(block.getLocation());
     }
 
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onEnderPearlBoundaryTeleport(PlayerTeleportEvent event) {
+        if (arena == null || event.getCause() != PlayerTeleportEvent.TeleportCause.ENDER_PEARL) return;
+        Participant participant = participants.get(event.getPlayer().getUniqueId());
+        if (participant == null || participant.eliminated || participant.spawn == null) return;
+        Location target = event.getTo();
+        if (!arena.isInsideBox(target.getBlockX(), target.getBlockY(), target.getBlockZ())
+                || !arena.isWithinTeamBaseBoundary(target, participant.teamId)) {
+            event.setTo(participant.spawn.clone());
+            event.getPlayer().sendMessage(ChatColor.RED + "Эндер-жемчуг не может перенести вас за границу базы или коробки — возвращаем на ваш спавн.");
+        }
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onPlayerMove(PlayerMoveEvent event) {
         if (arena == null || !isParticipant(event.getPlayer()) || internalTeleports.contains(event.getPlayer().getUniqueId())) return;
@@ -2214,8 +2290,40 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         }
     }
 
+    private boolean isArenaFurnaceInventory(Inventory inventory) {
+        if (arena == null || inventory == null || inventory.getType() != InventoryType.FURNACE) return false;
+        Location location = inventory.getLocation();
+        if (location == null || location.getWorld() == null || !arena.contains(location)) return false;
+        Material type = location.getBlock().getType();
+        return type == Material.FURNACE;
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onFurnaceBurn(FurnaceBurnEvent event) {
+        if (arena != null && arena.contains(event.getBlock().getLocation())) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onFurnaceSmelt(FurnaceSmeltEvent event) {
+        if (arena != null && arena.contains(event.getBlock().getLocation())) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onInventoryMoveItem(InventoryMoveItemEvent event) {
+        if (isArenaFurnaceInventory(event.getSource()) || isArenaFurnaceInventory(event.getDestination()))
+            event.setCancelled(true);
+    }
+
+    private boolean isArenaFurnaceView(Inventory inventory) {
+        return isArenaFurnaceInventory(inventory);
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onInventoryClick(InventoryClickEvent event) {
+        if (isArenaFurnaceView(event.getView().getTopInventory())) {
+            event.setCancelled(true);
+            return;
+        }
         Object holder = event.getView().getTopInventory().getHolder();
         if (holder instanceof TeamMenuHolder) {
             event.setCancelled(true);
@@ -2243,8 +2351,60 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onInventoryDrag(InventoryDragEvent event) {
+        if (isArenaFurnaceView(event.getView().getTopInventory())) {
+            event.setCancelled(true);
+            return;
+        }
         Object holder = event.getView().getTopInventory().getHolder();
         if (holder instanceof ShopHolder || holder instanceof TeamMenuHolder) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onMarkerNameChat(AsyncPlayerChatEvent event) {
+        UUID playerId = event.getPlayer().getUniqueId();
+        if (!pendingMarkerNames.containsKey(playerId)) return;
+        event.setCancelled(true);
+        String name = event.getMessage().trim();
+        Bukkit.getScheduler().runTask(this, () -> finishMarkerName(playerId, name));
+    }
+
+    private void finishMarkerName(UUID playerId, String name) {
+        BlockKey key = pendingMarkerNames.get(playerId);
+        Player owner = Bukkit.getPlayer(playerId);
+        if (key == null || owner == null) return;
+        int codePoints = name.codePointCount(0, name.length());
+        if (name.isBlank() || codePoints > 5) {
+            owner.sendMessage(ChatColor.RED + "Нужно написать от 1 до 5 символов. Попробуйте ещё раз.");
+            return;
+        }
+        if (arena == null || !arena.world.equals(owner.getWorld())) {
+            pendingMarkerNames.remove(playerId);
+            return;
+        }
+        Block block = arena.world.getBlockAt(key.x(), key.y(), key.z());
+        if (block.getType() != Material.STONE) {
+            pendingMarkerNames.remove(playerId);
+            owner.sendMessage(ChatColor.RED + "Обозначающий блок уже убран — метка не создана.");
+            return;
+        }
+        Location labelLocation = block.getLocation().add(0.5, 1.25, 0.5);
+        TextDisplay display = arena.world.spawn(labelLocation, TextDisplay.class, text -> {
+            text.setText(Component.text(name, NamedTextColor.YELLOW));
+            text.setBillboard(Display.Billboard.CENTER);
+            text.setAlignment(TextDisplay.TextAlignment.CENTER);
+            text.setSeeThrough(false);
+            text.setShadowed(true);
+            text.setVisibleByDefault(false);
+            text.setPersistent(false);
+        });
+        owner.showEntity(this, display);
+        MarkerInfo old = markerDisplays.put(key, new MarkerInfo(playerId, display.getUniqueId()));
+        if (old != null) {
+            Entity previous = Bukkit.getEntity(old.displayId());
+            if (previous != null) previous.remove();
+        }
+        pendingMarkerNames.remove(playerId);
+        owner.sendMessage(ChatColor.GREEN + "Метка создана: " + name + ". Её видите только вы.");
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -2306,6 +2466,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         UUID id = event.getPlayer().getUniqueId();
+        pendingMarkerNames.remove(id);
         Participant participant = participants.get(id);
         if (participant != null && arena != null) {
             Location lastLocation = event.getPlayer().getLocation();
@@ -2319,6 +2480,15 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
         UUID id = event.getPlayer().getUniqueId();
+        Bukkit.getScheduler().runTask(this, () -> {
+            Player joined = Bukkit.getPlayer(id);
+            if (joined == null) return;
+            for (MarkerInfo marker : markerDisplays.values()) {
+                if (!marker.ownerId().equals(id)) continue;
+                Entity display = Bukkit.getEntity(marker.displayId());
+                if (display != null) joined.showEntity(this, display);
+            }
+        });
         PlayerState restore = pendingRestore.remove(id);
         if (restore != null && arena == null) {
             Bukkit.getScheduler().runTask(this, () -> restore.restore(event.getPlayer(), null, true));
@@ -2475,6 +2645,12 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             if (entity != null) entity.remove();
         }
         shopVillagers.clear();
+        for (MarkerInfo marker : markerDisplays.values()) {
+            Entity entity = Bukkit.getEntity(marker.displayId());
+            if (entity != null) entity.remove();
+        }
+        markerDisplays.clear();
+        pendingMarkerNames.clear();
         for (Participant participant : participants.values()) {
             Player player = Bukkit.getPlayer(participant.id);
             if (player == null) pendingRestore.put(participant.id, participant.original);
@@ -2915,6 +3091,44 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                     && y >= baseY && y < baseY + height;
         }
 
+        private boolean isWithinTeamBaseBoundary(Location location, int teamId) {
+            if (location.getWorld() == null || !location.getWorld().equals(world)) return false;
+            BasePlacement placement = basePlacementsByTeam.get(teamId);
+            BaseLayout layout = baseLayouts.get(teamId);
+            if (placement == null || layout == null) return false;
+            int x = location.getBlockX();
+            int z = location.getBlockZ();
+            int centerX = minX + size / 2;
+            int centerZ = minZ + size / 2;
+            int maxX = minX + size - 1;
+            int maxZ = minZ + size - 1;
+            int localRadial;
+            int localTangent;
+            switch (Math.floorMod(placement.side(), 4)) {
+                case 0 -> {
+                    localRadial = x - (maxX - 7);
+                    localTangent = z - (centerZ - 19 + placement.lateralOffset());
+                }
+                case 1 -> {
+                    localRadial = z - (maxZ - 7);
+                    localTangent = centerX + 18 + placement.lateralOffset() - x;
+                }
+                case 2 -> {
+                    localRadial = minX + 7 - x;
+                    localTangent = centerZ + 18 + placement.lateralOffset() - z;
+                }
+                default -> {
+                    localRadial = minZ + 7 - z;
+                    localTangent = x - (centerX - 19 + placement.lateralOffset());
+                }
+            }
+            int tangentLength = baseFootprintTangentLength(layout.playerCount());
+            int y = location.getBlockY();
+            return localRadial >= -BASE_EXIT_TUNNEL_LENGTH && localRadial < BASE_RADIAL_WIDTH
+                    && localTangent >= 0 && localTangent < tangentLength
+                    && y >= placement.floorY() + 1 && y < placement.floorY() + 4;
+        }
+
         private boolean isArenaShellBlock(int x, int y, int z) {
             return isInsideBox(x, y, z) && (x == minX || x == minX + size - 1
                     || z == minZ || z == minZ + size - 1 || y == baseY || y == baseY + height - 1);
@@ -3092,6 +3306,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     private record Cost(Material material, int amount, Map<Enchantment, Integer> enchantments) { }
     private record Offer(int category, String title, ItemStack product, List<Cost> costs) { }
     private record BasePlacement(int side, int lateralOffset, int floorY) { }
+    private record MarkerInfo(UUID ownerId, UUID displayId) { }
     private record PlacementCandidate(Map<Integer, BasePlacement> placements, double minimumDistanceSquared) { }
     private record BaseLayout(int side, boolean duo, int playerCount) { }
     private record ShopPlacement(UUID villagerId, int teamId, int category, Location location) { }
