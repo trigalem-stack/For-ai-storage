@@ -2389,7 +2389,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         }
         Location labelLocation = block.getLocation().add(0.5, 1.25, 0.5);
         TextDisplay display = arena.world.spawn(labelLocation, TextDisplay.class, text -> {
-            text.setText(Component.text(name, NamedTextColor.YELLOW));
+            text.setText(ChatColor.YELLOW + name);
             text.setBillboard(Display.Billboard.CENTER);
             text.setAlignment(TextDisplay.TextAlignment.CENTER);
             text.setSeeThrough(false);
