@@ -681,7 +681,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
 
     private int baseFootprintTangentLength(int playerSlots) {
         return baseBlueprintTangentLength(playerSlots)
-                + (playerSlots == 1 ? 1 : playerSlots >= 3 ? TRIO_SIDE_EXTENSION_TANGENT_LENGTH : 0);
+                + (playerSlots >= 3 ? TRIO_SIDE_EXTENSION_TANGENT_LENGTH : 0);
     }
 
     private static int baseSpawnXForSlot(int memberIndex) {
@@ -1055,20 +1055,6 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                                         + " в " + blockKey + ": ожидалось " + expectedType + ", найдено "
                                         + block.getBlockData().getAsString());
                         }
-                    }
-                }
-            }
-
-            if (layout.playerCount() == 1) {
-                for (int layer = 0; layer < BASE_BLUEPRINT.length; layer++) {
-                    for (int x = 0; x < BASE_RADIAL_WIDTH; x++) {
-                        int[] offset = transformBaseCell(x, SOLO_BASE_TANGENT_LENGTH, layout.side(), arena);
-                        Block block = arena.world.getBlockAt(arena.minX + arena.size / 2 + offset[0],
-                                arena.baseFloorY(layout.side()) + layer,
-                                arena.minZ + arena.size / 2 + offset[1]);
-                        BlockKey key = BlockKey.of(block);
-                        if (block.getType() != Material.BEDROCK || !arena.baseFootprint.contains(key))
-                            throw new IllegalStateException("Соло-база не отсечена бедроковой стеной со стороны места тиммейта: " + key);
                     }
                 }
             }
@@ -2662,7 +2648,6 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             int centerX = minX + size / 2;
             int centerZ = minZ + size / 2;
             boolean duoLayout = playerSlots >= 2;
-            boolean solo = !duoLayout;
             int bedSlotCount = playerSlots;
             int shopSlotCount = playerSlots;
             if (playerSlots < 1 || playerSlots > 3)
@@ -2730,7 +2715,6 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             if (playerSlots >= 3) buildTrioSideExtension(side, floorY);
             buildBaseOuterBedrock(side, floorY, playerSlots);
             buildBaseExitTunnel(team.id, side);
-            if (solo) buildSoloBedrockDivider(side, floorY);
 
             List<int[]> bedCells = new ArrayList<>();
             for (int z = 0; z < BASE_TANGENT_LENGTH; z++) for (int x = 0; x < BASE_RADIAL_WIDTH; x++)
@@ -2822,24 +2806,6 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                     beds.put(ownerId, info);
                     bedOwners.put(BlockKey.of(foot), ownerId);
                     bedOwners.put(BlockKey.of(head), ownerId);
-                }
-            }
-        }
-
-        private void buildSoloBedrockDivider(int side, int floorY) {
-            int centerX = minX + size / 2;
-            int centerZ = minZ + size / 2;
-            for (int layer = 0; layer < BASE_BLUEPRINT.length; layer++) {
-                for (int x = 0; x < BASE_RADIAL_WIDTH; x++) {
-                    int[] offset = transformBaseCell(x, SOLO_BASE_TANGENT_LENGTH, side, this);
-                    Block block = world.getBlockAt(centerX + offset[0], floorY + layer, centerZ + offset[1]);
-                    BlockKey key = BlockKey.of(block);
-                    if (!baseFootprint.add(key))
-                        throw new IllegalStateException("Стена соло-базы пересеклась с базой или тоннелем: " + key);
-                    block.setType(Material.BEDROCK, false);
-                    intentionalAir.remove(key);
-                    exitTunnelStone.remove(key);
-                    exitTunnelBlocks.remove(key);
                 }
             }
         }

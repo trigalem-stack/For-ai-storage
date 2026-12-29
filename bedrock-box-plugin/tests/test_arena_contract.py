@@ -295,25 +295,22 @@ class ArenaContractTests(unittest.TestCase):
                                 f"и {(second_side, second_lane)}",
                             )
 
-    def test_solo_base_removes_second_half_overhang_and_seals_it_with_bedrock(self):
-        core_rows = 7
-        cap_rows = 1
-        footprint_rows = core_rows + cap_rows
-        self.assertEqual(footprint_rows, 8)
-        self.assertEqual(13 * footprint_rows * 5 + EXIT_TUNNEL_LENGTH * 3 * 2
-                         + 2 * footprint_rows * 5, 654)
-        self.assertEqual((13 - 8) * footprint_rows * 5 + 2 * footprint_rows * 5, 280)
-        footprint_tangents = set(range(footprint_rows))
-        self.assertEqual(footprint_tangents, set(range(8)))
-        self.assertNotIn(8, footprint_tangents)
+    def test_solo_base_removes_second_half_overhang_without_a_bedrock_wall(self):
+        solo_tangents = 7
+        self.assertEqual(13 * solo_tangents * 5 + EXIT_TUNNEL_LENGTH * 3 * 2
+                         + 2 * solo_tangents * 5, 579)
+        self.assertEqual((13 - 8) * solo_tangents * 5 + 2 * solo_tangents * 5, 245)
+        solo_footprint_tangents = set(range(solo_tangents))
+        self.assertNotIn(7, solo_footprint_tangents)
+        self.assertNotIn(8, solo_footprint_tangents)
         builder = SOURCE[SOURCE.index("private void buildTeamBase"):SOURCE.index("private void buildTrioSideExtension")]
-        divider = SOURCE[SOURCE.index("private void buildSoloBedrockDivider"):
-                         SOURCE.index("private void buildTrioSideExtension")]
         self.assertIn("baseBlueprintTangentLength(playerSlots)", builder)
-        self.assertIn("SOLO_BASE_TANGENT_LENGTH", divider)
-        self.assertIn("block.setType(Material.BEDROCK, false);", divider)
-        self.assertIn("exitTunnelBlocks.remove(key);", divider)
+        self.assertIn("playerSlots == 1 ? SOLO_BASE_TANGENT_LENGTH : BASE_TANGENT_LENGTH", SOURCE)
+        self.assertIn("buildBaseExitTunnel(team.id, side);", builder)
+        self.assertNotIn("buildSoloBedrockDivider", SOURCE)
         self.assertIn("baseFootprintTangentLength(playerSlots)", SOURCE)
+        generator = SOURCE[SOURCE.index("public ChunkData generateChunkData"):SOURCE.index("private enum HeightVariant")]
+        self.assertIn("? Material.BEDROCK : Material.STONE", generator)
 
     def test_solo_duo_spawn_shop_floor_and_walk_paths(self):
         layers = [FIXTURE_ROWS[i * 15:(i + 1) * 15] for i in range(5)]
@@ -1001,10 +998,7 @@ class ArenaContractTests(unittest.TestCase):
         builder = SOURCE[SOURCE.index("private void buildTeamBase"):SOURCE.index("private Location playerSpawn")]
         self.assertIn("int blueprintTangentLength = baseBlueprintTangentLength(playerSlots);", builder)
         self.assertIn("for (int z = 0; z < blueprintTangentLength; z++)", builder)
-        self.assertIn("buildSoloBedrockDivider(side, floorY)", builder)
-        solo_divider = SOURCE[SOURCE.index("private void buildSoloBedrockDivider"):
-                              SOURCE.index("private void buildTrioSideExtension")]
-        self.assertIn("block.setType(Material.BEDROCK, false);", solo_divider)
+        self.assertNotIn("buildSoloBedrockDivider", builder)
         self.assertIn("buildBaseOuterBedrock(side, floorY, playerSlots);", builder)
         self.assertIn("private int baseBlueprintTangentLength(int playerSlots)", SOURCE)
         self.assertIn("playerSlots == 1 ? SOLO_BASE_TANGENT_LENGTH : BASE_TANGENT_LENGTH", SOURCE)
@@ -1036,8 +1030,8 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("case '#' -> !arena.isInsideBox(block.getX(), block.getY(), block.getZ())", validation)
         self.assertIn("arena.isArenaShellBlock(block.getX(), block.getY(), block.getZ())", validation)
         self.assertIn("? Material.BEDROCK : Material.STONE;", validation)
-        self.assertIn("if (layout.playerCount() == 1)", validation)
-        self.assertIn("Соло-база не отсечена бедроковой стеной со стороны места тиммейта", validation)
+        self.assertNotIn("Соло-база не отсечена бедроковой стеной", validation)
+        self.assertIn("baseBlueprintTangentLength(layout.playerCount())", validation)
         self.assertIn("TRIO_EXTENSION_BLUEPRINT[layer][extensionZ].charAt(x)", validation)
         self.assertIn("TRIO_THIRD_BERTH_TANGENT = 20", SOURCE)
         self.assertIn("arena.exitTunnelAir.contains(blockKey)", validation)
