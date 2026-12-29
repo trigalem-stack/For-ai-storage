@@ -215,15 +215,15 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             },
             {
                     ".s...ss#####.", ".s......CC..#", ".s.........T#", ".s..........#",
-                    ".s..........#", ".ssssss...bh#", ".......######"
+                    ".s..........#", ".ssssss...bh#", "sssssss######"
             },
             {
                     ".s...ss#####.", ".s..........#", ".s..........#", ".s..........#",
-                    ".s..........#", ".ssssss.....#", ".......######"
+                    ".s..........#", ".ssssss.....#", "sssssss######"
             },
             {
                     ".s...ss#####.", ".s........._#", ".s..........#", ".s..........#",
-                    ".s..........#", ".ssssss....S#", ".......######"
+                    ".s..........#", ".ssssss....S#", "sssssss######"
             },
             {
                     ".ssssss######", ".ssssss######", ".ssssss######", ".ssssss######",
@@ -430,7 +430,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             testMatch = true;
             testSolo = args.length >= 2 && args[1].equalsIgnoreCase("solo");
             testTrio = args.length >= 2 && args[1].equalsIgnoreCase("trio");
-            targetPlayerCount = testTrio ? 3 : 2;
+            targetPlayerCount = testLayoutPlayerCount();
             queue.put(player.getUniqueId(), testTeam.id);
             String layoutName = testSolo ? "соло" : testTrio ? "трио" : "дуо";
             player.sendMessage(ChatColor.GOLD + "Запускаю тест " + layoutName
@@ -659,14 +659,18 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         tryStartQueuedMatch();
     }
 
+    private int testLayoutPlayerCount() {
+        return testSolo ? 1 : testTrio ? 3 : 2;
+    }
+
     private int teamCapacityForMode() {
-        if (testMatch) return testSolo ? 1 : testTrio ? 3 : 2;
+        if (testMatch) return testLayoutPlayerCount();
         if (targetPlayerCount == 2) return 1;
         return targetPlayerCount >= 4 ? TEAM_CAPACITY : 2;
     }
 
     private int basePlayerSlots(List<Player> teammates) {
-        if (testMatch) return testSolo ? 1 : testTrio ? 3 : 2;
+        if (testMatch) return testLayoutPlayerCount();
         return Math.max(1, teammates.size());
     }
 
@@ -902,6 +906,11 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             if (entry.getValue() != null && !entry.getValue().isEmpty()) activeTeams.add(entry.getKey());
         if (!arena.baseLayouts.keySet().equals(activeTeams))
             throw new IllegalStateException("Базы построены не для тех команд, что участвуют в матче");
+        if (testMatch && (arena.baseLayouts.size() != 1
+                || arena.baseLayouts.values().stream()
+                        .anyMatch(layout -> layout.playerCount() != testLayoutPlayerCount())))
+            throw new IllegalStateException("Фактическая планировка теста не совпала с выбранной: ожидалось мест "
+                    + testLayoutPlayerCount());
         if (!testMatch && targetPlayerCount == 2 && arena.baseLayouts.values().stream().anyMatch(BaseLayout::duo))
             throw new IllegalStateException("В режиме на 2 игроков обе базы должны быть соло");
         long expectedFootprint = 0;

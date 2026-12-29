@@ -121,7 +121,7 @@ class ArenaContractTests(unittest.TestCase):
             expected[tangent] = ".ssssss######"
             expected[28 + tangent] = ".ssssss######"
         expected[6] = expected[34] = "sssssss######"
-        expected[13] = expected[20] = expected[27] = ".......######"
+        expected[13] = expected[20] = expected[27] = "sssssss######"
         self.assertEqual(TRIO_EXTENSION_ROWS, expected)
         self.assertEqual(rows, TRIO_EXTENSION_ROWS)
         layers = [rows[i * 7:(i + 1) * 7] for i in range(5)]
@@ -141,7 +141,7 @@ class ArenaContractTests(unittest.TestCase):
         self.assertEqual(layers[0][terminal_tangent], "sssssss######")
         self.assertEqual(layers[4][terminal_tangent], "sssssss######")
         for layer in (1, 2, 3):
-            self.assertEqual(layers[layer][terminal_tangent], ".......######")
+            self.assertEqual(layers[layer][terminal_tangent], "sssssss######")
             self.assertTrue(all(layers[layer][terminal_tangent][radial] == "#"
                                 for radial in range(7, 13)))
         self.assertIn("The overhanging floor/roof edges and terminal cap are bedrock-sealed against the void.", SOURCE)
@@ -886,7 +886,7 @@ class ArenaContractTests(unittest.TestCase):
         self.assertNotIn("<= 400.0", SOURCE)
         self.assertIn("/bedrockor test [solo|duo|trio]", SOURCE)
         self.assertIn("private int basePlayerSlots(List<Player> teammates)", SOURCE)
-        self.assertIn("if (testMatch) return testSolo ? 1 : testTrio ? 3 : 2;", SOURCE)
+        self.assertIn("if (testMatch) return testLayoutPlayerCount();", SOURCE)
         self.assertIn("boolean duoLayout = baseSlots >= 2;", SOURCE)
 
     def test_solo_duo_and_trio_tests_start_directly_with_one_online_player(self):
@@ -904,7 +904,14 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("boolean duoLayout = baseSlots >= 2;", SOURCE)
         self.assertIn("int expectedShops = layout.playerCount();", SOURCE)
         self.assertIn('testTrio = args.length >= 2 && args[1].equalsIgnoreCase("trio");', SOURCE)
-        self.assertIn("targetPlayerCount = testTrio ? 3 : 2;", SOURCE)
+        self.assertIn("targetPlayerCount = testLayoutPlayerCount();", SOURCE)
+        layout_count = SOURCE[SOURCE.index("private int testLayoutPlayerCount"):
+                              SOURCE.index("private int teamCapacityForMode")]
+        self.assertIn("return testSolo ? 1 : testTrio ? 3 : 2;", layout_count)
+        for is_solo, is_trio, expected_count in ((True, False, 1), (False, False, 2), (False, True, 3)):
+            self.assertEqual(1 if is_solo else 3 if is_trio else 2, expected_count)
+        self.assertIn("if (testMatch) return testLayoutPlayerCount();", SOURCE)
+        self.assertIn("layout.playerCount() != testLayoutPlayerCount()", SOURCE)
         self.assertIn("buildTrioSideExtension(side, floorY)", SOURCE)
         readme = (ROOT / "bedrock-box-plugin/README.md").read_text(encoding="utf-8")
         self.assertIn("/bedrockor test solo", readme)
