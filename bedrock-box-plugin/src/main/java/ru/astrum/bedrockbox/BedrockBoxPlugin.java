@@ -207,11 +207,11 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     };
 
     // Seven tangent rows based on the user's saved 26.3 world: the third berth is a side wing.
-    // The terminal cap is filled so no floor/roof gap opens to the surrounding void.
+    // The overhanging floor/roof edges and terminal cap are bedrock-sealed against the void.
     private static final String[][] TRIO_EXTENSION_BLUEPRINT = {
             {
-                    ".ssssss#.....", ".ssssss#####.", ".ssssss#####.", ".ssssss#####.",
-                    ".ssssss#####.", ".ssssss#####.", "sssssss######"
+                    ".ssssss######", ".ssssss######", ".ssssss######", ".ssssss######",
+                    ".ssssss######", ".ssssss######", "sssssss######"
             },
             {
                     ".s...ss#####.", ".s......CC..#", ".s.........T#", ".s..........#",
@@ -226,8 +226,8 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                     ".s..........#", ".ssssss....S#", ".......######"
             },
             {
-                    ".ssssss......", ".ssssss#####.", ".ssssss#####.", ".ssssss#####.",
-                    ".ssssss#####.", ".ssssss#####.", "sssssss######"
+                    ".ssssss######", ".ssssss######", ".ssssss######", ".ssssss######",
+                    ".ssssss######", ".ssssss######", "sssssss######"
             }
     };
 

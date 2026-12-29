@@ -117,6 +117,9 @@ class ArenaContractTests(unittest.TestCase):
         self.assertTrue(all(len(row) == 13 for row in rows))
         self.assertEqual(len(TRIO_EXTENSION_REFERENCE_ROWS), 35)
         expected = list(TRIO_EXTENSION_REFERENCE_ROWS)
+        for tangent in range(6):
+            expected[tangent] = ".ssssss######"
+            expected[28 + tangent] = ".ssssss######"
         expected[6] = expected[34] = "sssssss######"
         expected[13] = expected[20] = expected[27] = ".......######"
         self.assertEqual(TRIO_EXTENSION_ROWS, expected)
@@ -143,6 +146,29 @@ class ArenaContractTests(unittest.TestCase):
                                 for radial in range(7, 13)))
         self.assertIn("The terminal cap is filled so no floor/roof gap opens to the surrounding void.", SOURCE)
         self.assertIn("TRIO_EXTENSION_BLUEPRINT[layer][extensionZ].charAt(x)", SOURCE)
+
+    def test_trio_wing_floor_and_roof_overhang_edges_are_bedrock_not_void(self):
+        rows = extract_trio_extension()
+        layers = [rows[index * 7:(index + 1) * 7] for index in range(5)]
+        for layer in (layers[0], layers[4]):
+            for tangent_row in layer:
+                self.assertEqual(tangent_row[7:13], "######")
+        # At all four rotations, radial cells 7..12 are the box shell or outside it.
+        for side in range(4):
+            for lane in (-20, -7, 7, 20):
+                for tangent in range(15, 22):
+                    for radial in range(7, 13):
+                        x, z = transform(radial, tangent, side, lane)
+                        edge_min, edge_max = -(BOX_SIZE // 2), BOX_SIZE // 2 - 1
+                        in_shell = x in (edge_min, edge_max) or z in (edge_min, edge_max)
+                        outside = not (edge_min <= x <= edge_max and edge_min <= z <= edge_max)
+                        self.assertTrue(in_shell or outside, (side, lane, radial, tangent, x, z))
+        builder = SOURCE[SOURCE.index("private void buildTrioSideExtension"):
+                         SOURCE.index("private void buildBaseOuterBedrock")]
+        validation = SOURCE[SOURCE.index("private void validateBuiltMatch"):
+                            SOURCE.index("private Map<Integer, BasePlacement> planTeamBasePlacements")]
+        self.assertIn("keepBoundaryOrOverhangBedrock ? Material.BEDROCK : Material.STONE", builder)
+        self.assertIn("? Material.BEDROCK : Material.STONE;", validation)
 
     def test_trio_side_connector_keeps_floor_and_roof_filled_around_the_passage(self):
         base_layers = [FIXTURE_ROWS[index * 15:(index + 1) * 15] for index in range(5)]
