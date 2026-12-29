@@ -229,6 +229,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     @Override
     public void onEnable() {
         saveDefaultConfig();
+        enforceArenaDimensions();
         cleanupStaleMatchWorlds();
         npcKey = new NamespacedKey(this, "shop_villager");
         offerKey = new NamespacedKey(this, "shop_offer");
@@ -244,6 +245,14 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         Bukkit.getScheduler().runTaskTimer(this, this::updateTeamVisibility, 10L, 10L);
         Bukkit.getScheduler().runTaskTimer(this, this::refreshNightVision, 20L, 20L * 30);
         getLogger().info("BedrockBox for Paper 1.21.11 enabled.");
+    }
+
+    private void enforceArenaDimensions() {
+        if (getConfig().getInt("arena.size", ARENA_SIZE) == ARENA_SIZE
+                && getConfig().getInt("arena.height", ARENA_HEIGHT) == ARENA_HEIGHT) return;
+        getConfig().set("arena.size", ARENA_SIZE);
+        getConfig().set("arena.height", ARENA_HEIGHT);
+        saveConfig();
     }
 
     @Override
@@ -666,8 +675,8 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             return;
         }
 
-        int size = Math.max(ARENA_SIZE, getConfig().getInt("arena.size", ARENA_SIZE));
-        int height = Math.max(ARENA_HEIGHT, getConfig().getInt("arena.height", ARENA_HEIGHT));
+        int size = ARENA_SIZE;
+        int height = ARENA_HEIGHT;
         matchStarting = true;
         World matchWorld = null;
         try {
@@ -1886,23 +1895,65 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             event.setCancelled(true);
             return;
         }
-        if (!arena.isInterior(event.getBlock().getLocation()) || Tag.BEDS.isTagged(event.getBlockPlaced().getType())) {
+        Block placedBlock = event.getBlockPlaced();
+        if (!arena.isInterior(event.getBlock().getLocation()) || Tag.BEDS.isTagged(placedBlock.getType())) {
             event.setCancelled(true);
+            return;
         }
+        if (arena.baseFootprint.contains(BlockKey.of(event.getBlock())) && isRedstoneComponent(placedBlock.getType())) {
+            event.setCancelled(true);
+            event.getPlayer().sendMessage(ChatColor.RED + "Редстоун-компоненты нельзя размещать внутри базы.");
+        }
+    }
+
+    private boolean isRedstoneComponent(Material material) {
+        return switch (material.name()) {
+            case "REDSTONE", "REDSTONE_WIRE", "REDSTONE_BLOCK", "REDSTONE_TORCH", "REDSTONE_WALL_TORCH",
+                    "PISTON", "STICKY_PISTON", "PISTON_HEAD", "MOVING_PISTON", "LEVER", "REPEATER",
+                    "COMPARATOR", "OBSERVER", "DISPENSER", "DROPPER", "HOPPER", "TRIPWIRE",
+                    "TRIPWIRE_HOOK", "REDSTONE_LAMP", "DAYLIGHT_DETECTOR", "TARGET", "TRAPPED_CHEST",
+                    "LIGHTNING_ROD", "TNT", "NOTE_BLOCK", "SCULK_SENSOR", "CALIBRATED_SCULK_SENSOR",
+                    "SCULK_SHRIEKER", "CRAFTER", "COPPER_BULB", "EXPOSED_COPPER_BULB",
+                    "WEATHERED_COPPER_BULB", "OXIDIZED_COPPER_BULB", "WAXED_COPPER_BULB",
+                    "WAXED_EXPOSED_COPPER_BULB", "WAXED_WEATHERED_COPPER_BULB", "WAXED_OXIDIZED_COPPER_BULB" -> true;
+            default -> false;
+        };
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onPistonExtend(BlockPistonExtendEvent event) {
         if (arena == null) return;
-        if (arena.contains(event.getBlock().getLocation())
-                || event.getBlocks().stream().anyMatch(block -> arena.contains(block.getLocation()))) event.setCancelled(true);
+        if (pistonOperationTouchesProtectedArena(event.getBlock(), event.getBlocks(),
+                event.getDirection(), event.getDirection())) event.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onPistonRetract(BlockPistonRetractEvent event) {
         if (arena == null) return;
-        if (arena.contains(event.getBlock().getLocation())
-                || event.getBlocks().stream().anyMatch(block -> arena.contains(block.getLocation()))) event.setCancelled(true);
+        if (pistonOperationTouchesProtectedArena(event.getBlock(), event.getBlocks(),
+                event.getDirection(), event.getDirection().getOppositeFace())) event.setCancelled(true);
+    }
+
+    private boolean pistonOperationTouchesProtectedArena(Block piston, List<Block> movedBlocks,
+            BlockFace pistonFacing, BlockFace movementDirection) {
+        Block pistonHead = piston.getRelative(pistonFacing);
+        if (isProtectedBaseOrArenaBoundary(piston) || isProtectedBaseOrArenaBoundary(pistonHead)) return true;
+        if ((arena.isInterior(piston.getLocation()) != arena.isInterior(pistonHead.getLocation()))
+                && (arena.contains(piston.getLocation()) || arena.contains(pistonHead.getLocation()))) return true;
+        for (Block moved : movedBlocks) {
+            Block destination = moved.getRelative(movementDirection);
+            if (moved.getType() == Material.BEDROCK || destination.getType() == Material.BEDROCK
+                    || isProtectedBaseOrArenaBoundary(moved) || isProtectedBaseOrArenaBoundary(destination)) return true;
+            boolean sourceInside = arena.isInterior(moved.getLocation());
+            boolean destinationInside = arena.isInterior(destination.getLocation());
+            if (sourceInside != destinationInside) return true;
+        }
+        return false;
+    }
+
+    private boolean isProtectedBaseOrArenaBoundary(Block block) {
+        if (arena.baseFootprint.contains(BlockKey.of(block))) return true;
+        return arena.contains(block.getLocation()) && !arena.isInterior(block.getLocation());
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)

@@ -280,6 +280,15 @@ class ArenaContractTests(unittest.TestCase):
         self.assertEqual(bedrock_shell, 58_808)
         self.assertIn("private static final int ARENA_SIZE = 100;", SOURCE)
         self.assertIn("private static final int ARENA_HEIGHT = 100;", SOURCE)
+        arena_config = (ROOT / "bedrock-box-plugin/src/main/resources/config.yml").read_text(encoding="utf-8")
+        self.assertIn("size: 100", arena_config)
+        self.assertIn("height: 100", arena_config)
+        self.assertIn("enforceArenaDimensions();", SOURCE)
+        dimension_migration = SOURCE[SOURCE.index("private void enforceArenaDimensions"):SOURCE.index("@Override\n    public void onDisable")]
+        self.assertIn('getConfig().set("arena.size", ARENA_SIZE);', dimension_migration)
+        self.assertIn('getConfig().set("arena.height", ARENA_HEIGHT);', dimension_migration)
+        self.assertIn("int size = ARENA_SIZE;", SOURCE)
+        self.assertIn("int height = ARENA_HEIGHT;", SOURCE)
         self.assertIn("100×100×100", SOURCE)
         self.assertIn("private static final int EXTERNAL_BEDROCK_LAYERS = 2;", SOURCE)
         outer_volume = (BOX_SIZE + 4) * (BOX_SIZE + 4) * (BOX_HEIGHT + 4)
@@ -765,6 +774,30 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("isArenaShellBlock(block.getX(), block.getY(), block.getZ())", builder)
         self.assertIn("block.setType(keepBoundaryOrOverhangBedrock ? Material.BEDROCK : Material.STONE, false);", builder)
         self.assertIn("case '#' -> !arena.isInsideBox(block.getX(), block.getY(), block.getZ())", SOURCE)
+
+    def test_redstone_works_in_box_but_is_blocked_in_bases_and_pistons_protect_base(self):
+        placement = SOURCE[SOURCE.index("public void onBlockPlace(BlockPlaceEvent event)"):
+                           SOURCE.index("private boolean isRedstoneComponent")]
+        self.assertIn("if (arena.baseFootprint.contains(BlockKey.of(event.getBlock())) && isRedstoneComponent(placedBlock.getType()))", placement)
+        redstone_check = SOURCE[SOURCE.index("private boolean isRedstoneComponent"):SOURCE.index("public void onPistonExtend")]
+        for component in ("REDSTONE_WIRE", "PISTON", "STICKY_PISTON", "LEVER", "REPEATER",
+                          "COMPARATOR", "OBSERVER", "DISPENSER", "DROPPER", "HOPPER", "TRIPWIRE_HOOK"):
+            self.assertIn(f'"{component}"', redstone_check)
+        extend = SOURCE[SOURCE.index("public void onPistonExtend"):SOURCE.index("public void onPistonRetract")]
+        retract = SOURCE[SOURCE.index("public void onPistonRetract"):SOURCE.index("private boolean pistonOperationTouchesProtectedArena")]
+        piston_guard = SOURCE[SOURCE.index("private boolean pistonOperationTouchesProtectedArena"):
+                              SOURCE.index("private boolean isProtectedBaseOrArenaBoundary")]
+        self.assertIn("pistonOperationTouchesProtectedArena", extend)
+        self.assertIn("pistonOperationTouchesProtectedArena", retract)
+        self.assertIn("event.getDirection().getOppositeFace()", retract)
+        self.assertIn("isProtectedBaseOrArenaBoundary(moved)", piston_guard)
+        self.assertIn("isProtectedBaseOrArenaBoundary(destination)", piston_guard)
+        self.assertIn("sourceInside != destinationInside", piston_guard)
+        protected_check = SOURCE[SOURCE.index("private boolean isProtectedBaseOrArenaBoundary"):
+                                 SOURCE.index("@EventHandler", SOURCE.index("private boolean isProtectedBaseOrArenaBoundary"))]
+        self.assertIn("arena.baseFootprint.contains(BlockKey.of(block))", protected_check)
+        self.assertIn("arena.contains(block.getLocation()) && !arena.isInterior(block.getLocation())", protected_check)
+        self.assertNotIn("arena.contains(event.getBlock().getLocation())", extend + retract)
 
     def test_3x3x3_pickaxe_breaks_exact_cube_with_protection_events(self):
         offsets = [(x, y, z) for x in range(-1, 2) for y in range(-1, 2) for z in range(-1, 2)]
