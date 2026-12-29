@@ -478,7 +478,7 @@ class ArenaContractTests(unittest.TestCase):
         ):
             self.assertIn(f'addOffer(0, "{title}", new ItemStack(Material.{material}, {count}), cost(Material.COBBLESTONE, 16));', SOURCE)
         self.assertIn('addOffer(0, "Компостер", new ItemStack(Material.COMPOSTER), cost(Material.COBBLESTONE, 16));', SOURCE)
-        self.assertIn('addOffer(0, "Заострённые капельники ×8", new ItemStack(Material.POINTED_DRIPSTONE, 8), cost(Material.IRON_INGOT, 3));', SOURCE)
+        self.assertIn('addOffer(0, "Заострённые капельники ×3", new ItemStack(Material.POINTED_DRIPSTONE, 3), cost(Material.IRON_INGOT, 3));', SOURCE)
         self.assertNotIn("FEATHER_FALLING", SOURCE)
         self.assertIn('ItemStack ironBoots = enchantedArmor(Material.IRON_BOOTS, "Железные ботинки · Прочность I", Enchantment.UNBREAKING, 1);', SOURCE)
         self.assertIn('ItemStack diamondBoots = enchantedArmor(Material.DIAMOND_BOOTS, "Алмазные ботинки · Прочность II", Enchantment.UNBREAKING, 2);', SOURCE)
