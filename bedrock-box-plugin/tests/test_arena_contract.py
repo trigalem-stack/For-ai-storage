@@ -1,6 +1,5 @@
 import itertools
 import math
-from collections import Counter
 import re
 import unittest
 from pathlib import Path
@@ -123,60 +122,33 @@ class ArenaContractTests(unittest.TestCase):
         self.assertEqual(sum([20, 20, 20, 20, 20]), 100)
 
         for team_count in range(1, 5):
-            previous_sides = tuple(range(team_count))
-            previous_lanes = lanes[:team_count]
-            sides = [assignment for assignment in itertools.permutations(range(4), team_count)
-                     if not (team_count == 2 and abs(assignment[0] - assignment[1]) != 2)
-                     and all(assignment[index] != previous_sides[index] for index in range(team_count))]
-            lane_assignments = [assignment for assignment in itertools.permutations(lanes, team_count)
-                                if all(assignment[index] != previous_lanes[index] for index in range(team_count))]
-            self.assertTrue(sides, f"не нашлось поворота сторон для {team_count} команд")
-            self.assertTrue(lane_assignments, f"не нашлось новых полос для {team_count} команд")
-            self.assertTrue(all(len(set(assignment)) == team_count for assignment in sides))
-            self.assertTrue(all(len(set(assignment)) == team_count for assignment in lane_assignments))
-            for floor in height_variants:
-                eligible = []
-                for side_assignment in sides:
-                    for lane_assignment in lane_assignments:
-                        distances = [
-                            math.dist(
-                                (*transform(7, first_z, side_assignment[first_team], lane_assignment[first_team]), floor + 1),
-                                (*transform(7, second_z, side_assignment[second_team], lane_assignment[second_team]), floor + 1),
-                            )
-                            for first_team in range(team_count)
-                            for second_team in range(first_team + 1, team_count)
-                            for first_z in (5, 13)
-                            for second_z in (5, 13)
-                        ]
-                        minimum = min(distances) if distances else math.inf
-                        if minimum > 50:
-                            eligible.append((side_assignment, lane_assignment))
-                        else:
-                            self.assertLessEqual(minimum, 50, "ближняя комбинация должна иметь шанс 0%")
-                self.assertTrue(eligible, f"для {team_count} команд должны остаться дальние варианты")
-                for team_index in range(team_count):
-                    pair_frequency = Counter((sides[team_index], lanes[team_index])
-                                             for sides, lanes in eligible)
-                    self.assertEqual(sum(pair_frequency.values()), len(eligible))
+            height_assignments = list(itertools.permutations(range(5), team_count))
+            self.assertTrue(height_assignments)
+            self.assertTrue(all(len(set(assignment)) == team_count for assignment in height_assignments))
+            if team_count > 1:
+                representative = height_assignments[0]
+                self.assertEqual(len(set(height_variants[index] for index in representative)), team_count)
 
         planner = SOURCE[SOURCE.index("private Map<Integer, BasePlacement> planTeamBasePlacements"):
-                         SOURCE.index("private double minimumTeamSpawnDistanceSquared")]
+                         SOURCE.index("private int baseFloorYForVariant")]
         self.assertIn("permutations(List.of(0, 1, 2, 3), teamIds.size())", planner)
         self.assertIn("Math.abs(sides.get(0) - sides.get(1)) != 2", planner)
         self.assertIn("permutations(List.of(-20, -7, 7, 20), teamIds.size())", planner)
-        self.assertIn("previousBasePlacements.get(teamIds.get(index))", planner)
-        self.assertIn("previous.side() == sides.get(index)", planner)
-        self.assertIn("previous.lateralOffset() == lanes.get(index)", planner)
+        self.assertIn("permutations(List.of(0, 1, 2, 3, 4), teamIds.size())", planner)
+        self.assertIn("int cycleHeightIndex = BASE_HEIGHT_VARIANTS.indexOf(selectedHeightVariant);", planner)
+        self.assertIn("heights -> !heights.contains(cycleHeightIndex)", planner)
+        self.assertIn("bestMinimumDistanceSquared", SOURCE)
+        self.assertIn("minimumDistanceSquared > bestMinimumDistanceSquared", SOURCE)
+        self.assertIn("candidates.clear();", SOURCE)
         self.assertIn("drawHeightVariant(random)", planner)
         height_draw = SOURCE[SOURCE.index("private HeightVariant drawHeightVariant"):SOURCE.index("private Map<Integer, BasePlacement> planTeamBasePlacements")]
         self.assertIn("remainingHeightVariants.addAll(BASE_HEIGHT_VARIANTS);", height_draw)
         self.assertIn("Collections.shuffle(remainingHeightVariants, random);", height_draw)
         self.assertIn("remainingHeightVariants.remove(0)", height_draw)
         self.assertIn("Collections.swap(remainingHeightVariants, 0, 1);", height_draw)
-        self.assertIn("Draw from a shuffled five-height deck", planner)
-        self.assertIn("baseFloorYForVariant(arena, selectedHeightVariant)", planner)
+        self.assertIn("five-match height cycle", planner)
         self.assertIn("collectFarPlacementCandidates(", planner)
-        self.assertIn("minimumDistanceSquared > MIN_TEAM_SPAWN_DISTANCE_SQUARED", planner)
+        self.assertIn("minimumDistanceSquared <= MIN_TEAM_SPAWN_DISTANCE_SQUARED", SOURCE)
         self.assertIn("Не найдено размещение баз дальше 50 блоков", planner)
         self.assertIn('getLogger().info("Расстановка баз для матча рассчитана.");', planner)
         self.assertNotIn("placementChanceSummary", SOURCE)
@@ -195,9 +167,9 @@ class ArenaContractTests(unittest.TestCase):
         for variant in ("LOWEST", "LOW", "MIDDLE", "HIGH", "HIGHEST"):
             self.assertIn(f"HeightVariant.{variant}", SOURCE)
             self.assertIn(f"case {variant} ->", height_method)
-        self.assertIn("placement.floorY() != sharedFloorY", SOURCE)
+        self.assertIn("!assignedFloors.add(placement.floorY())", SOURCE)
         self.assertIn("Два игрока получили одинаковую точку спавна", SOURCE)
-        self.assertIn("Команды должны иметь разные стороны/места на общем уровне", SOURCE)
+        self.assertIn("Команды должны иметь разные стороны, места и высоты баз", SOURCE)
         self.assertIn("placement.side()", SOURCE[SOURCE.index("private void finishMatchStart"):SOURCE.index("private void abortMatchStart")])
 
         transform_code = SOURCE[SOURCE.index("private int[] transformBaseCell"):SOURCE.index("private float yawForFacing")]
@@ -333,8 +305,8 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("case MIDDLE -> minFloorY + span / 2;", SOURCE)
         self.assertIn("case HIGH -> minFloorY + (span * 3) / 4;", SOURCE)
         self.assertIn("case HIGHEST -> maxFloorY;", SOURCE)
-        self.assertIn("int sharedFloorY = baseFloorYForVariant(arena, selectedHeightVariant);", SOURCE)
-        self.assertIn("placement.floorY() != sharedFloorY", SOURCE)
+        self.assertIn("Set<Integer> assignedFloors = new HashSet<>();", SOURCE)
+        self.assertIn("!assignedFloors.add(placement.floorY())", SOURCE)
         self.assertIn("Full-volume", SOURCE)
         self.assertIn("Validate only the actual edited geometry", SOURCE)
         self.assertIn("Коробка", (ROOT / "bedrock-box-plugin/README.md").read_text(encoding="utf-8"))
@@ -354,8 +326,9 @@ class ArenaContractTests(unittest.TestCase):
                          SOURCE.index("private int baseFloorYForVariant")]
         self.assertIn("permutations(List.of(0, 1, 2, 3), teamIds.size())", planner)
         self.assertIn("Set<Integer> uniqueSides = new HashSet<>();", planner)
-        self.assertIn("if (!uniqueSides.add(placement.side()))", planner)
+        self.assertIn("!uniqueSides.add(placement.side()) || !uniqueFloors.add(placement.floorY())", planner)
         self.assertIn("uniqueSides.size() != teamIds.size()", planner)
+        self.assertIn("uniqueFloors.size() != teamIds.size()", planner)
         register = SOURCE[SOURCE.index("private void registerBasePlacement"):SOURCE.index("private int lateralOffset")]
         self.assertIn("basePlacementsBySide.containsKey(placement.side())", register)
         self.assertIn("basePlacementsBySide.put(placement.side(), placement);", register)
@@ -585,6 +558,54 @@ class ArenaContractTests(unittest.TestCase):
         self.assertNotIn("getDurability", matches_cost)
         self.assertNotIn("getDamage", matches_cost)
         self.assertIn("consumeCosts(player.getInventory(), offer.costs);", SOURCE)
+
+    def test_four_duo_teams_can_be_optimized_beyond_the_old_25_block_spacing(self):
+        lanes = (-20, -7, 7, 20)
+        floors = (65, 88, 111, 134, 158)
+        side_assignments = list(itertools.permutations(range(4), 4))
+        lane_assignments = list(itertools.permutations(lanes, 4))
+        for cycle_height in range(5):
+            best_minimum_squared = 0
+            for sides in side_assignments:
+                for assigned_lanes in lane_assignments:
+                    for assigned_heights in itertools.permutations(range(5), 4):
+                        if cycle_height not in assigned_heights:
+                            continue
+                        points = []
+                        for team in range(4):
+                            for member_z in (5, 13):
+                                x, z = transform(7, member_z, sides[team], assigned_lanes[team])
+                                points.append((x, floors[assigned_heights[team]] + 1, z))
+                        minimum_squared = min(
+                            sum((points[a][axis] - points[b][axis]) ** 2 for axis in range(3))
+                            for a in range(8) for b in range(a + 1, 8)
+                            if a // 2 != b // 2
+                        )
+                        best_minimum_squared = max(best_minimum_squared, minimum_squared)
+            self.assertGreater(math.sqrt(best_minimum_squared), 50,
+                               f"цикл высот {cycle_height} должен иметь дальнюю расстановку")
+
+        collector = SOURCE[SOURCE.index("private List<PlacementCandidate> collectFarPlacementCandidates"):
+                           SOURCE.index("private int baseFloorYForVariant")]
+        self.assertIn("minimumTeamSpawnDistanceSquared(arena, placements, rosters)", collector)
+        self.assertIn("Math.abs(minimumDistanceSquared - bestMinimumDistanceSquared) < 0.0001", collector)
+        self.assertIn("minimumDistanceSquared <= MIN_TEAM_SPAWN_DISTANCE_SQUARED", collector)
+        distance_method = SOURCE[SOURCE.index("private double minimumTeamSpawnDistanceSquared"):
+                                 SOURCE.index("private List<List<Integer>> permutations")]
+        self.assertIn("if (teamIds.size() == 1)", distance_method)
+        self.assertIn("minimumFromCenter", distance_method)
+        self.assertIn("return minimumFromCenter;", distance_method)
+        for cycle_height in range(5):
+            best_single_team_squared = 0
+            for side in range(4):
+                for lane in lanes:
+                    spawn_radii = []
+                    for member_z in (5, 13):
+                        x, z = transform(7, member_z, side, lane)
+                        spawn_radii.append(x * x + z * z + (floors[cycle_height] + 1 - 114) ** 2)
+                    best_single_team_squared = max(best_single_team_squared, min(spawn_radii))
+            self.assertGreater(math.sqrt(best_single_team_squared), 50,
+                               f"одна команда должна удаляться от центра, высота {cycle_height}")
 
     def test_bed_respawn_and_victory_conditions(self):
         self.assertIn("public void onMatchBedInteract(PlayerInteractEvent event)", SOURCE)

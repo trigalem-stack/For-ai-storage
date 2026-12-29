@@ -1035,12 +1035,12 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         Set<BlockKey> uniqueSpawnBlocks = new HashSet<>();
         if (previousBaseHeightVariant == null)
             throw new IllegalStateException("Для матча не выбран вариант высоты баз");
-        int sharedFloorY = baseFloorYForVariant(arena, previousBaseHeightVariant);
+        Set<Integer> assignedFloors = new HashSet<>();
         for (int teamId : activeTeams) {
             BasePlacement placement = arena.basePlacementsByTeam.get(teamId);
-            if (placement == null || placement.floorY() != sharedFloorY
+            if (placement == null || !assignedFloors.add(placement.floorY())
                     || !assignedSides.add(placement.side()) || !assignedLanes.add(placement.lateralOffset()))
-                throw new IllegalStateException("Команды должны иметь разные стороны/места на общем уровне " + sharedFloorY);
+                throw new IllegalStateException("Команды должны иметь разные стороны, места и высоты баз");
             for (Location spawn : teamSpawns.getOrDefault(teamId, List.of())) {
                 if (!uniqueSpawnBlocks.add(new BlockKey(spawn.getBlockX(), spawn.getBlockY(), spawn.getBlockZ())))
                     throw new IllegalStateException("Два игрока получили одинаковую точку спавна");
@@ -1082,24 +1082,20 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         Collections.sort(teamIds);
         if (teamIds.isEmpty()) return Map.of();
 
-        List<List<Integer>> allSideAssignments = new ArrayList<>(permutations(List.of(0, 1, 2, 3), teamIds.size()));
+        List<List<Integer>> sideAssignments = new ArrayList<>(permutations(List.of(0, 1, 2, 3), teamIds.size()));
         if (teamIds.size() == 2)
-            allSideAssignments.removeIf(sides -> Math.abs(sides.get(0) - sides.get(1)) != 2);
-        List<List<Integer>> allLaneAssignments = new ArrayList<>(permutations(List.of(-20, -7, 7, 20), teamIds.size()));
-        List<List<Integer>> sideAssignments = avoidPreviousSides(teamIds, allSideAssignments);
-        List<List<Integer>> laneAssignments = avoidPreviousLanes(teamIds, allLaneAssignments);
+            sideAssignments.removeIf(sides -> Math.abs(sides.get(0) - sides.get(1)) != 2);
+        List<List<Integer>> laneAssignments = new ArrayList<>(permutations(List.of(-20, -7, 7, 20), teamIds.size()));
 
         Random random = new Random();
-        // Draw from a shuffled five-height deck so repeated test matches cannot keep landing at the same level.
+        // Keep the shuffled five-match height cycle, then assign a different level to every team.
         HeightVariant selectedHeightVariant = drawHeightVariant(random);
-        int sharedFloorY = baseFloorYForVariant(arena, selectedHeightVariant);
+        int cycleHeightIndex = BASE_HEIGHT_VARIANTS.indexOf(selectedHeightVariant);
+        List<List<Integer>> heightAssignments = new ArrayList<>(permutations(List.of(0, 1, 2, 3, 4), teamIds.size()));
+        heightAssignments.removeIf(heights -> !heights.contains(cycleHeightIndex));
+
         List<PlacementCandidate> candidates = collectFarPlacementCandidates(
-                arena, rosters, teamIds, sideAssignments, laneAssignments, sharedFloorY);
-        if (candidates.isEmpty() && (sideAssignments != allSideAssignments || laneAssignments != allLaneAssignments)) {
-            // Prefer new sides/lanes, but never let that preference make a valid distant arena impossible.
-            candidates = collectFarPlacementCandidates(
-                    arena, rosters, teamIds, allSideAssignments, allLaneAssignments, sharedFloorY);
-        }
+                arena, rosters, teamIds, sideAssignments, laneAssignments, heightAssignments);
         if (candidates.isEmpty())
             throw new IllegalStateException("Не найдено размещение баз дальше 50 блоков друг от друга; близкие варианты исключены (0%)");
 
@@ -1108,51 +1104,42 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         getLogger().info("Расстановка баз для матча рассчитана.");
 
         Set<Integer> uniqueSides = new HashSet<>();
+        Set<Integer> uniqueFloors = new HashSet<>();
         for (BasePlacement placement : placements.values()) {
-            if (!uniqueSides.add(placement.side()))
-                throw new IllegalStateException("Две команды получили одну сторону арены: " + placement.side());
+            if (!uniqueSides.add(placement.side()) || !uniqueFloors.add(placement.floorY()))
+                throw new IllegalStateException("Две команды получили одну сторону или высоту арены");
         }
-        if (placements.size() != teamIds.size() || uniqueSides.size() != teamIds.size())
-            throw new IllegalStateException("Не удалось назначить каждой команде отдельную сторону и место базы");
+        if (placements.size() != teamIds.size() || uniqueSides.size() != teamIds.size()
+                || uniqueFloors.size() != teamIds.size())
+            throw new IllegalStateException("Не удалось назначить каждой команде отдельную сторону, место и высоту базы");
         previousBasePlacements.putAll(placements);
         previousBaseHeightVariant = selectedHeightVariant;
         return placements;
     }
 
-    private List<List<Integer>> avoidPreviousSides(List<Integer> teamIds, List<List<Integer>> assignments) {
-        List<List<Integer>> rotated = assignments.stream().filter(sides -> {
-            for (int index = 0; index < teamIds.size(); index++) {
-                BasePlacement previous = previousBasePlacements.get(teamIds.get(index));
-                if (previous != null && previous.side() == sides.get(index)) return false;
-            }
-            return true;
-        }).toList();
-        return rotated.isEmpty() ? assignments : new ArrayList<>(rotated);
-    }
-
-    private List<List<Integer>> avoidPreviousLanes(List<Integer> teamIds, List<List<Integer>> assignments) {
-        List<List<Integer>> rotated = assignments.stream().filter(lanes -> {
-            for (int index = 0; index < teamIds.size(); index++) {
-                BasePlacement previous = previousBasePlacements.get(teamIds.get(index));
-                if (previous != null && previous.lateralOffset() == lanes.get(index)) return false;
-            }
-            return true;
-        }).toList();
-        return rotated.isEmpty() ? assignments : new ArrayList<>(rotated);
-    }
-
     private List<PlacementCandidate> collectFarPlacementCandidates(GameArena arena,
             Map<Integer, List<Player>> rosters, List<Integer> teamIds,
-            List<List<Integer>> sideAssignments, List<List<Integer>> laneAssignments, int sharedFloorY) {
+            List<List<Integer>> sideAssignments, List<List<Integer>> laneAssignments,
+            List<List<Integer>> heightAssignments) {
         List<PlacementCandidate> candidates = new ArrayList<>();
+        double bestMinimumDistanceSquared = -1.0;
         for (List<Integer> sides : sideAssignments) {
             for (List<Integer> lanes : laneAssignments) {
-                Map<Integer, BasePlacement> placements = new LinkedHashMap<>();
-                for (int index = 0; index < teamIds.size(); index++)
-                    placements.put(teamIds.get(index), new BasePlacement(sides.get(index), lanes.get(index), sharedFloorY));
-                double minimumDistanceSquared = minimumTeamSpawnDistanceSquared(arena, placements, rosters);
-                if (minimumDistanceSquared > MIN_TEAM_SPAWN_DISTANCE_SQUARED)
-                    candidates.add(new PlacementCandidate(Map.copyOf(placements), minimumDistanceSquared));
+                for (List<Integer> heights : heightAssignments) {
+                    Map<Integer, BasePlacement> placements = new LinkedHashMap<>();
+                    for (int index = 0; index < teamIds.size(); index++) {
+                        int floorY = baseFloorYForVariant(arena, BASE_HEIGHT_VARIANTS.get(heights.get(index)));
+                        placements.put(teamIds.get(index), new BasePlacement(sides.get(index), lanes.get(index), floorY));
+                    }
+                    double minimumDistanceSquared = minimumTeamSpawnDistanceSquared(arena, placements, rosters);
+                    if (minimumDistanceSquared <= MIN_TEAM_SPAWN_DISTANCE_SQUARED) continue;
+                    if (minimumDistanceSquared > bestMinimumDistanceSquared + 0.0001) {
+                        candidates.clear();
+                        bestMinimumDistanceSquared = minimumDistanceSquared;
+                    }
+                    if (Math.abs(minimumDistanceSquared - bestMinimumDistanceSquared) < 0.0001)
+                        candidates.add(new PlacementCandidate(Map.copyOf(placements), minimumDistanceSquared));
+                }
             }
         }
         return candidates;
@@ -1175,6 +1162,24 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                                                      Map<Integer, List<Player>> rosters) {
         List<Integer> teamIds = new ArrayList<>(placements.keySet());
         Collections.sort(teamIds);
+        if (teamIds.size() == 1) {
+            int teamId = teamIds.get(0);
+            BasePlacement placement = placements.get(teamId);
+            int slots = rosters.get(teamId).size() >= 2 || (testMatch && !testSolo) ? 2 : 1;
+            double centerX = arena.minX + arena.size / 2.0;
+            double centerY = arena.baseY + arena.height / 2.0;
+            double centerZ = arena.minZ + arena.size / 2.0;
+            double minimumFromCenter = Double.MAX_VALUE;
+            for (int slot = 0; slot < slots; slot++) {
+                int[] offset = transformBaseCell(7, slot == 0 ? 5 : 13,
+                        placement.side(), arena, placement.lateralOffset());
+                double dx = arena.minX + arena.size / 2.0 + offset[0] + 0.5 - centerX;
+                double dy = placement.floorY() + 1.0 - centerY;
+                double dz = arena.minZ + arena.size / 2.0 + offset[1] + 0.5 - centerZ;
+                minimumFromCenter = Math.min(minimumFromCenter, dx * dx + dy * dy + dz * dz);
+            }
+            return minimumFromCenter;
+        }
         double minimum = Double.MAX_VALUE;
         for (int firstIndex = 0; firstIndex < teamIds.size(); firstIndex++) {
             int firstTeam = teamIds.get(firstIndex);
