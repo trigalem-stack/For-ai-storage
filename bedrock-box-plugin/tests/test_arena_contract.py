@@ -8,10 +8,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 JAVA = ROOT / "bedrock-box-plugin/src/main/java/ru/astrum/bedrockbox/BedrockBoxPlugin.java"
 FIXTURE = ROOT / "bedrock-box-plugin/tests/fixtures/original-base-5x15x13.txt"
-TRIO_EXTENSION_FIXTURE = ROOT / "bedrock-box-plugin/tests/fixtures/trio-side-extension-5x7x13.txt"
+TRIO_EXTENSION_FIXTURE = ROOT / "bedrock-box-plugin/tests/fixtures/trio-side-extension-5x7x13-fixed.txt"
+TRIO_EXTENSION_REFERENCE_FIXTURE = ROOT / "bedrock-box-plugin/tests/fixtures/trio-side-extension-5x7x13.txt"
 SOURCE = JAVA.read_text(encoding="utf-8")
 FIXTURE_ROWS = FIXTURE.read_text(encoding="utf-8").splitlines()
 TRIO_EXTENSION_ROWS = TRIO_EXTENSION_FIXTURE.read_text(encoding="utf-8").splitlines()
+TRIO_EXTENSION_REFERENCE_ROWS = TRIO_EXTENSION_REFERENCE_FIXTURE.read_text(encoding="utf-8").splitlines()
 EXIT_TUNNEL_LENGTH = 9
 BOX_SIZE = 100
 BOX_HEIGHT = 100
@@ -109,10 +111,15 @@ class ArenaContractTests(unittest.TestCase):
         self.assertEqual(symbols.count("T"), 4)
         self.assertEqual(symbols.count("_"), 2)
 
-    def test_trio_side_extension_matches_the_uploaded_saved_world_fixture(self):
+    def test_trio_side_extension_matches_saved_world_with_void_cap_repair(self):
         rows = extract_trio_extension()
         self.assertEqual(len(rows), 35)
         self.assertTrue(all(len(row) == 13 for row in rows))
+        self.assertEqual(len(TRIO_EXTENSION_REFERENCE_ROWS), 35)
+        expected = list(TRIO_EXTENSION_REFERENCE_ROWS)
+        expected[6] = expected[34] = "sssssss######"
+        expected[13] = expected[20] = expected[27] = ".......######"
+        self.assertEqual(TRIO_EXTENSION_ROWS, expected)
         self.assertEqual(rows, TRIO_EXTENSION_ROWS)
         layers = [rows[i * 7:(i + 1) * 7] for i in range(5)]
         self.assertEqual(layers[1][5][10:12], "bh")
@@ -122,6 +129,40 @@ class ArenaContractTests(unittest.TestCase):
         self.assertEqual(sum(row.count("h") for row in rows), 1)
         self.assertEqual(sum(row.count("C") for row in rows), 2)
         self.assertEqual(sum(row.count("S") for row in rows), 1)
+
+    def test_trio_wing_terminal_cap_fills_stone_and_bedrock_instead_of_void_gaps(self):
+        rows = extract_trio_extension()
+        layers = [rows[index * 7:(index + 1) * 7] for index in range(5)]
+        terminal_tangent = 6
+        # The last row must have a complete inner stone floor/roof and a continuous outer bedrock edge.
+        self.assertEqual(layers[0][terminal_tangent], "sssssss######")
+        self.assertEqual(layers[4][terminal_tangent], "sssssss######")
+        for layer in (1, 2, 3):
+            self.assertEqual(layers[layer][terminal_tangent], ".......######")
+            self.assertTrue(all(layers[layer][terminal_tangent][radial] == "#"
+                                for radial in range(7, 13)))
+        self.assertIn("The terminal cap is filled so no floor/roof gap opens to the surrounding void.", SOURCE)
+        self.assertIn("TRIO_EXTENSION_BLUEPRINT[layer][extensionZ].charAt(x)", SOURCE)
+
+    def test_trio_side_connector_keeps_floor_and_roof_filled_around_the_passage(self):
+        base_layers = [FIXTURE_ROWS[index * 15:(index + 1) * 15] for index in range(5)]
+        extension_rows = extract_trio_extension()
+        extension = [extension_rows[index * 7:(index + 1) * 7] for index in range(5)]
+        # Only the 3-wide, 2-tangent, 3-high doorway is opened in the original base wall.
+        for layer in (0, 4):
+            for radial in range(2, 5):
+                self.assertNotEqual(base_layers[layer][13][radial], ".")
+                self.assertNotEqual(base_layers[layer][14][radial], ".")
+        for layer in (1, 2, 3):
+            self.assertEqual(base_layers[layer][13][2:5], "sss")
+            self.assertEqual(base_layers[layer][14][2:5], "###")
+        # The wing starts with a filled stone floor/ceiling and an interior opening, not a vertical gap.
+        self.assertEqual(extension[0][0][2:5], "sss")
+        self.assertEqual(extension[4][0][2:5], "sss")
+        self.assertEqual(extension[1][0][2:5], "...")
+        self.assertEqual(extension[2][0][2:5], "...")
+        self.assertEqual(extension[3][0][2:5], "...")
+        self.assertIn("isTrioSideConnectorCell(layer, x, z)", SOURCE)
 
     def test_base_placement_optimizer_uses_unique_sides_lanes_and_five_height_variants(self):
         box_x = set(range(-(BOX_SIZE // 2), -(BOX_SIZE // 2) + BOX_SIZE))

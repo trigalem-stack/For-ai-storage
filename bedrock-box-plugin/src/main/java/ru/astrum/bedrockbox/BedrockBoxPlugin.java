@@ -206,28 +206,28 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             }
     };
 
-    // Seven tangent rows transcribed from the user's saved 26.3 world: the third berth
-    // is a side wing attached to the Duo base, not a remote copy behind a bedrock tunnel.
+    // Seven tangent rows based on the user's saved 26.3 world: the third berth is a side wing.
+    // The terminal cap is filled so no floor/roof gap opens to the surrounding void.
     private static final String[][] TRIO_EXTENSION_BLUEPRINT = {
             {
                     ".ssssss#.....", ".ssssss#####.", ".ssssss#####.", ".ssssss#####.",
-                    ".ssssss#####.", ".ssssss#####.", "............."
+                    ".ssssss#####.", ".ssssss#####.", "sssssss######"
             },
             {
                     ".s...ss#####.", ".s......CC..#", ".s.........T#", ".s..........#",
-                    ".s..........#", ".ssssss...bh#", ".......#####."
+                    ".s..........#", ".ssssss...bh#", ".......######"
             },
             {
                     ".s...ss#####.", ".s..........#", ".s..........#", ".s..........#",
-                    ".s..........#", ".ssssss.....#", ".......#####."
+                    ".s..........#", ".ssssss.....#", ".......######"
             },
             {
                     ".s...ss#####.", ".s........._#", ".s..........#", ".s..........#",
-                    ".s..........#", ".ssssss....S#", ".......#####."
+                    ".s..........#", ".ssssss....S#", ".......######"
             },
             {
                     ".ssssss......", ".ssssss#####.", ".ssssss#####.", ".ssssss#####.",
-                    ".ssssss#####.", ".ssssss#####.", "............."
+                    ".ssssss#####.", ".ssssss#####.", "sssssss######"
             }
     };
 
