@@ -561,7 +561,7 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn('player.hideEntity(this, text);', SOURCE)
         self.assertIn('player.hideEntity(this, outline);', SOURCE)
         self.assertIn('hasBlockLineOfSight(player, key)', SOURCE)
-        self.assertIn('rayTraceBlocks(eye, direction.normalize(), distance', SOURCE)
+        self.assertIn('rayTraceBlocks(eye, ray.normalize(), distance', SOURCE)
         self.assertIn('onMarkerNameChat(AsyncPlayerChatEvent event)', SOURCE)
         self.assertIn('codePoints > 5', SOURCE)
         self.assertIn('text.setSeeThrough(false);', SOURCE)
@@ -571,7 +571,8 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn('new Vector3f(1.02f, 1.02f, 1.02f)', SOURCE)
         self.assertIn('owner.showEntity(this, outline);', SOURCE)
         self.assertIn('onEnderPearlBoundaryTeleport(PlayerTeleportEvent event)', SOURCE)
-        self.assertIn('if (!isSafeParticipantLocation(target, participant))', SOURCE)
+        self.assertIn('if (!isWithinParticipantArea(target, participant))', SOURCE)
+        self.assertNotIn('if (!isSafeParticipantLocation(target, participant))', SOURCE)
         self.assertIn('event.setTo(lastSafe);', SOURCE)
         self.assertIn('participant.lastSafeLocation = to.clone();', SOURCE)
         self.assertIn('private boolean isSafeParticipantLocation(Location location, Participant participant)', SOURCE)
@@ -595,6 +596,39 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn('arena.isInsideBoxBoundary(location)', SOURCE)
         self.assertIn('arena.isWithinTeamBaseBoundary(location, participant.teamId)', SOURCE)
         self.assertIn('private boolean isWithinTeamBaseBoundary(Location location, int teamId)', SOURCE)
+
+    def test_ender_pearl_inside_boundary_is_not_rejected_for_unsafe_standing(self):
+        pearl = SOURCE[SOURCE.index("public void onEnderPearlBoundaryTeleport"):SOURCE.index("public void onMatchTeleportBoundary")]
+        self.assertIn("if (!isWithinParticipantArea(target, participant))", pearl)
+        self.assertNotIn("isSafeParticipantLocation(target, participant)", pearl)
+        self.assertIn("else if (arena.isSafeStanding(target))", pearl)
+        teleport = SOURCE[SOURCE.index("public void onMatchTeleportBoundary"):SOURCE.index("public void onPlayerMove")]
+        self.assertIn("event.getCause() == PlayerTeleportEvent.TeleportCause.ENDER_PEARL", teleport)
+        self.assertIn("lastSafeLocation(participant)", teleport)
+
+    def test_marker_outline_is_shown_if_any_sampled_block_pixel_has_line_of_sight(self):
+        visibility = SOURCE[SOURCE.index("private boolean hasBlockLineOfSight"):SOURCE.index("private void refreshMarkerVisibility")]
+        self.assertIn("private static final int MARKER_VISIBILITY_PIXEL_GRID = 16;", SOURCE)
+        self.assertIn("for (int pixelU = 0; pixelU < MARKER_VISIBILITY_PIXEL_GRID; pixelU++)", visibility)
+        self.assertIn("for (int pixelV = 0; pixelV < MARKER_VISIBILITY_PIXEL_GRID; pixelV++)", visibility)
+        self.assertIn("BlockKey.of(hit.getHitBlock()).equals(key)", visibility)
+        self.assertIn("return true;", visibility)
+        self.assertIn("FluidCollisionMode.NEVER, true", visibility)
+        self.assertIn("boolean maySeeOutline = maySee && hasBlockLineOfSight(player, key);", SOURCE)
+
+    def test_marker_block_privacy_label_limit_rejoin_and_personal_team_toggle(self):
+        self.assertIn("codePoints > 5", SOURCE)
+        self.assertIn("getConfig().getBoolean(markerSharingConfigPath(playerId), false)", SOURCE)
+        self.assertIn("getConfig().set(markerSharingConfigPath(playerId), enabled);", SOURCE)
+        self.assertIn("Показывать своей команде обозначающий блок?", SOURCE)
+        self.assertIn("private String markerSharingConfigPath(UUID playerId)", SOURCE)
+        self.assertIn("boolean maySee = viewer.id.equals(marker.ownerId())", SOURCE)
+        self.assertIn("shareWithTeam && markerOwner != null && viewer.teamId == markerOwner.teamId", SOURCE)
+        quit_handler = SOURCE[SOURCE.index("public void onQuit"):SOURCE.index("public void onJoin")]
+        self.assertNotIn("pendingMarkerNames.remove(id);", quit_handler)
+        join_handler = SOURCE[SOURCE.index("public void onJoin"):SOURCE.index("private void setupTeamScoreboards")]
+        self.assertIn("pendingMarkerNames.get(id)", join_handler)
+        self.assertIn("напишите в чат до 5 символов", join_handler)
 
     def test_netherite_and_diamond_leggings_prices_and_3x3_recipe(self):
         self.assertIn('addOffer(0, "Незеритовая кирка · Эффективность V · Прочность II", netheritePick,\n'

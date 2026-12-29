@@ -115,6 +115,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     private static final double MIN_TEAM_SPAWN_DISTANCE_SQUARED = 2500.0;
     private static final long MATCH_PREPARATION_TIMEOUT_TICKS = 20L * 120L;
     private static final int SHOP_PAGE_SIZE = 45;
+    private static final int MARKER_VISIBILITY_PIXEL_GRID = 16;
     private static final List<HeightVariant> BASE_HEIGHT_VARIANTS = List.of(
             HeightVariant.LOWEST, HeightVariant.LOW, HeightVariant.MIDDLE, HeightVariant.HIGH, HeightVariant.HIGHEST);
     private static final int BASE_EXIT_TUNNEL_LENGTH = 9;
@@ -2329,18 +2330,19 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         Participant participant = participants.get(event.getPlayer().getUniqueId());
         if (participant == null || participant.eliminated) return;
         Location target = event.getTo();
-        if (!isSafeParticipantLocation(target, participant)) {
+        if (!isWithinParticipantArea(target, participant)) {
             Location lastSafe = lastSafeLocation(participant);
             if (lastSafe != null) event.setTo(lastSafe);
             event.getPlayer().sendMessage(ChatColor.RED + "Нельзя выйти за границы своей базы или коробки — возвращаем на последнее безопасное место.");
-        } else {
+        } else if (arena.isSafeStanding(target)) {
             participant.lastSafeLocation = target.clone();
         }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onMatchTeleportBoundary(PlayerTeleportEvent event) {
-        if (arena == null || internalTeleports.contains(event.getPlayer().getUniqueId())) return;
+        if (arena == null || event.getCause() == PlayerTeleportEvent.TeleportCause.ENDER_PEARL
+                || internalTeleports.contains(event.getPlayer().getUniqueId())) return;
         Participant participant = participants.get(event.getPlayer().getUniqueId());
         if (participant == null) return;
         Location target = event.getTo();
@@ -2604,13 +2606,52 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     private boolean hasBlockLineOfSight(Player viewer, BlockKey key) {
         if (arena == null || !viewer.getWorld().equals(arena.world)) return false;
         Location eye = viewer.getEyeLocation();
-        Vector direction = new Location(arena.world, key.x() + 0.5, key.y() + 0.5, key.z() + 0.5)
-                .toVector().subtract(eye.toVector());
-        double distance = direction.length();
-        if (distance < 0.01) return true;
-        RayTraceResult hit = arena.world.rayTraceBlocks(eye, direction.normalize(), distance,
-                FluidCollisionMode.NEVER, true);
-        return hit != null && hit.getHitBlock() != null && BlockKey.of(hit.getHitBlock()).equals(key);
+        double centerX = key.x() + 0.5;
+        double centerY = key.y() + 0.5;
+        double centerZ = key.z() + 0.5;
+        double eyeX = eye.getX();
+        double eyeY = eye.getY();
+        double eyeZ = eye.getZ();
+        if (Math.abs(eyeX - centerX) + Math.abs(eyeY - centerY) + Math.abs(eyeZ - centerZ) < 0.01)
+            return true;
+
+        double inset = 0.0001;
+        for (int face = 0; face < 6; face++) {
+            boolean visibleFace = switch (face) {
+                case 0 -> eyeX < key.x() + 0.5;
+                case 1 -> eyeX > key.x() + 0.5;
+                case 2 -> eyeY < key.y() + 0.5;
+                case 3 -> eyeY > key.y() + 0.5;
+                case 4 -> eyeZ < key.z() + 0.5;
+                default -> eyeZ > key.z() + 0.5;
+            };
+            if (!visibleFace) continue;
+            for (int pixelU = 0; pixelU < MARKER_VISIBILITY_PIXEL_GRID; pixelU++) {
+                for (int pixelV = 0; pixelV < MARKER_VISIBILITY_PIXEL_GRID; pixelV++) {
+                    double u = (pixelU + 0.5) / MARKER_VISIBILITY_PIXEL_GRID;
+                    double v = (pixelV + 0.5) / MARKER_VISIBILITY_PIXEL_GRID;
+                    double x;
+                    double y;
+                    double z;
+                    switch (face) {
+                        case 0 -> { x = key.x() + inset; y = key.y() + u; z = key.z() + v; }
+                        case 1 -> { x = key.x() + 1 - inset; y = key.y() + u; z = key.z() + v; }
+                        case 2 -> { x = key.x() + u; y = key.y() + inset; z = key.z() + v; }
+                        case 3 -> { x = key.x() + u; y = key.y() + 1 - inset; z = key.z() + v; }
+                        case 4 -> { x = key.x() + u; y = key.y() + v; z = key.z() + inset; }
+                        default -> { x = key.x() + u; y = key.y() + v; z = key.z() + 1 - inset; }
+                    }
+                    Vector ray = new Vector(x - eyeX, y - eyeY, z - eyeZ);
+                    double distance = ray.length();
+                    if (distance < 0.01) return true;
+                    RayTraceResult hit = arena.world.rayTraceBlocks(eye, ray.normalize(), distance,
+                            FluidCollisionMode.NEVER, true);
+                    if (hit != null && hit.getHitBlock() != null && BlockKey.of(hit.getHitBlock()).equals(key))
+                        return true;
+                }
+            }
+        }
+        return false;
     }
 
     private void refreshMarkerVisibility() {
