@@ -103,6 +103,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     private static final int BASE_EXIT_TUNNEL_LENGTH = 9;
     private static final int BASE_RADIAL_WIDTH = 13;
     private static final int BASE_TANGENT_LENGTH = 15;
+    private static final int SOLO_BASE_TANGENT_LENGTH = 7;
     private static final int TRIO_SIDE_EXTENSION_TANGENT_LENGTH = 7;
     private static final int TRIO_FIRST_BERTH_TANGENT = 5;
     private static final int TRIO_SECOND_BERTH_TANGENT = 13;
@@ -674,6 +675,15 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         return Math.max(1, teammates.size());
     }
 
+    private int baseBlueprintTangentLength(int playerSlots) {
+        return playerSlots == 1 ? SOLO_BASE_TANGENT_LENGTH : BASE_TANGENT_LENGTH;
+    }
+
+    private int baseFootprintTangentLength(int playerSlots) {
+        return baseBlueprintTangentLength(playerSlots)
+                + (playerSlots == 1 ? 1 : playerSlots >= 3 ? TRIO_SIDE_EXTENSION_TANGENT_LENGTH : 0);
+    }
+
     private static int baseSpawnXForSlot(int memberIndex) {
         if (memberIndex < 0 || memberIndex > 2)
             throw new IllegalArgumentException("Для базы доступно три места спавна: " + memberIndex);
@@ -916,9 +926,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         long expectedFootprint = 0;
         long expectedBaseOverhang = 0;
         for (BaseLayout layout : arena.baseLayouts.values()) {
-            boolean trio = layout.playerCount() >= 3;
-            int tangentLength = BASE_TANGENT_LENGTH
-                    + (trio ? TRIO_SIDE_EXTENSION_TANGENT_LENGTH : 0);
+            int tangentLength = baseFootprintTangentLength(layout.playerCount());
             long blueprintVolume = (long) BASE_RADIAL_WIDTH * tangentLength * BASE_BLUEPRINT.length;
             long externalBedrockVolume = (long) BASE_EXTERNAL_BEDROCK_LAYERS
                     * tangentLength * BASE_BLUEPRINT.length;
@@ -938,8 +946,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             throw new IllegalStateException("Выступ/усиление базы за внешнюю грань не совпадает с расчётом: " + outsideFootprint);
         for (BaseLayout layout : arena.baseLayouts.values()) {
             int floorY = arena.baseFloorY(layout.side());
-            int tangentLength = BASE_TANGENT_LENGTH
-                    + (layout.playerCount() >= 3 ? TRIO_SIDE_EXTENSION_TANGENT_LENGTH : 0);
+            int tangentLength = baseFootprintTangentLength(layout.playerCount());
             for (int extraLayer = 0; extraLayer < BASE_EXTERNAL_BEDROCK_LAYERS; extraLayer++) {
                 for (int yLayer = 0; yLayer < BASE_BLUEPRINT.length; yLayer++) {
                     for (int tangent = 0; tangent < tangentLength; tangent++) {
@@ -1000,8 +1007,9 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                 }
             }
 
+            int blueprintTangentLength = baseBlueprintTangentLength(layout.playerCount());
             for (int layer = 0; layer < BASE_BLUEPRINT.length; layer++) {
-                for (int z = 0; z < BASE_TANGENT_LENGTH; z++) {
+                for (int z = 0; z < blueprintTangentLength; z++) {
                     for (int x = 0; x < BASE_RADIAL_WIDTH; x++) {
                         char mark = BASE_BLUEPRINT[layer][z].charAt(x);
                         int[] offset = transformBaseCell(x, z, layout.side(), arena);
@@ -1015,10 +1023,6 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                             expected = Material.AIR;
                         else if (arena.exitTunnelAir.contains(blockKey) || arena.shopAccessAir.contains(blockKey)) expected = Material.AIR;
                         else if (arena.exitTunnelStone.contains(blockKey)) expected = Material.STONE;
-                        else if (!layout.duo() && layer > 0 && z >= 7)
-                            expected = mark == '#' && (!arena.isInsideBox(block.getX(), block.getY(), block.getZ())
-                                    || arena.isArenaShellBlock(block.getX(), block.getY(), block.getZ()))
-                                    ? Material.BEDROCK : Material.STONE;
                         else expected = switch (mark) {
                             case '.' -> Material.AIR;
                             case '#' -> !arena.isInsideBox(block.getX(), block.getY(), block.getZ())
@@ -1051,6 +1055,20 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                                         + " в " + blockKey + ": ожидалось " + expectedType + ", найдено "
                                         + block.getBlockData().getAsString());
                         }
+                    }
+                }
+            }
+
+            if (layout.playerCount() == 1) {
+                for (int layer = 0; layer < BASE_BLUEPRINT.length; layer++) {
+                    for (int x = 0; x < BASE_RADIAL_WIDTH; x++) {
+                        int[] offset = transformBaseCell(x, SOLO_BASE_TANGENT_LENGTH, layout.side(), arena);
+                        Block block = arena.world.getBlockAt(arena.minX + arena.size / 2 + offset[0],
+                                arena.baseFloorY(layout.side()) + layer,
+                                arena.minZ + arena.size / 2 + offset[1]);
+                        BlockKey key = BlockKey.of(block);
+                        if (block.getType() != Material.BEDROCK || !arena.baseFootprint.contains(key))
+                            throw new IllegalStateException("Соло-база не отсечена бедроковой стеной со стороны места тиммейта: " + key);
                     }
                 }
             }
@@ -2653,9 +2671,10 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                 throw new IllegalStateException("Повторно строится база команды " + team.displayName);
             }
 
+            int blueprintTangentLength = baseBlueprintTangentLength(playerSlots);
             for (int layer = 0; layer < BASE_BLUEPRINT.length; layer++) {
                 String[] rows = BASE_BLUEPRINT[layer];
-                for (int z = 0; z < rows.length; z++) {
+                for (int z = 0; z < blueprintTangentLength; z++) {
                     for (int x = 0; x < rows[z].length(); x++) {
                         char mark = rows[z].charAt(x);
                         int[] offset = transformBaseCell(x, z, side, this);
@@ -2677,15 +2696,6 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                             block.setType(Material.AIR, false);
                             intentionalAir.add(blockKey);
                             trioSideConnectorAir.add(blockKey);
-                            continue;
-                        }
-                        // The lower half belongs to the teammate. In a solo base, seal it with stone
-                        // inside the box, while preserving any original bedrock overhang outside it.
-                        if (solo && layer > 0 && z >= 7) {
-                            boolean keepBoundaryOrOverhangBedrock = mark == '#'
-                                    && (!isInsideBox(block.getX(), block.getY(), block.getZ())
-                                    || isArenaShellBlock(block.getX(), block.getY(), block.getZ()));
-                            block.setType(keepBoundaryOrOverhangBedrock ? Material.BEDROCK : Material.STONE, false);
                             continue;
                         }
                         if (mark == '.') {
@@ -2718,8 +2728,9 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                 }
             }
             if (playerSlots >= 3) buildTrioSideExtension(side, floorY);
-            buildBaseOuterBedrock(side, floorY, playerSlots >= 3);
+            buildBaseOuterBedrock(side, floorY, playerSlots);
             buildBaseExitTunnel(team.id, side);
+            if (solo) buildSoloBedrockDivider(side, floorY);
 
             List<int[]> bedCells = new ArrayList<>();
             for (int z = 0; z < BASE_TANGENT_LENGTH; z++) for (int x = 0; x < BASE_RADIAL_WIDTH; x++)
@@ -2815,6 +2826,24 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             }
         }
 
+        private void buildSoloBedrockDivider(int side, int floorY) {
+            int centerX = minX + size / 2;
+            int centerZ = minZ + size / 2;
+            for (int layer = 0; layer < BASE_BLUEPRINT.length; layer++) {
+                for (int x = 0; x < BASE_RADIAL_WIDTH; x++) {
+                    int[] offset = transformBaseCell(x, SOLO_BASE_TANGENT_LENGTH, side, this);
+                    Block block = world.getBlockAt(centerX + offset[0], floorY + layer, centerZ + offset[1]);
+                    BlockKey key = BlockKey.of(block);
+                    if (!baseFootprint.add(key))
+                        throw new IllegalStateException("Стена соло-базы пересеклась с базой или тоннелем: " + key);
+                    block.setType(Material.BEDROCK, false);
+                    intentionalAir.remove(key);
+                    exitTunnelStone.remove(key);
+                    exitTunnelBlocks.remove(key);
+                }
+            }
+        }
+
         private void buildTrioSideExtension(int side, int floorY) {
             int centerX = minX + size / 2;
             int centerZ = minZ + size / 2;
@@ -2864,11 +2893,10 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             }
         }
 
-        private void buildBaseOuterBedrock(int side, int floorY, boolean trioExtension) {
+        private void buildBaseOuterBedrock(int side, int floorY, int playerSlots) {
             int centerX = minX + size / 2;
             int centerZ = minZ + size / 2;
-            int tangentLength = BASE_TANGENT_LENGTH
-                    + (trioExtension ? TRIO_SIDE_EXTENSION_TANGENT_LENGTH : 0);
+            int tangentLength = baseFootprintTangentLength(playerSlots);
             for (int layer = 0; layer < BASE_EXTERNAL_BEDROCK_LAYERS; layer++) {
                 for (int y = 0; y < BASE_BLUEPRINT.length; y++) {
                     for (int tangent = 0; tangent < tangentLength; tangent++) {
