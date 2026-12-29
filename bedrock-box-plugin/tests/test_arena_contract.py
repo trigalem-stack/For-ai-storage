@@ -144,7 +144,7 @@ class ArenaContractTests(unittest.TestCase):
             self.assertEqual(layers[layer][terminal_tangent], ".......######")
             self.assertTrue(all(layers[layer][terminal_tangent][radial] == "#"
                                 for radial in range(7, 13)))
-        self.assertIn("The terminal cap is filled so no floor/roof gap opens to the surrounding void.", SOURCE)
+        self.assertIn("The overhanging floor/roof edges and terminal cap are bedrock-sealed against the void.", SOURCE)
         self.assertIn("TRIO_EXTENSION_BLUEPRINT[layer][extensionZ].charAt(x)", SOURCE)
 
     def test_trio_wing_floor_and_roof_overhang_edges_are_bedrock_not_void(self):
