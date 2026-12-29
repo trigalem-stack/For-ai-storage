@@ -1821,6 +1821,11 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             return;
         }
         BlockKey key = BlockKey.of(block);
+        if (isExposedBaseOverhang(block) && isRedstoneComponent(block.getType())) {
+            event.setCancelled(true);
+            event.getPlayer().sendMessage(ChatColor.RED + "Редстоун нельзя ломать в выступающей части базы.");
+            return;
+        }
         if (extraBreakGuard.contains(key)) return;
         if (!arena.isInterior(block.getLocation()) || block.getType() == Material.BEDROCK) {
             event.setCancelled(true);
@@ -1900,10 +1905,16 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             event.setCancelled(true);
             return;
         }
-        if (arena.baseFootprint.contains(BlockKey.of(event.getBlock())) && isRedstoneComponent(placedBlock.getType())) {
+        if (isExposedBaseOverhang(event.getBlock()) && isRedstoneComponent(placedBlock.getType())) {
             event.setCancelled(true);
-            event.getPlayer().sendMessage(ChatColor.RED + "Редстоун-компоненты нельзя размещать внутри базы.");
+            event.getPlayer().sendMessage(ChatColor.RED + "Редстоун нельзя размещать в выступающей части базы.");
         }
+    }
+
+    private boolean isExposedBaseOverhang(Block block) {
+        if (arena == null || !arena.world.equals(block.getWorld())) return false;
+        return arena.baseFootprint.contains(BlockKey.of(block))
+                && !arena.isInsideBox(block.getX(), block.getY(), block.getZ());
     }
 
     private boolean isRedstoneComponent(Material material) {
@@ -1952,7 +1963,10 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     }
 
     private boolean isProtectedBaseOrArenaBoundary(Block block) {
-        if (arena.baseFootprint.contains(BlockKey.of(block))) return true;
+        if (isExposedBaseOverhang(block)) return true;
+        BlockKey key = BlockKey.of(block);
+        if (arena.protectedBlocks.contains(key) || arena.baseSignUnderBlocks.contains(key)
+                || arena.bedOwners.containsKey(key) || arena.chestOwners.containsKey(key)) return true;
         return arena.contains(block.getLocation()) && !arena.isInterior(block.getLocation());
     }
 

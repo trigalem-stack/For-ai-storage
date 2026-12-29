@@ -778,7 +778,13 @@ class ArenaContractTests(unittest.TestCase):
     def test_redstone_works_in_box_but_is_blocked_in_bases_and_pistons_protect_base(self):
         placement = SOURCE[SOURCE.index("public void onBlockPlace(BlockPlaceEvent event)"):
                            SOURCE.index("private boolean isRedstoneComponent")]
-        self.assertIn("if (arena.baseFootprint.contains(BlockKey.of(event.getBlock())) && isRedstoneComponent(placedBlock.getType()))", placement)
+        self.assertIn("if (isExposedBaseOverhang(event.getBlock()) && isRedstoneComponent(placedBlock.getType()))", placement)
+        self.assertNotIn("arena.baseFootprint.contains(BlockKey.of(event.getBlock()))", placement)
+        overhang_check = SOURCE[SOURCE.index("private boolean isExposedBaseOverhang"):SOURCE.index("private boolean isRedstoneComponent")]
+        self.assertIn("arena.baseFootprint.contains(BlockKey.of(block))", overhang_check)
+        self.assertIn("!arena.isInsideBox(block.getX(), block.getY(), block.getZ())", overhang_check)
+        block_break = SOURCE[SOURCE.index("public void onBedrockBoxBreak"):SOURCE.index("private void breakCube")]
+        self.assertIn("isExposedBaseOverhang(block) && isRedstoneComponent(block.getType())", block_break)
         redstone_check = SOURCE[SOURCE.index("private boolean isRedstoneComponent"):SOURCE.index("public void onPistonExtend")]
         for component in ("REDSTONE_WIRE", "PISTON", "STICKY_PISTON", "LEVER", "REPEATER",
                           "COMPARATOR", "OBSERVER", "DISPENSER", "DROPPER", "HOPPER", "TRIPWIRE_HOOK"):
@@ -795,8 +801,11 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("sourceInside != destinationInside", piston_guard)
         protected_check = SOURCE[SOURCE.index("private boolean isProtectedBaseOrArenaBoundary"):
                                  SOURCE.index("@EventHandler", SOURCE.index("private boolean isProtectedBaseOrArenaBoundary"))]
-        self.assertIn("arena.baseFootprint.contains(BlockKey.of(block))", protected_check)
+        self.assertIn("arena.protectedBlocks.contains(key)", protected_check)
+        self.assertIn("arena.bedOwners.containsKey(key)", protected_check)
+        self.assertIn("arena.chestOwners.containsKey(key)", protected_check)
         self.assertIn("arena.contains(block.getLocation()) && !arena.isInterior(block.getLocation())", protected_check)
+        self.assertNotIn("arena.baseFootprint.contains", protected_check)
         self.assertNotIn("arena.contains(event.getBlock().getLocation())", extend + retract)
 
     def test_3x3x3_pickaxe_breaks_exact_cube_with_protection_events(self):
