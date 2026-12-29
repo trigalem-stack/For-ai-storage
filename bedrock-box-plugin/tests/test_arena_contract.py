@@ -630,6 +630,10 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("pendingMarkerNames.get(id)", join_handler)
         self.assertIn("напишите в чат до 5 символов", join_handler)
 
+    def test_fishing_rod_shop_offer_costs_one_iron_and_has_unbreaking_two(self):
+        self.assertIn('ItemStack fishingRod = enchantedTool(Material.FISHING_ROD, "Удочка · Прочность II", Enchantment.UNBREAKING, 2);', SOURCE)
+        self.assertIn('addOffer(0, "Удочка · Прочность II", fishingRod, cost(Material.IRON_INGOT, 1));', SOURCE)
+
     def test_netherite_and_diamond_leggings_prices_and_3x3_recipe(self):
         self.assertIn('addOffer(0, "Незеритовая кирка · Эффективность V · Прочность II", netheritePick,\n'
                       '                cost(diamondPick, 1), cost(Material.GOLD_INGOT, 5));', SOURCE)

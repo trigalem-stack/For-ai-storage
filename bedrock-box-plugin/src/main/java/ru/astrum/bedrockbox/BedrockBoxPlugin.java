@@ -1695,6 +1695,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                 cost(diamondBoots, 1), cost(Material.GOLD_INGOT, 3));
 
         ItemStack knockbackStick = enchantedTool(Material.STICK, "Палка · Отдача II", Enchantment.KNOCKBACK, 2);
+        ItemStack fishingRod = enchantedTool(Material.FISHING_ROD, "Удочка · Прочность II", Enchantment.UNBREAKING, 2);
         ItemStack ironSword = enchantedTool(Material.IRON_SWORD, "Железный меч · Прочность I", Enchantment.UNBREAKING, 1);
         ItemStack diamondSword = enchantedTool(Material.DIAMOND_SWORD, "Алмазный меч · Острота I · Прочность I",
                 Enchantment.SHARPNESS, 1, Enchantment.UNBREAKING, 1);
@@ -1708,6 +1709,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                 cost(diamondSword, 1), cost(Material.GOLD_INGOT, 3));
         addOffer(1, "Палка · Отдача II", knockbackStick,
                 cost(Material.IRON_INGOT, 3), cost(Material.COBBLESTONE, 32));
+        addOffer(0, "Удочка · Прочность II", fishingRod, cost(Material.IRON_INGOT, 1));
         addOffer(1, "Каменное копьё", stoneSpear, cost(Material.COBBLESTONE, 32));
         addOffer(1, "Железное копьё · Острота I · Прочность II", ironSpear,
                 cost(Material.IRON_INGOT, 1), cost(Material.COBBLESTONE, 64));
