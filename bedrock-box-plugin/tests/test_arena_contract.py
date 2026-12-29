@@ -531,6 +531,7 @@ class ArenaContractTests(unittest.TestCase):
         for expected in (
             'addOffer(0, "Дубовая калитка ×6", new ItemStack(Material.OAK_FENCE_GATE, 6), cost(Material.COBBLESTONE, 16));',
             'addOffer(0, "Белый баннер ×6", new ItemStack(Material.WHITE_BANNER, 6), cost(Material.COBBLESTONE, 16));',
+            'addOffer(0, "Рамки ×6", new ItemStack(Material.ITEM_FRAME, 6), cost(Material.COBBLESTONE, 16));',
             'addOffer(0, "Эндер-жемчуг", new ItemStack(Material.ENDER_PEARL), cost(Material.IRON_INGOT, 2));',
             'addOffer(0, "Паутина ×4", new ItemStack(Material.COBWEB, 4), cost(Material.IRON_INGOT, 3));',
             'addOffer(0, "Печи ×4", new ItemStack(Material.FURNACE, 4), cost(Material.COBBLESTONE, 16));',
@@ -550,8 +551,10 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn('onMarkerNameChat(AsyncPlayerChatEvent event)', SOURCE)
         self.assertIn('codePoints > 5', SOURCE)
         self.assertIn('text.setSeeThrough(false);', SOURCE)
-        self.assertIn('owner.spawnParticle(Particle.END_ROD', SOURCE)
-        self.assertIn('owner.getLocation().distanceSquared(center) > 32 * 32', SOURCE)
+        self.assertNotIn('spawnParticle(Particle.END_ROD', SOURCE)
+        self.assertIn('BlockDisplay.class', SOURCE)
+        self.assertIn('marker.setGlowing(true);', SOURCE)
+        self.assertIn('owner.showEntity(this, outline);', SOURCE)
         self.assertIn('onEnderPearlBoundaryTeleport(PlayerTeleportEvent event)', SOURCE)
         self.assertIn('!arena.isWithinTeamBaseBoundary(target, participant.teamId)', SOURCE)
         self.assertIn('event.setTo(participant.spawn.clone());', SOURCE)

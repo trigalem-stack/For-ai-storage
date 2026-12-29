@@ -32,7 +32,6 @@ import org.bukkit.GameRule;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
-import org.bukkit.Particle;
 import org.bukkit.Tag;
 import org.bukkit.World;
 import org.bukkit.WorldCreator;
@@ -47,6 +46,7 @@ import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
 import org.bukkit.enchantments.Enchantment;
+import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
@@ -292,7 +292,6 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         getCommand("bedrockor").setTabCompleter(this);
         Bukkit.getScheduler().runTaskTimer(this, this::checkWinner, 20L, 20L);
         Bukkit.getScheduler().runTaskTimer(this, this::updateTeamVisibility, 10L, 10L);
-        Bukkit.getScheduler().runTaskTimer(this, this::updateMarkerHighlights, 10L, 10L);
         Bukkit.getScheduler().runTaskTimer(this, this::refreshNightVision, 20L, 20L * 30);
         getLogger().info("BedrockBox for Paper 1.21.11 enabled.");
     }
@@ -904,6 +903,8 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         for (MarkerInfo marker : markerDisplays.values()) {
             Entity entity = Bukkit.getEntity(marker.displayId());
             if (entity != null) entity.remove();
+            Entity highlight = Bukkit.getEntity(marker.highlightId());
+            if (highlight != null) highlight.remove();
         }
         markerDisplays.clear();
         pendingMarkerNames.clear();
@@ -1567,6 +1568,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         addOffer(0, "Дубовый забор ×12", new ItemStack(Material.OAK_FENCE, 12), cost(Material.COBBLESTONE, 16));
         addOffer(0, "Дубовая калитка ×6", new ItemStack(Material.OAK_FENCE_GATE, 6), cost(Material.COBBLESTONE, 16));
         addOffer(0, "Белый баннер ×6", new ItemStack(Material.WHITE_BANNER, 6), cost(Material.COBBLESTONE, 16));
+        addOffer(0, "Рамки ×6", new ItemStack(Material.ITEM_FRAME, 6), cost(Material.COBBLESTONE, 16));
         addOffer(0, "Эндер-жемчуг", new ItemStack(Material.ENDER_PEARL), cost(Material.IRON_INGOT, 2));
         addOffer(0, "Паутина ×4", new ItemStack(Material.COBWEB, 4), cost(Material.IRON_INGOT, 3));
         addOffer(0, "Печи ×4", new ItemStack(Material.FURNACE, 4), cost(Material.COBBLESTONE, 16));
@@ -2065,6 +2067,8 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         if (marker != null) {
             Entity display = Bukkit.getEntity(marker.displayId());
             if (display != null) display.remove();
+            Entity highlight = Bukkit.getEntity(marker.highlightId());
+            if (highlight != null) highlight.remove();
         }
         if (pendingMarkerNames.containsValue(key)) {
             pendingMarkerNames.entrySet().removeIf(entry -> entry.getValue().equals(key));
@@ -2162,7 +2166,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             }
             BlockKey markerKey = BlockKey.of(placedBlock);
             pendingMarkerNames.put(playerId, markerKey);
-            event.getPlayer().sendMessage(ChatColor.YELLOW + "Напишите в чат до 5 символов — что обозначает этот блок. Текст будет виден только вам.");
+            event.getPlayer().sendMessage(ChatColor.YELLOW + "Обозначающий блок поставлен: напишите в чат, что он обозначает (до 5 символов). Текст и подсветка будут видны только вам.");
         }
     }
 
@@ -2400,45 +2404,23 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             text.setPersistent(false);
         });
         owner.showEntity(this, display);
-        MarkerInfo old = markerDisplays.put(key, new MarkerInfo(playerId, display.getUniqueId()));
+        BlockDisplay outline = arena.world.spawn(block.getLocation(), BlockDisplay.class, marker -> {
+            marker.setBlock(Material.STONE.createBlockData());
+            marker.setGlowing(true);
+            marker.setVisibleByDefault(false);
+            marker.setPersistent(false);
+        });
+        owner.showEntity(this, outline);
+        MarkerInfo old = markerDisplays.put(key,
+                new MarkerInfo(playerId, display.getUniqueId(), outline.getUniqueId()));
         if (old != null) {
-            Entity previous = Bukkit.getEntity(old.displayId());
-            if (previous != null) previous.remove();
+            Entity previousText = Bukkit.getEntity(old.displayId());
+            if (previousText != null) previousText.remove();
+            Entity previousOutline = Bukkit.getEntity(old.highlightId());
+            if (previousOutline != null) previousOutline.remove();
         }
         pendingMarkerNames.remove(playerId);
-        owner.sendMessage(ChatColor.GREEN + "Метка создана: " + name + ". Её видите только вы.");
-    }
-
-    private void updateMarkerHighlights() {
-        if (arena == null || markerDisplays.isEmpty()) return;
-        double[][] corners = {
-                {0, 0, 0}, {1, 0, 0}, {0, 1, 0}, {1, 1, 0},
-                {0, 0, 1}, {1, 0, 1}, {0, 1, 1}, {1, 1, 1}
-        };
-        for (Map.Entry<BlockKey, MarkerInfo> entry : markerDisplays.entrySet()) {
-            Player owner = Bukkit.getPlayer(entry.getValue().ownerId());
-            if (owner == null || !owner.getWorld().equals(arena.world)) continue;
-            BlockKey key = entry.getKey();
-            Location center = new Location(arena.world, key.x() + 0.5, key.y() + 0.5, key.z() + 0.5);
-            if (owner.getLocation().distanceSquared(center) > 32 * 32) continue;
-            for (double[] corner : corners) {
-                owner.spawnParticle(Particle.END_ROD,
-                        new Location(arena.world, key.x() + corner[0], key.y() + corner[1], key.z() + corner[2]),
-                        1, 0, 0, 0, 0);
-            }
-            for (int first = 0; first < corners.length; first++) {
-                for (int second = first + 1; second < corners.length; second++) {
-                    double[] a = corners[first];
-                    double[] b = corners[second];
-                    double difference = Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
-                    if (difference != 1) continue;
-                    owner.spawnParticle(Particle.END_ROD,
-                            new Location(arena.world, key.x() + (a[0] + b[0]) / 2,
-                                    key.y() + (a[1] + b[1]) / 2, key.z() + (a[2] + b[2]) / 2),
-                            1, 0, 0, 0, 0);
-                }
-            }
-        }
+        owner.sendMessage(ChatColor.GREEN + "Метка создана: " + name + ". Подсветку и текст видите только вы.");
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -2521,6 +2503,8 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                 if (!marker.ownerId().equals(id)) continue;
                 Entity display = Bukkit.getEntity(marker.displayId());
                 if (display != null) joined.showEntity(this, display);
+                Entity highlight = Bukkit.getEntity(marker.highlightId());
+                if (highlight != null) joined.showEntity(this, highlight);
             }
         });
         PlayerState restore = pendingRestore.remove(id);
@@ -2682,6 +2666,8 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         for (MarkerInfo marker : markerDisplays.values()) {
             Entity entity = Bukkit.getEntity(marker.displayId());
             if (entity != null) entity.remove();
+            Entity highlight = Bukkit.getEntity(marker.highlightId());
+            if (highlight != null) highlight.remove();
         }
         markerDisplays.clear();
         pendingMarkerNames.clear();
@@ -3340,7 +3326,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     private record Cost(Material material, int amount, Map<Enchantment, Integer> enchantments) { }
     private record Offer(int category, String title, ItemStack product, List<Cost> costs) { }
     private record BasePlacement(int side, int lateralOffset, int floorY) { }
-    private record MarkerInfo(UUID ownerId, UUID displayId) { }
+    private record MarkerInfo(UUID ownerId, UUID displayId, UUID highlightId) { }
     private record PlacementCandidate(Map<Integer, BasePlacement> placements, double minimumDistanceSquared) { }
     private record BaseLayout(int side, boolean duo, int playerCount) { }
     private record ShopPlacement(UUID villagerId, int teamId, int category, Location location) { }
