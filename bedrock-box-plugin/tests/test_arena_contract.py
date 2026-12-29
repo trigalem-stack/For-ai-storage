@@ -548,13 +548,20 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn('onInventoryMoveItem(InventoryMoveItemEvent event)', SOURCE)
         self.assertIn('isArenaFurnaceView(event.getView().getTopInventory())', SOURCE)
         furnace_click = SOURCE[SOURCE.index('public void onInventoryClick'):SOURCE.index('public void onInventoryDrag')]
-        self.assertIn('event.getRawSlot() < furnaceSlots', furnace_click)
+        self.assertIn('boolean furnaceSlot = event.getRawSlot() >= 0 && event.getRawSlot() < furnaceSlots;', furnace_click)
         self.assertIn('InventoryAction.MOVE_TO_OTHER_INVENTORY', furnace_click)
-        self.assertIn('InventoryAction.COLLECT_TO_CURSOR', furnace_click)
+        self.assertNotIn('event.getRawSlot() < furnaceSlots ||', furnace_click)
+        self.assertIn('collectWouldTouchFurnace(event, furnaceSlots)', furnace_click)
+        self.assertIn('event.getRawSlot() >= furnaceSlots', furnace_click)
+        self.assertNotIn('|| event.getAction() == InventoryAction.COLLECT_TO_CURSOR', furnace_click)
         furnace_drag = SOURCE[SOURCE.index('public void onInventoryDrag'):SOURCE.index('public void onMarkerNameChat')]
         self.assertIn('event.getRawSlots().stream().anyMatch(slot -> slot < furnaceSlots)', furnace_drag)
         self.assertIn('setVisibleByDefault(false)', SOURCE)
-        self.assertIn('owner.showEntity(this, display);', SOURCE)
+        self.assertIn('player.showEntity(this, text);', SOURCE)
+        self.assertIn('player.hideEntity(this, text);', SOURCE)
+        self.assertIn('player.hideEntity(this, outline);', SOURCE)
+        self.assertIn('hasBlockLineOfSight(player, key)', SOURCE)
+        self.assertIn('rayTraceBlocks(eye, direction.normalize(), distance', SOURCE)
         self.assertIn('onMarkerNameChat(AsyncPlayerChatEvent event)', SOURCE)
         self.assertIn('codePoints > 5', SOURCE)
         self.assertIn('text.setSeeThrough(false);', SOURCE)
@@ -564,12 +571,29 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn('new Vector3f(1.02f, 1.02f, 1.02f)', SOURCE)
         self.assertIn('owner.showEntity(this, outline);', SOURCE)
         self.assertIn('onEnderPearlBoundaryTeleport(PlayerTeleportEvent event)', SOURCE)
-        self.assertIn('!arena.isWithinTeamBaseBoundary(target, participant.teamId)', SOURCE)
-        self.assertIn('event.setTo(participant.spawn.clone());', SOURCE)
+        self.assertIn('if (!isSafeParticipantLocation(target, participant))', SOURCE)
+        self.assertIn('event.setTo(lastSafe);', SOURCE)
+        self.assertIn('participant.lastSafeLocation = to.clone();', SOURCE)
+        self.assertIn('private boolean isSafeParticipantLocation(Location location, Participant participant)', SOURCE)
         self.assertIn('onMatchTeleportBoundary(PlayerTeleportEvent event)', SOURCE)
         self.assertIn('private boolean isInsideBoxBoundary(Location location)', SOURCE)
-        self.assertIn('arena.isPlayableLocation(to)', SOURCE)
-        self.assertIn('arena.isInsideBoxBoundary(to) || arena.isWithinTeamBaseBoundary(to, participant.teamId)', SOURCE)
+        self.assertIn('inventory.setItem(47, markerSettingsOpenButton());', SOURCE)
+        self.assertIn('openMarkerSettings(player, shopHolder.category, shopHolder.page);', SOURCE)
+        self.assertIn('Настройки обозначающих блоков', SOURCE)
+        self.assertIn('Выйти из настроек', SOURCE)
+        self.assertIn('Показывать своей команде обозначающий блок?', SOURCE)
+        self.assertIn('private static final class MarkerSettingsHolder implements InventoryHolder', SOURCE)
+        self.assertIn('getConfig().getBoolean(markerSharingConfigPath(playerId), false)', SOURCE)
+        self.assertIn('getConfig().set(markerSharingConfigPath(playerId), enabled);', SOURCE)
+        self.assertIn('refreshMarkerVisibility();', SOURCE)
+        self.assertIn('player.hideEntity(this, text);', SOURCE)
+        self.assertIn('player.hideEntity(this, outline);', SOURCE)
+        quit_handler = SOURCE[SOURCE.index('public void onQuit'):SOURCE.index('public void onJoin')]
+        self.assertNotIn('pendingMarkerNames.remove(id);', quit_handler)
+        self.assertIn('pendingMarkerNames.get(id)', SOURCE[SOURCE.index('public void onJoin'):SOURCE.index('private void setupTeamScoreboards')])
+        self.assertIn('arena.isPlayableLocation(location)', SOURCE)
+        self.assertIn('arena.isInsideBoxBoundary(location)', SOURCE)
+        self.assertIn('arena.isWithinTeamBaseBoundary(location, participant.teamId)', SOURCE)
         self.assertIn('private boolean isWithinTeamBaseBoundary(Location location, int teamId)', SOURCE)
 
     def test_netherite_and_diamond_leggings_prices_and_3x3_recipe(self):
@@ -624,7 +648,7 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("return;\n        }\n        Integer index = clicked.getItemMeta()", click)
         self.assertIn("arena.registerShop(villager, teamId, -1, location);", SOURCE)
         self.assertIn("if (category < 0 || offers.get(index).category == category)", shop)
-        self.assertIn("if (holder instanceof ShopHolder || holder instanceof TeamMenuHolder) event.setCancelled(true);", SOURCE)
+        self.assertIn("holder instanceof ShopHolder || holder instanceof TeamMenuHolder || holder instanceof MarkerSettingsHolder", SOURCE)
         offer_count = len(re.findall(r'addOffer\([01],', SOURCE))
         self.assertGreater(offer_count, 45)
         page_size = 45
@@ -1261,15 +1285,14 @@ class ArenaContractTests(unittest.TestCase):
     def test_rejoin_does_not_eliminate_active_participant_and_dead_bed_still_eliminates_on_death(self):
         quit_handler = SOURCE[SOURCE.index("public void onQuit"):SOURCE.index("public void onJoin")]
         self.assertNotIn("participant.eliminated = true", quit_handler)
-        self.assertIn("Keep a disconnected participant and their last safe arena position", quit_handler)
-        self.assertIn("participant.reconnectLocation = lastLocation.clone();", quit_handler)
+        self.assertIn("participant.lastSafeLocation = lastLocation.clone();", quit_handler)
         join_handler = SOURCE[SOURCE.index("public void onJoin"):SOURCE.index("private void setupTeamScoreboards")]
         self.assertIn("if (participant.eliminated)", join_handler)
         self.assertIn("player.setGameMode(GameMode.SURVIVAL);", join_handler)
         self.assertIn("player.setRespawnLocation(null, true);", join_handler)
         self.assertIn("Location reconnectLocation = participant.reconnectLocation;", join_handler)
-        self.assertIn("teleportInternally(player, reconnectLocation);", join_handler)
-        self.assertIn("arena.isPlayableLocation(reconnectLocation)", join_handler)
+        self.assertIn("teleportInternally(player, reconnectLocation == null ? participant.spawn : reconnectLocation);", join_handler)
+        self.assertIn("lastSafeLocation(participant)", join_handler)
         respawn = SOURCE[SOURCE.index("public void onPlayerRespawn"):SOURCE.index("public void onEntityExplosion")]
         self.assertIn("participant.eliminated = true;", respawn)
         winner = SOURCE[SOURCE.index("private void checkWinner()"):SOURCE.index("private void endGame(")]
@@ -1280,7 +1303,8 @@ class ArenaContractTests(unittest.TestCase):
         villager = SOURCE[SOURCE.index("private void spawnShopVillager"):SOURCE.index("private void buildOffers")]
         self.assertIn("villager.setCustomNameVisible(false);", villager)
         move = SOURCE[SOURCE.index("public void onPlayerMove"):SOURCE.index("public void onCreatureSpawn")]
-        self.assertIn("arena.isPlayableLocation(to)", move)
+        self.assertIn("isWithinParticipantArea(to, participant)", move)
+        self.assertIn("event.setTo(lastSafe == null ? arena.clamp(to) : lastSafe);", move)
         playable = SOURCE[SOURCE.index("private boolean isPlayableLocation"):SOURCE.index("private Location clamp")]
         self.assertIn("int baseOverhang = 6;", playable)
         self.assertIn("y >= baseY + 1", playable)
