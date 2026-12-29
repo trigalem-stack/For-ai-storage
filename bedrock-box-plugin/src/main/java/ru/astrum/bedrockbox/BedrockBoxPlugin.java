@@ -1374,7 +1374,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         addOffer(0, "Вагонетки с воронкой ×4", new ItemStack(Material.HOPPER_MINECART, 4), cost(Material.COBBLESTONE, 16));
         addOffer(0, "Рельсы ×12", new ItemStack(Material.RAIL, 12), cost(Material.COBBLESTONE, 16));
         addOffer(0, "Компостер", new ItemStack(Material.COMPOSTER), cost(Material.COBBLESTONE, 16));
-        addOffer(0, "Заострённые капельники ×8", new ItemStack(Material.POINTED_DRIPSTONE, 8), cost(Material.COBBLESTONE, 16));
+        addOffer(0, "Заострённые капельники ×8", new ItemStack(Material.POINTED_DRIPSTONE, 8), cost(Material.IRON_INGOT, 3));
         addOffer(0, "Крюки для растяжки ×6", new ItemStack(Material.TRIPWIRE_HOOK, 6), cost(Material.COBBLESTONE, 16));
         addOffer(0, "Рычаги ×4", new ItemStack(Material.LEVER, 4), cost(Material.COBBLESTONE, 16));
         addOffer(0, "Редстоуновая пыль ×32", new ItemStack(Material.REDSTONE, 32), cost(Material.COBBLESTONE, 16));
