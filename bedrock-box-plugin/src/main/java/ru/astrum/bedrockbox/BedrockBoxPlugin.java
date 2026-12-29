@@ -1568,6 +1568,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         addOffer(0, "Дубовый забор ×12", new ItemStack(Material.OAK_FENCE, 12), cost(Material.COBBLESTONE, 16));
         addOffer(0, "Дубовая калитка ×6", new ItemStack(Material.OAK_FENCE_GATE, 6), cost(Material.COBBLESTONE, 16));
         addOffer(0, "Белый баннер ×6", new ItemStack(Material.WHITE_BANNER, 6), cost(Material.COBBLESTONE, 16));
+        addOffer(0, "Белая шерсть ×8", new ItemStack(Material.WHITE_WOOL, 8), cost(Material.COBBLESTONE, 16));
         addOffer(0, "Рамки ×6", new ItemStack(Material.ITEM_FRAME, 6), cost(Material.COBBLESTONE, 16));
         addOffer(0, "Эндер-жемчуг", new ItemStack(Material.ENDER_PEARL), cost(Material.IRON_INGOT, 2));
         addOffer(0, "Паутина ×4", new ItemStack(Material.COBWEB, 4), cost(Material.IRON_INGOT, 3));
@@ -2235,11 +2236,23 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         Participant participant = participants.get(event.getPlayer().getUniqueId());
         if (participant == null || participant.eliminated || participant.spawn == null) return;
         Location target = event.getTo();
-        if (!arena.isInsideBox(target.getBlockX(), target.getBlockY(), target.getBlockZ())
+        if (!arena.isInsideBoxBoundary(target)
                 || !arena.isWithinTeamBaseBoundary(target, participant.teamId)) {
             event.setTo(participant.spawn.clone());
             event.getPlayer().sendMessage(ChatColor.RED + "Эндер-жемчуг не может перенести вас за границу базы или коробки — возвращаем на ваш спавн.");
         }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onMatchTeleportBoundary(PlayerTeleportEvent event) {
+        if (arena == null || internalTeleports.contains(event.getPlayer().getUniqueId())) return;
+        Participant participant = participants.get(event.getPlayer().getUniqueId());
+        if (participant == null) return;
+        Location target = event.getTo();
+        if (arena.isInsideBoxBoundary(target)) return;
+        Location safeLocation = participant.eliminated ? arena.spectatorSpawn() : participant.spawn;
+        if (safeLocation != null) event.setTo(safeLocation.clone());
+        event.getPlayer().sendMessage(ChatColor.RED + "Покидать границы базы или коробки нельзя — возвращаем вас на безопасный спавн.");
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -2252,7 +2265,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             event.setTo(arena.clamp(to));
             return;
         }
-        if (arena.isPlayableLocation(to)) return;
+        if (arena.isPlayableLocation(to) && arena.isInsideBoxBoundary(to)) return;
         event.setTo(arena.clamp(to));
     }
 
@@ -3109,6 +3122,11 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         private boolean isInsideBox(int x, int y, int z) {
             return x >= minX && x < minX + size && z >= minZ && z < minZ + size
                     && y >= baseY && y < baseY + height;
+        }
+
+        private boolean isInsideBoxBoundary(Location location) {
+            return location != null && location.getWorld() != null && location.getWorld().equals(world)
+                    && isInsideBox(location.getBlockX(), location.getBlockY(), location.getBlockZ());
         }
 
         private boolean isWithinTeamBaseBoundary(Location location, int teamId) {

@@ -532,6 +532,7 @@ class ArenaContractTests(unittest.TestCase):
             'addOffer(0, "Дубовая калитка ×6", new ItemStack(Material.OAK_FENCE_GATE, 6), cost(Material.COBBLESTONE, 16));',
             'addOffer(0, "Белый баннер ×6", new ItemStack(Material.WHITE_BANNER, 6), cost(Material.COBBLESTONE, 16));',
             'addOffer(0, "Рамки ×6", new ItemStack(Material.ITEM_FRAME, 6), cost(Material.COBBLESTONE, 16));',
+            'addOffer(0, "Белая шерсть ×8", new ItemStack(Material.WHITE_WOOL, 8), cost(Material.COBBLESTONE, 16));',
             'addOffer(0, "Эндер-жемчуг", new ItemStack(Material.ENDER_PEARL), cost(Material.IRON_INGOT, 2));',
             'addOffer(0, "Паутина ×4", new ItemStack(Material.COBWEB, 4), cost(Material.IRON_INGOT, 3));',
             'addOffer(0, "Печи ×4", new ItemStack(Material.FURNACE, 4), cost(Material.COBBLESTONE, 16));',
@@ -558,6 +559,9 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn('onEnderPearlBoundaryTeleport(PlayerTeleportEvent event)', SOURCE)
         self.assertIn('!arena.isWithinTeamBaseBoundary(target, participant.teamId)', SOURCE)
         self.assertIn('event.setTo(participant.spawn.clone());', SOURCE)
+        self.assertIn('onMatchTeleportBoundary(PlayerTeleportEvent event)', SOURCE)
+        self.assertIn('private boolean isInsideBoxBoundary(Location location)', SOURCE)
+        self.assertIn('arena.isPlayableLocation(to) && arena.isInsideBoxBoundary(to)', SOURCE)
         self.assertIn('private boolean isWithinTeamBaseBoundary(Location location, int teamId)', SOURCE)
 
     def test_netherite_and_diamond_leggings_prices_and_3x3_recipe(self):
@@ -1264,7 +1268,7 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("filter(p -> !p.eliminated)", winner)
         self.assertNotIn("Bukkit.getPlayer(p.id) != null", winner)
 
-    def test_villager_name_hidden_and_player_movement_allows_base_overhang(self):
+    def test_villager_name_hidden_and_player_movement_respects_box_boundary(self):
         villager = SOURCE[SOURCE.index("private void spawnShopVillager"):SOURCE.index("private void buildOffers")]
         self.assertIn("villager.setCustomNameVisible(false);", villager)
         move = SOURCE[SOURCE.index("public void onPlayerMove"):SOURCE.index("public void onCreatureSpawn")]
