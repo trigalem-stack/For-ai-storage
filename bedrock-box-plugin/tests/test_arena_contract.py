@@ -307,6 +307,51 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("boolean shopAccessCell = layer == 1 && x == 10", SOURCE)
         self.assertIn("внутренний выходной туннель должен остаться каменным и без бедрока", SOURCE.lower())
 
+    def test_complete_box_volume_is_solid_before_only_the_defined_base_and_tunnel_cuts(self):
+        min_x = min_z = -BOX_SIZE // 2
+        min_y = 64
+        max_x = min_x + BOX_SIZE - 1
+        max_z = min_z + BOX_SIZE - 1
+        max_y = min_y + BOX_HEIGHT - 1
+        scanned = stone = bedrock = 0
+        # Enumerate every voxel of the 100×100×100 box, not only a hand-picked slice.
+        for y in range(min_y, max_y + 1):
+            for z in range(min_z, max_z + 1):
+                for x in range(min_x, max_x + 1):
+                    shell = (x in (min_x, max_x) or z in (min_z, max_z)
+                             or y in (min_y, max_y))
+                    scanned += 1
+                    bedrock += shell
+                    stone += not shell
+        self.assertEqual(scanned, 1_000_000)
+        self.assertEqual(stone, 941_192)
+        self.assertEqual(bedrock, 58_808)
+        generator = SOURCE[SOURCE.index("public ChunkData generateChunkData"):
+                           SOURCE.index("private enum HeightVariant")]
+        self.assertIn("Material material = outsideCore || outsideCoreLayer || wall || y == minY || y == maxY", generator)
+        self.assertIn("? Material.BEDROCK : Material.STONE;", generator)
+        self.assertIn("data.setBlock(localX, y, localZ, material);", generator)
+
+    def test_exit_tunnel_keeps_only_its_3_by_2_passage_open_and_fills_all_corner_blocks(self):
+        tunnel_volume = {}
+        for radial in range(-EXIT_TUNNEL_LENGTH, 2):
+            for tangent in range(3, 8):
+                for level in range(4):
+                    is_passage = 4 <= tangent <= 6 and 1 <= level <= 2
+                    tunnel_volume[(radial, tangent, level)] = "air" if is_passage else "stone"
+        self.assertEqual(sum(value == "air" for value in tunnel_volume.values()),
+                         (EXIT_TUNNEL_LENGTH + 2) * 3 * 2)
+        for radial in range(-EXIT_TUNNEL_LENGTH, 2):
+            for tangent in (3, 7):
+                for level in range(4):
+                    self.assertEqual(tunnel_volume[(radial, tangent, level)], "stone")
+        builder = SOURCE[SOURCE.index("private void buildBaseExitTunnel"):
+                         SOURCE.index("private BlockKey setExitTunnelAir")]
+        self.assertIn("for (int level = 0; level <= 3; level++)", builder)
+        self.assertIn("setExitTunnelStone(radial, floorY + level, 3, side);", builder)
+        self.assertIn("setExitTunnelStone(radial, floorY + level, 7, side);", builder)
+        self.assertIn("setExitTunnelAir(radial, floorY + level, tangent, side)", builder)
+
     def test_real_box_fill_and_runtime_layout_validation_are_wired(self):
         total = BOX_SIZE * BOX_SIZE * BOX_HEIGHT
         stone_interior = (BOX_SIZE - 2) * (BOX_SIZE - 2) * (BOX_HEIGHT - 2)

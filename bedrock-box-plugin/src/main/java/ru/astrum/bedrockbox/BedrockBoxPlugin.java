@@ -2590,7 +2590,10 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                             throw new IllegalStateException("Туннель выхода пересёкся с другой базой: " + air);
                     }
                 }
-                for (int level = 1; level <= 2; level++) {
+                // Close the full 4-block-high tunnel frame at both side corners. The corridor
+                // itself is only tangent 4..6 and levels 1..2; leaving the corner cells to the
+                // surrounding base blueprint can expose air where the tunnel meets the box fill.
+                for (int level = 0; level <= 3; level++) {
                     setExitTunnelStone(radial, floorY + level, 3, side);
                     setExitTunnelStone(radial, floorY + level, 7, side);
                 }
