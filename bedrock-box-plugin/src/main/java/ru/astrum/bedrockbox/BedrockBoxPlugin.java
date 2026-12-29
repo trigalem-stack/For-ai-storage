@@ -1584,7 +1584,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         addOffer(0, "Алмазная кирка · Эффективность III · Прочность I", diamondPick,
                 cost(Material.COBBLESTONE, 64), cost(Material.GOLD_INGOT, 3));
         addOffer(0, "Незеритовая кирка · Эффективность V · Прочность II", netheritePick,
-                cost(diamondPick, 1), cost(Material.GOLD_INGOT, 2));
+                cost(diamondPick, 1), cost(Material.GOLD_INGOT, 5));
         addOffer(0, "Несокрушимая 3×3×3 · Эффективность IV", specialPick,
                 cost(netheritePick, 1), cost(Material.GOLD_INGOT, 6));
 
@@ -1621,7 +1621,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         addOffer(1, "Железные ботинки · Прочность I", ironBoots,
                 cost(Material.COBBLESTONE, 32), cost(Material.IRON_INGOT, 2));
         addOffer(1, "Алмазные поножи · Защита I · Прочность I", diamondLegs,
-                cost(Material.COBBLESTONE, 64), cost(Material.IRON_INGOT, 2));
+                cost(Material.COBBLESTONE, 64), cost(Material.GOLD_INGOT, 2));
         addOffer(1, "Алмазный нагрудник · Защита I · Прочность I", diamondChest,
                 cost(Material.COBBLESTONE, 128), cost(Material.GOLD_INGOT, 2));
         addOffer(1, "Алмазный шлем · Прочность II", diamondHelmet,

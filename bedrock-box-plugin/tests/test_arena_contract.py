@@ -527,6 +527,21 @@ class ArenaContractTests(unittest.TestCase):
         self.assertTrue(any("яблоки" in title.lower() or "стейки" in title.lower()
                             for _, title in first_page))
 
+    def test_netherite_and_diamond_leggings_prices_and_3x3_recipe(self):
+        self.assertIn('addOffer(0, "Незеритовая кирка · Эффективность V · Прочность II", netheritePick,\n'
+                      '                cost(diamondPick, 1), cost(Material.GOLD_INGOT, 5));', SOURCE)
+        leggings_offer = SOURCE[SOURCE.index('addOffer(1, "Алмазные поножи · Защита I · Прочность I"'):]
+        leggings_offer = leggings_offer[:leggings_offer.index(";", leggings_offer.index("diamondLegs")) + 1]
+        self.assertIn("cost(Material.COBBLESTONE, 64), cost(Material.GOLD_INGOT, 2)", leggings_offer)
+        self.assertNotIn("cost(Material.IRON_INGOT, 2)", leggings_offer)
+        # The special 3x3 tool already consumes the netherite pickaxe, so keep that ingredient.
+        self.assertIn('addOffer(0, "Несокрушимая 3×3×3 · Эффективность IV", specialPick,\n'
+                      '                cost(netheritePick, 1), cost(Material.GOLD_INGOT, 6));', SOURCE)
+        self.assertIn("ItemStack specialPick = makeThreeByThreePickaxe();", SOURCE)
+        netherite_offer = SOURCE[SOURCE.index('addOffer(0, "Незеритовая кирка · Эффективность V · Прочность II"'):]
+        netherite_offer = netherite_offer[:netherite_offer.index(";", netherite_offer.index("netheritePick")) + 1]
+        self.assertNotIn("cost(Material.GOLD_INGOT, 2)", netherite_offer)
+
     def test_purchases_use_vanilla_names_without_breaking_enchanted_upgrade_trades(self):
         purchase = SOURCE[SOURCE.index("private void purchase(Player player, int offerIndex)"):
                           SOURCE.index("private boolean hasAllCosts")]
