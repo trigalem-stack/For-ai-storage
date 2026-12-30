@@ -1155,7 +1155,7 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("onCountdownFoodChange(FoodLevelChangeEvent event)", SOURCE)
         self.assertNotIn("event.deathMessage(null);", SOURCE)
 
-    def test_bedless_player_gets_particle_free_glow_every_130_seconds_with_chat_countdown(self):
+    def test_bedless_players_share_glow_cycle_started_by_first_bed_break(self):
         self.assertIn("MATCH_GLOW_INTERVAL_TICKS = (2L * 60L + 10L) * 20L", SOURCE)
         self.assertIn("MATCH_GLOW_DURATION_TICKS = 10 * 20", SOURCE)
         breaker = SOURCE[SOURCE.index("UUID bedOwner = arena.bedOwners.get(key);"):
@@ -1164,17 +1164,21 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("scheduleBedlessGlow(bed.ownerId);", breaker)
         schedule = SOURCE[SOURCE.index("private void scheduleBedlessGlow"):
                           SOURCE.index("private void clearAllBedlessGlowTasks")]
-        self.assertIn("participant.base.alive", schedule)
-        self.assertIn("bedlessGlowTasks.containsKey(ownerId)", schedule)
-        self.assertIn("BukkitRunnable cooldown = new BukkitRunnable()", schedule)
-        self.assertIn("cooldown.runTaskTimer(this, MATCH_GLOW_INTERVAL_TICKS, MATCH_GLOW_INTERVAL_TICKS)", schedule)
-        self.assertIn("MATCH_GLOW_INTERVAL_TICKS, MATCH_GLOW_INTERVAL_TICKS", schedule)
+        self.assertIn("private BukkitTask bedlessGlowTask;", SOURCE)
+        self.assertIn("bedlessGlowSecondsUntilActivation = (int) (MATCH_GLOW_INTERVAL_TICKS / 20L);", schedule)
+        self.assertIn("bedlessGlowTask == null", schedule)
+        self.assertIn("cycle.runTaskTimer(this, 20L, 20L)", schedule)
+        self.assertIn("bedlessGlowActiveSecondsRemaining > 0", schedule)
+        self.assertIn("grantBedlessGlow(participant, bedlessGlowActiveSecondsRemaining);", schedule)
+        self.assertIn("tickBedlessGlowCycle()", SOURCE)
+        self.assertIn("grantBedlessGlow(participant, bedlessGlowActiveSecondsRemaining)", SOURCE)
+        self.assertIn("MATCH_GLOW_DURATION_TICKS / 20", SOURCE)
         self.assertIn("PotionEffectType.GLOWING", schedule)
-        self.assertIn("MATCH_GLOW_DURATION_TICKS, 0, true, false, false", schedule)
-        self.assertIn("Подсветка перезарядилась", schedule)
-        self.assertIn("int[] secondsLeft = {10};", schedule)
+        self.assertIn("durationTicks, 0, true, false, false", schedule)
+        self.assertIn("Подсветка активирована", schedule)
         self.assertIn("Подсветка: ", schedule)
         self.assertIn("Подсветка закончилась.", schedule)
+        self.assertIn("applyCurrentBedlessGlow(participant, player);", SOURCE)
 
     def test_respawn_countdown_keeps_running_offline_and_resumes_on_rejoin(self):
         quit_handler = SOURCE[SOURCE.index("public void onQuit"):SOURCE.index("public void onJoin")]

@@ -275,7 +275,10 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     private final Set<UUID> respawnCountdown = new HashSet<>();
     private final Map<UUID, RespawnCountdownState> respawnCountdownStates = new HashMap<>();
     private final Map<UUID, Object> bedrockReturnChecks = new HashMap<>();
-    private final Map<UUID, BukkitTask> bedlessGlowTasks = new HashMap<>();
+    private final Map<UUID, Integer> bedlessGlowCountdowns = new HashMap<>();
+    private BukkitTask bedlessGlowTask;
+    private int bedlessGlowSecondsUntilActivation;
+    private int bedlessGlowActiveSecondsRemaining;
     private final Map<UUID, Boolean> deathBedSnapshot = new HashMap<>();
     private final Set<BlockKey> extraBreakGuard = new HashSet<>();
     private final List<Offer> offers = new ArrayList<>();
@@ -1561,44 +1564,96 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     private void scheduleBedlessGlow(UUID ownerId) {
         Participant participant = participants.get(ownerId);
         if (arena == null || participant == null || participant.base == null || participant.base.alive
-                || bedlessGlowTasks.containsKey(ownerId)) return;
-        BukkitRunnable cooldown = new BukkitRunnable() {
-            @Override
-            public void run() {
-                if (arena == null || ending || participants.get(ownerId) != participant
-                        || participant.base == null || participant.base.alive) {
-                    bedlessGlowTasks.remove(ownerId);
-                    cancel();
-                    return;
+                || participant.eliminated) return;
+        if (bedlessGlowTask == null) {
+            bedlessGlowSecondsUntilActivation = (int) (MATCH_GLOW_INTERVAL_TICKS / 20L);
+            bedlessGlowActiveSecondsRemaining = 0;
+            BukkitRunnable cycle = new BukkitRunnable() {
+                @Override
+                public void run() {
+                    tickBedlessGlowCycle();
                 }
-                Player player = Bukkit.getPlayer(ownerId);
-                if (player == null || !player.isOnline() || !player.getWorld().equals(arena.world)) return;
-                player.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING,
-                        MATCH_GLOW_DURATION_TICKS, 0, true, false, false), true);
-                player.sendMessage(ChatColor.GOLD + "Подсветка перезарядилась: эффект действует 10 секунд.");
-                int[] secondsLeft = {10};
-                Bukkit.getScheduler().runTaskTimer(BedrockBoxPlugin.this, countdown -> {
-                    if (arena == null || participants.get(ownerId) != participant || !player.isOnline()) {
-                        countdown.cancel();
-                        return;
-                    }
-                    secondsLeft[0]--;
-                    if (secondsLeft[0] <= 0) {
-                        countdown.cancel();
+            };
+            bedlessGlowTask = cycle.runTaskTimer(this, 20L, 20L);
+        }
+        if (bedlessGlowActiveSecondsRemaining > 0) {
+            grantBedlessGlow(participant, bedlessGlowActiveSecondsRemaining);
+        }
+    }
+
+    private void tickBedlessGlowCycle() {
+        if (arena == null || ending) {
+            clearAllBedlessGlowTasks();
+            return;
+        }
+        if (bedlessGlowActiveSecondsRemaining > 0) {
+            for (Map.Entry<UUID, Integer> entry : new ArrayList<>(bedlessGlowCountdowns.entrySet())) {
+                UUID id = entry.getKey();
+                Participant participant = participants.get(id);
+                Player player = Bukkit.getPlayer(id);
+                int secondsLeft = entry.getValue() - 1;
+                if (participant == null || participant.eliminated || participant.base == null || participant.base.alive) {
+                    bedlessGlowCountdowns.remove(id);
+                    continue;
+                }
+                if (secondsLeft <= 0) {
+                    bedlessGlowCountdowns.remove(id);
+                    if (player != null && player.isOnline())
                         player.sendMessage(ChatColor.GRAY + "Подсветка закончилась.");
-                    } else {
-                        player.sendMessage(ChatColor.GRAY + "Подсветка: " + secondsLeft[0] + " сек.");
-                    }
-                }, 20L, 20L);
+                } else {
+                    bedlessGlowCountdowns.put(id, secondsLeft);
+                    if (player != null && player.isOnline())
+                        player.sendMessage(ChatColor.GRAY + "Подсветка: " + secondsLeft + " сек.");
+                }
             }
-        };
-        BukkitTask task = cooldown.runTaskTimer(this, MATCH_GLOW_INTERVAL_TICKS, MATCH_GLOW_INTERVAL_TICKS);
-        bedlessGlowTasks.put(ownerId, task);
+            bedlessGlowActiveSecondsRemaining--;
+        }
+        bedlessGlowSecondsUntilActivation--;
+        if (bedlessGlowSecondsUntilActivation <= 0) {
+            bedlessGlowActiveSecondsRemaining = MATCH_GLOW_DURATION_TICKS / 20;
+            for (Participant participant : participants.values()) {
+                if (participant.base != null && !participant.base.alive && !participant.eliminated)
+                    grantBedlessGlow(participant, bedlessGlowActiveSecondsRemaining);
+            }
+            bedlessGlowSecondsUntilActivation = (int) (MATCH_GLOW_INTERVAL_TICKS / 20L);
+        }
+    }
+
+    private void grantBedlessGlow(Participant participant, int durationSeconds) {
+        if (durationSeconds <= 0 || arena == null || participant.eliminated
+                || participant.base == null || participant.base.alive) return;
+        Player player = Bukkit.getPlayer(participant.id);
+        if (player == null || !player.isOnline() || !player.getWorld().equals(arena.world)) return;
+        int durationTicks = Math.min(MATCH_GLOW_DURATION_TICKS, durationSeconds * 20);
+        player.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING,
+                durationTicks, 0, true, false, false), true);
+        player.sendMessage(ChatColor.GOLD + "Подсветка активирована: " + durationSeconds + " сек.");
+        bedlessGlowCountdowns.put(participant.id, durationSeconds);
+    }
+
+    private void applyCurrentBedlessGlow(Participant participant, Player player) {
+        if (bedlessGlowActiveSecondsRemaining <= 0 || participant.eliminated
+                || participant.base == null || participant.base.alive
+                || arena == null || !player.getWorld().equals(arena.world)) return;
+        Integer secondsRemaining = bedlessGlowCountdowns.get(participant.id);
+        if (secondsRemaining == null) {
+            grantBedlessGlow(participant, bedlessGlowActiveSecondsRemaining);
+            return;
+        }
+        if (secondsRemaining > 0) {
+            player.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING,
+                    Math.min(MATCH_GLOW_DURATION_TICKS, secondsRemaining * 20), 0, true, false, false), true);
+        }
     }
 
     private void clearAllBedlessGlowTasks() {
-        for (BukkitTask task : bedlessGlowTasks.values()) task.cancel();
-        bedlessGlowTasks.clear();
+        if (bedlessGlowTask != null) {
+            bedlessGlowTask.cancel();
+            bedlessGlowTask = null;
+        }
+        bedlessGlowCountdowns.clear();
+        bedlessGlowSecondsUntilActivation = 0;
+        bedlessGlowActiveSecondsRemaining = 0;
     }
 
     private void spawnShopVillager(Location location, int teamId) {
@@ -3154,6 +3209,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                     teleportInternally(player, reconnectLocation == null ? participant.spawn : reconnectLocation);
                     player.sendMessage(ChatColor.GREEN + "Вы вернулись в матч на последнее безопасное место.");
                 }
+                applyCurrentBedlessGlow(participant, player);
                 BlockKey pendingMarker = pendingMarkerNames.get(id);
                 if (pendingMarker != null) {
                     Block pendingBlock = arena.world.getBlockAt(pendingMarker.x(), pendingMarker.y(), pendingMarker.z());
