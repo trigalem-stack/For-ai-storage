@@ -33,7 +33,6 @@ import org.bukkit.GameMode;
 import org.bukkit.GameRule;
 import org.bukkit.Location;
 import org.bukkit.Material;
-import org.bukkit.Particle;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Tag;
 import org.bukkit.World;
@@ -47,10 +46,14 @@ import org.bukkit.block.data.type.Bed;
 import org.bukkit.block.data.type.Chest;
 import org.bukkit.command.Command;
 import org.bukkit.util.RayTraceResult;
+import org.bukkit.util.Transformation;
 import org.bukkit.util.Vector;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
 import org.bukkit.enchantments.Enchantment;
+import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
@@ -118,7 +121,6 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     private static final double MIN_TEAM_SPAWN_DISTANCE_SQUARED = 2500.0;
     private static final long MATCH_PREPARATION_TIMEOUT_TICKS = 20L * 120L;
     private static final int SHOP_PAGE_SIZE = 45;
-    private static final int MARKER_VISIBILITY_PIXEL_GRID = 16;
     private static final List<HeightVariant> BASE_HEIGHT_VARIANTS = List.of(
             HeightVariant.LOWEST, HeightVariant.LOW, HeightVariant.MIDDLE, HeightVariant.HIGH, HeightVariant.HIGHEST);
     private static final int BASE_EXIT_TUNNEL_LENGTH = 9;
@@ -258,6 +260,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     private final Map<UUID, BlockKey> pendingMarkerNames = new ConcurrentHashMap<>();
     private final Map<BlockKey, MarkerInfo> markerDisplays = new HashMap<>();
     private final Map<BlockKey, Set<UUID>> shownMarkerTextViewers = new HashMap<>();
+    private final Map<BlockKey, Set<UUID>> shownMarkerOutlineViewers = new HashMap<>();
     private final Map<UUID, PlayerState> pendingRestore = new HashMap<>();
     private final Set<UUID> shopVillagers = new HashSet<>();
     private final Set<UUID> internalTeleports = new HashSet<>();
@@ -273,6 +276,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     private NamespacedKey shopCategoryKey;
     private NamespacedKey markerBlockKey;
     private NamespacedKey markerShareKey;
+    private NamespacedKey markerGlowKey;
     private NamespacedKey markerSettingsOpenKey;
     private NamespacedKey markerSettingsExitKey;
     private final Map<UUID, Scoreboard> teamScoreboards = new HashMap<>();
@@ -304,6 +308,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         shopCategoryKey = new NamespacedKey(this, "shop_category");
         markerBlockKey = new NamespacedKey(this, "marker_block");
         markerShareKey = new NamespacedKey(this, "marker_share_toggle");
+        markerGlowKey = new NamespacedKey(this, "marker_glow_toggle");
         markerSettingsOpenKey = new NamespacedKey(this, "marker_settings_open");
         markerSettingsExitKey = new NamespacedKey(this, "marker_settings_exit");
         buildOffers();
@@ -933,9 +938,12 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         for (MarkerInfo marker : markerDisplays.values()) {
             Entity entity = Bukkit.getEntity(marker.displayId());
             if (entity != null) entity.remove();
+            Entity outline = Bukkit.getEntity(marker.outlineId());
+            if (outline != null) outline.remove();
         }
         markerDisplays.clear();
         shownMarkerTextViewers.clear();
+        shownMarkerOutlineViewers.clear();
         pendingMarkerNames.clear();
         for (Participant participant : participants.values()) {
             Player player = Bukkit.getPlayer(participant.id);
@@ -1890,7 +1898,8 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         fillerMeta.setDisplayName(ChatColor.DARK_GRAY + " ");
         filler.setItemMeta(fillerMeta);
         for (int slot = 0; slot < inventory.getSize(); slot++) inventory.setItem(slot, filler);
-        inventory.setItem(13, markerSharingButton(player));
+        inventory.setItem(11, markerSharingButton(player));
+        inventory.setItem(15, markerGlowButton(player));
         ItemStack exit = new ItemStack(Material.ARROW);
         ItemMeta exitMeta = exit.getItemMeta();
         exitMeta.setDisplayName(ChatColor.YELLOW + "Выйти из настроек");
@@ -1911,6 +1920,28 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         meta.getPersistentDataContainer().set(markerShareKey, PersistentDataType.BYTE, (byte) 1);
         button.setItemMeta(meta);
         return button;
+    }
+
+    private ItemStack markerGlowButton(Player player) {
+        boolean enabled = isMarkerGlowEnabled(player.getUniqueId());
+        ItemStack button = new ItemStack(enabled ? Material.GLOWSTONE_DUST : Material.GUNPOWDER);
+        ItemMeta meta = button.getItemMeta();
+        meta.setDisplayName(ChatColor.YELLOW + "Подсветка блока "
+                + (enabled ? ChatColor.GREEN + "ВКЛ" : ChatColor.RED + "ВЫКЛ"));
+        meta.setLore(List.of(ChatColor.GRAY + "Локально включает или выключает glow-контур",
+                ChatColor.GRAY + "только для вас. Настройка не меняет подсветку команды.",
+                ChatColor.YELLOW + "Нажмите, чтобы переключить."));
+        meta.getPersistentDataContainer().set(markerGlowKey, PersistentDataType.BYTE, (byte) 1);
+        button.setItemMeta(meta);
+        return button;
+    }
+
+    private String markerGlowConfigPath(UUID playerId) {
+        return "marker-glow." + playerId;
+    }
+
+    private boolean isMarkerGlowEnabled(UUID playerId) {
+        return getConfig().getBoolean(markerGlowConfigPath(playerId), true);
     }
 
     private String markerSharingConfigPath(UUID playerId) {
@@ -2161,8 +2192,11 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         MarkerInfo marker = markerDisplays.remove(key);
         if (marker != null) {
             shownMarkerTextViewers.remove(key);
+            shownMarkerOutlineViewers.remove(key);
             Entity display = Bukkit.getEntity(marker.displayId());
             if (display != null) display.remove();
+            Entity outline = Bukkit.getEntity(marker.outlineId());
+            if (outline != null) outline.remove();
         }
         if (pendingMarkerNames.containsValue(key)) {
             pendingMarkerNames.entrySet().removeIf(entry -> entry.getValue().equals(key));
@@ -2533,14 +2567,22 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                 openShop(player, settingsHolder.category, settingsHolder.page);
                 return;
             }
+            UUID playerId = player.getUniqueId();
             if (selected.getItemMeta().getPersistentDataContainer().has(markerShareKey, PersistentDataType.BYTE)) {
-                UUID playerId = player.getUniqueId();
                 boolean enabled = !isMarkerSharingEnabled(playerId);
                 getConfig().set(markerSharingConfigPath(playerId), enabled);
                 saveConfig();
                 refreshMarkerVisibility();
                 player.sendMessage(ChatColor.YELLOW + "Показ обозначающих блоков команде: "
                         + (enabled ? ChatColor.GREEN + "включён" : ChatColor.RED + "выключен") + ChatColor.YELLOW + ".");
+                openMarkerSettings(player, settingsHolder.category, settingsHolder.page);
+            } else if (selected.getItemMeta().getPersistentDataContainer().has(markerGlowKey, PersistentDataType.BYTE)) {
+                boolean enabled = !isMarkerGlowEnabled(playerId);
+                getConfig().set(markerGlowConfigPath(playerId), enabled);
+                saveConfig();
+                refreshMarkerVisibility();
+                player.sendMessage(ChatColor.YELLOW + "Локальная подсветка блоков: "
+                        + (enabled ? ChatColor.GREEN + "включена" : ChatColor.RED + "выключена") + ChatColor.YELLOW + ".");
                 openMarkerSettings(player, settingsHolder.category, settingsHolder.page);
             }
             return;
@@ -2637,56 +2679,57 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             text.setPersistent(false);
         });
         owner.showEntity(this, display);
-        MarkerInfo old = markerDisplays.put(key, new MarkerInfo(playerId, display.getUniqueId()));
+        BlockDisplay outline = arena.world.spawn(block.getLocation(), BlockDisplay.class, marker -> {
+            marker.setBlock(Material.STONE.createBlockData());
+            marker.setTransformation(new Transformation(new Vector3f(-0.01f, -0.01f, -0.01f),
+                    new Quaternionf(), new Vector3f(1.02f, 1.02f, 1.02f), new Quaternionf()));
+            marker.setGlowing(true);
+            marker.setGlowColorOverride(Color.fromRGB(255, 220, 70));
+            marker.setVisibleByDefault(false);
+            marker.setPersistent(false);
+        });
+        MarkerInfo old = markerDisplays.put(key,
+                new MarkerInfo(playerId, display.getUniqueId(), outline.getUniqueId()));
         shownMarkerTextViewers.put(key, new HashSet<>());
+        shownMarkerOutlineViewers.put(key, new HashSet<>());
         if (old != null) {
             Entity previousText = Bukkit.getEntity(old.displayId());
             if (previousText != null) previousText.remove();
+            Entity previousOutline = Bukkit.getEntity(old.outlineId());
+            if (previousOutline != null) previousOutline.remove();
         }
         pendingMarkerNames.remove(playerId);
         refreshMarkerVisibility();
         owner.sendMessage(ChatColor.GREEN + "Метка создана: " + name + ". Подсветка и текст видны согласно настройке команды.");
     }
 
-    private boolean isMarkerPixelVisible(Player viewer, BlockKey key, Location eye, double x, double y, double z) {
-        Vector ray = new Vector(x - eye.getX(), y - eye.getY(), z - eye.getZ());
-        double distance = ray.length();
-        if (distance < 0.01) return true;
-        RayTraceResult hit = arena.world.rayTraceBlocks(eye, ray.normalize(), distance,
-                FluidCollisionMode.NEVER, true);
-        return hit != null && hit.getHitBlock() != null && BlockKey.of(hit.getHitBlock()).equals(key);
-    }
-
-    private void renderMarkerOutline(Player viewer, BlockKey key) {
-        if (arena == null || !viewer.getWorld().equals(arena.world)
-                || viewer.getEyeLocation().distanceSquared(new Location(arena.world,
-                        key.x() + 0.5, key.y() + 0.5, key.z() + 0.5)) > 24.0 * 24.0) return;
+    private boolean isMarkerBlockVisible(Player viewer, BlockKey key) {
+        if (arena == null || !viewer.getWorld().equals(arena.world)) return false;
         Location eye = viewer.getEyeLocation();
-        double minX = key.x() + 0.015;
-        double minY = key.y() + 0.015;
-        double minZ = key.z() + 0.015;
-        double maxX = key.x() + 0.985;
-        double maxY = key.y() + 0.985;
-        double maxZ = key.z() + 0.985;
-        double[][] edges = {
-                {minX, minY, minZ, minX, maxY, minZ}, {minX, minY, maxZ, minX, maxY, maxZ},
-                {maxX, minY, minZ, maxX, maxY, minZ}, {maxX, minY, maxZ, maxX, maxY, maxZ},
-                {minX, minY, minZ, maxX, minY, minZ}, {minX, minY, maxZ, maxX, minY, maxZ},
-                {minX, maxY, minZ, maxX, maxY, minZ}, {minX, maxY, maxZ, maxX, maxY, maxZ},
-                {minX, minY, minZ, minX, minY, maxZ}, {maxX, minY, minZ, maxX, minY, maxZ},
-                {minX, maxY, minZ, minX, maxY, maxZ}, {maxX, maxY, minZ, maxX, maxY, maxZ}
+        double centerX = key.x() + 0.5;
+        double centerY = key.y() + 0.5;
+        double centerZ = key.z() + 0.5;
+        if (eye.distanceSquared(new Location(arena.world, centerX, centerY, centerZ)) > 24.0 * 24.0)
+            return false;
+        double[][] targets = {
+                {centerX, centerY, centerZ},
+                {key.x() + 0.5, key.y() + 0.01, key.z() + 0.5},
+                {key.x() + 0.5, key.y() + 0.99, key.z() + 0.5},
+                {key.x() + 0.01, key.y() + 0.5, key.z() + 0.5},
+                {key.x() + 0.99, key.y() + 0.5, key.z() + 0.5},
+                {key.x() + 0.5, key.y() + 0.5, key.z() + 0.01},
+                {key.x() + 0.5, key.y() + 0.5, key.z() + 0.99}
         };
-        Particle.DustOptions dust = new Particle.DustOptions(Color.fromRGB(255, 220, 70), 0.18f);
-        for (double[] edge : edges) {
-            for (int pixel = 0; pixel < 4; pixel++) {
-                double fraction = (pixel + 0.5) / 4.0;
-                double x = edge[0] + (edge[3] - edge[0]) * fraction;
-                double y = edge[1] + (edge[4] - edge[1]) * fraction;
-                double z = edge[2] + (edge[5] - edge[2]) * fraction;
-                if (!isMarkerPixelVisible(viewer, key, eye, x, y, z)) continue;
-                viewer.spawnParticle(Particle.DUST, x, y, z, 1, 0, 0, 0, 0, dust, false);
-            }
+        for (double[] target : targets) {
+            Vector ray = new Vector(target[0] - eye.getX(), target[1] - eye.getY(), target[2] - eye.getZ());
+            double distance = ray.length();
+            if (distance < 0.01) return true;
+            RayTraceResult hit = arena.world.rayTraceBlocks(eye, ray.normalize(), distance,
+                    FluidCollisionMode.NEVER, true);
+            if (hit != null && hit.getHitBlock() != null && BlockKey.of(hit.getHitBlock()).equals(key))
+                return true;
         }
+        return false;
     }
 
     private void refreshMarkerVisibility() {
@@ -2697,7 +2740,9 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             Participant markerOwner = participants.get(marker.ownerId());
             boolean shareWithTeam = markerOwner != null && isMarkerSharingEnabled(marker.ownerId());
             Entity text = Bukkit.getEntity(marker.displayId());
+            Entity outline = Bukkit.getEntity(marker.outlineId());
             Set<UUID> textViewers = shownMarkerTextViewers.computeIfAbsent(key, ignored -> new HashSet<>());
+            Set<UUID> outlineViewers = shownMarkerOutlineViewers.computeIfAbsent(key, ignored -> new HashSet<>());
             for (Participant viewer : participants.values()) {
                 Player player = Bukkit.getPlayer(viewer.id);
                 if (player == null) continue;
@@ -2707,7 +2752,12 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                     if (maySee && textViewers.add(viewer.id)) player.showEntity(this, text);
                     else if (!maySee && textViewers.remove(viewer.id)) player.hideEntity(this, text);
                 }
-                if (maySee) renderMarkerOutline(player, key);
+                boolean maySeeOutline = maySee && isMarkerGlowEnabled(viewer.id)
+                        && outline != null && isMarkerBlockVisible(player, key);
+                if (outline != null) {
+                    if (maySeeOutline && outlineViewers.add(viewer.id)) player.showEntity(this, outline);
+                    else if (!maySeeOutline && outlineViewers.remove(viewer.id)) player.hideEntity(this, outline);
+                }
             }
         }
     }
@@ -2834,6 +2884,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     public void onQuit(PlayerQuitEvent event) {
         UUID id = event.getPlayer().getUniqueId();
         for (Set<UUID> viewers : shownMarkerTextViewers.values()) viewers.remove(id);
+        for (Set<UUID> viewers : shownMarkerOutlineViewers.values()) viewers.remove(id);
         Participant participant = participants.get(id);
         deathBedSnapshot.remove(id);
         respawnCountdown.remove(id);
@@ -3030,9 +3081,12 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         for (MarkerInfo marker : markerDisplays.values()) {
             Entity entity = Bukkit.getEntity(marker.displayId());
             if (entity != null) entity.remove();
+            Entity outline = Bukkit.getEntity(marker.outlineId());
+            if (outline != null) outline.remove();
         }
         markerDisplays.clear();
         shownMarkerTextViewers.clear();
+        shownMarkerOutlineViewers.clear();
         pendingMarkerNames.clear();
         for (Participant participant : participants.values()) {
             Player player = Bukkit.getPlayer(participant.id);
@@ -3701,7 +3755,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     private record Cost(Material material, int amount, Map<Enchantment, Integer> enchantments) { }
     private record Offer(int category, String title, ItemStack product, List<Cost> costs) { }
     private record BasePlacement(int side, int lateralOffset, int floorY) { }
-    private record MarkerInfo(UUID ownerId, UUID displayId) { }
+    private record MarkerInfo(UUID ownerId, UUID displayId, UUID outlineId) { }
     private record PlacementCandidate(Map<Integer, BasePlacement> placements, double minimumDistanceSquared) { }
     private record BaseLayout(int side, boolean duo, int playerCount) { }
     private record ShopPlacement(UUID villagerId, int teamId, int category, Location location) { }

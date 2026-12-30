@@ -570,18 +570,20 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn('setVisibleByDefault(false)', SOURCE)
         self.assertIn('player.showEntity(this, text);', SOURCE)
         self.assertIn('player.hideEntity(this, text);', SOURCE)
-        self.assertIn('private void renderMarkerOutline(Player viewer, BlockKey key)', SOURCE)
-        self.assertIn('if (maySee) renderMarkerOutline(player, key);', SOURCE)
-        self.assertIn('isMarkerPixelVisible(viewer, key, eye, x, y, z)', SOURCE)
+        self.assertIn('private boolean isMarkerBlockVisible(Player viewer, BlockKey key)', SOURCE)
+        self.assertIn('boolean maySeeOutline = maySee && isMarkerGlowEnabled(viewer.id)', SOURCE)
+        self.assertIn('if (maySeeOutline && outlineViewers.add(viewer.id)) player.showEntity(this, outline);', SOURCE)
+        self.assertIn('else if (!maySeeOutline && outlineViewers.remove(viewer.id)) player.hideEntity(this, outline);', SOURCE)
         self.assertIn('rayTraceBlocks(eye, ray.normalize(), distance', SOURCE)
         self.assertIn('onMarkerNameChat(AsyncPlayerChatEvent event)', SOURCE)
         self.assertIn('codePoints > 5', SOURCE)
         self.assertIn('text.setSeeThrough(false);', SOURCE)
         self.assertNotIn('spawnParticle(Particle.END_ROD', SOURCE)
-        self.assertIn('Particle.DUST', SOURCE)
-        self.assertIn('viewer.spawnParticle(Particle.DUST', SOURCE)
-        self.assertNotIn('BlockDisplay.class', SOURCE)
-        self.assertNotIn('marker.setGlowing(true);', SOURCE)
+        self.assertIn('BlockDisplay.class', SOURCE)
+        self.assertIn('marker.setGlowing(true);', SOURCE)
+        self.assertIn('marker.setGlowColorOverride(Color.fromRGB(255, 220, 70));', SOURCE)
+        self.assertIn('new MarkerInfo(playerId, display.getUniqueId(), outline.getUniqueId())', SOURCE)
+        self.assertNotIn('spawnParticle(Particle.DUST', SOURCE)
         self.assertNotIn('owner.showEntity(this, outline);', SOURCE)
         self.assertIn('onEnderPearlBoundaryTeleport(PlayerTeleportEvent event)', SOURCE)
         self.assertIn('if (!isWithinParticipantArea(target, participant))', SOURCE)
@@ -601,7 +603,11 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn('getConfig().set(markerSharingConfigPath(playerId), enabled);', SOURCE)
         self.assertIn('refreshMarkerVisibility();', SOURCE)
         self.assertIn('player.hideEntity(this, text);', SOURCE)
-        self.assertNotIn('shownMarkerOutlineViewers', SOURCE)
+        self.assertIn('shownMarkerOutlineViewers', SOURCE)
+        self.assertIn('getConfig().getBoolean(markerGlowConfigPath(playerId), true)', SOURCE)
+        self.assertIn('getConfig().set(markerGlowConfigPath(playerId), enabled);', SOURCE)
+        self.assertIn('markerGlowButton(player)', SOURCE)
+        self.assertIn('Подсветка блока ', SOURCE)
         quit_handler = SOURCE[SOURCE.index('public void onQuit'):SOURCE.index('public void onJoin')]
         self.assertNotIn('pendingMarkerNames.remove(id);', quit_handler)
         self.assertIn('pendingMarkerNames.get(id)', SOURCE[SOURCE.index('public void onJoin'):SOURCE.index('private void setupTeamScoreboards')])
@@ -619,22 +625,36 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("event.getCause() == PlayerTeleportEvent.TeleportCause.ENDER_PEARL", teleport)
         self.assertIn("lastSafeLocation(participant)", teleport)
 
-    def test_marker_outline_is_rendered_per_viewer_only_on_visible_block_pixels(self):
-        visibility = SOURCE[SOURCE.index("private boolean isMarkerPixelVisible"):SOURCE.index("private void refreshMarkerVisibility")]
-        self.assertIn("private static final int MARKER_VISIBILITY_PIXEL_GRID = 16;", SOURCE)
-        self.assertIn("for (int pixel = 0; pixel < 4; pixel++)", visibility)
+    def test_marker_outline_is_a_yellow_whole_block_glow_with_per_viewer_visibility(self):
+        visibility = SOURCE[SOURCE.index("private boolean isMarkerBlockVisible"):SOURCE.index("private void refreshMarkerVisibility")]
+        self.assertIn("BlockDisplay.class", SOURCE)
+        self.assertIn("marker.setGlowing(true);", SOURCE)
+        self.assertIn("marker.setGlowColorOverride(Color.fromRGB(255, 220, 70));", SOURCE)
+        self.assertIn("marker.setVisibleByDefault(false);", SOURCE)
         self.assertIn("BlockKey.of(hit.getHitBlock()).equals(key)", visibility)
         self.assertIn("FluidCollisionMode.NEVER, true", visibility)
-        self.assertIn("viewer.spawnParticle(Particle.DUST", visibility)
-        self.assertIn("if (maySee) renderMarkerOutline(player, key);", SOURCE)
-        self.assertNotIn("BlockDisplay", SOURCE)
+        self.assertIn("shownMarkerOutlineViewers", SOURCE)
+        self.assertIn("player.showEntity(this, outline);", SOURCE)
+        self.assertIn("player.hideEntity(this, outline);", SOURCE)
+        self.assertNotIn("spawnParticle(Particle.DUST", SOURCE)
 
-    def test_marker_visibility_refreshes_quickly_after_view_and_block_changes(self):
+    def test_marker_visibility_is_low_cost_and_local_toggle_persists(self):
         self.assertIn('runTaskTimer(this, this::refreshMarkerVisibility, 4L, 4L)', SOURCE)
         self.assertIn('runTaskLater(this, this::refreshMarkerVisibility, 1L)', SOURCE)
-        self.assertIn('if (maySee) renderMarkerOutline(player, key);', SOURCE)
-        self.assertIn('distanceSquared(new Location(arena.world,', SOURCE)
-        self.assertIn('for (int pixel = 0; pixel < 4; pixel++)', SOURCE)
+        self.assertIn('isMarkerGlowEnabled(viewer.id)', SOURCE)
+        self.assertIn('getConfig().set(markerGlowConfigPath(playerId), enabled);', SOURCE)
+        self.assertIn('saveConfig();', SOURCE)
+        self.assertIn('if (maySeeOutline && outlineViewers.add(viewer.id)) player.showEntity(this, outline);', SOURCE)
+        self.assertIn('else if (!maySeeOutline && outlineViewers.remove(viewer.id)) player.hideEntity(this, outline);', SOURCE)
+        self.assertNotIn('MARKER_VISIBILITY_PIXEL_GRID', SOURCE)
+
+    def test_marker_chat_names_are_bound_to_the_player_who_placed_each_marker(self):
+        chat = SOURCE[SOURCE.index("public void onMarkerNameChat"):SOURCE.index("private boolean isMarkerBlockVisible")]
+        self.assertIn('UUID playerId = event.getPlayer().getUniqueId();', chat)
+        self.assertIn('pendingMarkerNames.containsKey(playerId)', chat)
+        self.assertIn('BlockKey key = pendingMarkerNames.get(playerId);', chat)
+        self.assertIn('new MarkerInfo(playerId, display.getUniqueId(), outline.getUniqueId())', chat)
+        self.assertIn('boolean maySee = viewer.id.equals(marker.ownerId())', SOURCE)
 
     def test_marker_block_privacy_label_limit_rejoin_and_personal_team_toggle(self):
         self.assertIn("codePoints > 5", SOURCE)
