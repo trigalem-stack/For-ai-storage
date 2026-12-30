@@ -76,6 +76,9 @@ def modified_volume(side, lateral, floor_y, trio=False):
         for radial in range(-EXIT_TUNNEL_LENGTH, 2):
             for tangent in range(3, 8):
                 cells.add((*transform(radial, tangent, side, lateral), y))
+    if trio:
+        for tangent in range(15, 21):
+            cells.add((*transform(0, tangent, side, lateral), floor_y + 5))
     # Two extra bedrock layers on the outer face of every base, for all four rotations.
     for y in range(floor_y, floor_y + 5):
         for z in range(tangent_length):
@@ -118,10 +121,11 @@ class ArenaContractTests(unittest.TestCase):
         self.assertEqual(len(TRIO_EXTENSION_REFERENCE_ROWS), 35)
         expected = list(TRIO_EXTENSION_REFERENCE_ROWS)
         for tangent in range(6):
-            expected[tangent] = ".ssssss######"
-            expected[28 + tangent] = ".ssssss######"
-        expected[6] = expected[34] = "sssssss######"
-        expected[13] = expected[20] = expected[27] = "sssssss######"
+            expected[tangent] = expected[28 + tangent] = "sssssss######"
+            for layer in (1, 2, 3):
+                row_index = layer * 7 + tangent
+                expected[row_index] = "s" + expected[row_index][1:]
+        expected[6] = expected[13] = expected[20] = expected[27] = expected[34] = "sssssss######"
         self.assertEqual(TRIO_EXTENSION_ROWS, expected)
         self.assertEqual(rows, TRIO_EXTENSION_ROWS)
         layers = [rows[i * 7:(i + 1) * 7] for i in range(5)]
@@ -146,6 +150,32 @@ class ArenaContractTests(unittest.TestCase):
                                 for radial in range(7, 13)))
         self.assertIn("The overhanging floor/roof edges and terminal cap are bedrock-sealed against the void.", SOURCE)
         self.assertIn("TRIO_EXTENSION_BLUEPRINT[layer][extensionZ].charAt(x)", SOURCE)
+
+    def test_trio_base_exit_void_is_stone_filled_and_its_raised_blocks_are_breakable(self):
+        rows = extract_trio_extension()
+        layers = [rows[index * 7:(index + 1) * 7] for index in range(5)]
+        # Close the six-block-wide exterior gap across all five blueprint layers.
+        for layer in layers:
+            for tangent_row in range(6):
+                self.assertEqual(layer[tangent_row][0], "s")
+        # Add the requested single extra block of height above that filled section.
+        self.assertIn("TRIO_EXIT_GAP_START_TANGENT = BASE_TANGENT_LENGTH", SOURCE)
+        self.assertIn("TRIO_EXIT_GAP_WIDTH = 6", SOURCE)
+        cap = SOURCE[SOURCE.index("private void buildTrioExitGapCap"):
+                     SOURCE.index("private void buildBaseOuterBedrock")]
+        self.assertIn("floorY + TRIO_EXTENSION_BLUEPRINT.length", cap)
+        self.assertIn("block.setType(Material.STONE, false);", cap)
+        self.assertIn("baseFootprint.add(key)", cap)
+        # In the user's west-side lane, this is the wall at X=-43 spanning the six tangent cells.
+        west_lane_coords = [transform(0, 15 + tangent, 2, 20) for tangent in range(6)]
+        self.assertEqual({x for x, _ in west_lane_coords}, {-43})
+        self.assertEqual({z for _, z in west_lane_coords}, set(range(18, 24)))
+        # Empty floor cells must not remain protected, or placed blocks there cannot be mined.
+        builder = SOURCE[SOURCE.index("private void buildTeamBase"):SOURCE.index("private Location playerSpawn")]
+        extension_builder = SOURCE[SOURCE.index("private void buildTrioSideExtension"):
+                                   SOURCE.index("private void buildTrioExitGapCap")]
+        self.assertNotIn("if (layer == 0) protectedBlocks.add(blockKey)", builder)
+        self.assertNotIn("if (layer == 0) protectedBlocks.add(key)", extension_builder)
 
     def test_trio_wing_floor_and_roof_overhang_edges_are_bedrock_not_void(self):
         rows = extract_trio_extension()
@@ -175,7 +205,7 @@ class ArenaContractTests(unittest.TestCase):
         extension_rows = extract_trio_extension()
         extension = [extension_rows[index * 7:(index + 1) * 7] for index in range(5)]
         # Only the 3-wide, 2-tangent, 3-high doorway is opened in the original base wall;
-        # its confirmed missing lower end-corner is filled with stone, leaving both side lanes open.
+        # The doorway remains fully open between the original base and the third berth.
         for layer in (0, 4):
             for radial in range(2, 5):
                 self.assertNotEqual(base_layers[layer][13][radial], ".")
@@ -183,14 +213,6 @@ class ArenaContractTests(unittest.TestCase):
         for layer in (1, 2, 3):
             self.assertEqual(base_layers[layer][13][2:5], "sss")
             self.assertEqual(base_layers[layer][14][2:5], "###")
-        effective_connector = {(layer, radial, tangent):
-                               ("stone" if (layer, radial, tangent) == (1, 3, 14) else "air")
-                               for layer in range(1, 4) for radial in range(2, 5) for tangent in (13, 14)}
-        self.assertEqual(sum(value == "stone" for value in effective_connector.values()), 1)
-        self.assertEqual(effective_connector[(1, 3, 14)], "stone")
-        self.assertEqual(effective_connector[(1, 2, 14)], "air")
-        self.assertEqual(effective_connector[(1, 4, 14)], "air")
-        self.assertIn("isTrioSideConnectorStoneCell", SOURCE)
         # The wing starts with a filled stone floor/ceiling and an interior opening, not a vertical gap.
         self.assertEqual(extension[0][0][2:5], "sss")
         self.assertEqual(extension[4][0][2:5], "sss")
@@ -956,7 +978,6 @@ class ArenaContractTests(unittest.TestCase):
                     trio_walkable.add((radial, tangent))
         # The uploaded map opens a 3-wide, 2-high doorway through the original side wall.
         trio_walkable.update((radial, tangent) for radial in range(2, 5) for tangent in (13, 14))
-        trio_walkable.discard((3, 14))  # filled single stone at the connector's far end; side lanes remain open
         trio_walkable.add((10, 16))  # third shop access
         trio_walkable.difference_update({(8, 16), (9, 16)})  # third double chest occupies its niche
         trio_spawns = ((7, 5), (7, 13), (7, 20))
@@ -980,8 +1001,6 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("TRIO_THIRD_BERTH_TANGENT = 20", SOURCE)
         self.assertIn("isTrioSideConnectorCell", SOURCE)
         self.assertIn("trioSideConnectorAir.add(blockKey)", SOURCE)
-        self.assertIn("return layer == 1 && radial == 3 && tangent == 14;", SOURCE)
-        self.assertIn("block.setType(Material.STONE, false);", SOURCE[SOURCE.index("if (playerSlots >= 3 && isTrioSideConnectorStoneCell(layer, x, z))"):SOURCE.index("if (playerSlots >= 3 && isTrioSideConnectorCell(layer, x, z))")])
 
         trader = SOURCE[SOURCE.index("private Location traderLocation"):SOURCE.index("private boolean isInsideBox")]
         self.assertIn("int boothX = 11;", trader)
@@ -1055,20 +1074,34 @@ class ArenaContractTests(unittest.TestCase):
     def test_death_countdown_suppresses_actions_and_hides_player_until_respawn(self):
         countdown = SOURCE[SOURCE.index("private void beginRespawnCountdown"):SOURCE.index("public void onPlayerDeath")]
         self.assertIn("boolean bedAliveAtDeath)", countdown)
-        self.assertIn("final int[] remaining = {5};", countdown)
-        self.assertIn("remaining[0]--", countdown)
+        self.assertIn("new RespawnCountdownState(bedAliveAtDeath, 5)", countdown)
+        self.assertIn("state.secondsRemaining = Math.max(0, state.secondsRemaining - 1);", countdown)
         self.assertIn("player.setGameMode(GameMode.SURVIVAL);", countdown)
+        self.assertIn("applyNightVision(player);", countdown)
         self.assertIn("player.setInvulnerable(true);", countdown)
         self.assertIn("viewer.hidePlayer(this, player)", countdown)
         self.assertIn("viewer.showPlayer(this, player)", countdown)
         self.assertNotIn("player.setHealth(1.0);", countdown)
         self.assertIn("GameRule.DO_IMMEDIATE_RESPAWN, true", SOURCE)
         self.assertIn("beginRespawnCountdown(player, participant, bedAliveAtDeath);", SOURCE)
+        self.assertIn("state.finished = true;", SOURCE)
         self.assertNotIn("onLethalDamage", SOURCE)
         self.assertIn("respawnCountdown.contains(event.getPlayer().getUniqueId())", SOURCE)
         self.assertIn("onCountdownInventoryOpen(InventoryOpenEvent event)", SOURCE)
         self.assertIn("onCountdownFoodChange(FoodLevelChangeEvent event)", SOURCE)
         self.assertIn("event.deathMessage(null);", SOURCE)
+
+    def test_respawn_countdown_keeps_running_offline_and_resumes_on_rejoin(self):
+        quit_handler = SOURCE[SOURCE.index("public void onQuit"):SOURCE.index("public void onJoin")]
+        join_handler = SOURCE[SOURCE.index("public void onJoin"):SOURCE.index("private void setupTeamScoreboards")]
+        self.assertNotIn("respawnCountdown.remove(id);", quit_handler)
+        self.assertIn("boolean countdownActive = respawnCountdown.contains(id);", quit_handler)
+        self.assertNotIn("!player.isOnline()", SOURCE[SOURCE.index("private void runRespawnCountdown"):SOURCE.index("private void finishRespawnCountdown")])
+        self.assertIn("state.finished = true;", SOURCE)
+        self.assertIn("RespawnCountdownState countdown = respawnCountdownStates.get(id);", join_handler)
+        self.assertIn("if (countdown.finished) finishRespawnCountdown(player, participant, countdown);", join_handler)
+        self.assertIn("prepareCountdownPlayer(player, participant, countdown, true);", join_handler)
+        self.assertIn("clearAllRespawnCountdowns();", SOURCE)
 
     def test_team_tags_are_visible_in_player_list_and_removed_after_match(self):
         visibility = SOURCE[SOURCE.index("private void setupTeamScoreboards()"):SOURCE.index("private void updateTeamVisibility()")]
@@ -1214,7 +1247,9 @@ class ArenaContractTests(unittest.TestCase):
         validation = SOURCE[SOURCE.index("private void validateBuiltMatch"):SOURCE.index("private Map<Integer, BasePlacement> planTeamBasePlacements")]
         self.assertIn("TRIO_EXTENSION_BLUEPRINT[layer][extensionZ].charAt(x)", extension_builder)
         self.assertIn("BASE_TANGENT_LENGTH + extensionZ", extension_builder)
-        self.assertIn("if (playerSlots >= 3) buildTrioSideExtension(side, floorY);", builder)
+        self.assertIn("if (playerSlots >= 3) {", builder)
+        self.assertIn("buildTrioSideExtension(side, floorY);", builder)
+        self.assertIn("buildTrioExitGapCap(side, floorY);", builder)
         self.assertIn("isTrioSideConnectorCell(layer, x, z)", builder)
         self.assertIn("trioSideConnectorAir.contains(BlockKey.of(block))", validation)
         self.assertIn("case '#' -> !arena.isInsideBox(block.getX(), block.getY(), block.getZ())", validation)

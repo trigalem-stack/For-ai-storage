@@ -128,6 +128,9 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     private static final int BASE_TANGENT_LENGTH = 15;
     private static final int SOLO_BASE_TANGENT_LENGTH = 7;
     private static final int TRIO_SIDE_EXTENSION_TANGENT_LENGTH = 7;
+    private static final int TRIO_EXIT_GAP_RADIAL = 0;
+    private static final int TRIO_EXIT_GAP_START_TANGENT = BASE_TANGENT_LENGTH;
+    private static final int TRIO_EXIT_GAP_WIDTH = 6;
     private static final int TRIO_FIRST_BERTH_TANGENT = 5;
     private static final int TRIO_SECOND_BERTH_TANGENT = 13;
     private static final int TRIO_THIRD_BERTH_TANGENT = 20;
@@ -234,24 +237,24 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     // The overhanging floor/roof edges and terminal cap are bedrock-sealed against the void.
     private static final String[][] TRIO_EXTENSION_BLUEPRINT = {
             {
-                    ".ssssss######", ".ssssss######", ".ssssss######", ".ssssss######",
-                    ".ssssss######", ".ssssss######", "sssssss######"
+                    "sssssss######", "sssssss######", "sssssss######", "sssssss######",
+                    "sssssss######", "sssssss######", "sssssss######"
             },
             {
-                    ".s...ss#####.", ".s......CC..#", ".s.........T#", ".s..........#",
-                    ".s..........#", ".ssssss...bh#", "sssssss######"
+                    "ss...ss#####.", "ss......CC..#", "ss.........T#", "ss..........#",
+                    "ss..........#", "sssssss...bh#", "sssssss######"
             },
             {
-                    ".s...ss#####.", ".s..........#", ".s..........#", ".s..........#",
-                    ".s..........#", ".ssssss.....#", "sssssss######"
+                    "ss...ss#####.", "ss..........#", "ss..........#", "ss..........#",
+                    "ss..........#", "sssssss.....#", "sssssss######"
             },
             {
-                    ".s...ss#####.", ".s........._#", ".s..........#", ".s..........#",
-                    ".s..........#", ".ssssss....S#", "sssssss######"
+                    "ss...ss#####.", "ss........._#", "ss..........#", "ss..........#",
+                    "ss..........#", "sssssss....S#", "sssssss######"
             },
             {
-                    ".ssssss######", ".ssssss######", ".ssssss######", ".ssssss######",
-                    ".ssssss######", ".ssssss######", "sssssss######"
+                    "sssssss######", "sssssss######", "sssssss######", "sssssss######",
+                    "sssssss######", "sssssss######", "sssssss######"
             }
     };
 
@@ -265,6 +268,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     private final Set<UUID> shopVillagers = new HashSet<>();
     private final Set<UUID> internalTeleports = new HashSet<>();
     private final Set<UUID> respawnCountdown = new HashSet<>();
+    private final Map<UUID, RespawnCountdownState> respawnCountdownStates = new HashMap<>();
     private final Map<UUID, Boolean> deathBedSnapshot = new HashMap<>();
     private final Set<BlockKey> extraBreakGuard = new HashSet<>();
     private final List<Offer> offers = new ArrayList<>();
@@ -740,16 +744,9 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         };
     }
 
-    private static boolean isTrioSideConnectorStoneCell(int layer, int radial, int tangent) {
-        // Fill the one missing stone at the end-corner of the connector, while leaving both
-        // side lanes open so the passage remains traversable.
-        return layer == 1 && radial == 3 && tangent == 14;
-    }
-
     private static boolean isTrioSideConnectorCell(int layer, int radial, int tangent) {
         return layer >= 1 && layer <= 3 && radial >= 2 && radial <= 4
-                && tangent >= 13 && tangent <= 14
-                && !isTrioSideConnectorStoneCell(layer, radial, tangent);
+                && tangent >= 13 && tangent <= 14;
     }
 
     private void tryStartQueuedMatch() {
@@ -935,6 +932,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             if (entity != null) entity.remove();
         }
         shopVillagers.clear();
+        clearAllRespawnCountdowns();
         for (MarkerInfo marker : markerDisplays.values()) {
             Entity entity = Bukkit.getEntity(marker.displayId());
             if (entity != null) entity.remove();
@@ -990,7 +988,8 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             long externalBedrockVolume = (long) BASE_EXTERNAL_BEDROCK_LAYERS
                     * tangentLength * BASE_BLUEPRINT.length;
             expectedFootprint += blueprintVolume + BASE_EXIT_TUNNEL_LENGTH * 3L * 2L
-                    + externalBedrockVolume;
+                    + externalBedrockVolume
+                    + (layout.playerCount() >= 3 ? TRIO_EXIT_GAP_WIDTH : 0);
             expectedBaseOverhang += (BASE_RADIAL_WIDTH - 8L) * tangentLength * BASE_BLUEPRINT.length
                     + externalBedrockVolume;
         }
@@ -1006,6 +1005,18 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         for (BaseLayout layout : arena.baseLayouts.values()) {
             int floorY = arena.baseFloorY(layout.side());
             int tangentLength = baseFootprintTangentLength(layout.playerCount());
+            if (layout.playerCount() >= 3) {
+                int capY = floorY + TRIO_EXTENSION_BLUEPRINT.length;
+                for (int tangent = TRIO_EXIT_GAP_START_TANGENT;
+                        tangent < TRIO_EXIT_GAP_START_TANGENT + TRIO_EXIT_GAP_WIDTH; tangent++) {
+                    int[] offset = transformBaseCell(TRIO_EXIT_GAP_RADIAL, tangent, layout.side(), arena);
+                    BlockKey key = new BlockKey(arena.minX + arena.size / 2 + offset[0], capY,
+                            arena.minZ + arena.size / 2 + offset[1]);
+                    if (!arena.baseFootprint.contains(key)
+                            || arena.world.getBlockAt(key.x, key.y, key.z).getType() != Material.STONE)
+                        throw new IllegalStateException("Каменное заполнение выхода третьего места повреждено: " + key);
+                }
+            }
             for (int extraLayer = 0; extraLayer < BASE_EXTERNAL_BEDROCK_LAYERS; extraLayer++) {
                 for (int yLayer = 0; yLayer < BASE_BLUEPRINT.length; yLayer++) {
                     for (int tangent = 0; tangent < tangentLength; tangent++) {
@@ -1078,8 +1089,6 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                         BlockKey blockKey = BlockKey.of(block);
                         Material expected;
                         if (arena.baseChests.contains(blockKey)) expected = Material.CHEST;
-                        else if (layout.playerCount() >= 3 && isTrioSideConnectorStoneCell(layer, x, z))
-                            expected = Material.STONE;
                         else if (layout.playerCount() >= 3 && isTrioSideConnectorCell(layer, x, z))
                             expected = Material.AIR;
                         else if (arena.exitTunnelAir.contains(blockKey) || arena.shopAccessAir.contains(blockKey)) expected = Material.AIR;
@@ -1172,14 +1181,9 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                             Block block = arena.world.getBlockAt(arena.minX + arena.size / 2 + offset[0],
                                     arena.baseFloorY(layout.side()) + layer,
                                     arena.minZ + arena.size / 2 + offset[1]);
-                            if (isTrioSideConnectorStoneCell(layer, radial, tangent)) {
-                                if (block.getType() != Material.STONE)
-                                    throw new IllegalStateException("Угловой камень соединительного тоннеля отсутствует: "
-                                            + BlockKey.of(block));
-                            } else if (!arena.trioSideConnectorAir.contains(BlockKey.of(block)) || !block.getType().isAir()) {
+                            if (!arena.trioSideConnectorAir.contains(BlockKey.of(block)) || !block.getType().isAir())
                                 throw new IllegalStateException("Проход в боковое крыло третьего игрока закрыт: "
                                         + BlockKey.of(block));
-                            }
                         }
                     }
                 }
@@ -2765,66 +2769,111 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     private void beginRespawnCountdown(Player player, Participant participant, boolean bedAliveAtDeath) {
         UUID id = player.getUniqueId();
         if (arena == null || !respawnCountdown.add(id)) return;
+        RespawnCountdownState state = new RespawnCountdownState(bedAliveAtDeath, 5);
+        respawnCountdownStates.put(id, state);
+        prepareCountdownPlayer(player, participant, state, false);
+        runRespawnCountdown(id, participant, state);
+    }
+
+    private void prepareCountdownPlayer(Player player, Participant participant,
+            RespawnCountdownState state, boolean reconnect) {
         player.setGameMode(GameMode.SURVIVAL);
         AttributeInstance maxHealth = player.getAttribute(Attribute.MAX_HEALTH);
-        player.setHealth(maxHealth == null ? 20.0 : maxHealth.getValue());
+        if (!reconnect || player.getHealth() <= 0.0)
+            player.setHealth(maxHealth == null ? 20.0 : maxHealth.getValue());
         player.setFoodLevel(20);
         player.setSaturation(20f);
         player.setInvulnerable(true);
         player.setCollidable(false);
         player.setCanPickupItems(false);
-        for (PotionEffect effect : player.getActivePotionEffects()) player.removePotionEffect(effect.getType());
         player.closeInventory();
-        for (Player viewer : Bukkit.getOnlinePlayers()) if (!viewer.equals(player)) viewer.hidePlayer(this, player);
-        final int[] remaining = {5};
-        player.sendTitle(ChatColor.YELLOW + "Возрождение", ChatColor.WHITE + "Через " + remaining[0] + " сек.", 0, 20, 0);
+        applyNightVision(player);
+        if (reconnect) teleportInternally(player, participant.spawn);
+        for (Player viewer : Bukkit.getOnlinePlayers())
+            if (!viewer.equals(player)) viewer.hidePlayer(this, player);
+        player.sendTitle(ChatColor.YELLOW + "Возрождение",
+                ChatColor.WHITE + "Через " + Math.max(1, state.secondsRemaining) + " сек.", 0, 20, 0);
+    }
+
+    private void runRespawnCountdown(UUID id, Participant participant, RespawnCountdownState state) {
         Bukkit.getScheduler().runTaskTimer(this, task -> {
-            if (!player.isOnline() || !respawnCountdown.contains(id)) {
+            if (respawnCountdownStates.get(id) != state || !respawnCountdown.contains(id)) {
                 task.cancel();
                 return;
             }
-            if (arena == null) {
+            if (arena == null || participants.get(id) != participant) {
                 task.cancel();
-                respawnCountdown.remove(id);
-                player.setInvulnerable(false);
-                player.setCollidable(true);
-                player.setCanPickupItems(true);
-                for (Player viewer : Bukkit.getOnlinePlayers()) viewer.showPlayer(this, player);
+                clearRespawnCountdown(id);
+                Player online = Bukkit.getPlayer(id);
+                if (online != null) revealAndUnlock(online);
                 return;
             }
+            state.secondsRemaining = Math.max(0, state.secondsRemaining - 1);
+            Player online = Bukkit.getPlayer(id);
+            if (state.secondsRemaining <= 0) {
+                task.cancel();
+                if (online == null || !online.isOnline()) {
+                    state.finished = true;
+                    return;
+                }
+                finishRespawnCountdown(online, participant, state);
+                return;
+            }
+            if (online != null && online.isOnline()) {
+                online.setFoodLevel(20);
+                online.setSaturation(20f);
+                online.sendTitle(ChatColor.YELLOW + "Возрождение",
+                        ChatColor.WHITE + "Через " + state.secondsRemaining + " сек.", 0, 20, 0);
+            }
+        }, 20L, 20L);
+    }
+
+    private void finishRespawnCountdown(Player player, Participant participant, RespawnCountdownState state) {
+        UUID id = player.getUniqueId();
+        if (respawnCountdownStates.get(id) != state) return;
+        clearRespawnCountdown(id);
+        Location respawnLocation = state.bedAliveAtDeath ? participant.spawn : arena.spectatorSpawn();
+        if (!state.bedAliveAtDeath) participant.eliminated = true;
+        teleportInternally(player, respawnLocation);
+        if (state.bedAliveAtDeath) {
+            player.setGameMode(GameMode.SURVIVAL);
+            participant.lastSafeLocation = participant.spawn.clone();
+            player.getInventory().clear();
+            player.getInventory().setArmorContents(new ItemStack[4]);
+            player.getInventory().setItemInOffHand(null);
+            player.getInventory().setItem(0, new ItemStack(Material.WOODEN_PICKAXE));
+            AttributeInstance maxHealth = player.getAttribute(Attribute.MAX_HEALTH);
+            player.setHealth(maxHealth == null ? 20.0 : maxHealth.getValue());
             player.setFoodLevel(20);
             player.setSaturation(20f);
-            remaining[0]--;
-            if (remaining[0] > 0) {
-                player.sendTitle(ChatColor.YELLOW + "Возрождение", ChatColor.WHITE + "Через " + remaining[0] + " сек.", 0, 20, 0);
-                return;
-            }
-            task.cancel();
-            respawnCountdown.remove(id);
-            player.setInvulnerable(false);
-            player.setCollidable(true);
-            player.setCanPickupItems(true);
-            Location respawnLocation = bedAliveAtDeath ? participant.spawn : arena.spectatorSpawn();
-            if (!bedAliveAtDeath) participant.eliminated = true;
-            teleportInternally(player, respawnLocation);
-            if (bedAliveAtDeath) {
-                player.setGameMode(GameMode.SURVIVAL);
-                participant.lastSafeLocation = participant.spawn.clone();
-                player.getInventory().clear();
-                player.getInventory().setArmorContents(new ItemStack[4]);
-                player.getInventory().setItemInOffHand(null);
-                player.getInventory().setItem(0, new ItemStack(Material.WOODEN_PICKAXE));
-                player.setHealth(player.getAttribute(Attribute.MAX_HEALTH).getValue());
-                player.setFoodLevel(20);
-                player.setSaturation(20f);
-                applyNightVision(player);
-            } else {
-                player.setGameMode(GameMode.SPECTATOR);
-                checkWinner();
-            }
-            for (Player viewer : Bukkit.getOnlinePlayers()) viewer.showPlayer(this, player);
-            player.sendTitle("", "", 0, 1, 0);
-        }, 20L, 20L);
+            applyNightVision(player);
+        } else {
+            player.setGameMode(GameMode.SPECTATOR);
+            checkWinner();
+        }
+        revealAndUnlock(player);
+        player.sendTitle("", "", 0, 1, 0);
+    }
+
+    private void clearRespawnCountdown(UUID id) {
+        respawnCountdown.remove(id);
+        respawnCountdownStates.remove(id);
+    }
+
+    private void clearAllRespawnCountdowns() {
+        for (UUID id : new HashSet<>(respawnCountdown)) {
+            Player player = Bukkit.getPlayer(id);
+            if (player != null) revealAndUnlock(player);
+        }
+        respawnCountdown.clear();
+        respawnCountdownStates.clear();
+    }
+
+    private void revealAndUnlock(Player player) {
+        player.setInvulnerable(false);
+        player.setCollidable(true);
+        player.setCanPickupItems(true);
+        for (Player viewer : Bukkit.getOnlinePlayers()) viewer.showPlayer(this, player);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -2886,11 +2935,12 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         for (Set<UUID> viewers : shownMarkerTextViewers.values()) viewers.remove(id);
         for (Set<UUID> viewers : shownMarkerOutlineViewers.values()) viewers.remove(id);
         Participant participant = participants.get(id);
-        deathBedSnapshot.remove(id);
-        respawnCountdown.remove(id);
-        event.getPlayer().setInvulnerable(false);
-        event.getPlayer().setCollidable(true);
-        event.getPlayer().setCanPickupItems(true);
+        boolean countdownActive = respawnCountdown.contains(id);
+        if (!countdownActive) {
+            event.getPlayer().setInvulnerable(false);
+            event.getPlayer().setCollidable(true);
+            event.getPlayer().setCanPickupItems(true);
+        }
         if (participant != null && arena != null) {
             Location lastLocation = event.getPlayer().getLocation();
             if (isSafeParticipantLocation(lastLocation, participant))
@@ -2908,26 +2958,32 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         UUID id = event.getPlayer().getUniqueId();
         PlayerState restore = pendingRestore.remove(id);
         if (restore != null && arena == null) {
+            clearRespawnCountdown(id);
+            event.getPlayer().setInvulnerable(false);
+            event.getPlayer().setCollidable(true);
+            event.getPlayer().setCanPickupItems(true);
             Bukkit.getScheduler().runTask(this, () -> restore.restore(event.getPlayer(), null, true));
             return;
         }
         Participant participant = participants.get(id);
-        deathBedSnapshot.remove(id);
-        respawnCountdown.remove(id);
-        event.getPlayer().setInvulnerable(false);
-        event.getPlayer().setCollidable(true);
-        event.getPlayer().setCanPickupItems(true);
         if (participant != null && arena != null) {
             Bukkit.getScheduler().runTask(this, () -> {
                 if (arena == null || participants.get(id) != participant) return;
                 Player player = event.getPlayer();
+                Scoreboard scoreboard = teamScoreboards.get(id);
+                if (scoreboard != null) player.setScoreboard(scoreboard);
+                RespawnCountdownState countdown = respawnCountdownStates.get(id);
+                if (countdown != null && respawnCountdown.contains(id)) {
+                    if (countdown.finished) finishRespawnCountdown(player, participant, countdown);
+                    else prepareCountdownPlayer(player, participant, countdown, true);
+                    return;
+                }
+                deathBedSnapshot.remove(id);
                 respawnCountdown.remove(id);
                 player.setInvulnerable(false);
                 player.setCollidable(true);
                 player.setCanPickupItems(true);
                 player.closeInventory();
-                Scoreboard scoreboard = teamScoreboards.get(id);
-                if (scoreboard != null) player.setScoreboard(scoreboard);
                 if (participant.eliminated) {
                     participant.reconnectLocation = null;
                     player.setGameMode(GameMode.SPECTATOR);
@@ -3078,6 +3134,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             if (entity != null) entity.remove();
         }
         shopVillagers.clear();
+        clearAllRespawnCountdowns();
         for (MarkerInfo marker : markerDisplays.values()) {
             Entity entity = Bukkit.getEntity(marker.displayId());
             if (entity != null) entity.remove();
@@ -3291,12 +3348,6 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                             shopAccessAir.add(blockKey);
                             continue;
                         }
-                        if (playerSlots >= 3 && isTrioSideConnectorStoneCell(layer, x, z)) {
-                            block.setType(Material.STONE, false);
-                            intentionalAir.remove(blockKey);
-                            trioSideConnectorAir.remove(blockKey);
-                            continue;
-                        }
                         if (playerSlots >= 3 && isTrioSideConnectorCell(layer, x, z)) {
                             block.setType(Material.AIR, false);
                             intentionalAir.add(blockKey);
@@ -3306,7 +3357,6 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                         if (mark == '.') {
                             block.setType(Material.AIR, false);
                             intentionalAir.add(blockKey);
-                            if (layer == 0) protectedBlocks.add(blockKey);
                             continue;
                         }
                         if (mark == 'C') {
@@ -3332,7 +3382,10 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                     }
                 }
             }
-            if (playerSlots >= 3) buildTrioSideExtension(side, floorY);
+            if (playerSlots >= 3) {
+                buildTrioSideExtension(side, floorY);
+                buildTrioExitGapCap(side, floorY);
+            }
             buildBaseOuterBedrock(side, floorY, playerSlots);
             buildBaseExitTunnel(team.id, side);
 
@@ -3454,7 +3507,6 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                         if (mark == '.') {
                             block.setType(Material.AIR, false);
                             intentionalAir.add(key);
-                            if (layer == 0) protectedBlocks.add(key);
                             continue;
                         }
                         if (mark == 'C') {
@@ -3476,6 +3528,22 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                         }
                     }
                 }
+            }
+        }
+
+        private void buildTrioExitGapCap(int side, int floorY) {
+            int centerX = minX + size / 2;
+            int centerZ = minZ + size / 2;
+            int capY = floorY + TRIO_EXTENSION_BLUEPRINT.length;
+            for (int tangent = TRIO_EXIT_GAP_START_TANGENT;
+                    tangent < TRIO_EXIT_GAP_START_TANGENT + TRIO_EXIT_GAP_WIDTH; tangent++) {
+                int[] offset = transformBaseCell(TRIO_EXIT_GAP_RADIAL, tangent, side, this);
+                Block block = world.getBlockAt(centerX + offset[0], capY, centerZ + offset[1]);
+                BlockKey key = BlockKey.of(block);
+                if (!baseFootprint.add(key))
+                    throw new IllegalStateException("Каменная надстройка выхода трио пересеклась с другой геометрией: " + key);
+                block.setType(Material.STONE, false);
+                intentionalAir.remove(key);
             }
         }
 
@@ -3782,6 +3850,16 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             this.chest = chest;
             this.sign = sign;
             this.spawn = spawn;
+        }
+    }
+
+    private static final class RespawnCountdownState {
+        private final boolean bedAliveAtDeath;
+        private int secondsRemaining;
+        private boolean finished;
+        private RespawnCountdownState(boolean bedAliveAtDeath, int secondsRemaining) {
+            this.bedAliveAtDeath = bedAliveAtDeath;
+            this.secondsRemaining = secondsRemaining;
         }
     }
 
