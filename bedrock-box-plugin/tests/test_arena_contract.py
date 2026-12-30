@@ -1166,7 +1166,8 @@ class ArenaContractTests(unittest.TestCase):
                           SOURCE.index("private void clearAllBedlessGlowTasks")]
         self.assertIn("participant.base.alive", schedule)
         self.assertIn("bedlessGlowTasks.containsKey(ownerId)", schedule)
-        self.assertIn("runTaskTimer(this, cooldown", schedule)
+        self.assertIn("BukkitRunnable cooldown = new BukkitRunnable()", schedule)
+        self.assertIn("cooldown.runTaskTimer(this, MATCH_GLOW_INTERVAL_TICKS, MATCH_GLOW_INTERVAL_TICKS)", schedule)
         self.assertIn("MATCH_GLOW_INTERVAL_TICKS, MATCH_GLOW_INTERVAL_TICKS", schedule)
         self.assertIn("PotionEffectType.GLOWING", schedule)
         self.assertIn("MATCH_GLOW_DURATION_TICKS, 0, true, false, false", schedule)

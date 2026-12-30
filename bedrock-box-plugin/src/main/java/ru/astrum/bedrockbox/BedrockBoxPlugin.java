@@ -95,6 +95,7 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
+import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
@@ -1561,33 +1562,37 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         Participant participant = participants.get(ownerId);
         if (arena == null || participant == null || participant.base == null || participant.base.alive
                 || bedlessGlowTasks.containsKey(ownerId)) return;
-        BukkitTask task = Bukkit.getScheduler().runTaskTimer(this, cooldown -> {
-            if (arena == null || ending || participants.get(ownerId) != participant
-                    || participant.base == null || participant.base.alive) {
-                bedlessGlowTasks.remove(ownerId);
-                cooldown.cancel();
-                return;
-            }
-            Player player = Bukkit.getPlayer(ownerId);
-            if (player == null || !player.isOnline() || !player.getWorld().equals(arena.world)) return;
-            player.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING,
-                    MATCH_GLOW_DURATION_TICKS, 0, true, false, false), true);
-            player.sendMessage(ChatColor.GOLD + "Подсветка перезарядилась: эффект действует 10 секунд.");
-            int[] secondsLeft = {10};
-            Bukkit.getScheduler().runTaskTimer(this, countdown -> {
-                if (arena == null || participants.get(ownerId) != participant || !player.isOnline()) {
-                    countdown.cancel();
+        BukkitRunnable cooldown = new BukkitRunnable() {
+            @Override
+            public void run() {
+                if (arena == null || ending || participants.get(ownerId) != participant
+                        || participant.base == null || participant.base.alive) {
+                    bedlessGlowTasks.remove(ownerId);
+                    cancel();
                     return;
                 }
-                secondsLeft[0]--;
-                if (secondsLeft[0] <= 0) {
-                    countdown.cancel();
-                    player.sendMessage(ChatColor.GRAY + "Подсветка закончилась.");
-                } else {
-                    player.sendMessage(ChatColor.GRAY + "Подсветка: " + secondsLeft[0] + " сек.");
-                }
-            }, 20L, 20L);
-        }, MATCH_GLOW_INTERVAL_TICKS, MATCH_GLOW_INTERVAL_TICKS);
+                Player player = Bukkit.getPlayer(ownerId);
+                if (player == null || !player.isOnline() || !player.getWorld().equals(arena.world)) return;
+                player.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING,
+                        MATCH_GLOW_DURATION_TICKS, 0, true, false, false), true);
+                player.sendMessage(ChatColor.GOLD + "Подсветка перезарядилась: эффект действует 10 секунд.");
+                int[] secondsLeft = {10};
+                Bukkit.getScheduler().runTaskTimer(BedrockBoxPlugin.this, countdown -> {
+                    if (arena == null || participants.get(ownerId) != participant || !player.isOnline()) {
+                        countdown.cancel();
+                        return;
+                    }
+                    secondsLeft[0]--;
+                    if (secondsLeft[0] <= 0) {
+                        countdown.cancel();
+                        player.sendMessage(ChatColor.GRAY + "Подсветка закончилась.");
+                    } else {
+                        player.sendMessage(ChatColor.GRAY + "Подсветка: " + secondsLeft[0] + " сек.");
+                    }
+                }, 20L, 20L);
+            }
+        };
+        BukkitTask task = cooldown.runTaskTimer(this, MATCH_GLOW_INTERVAL_TICKS, MATCH_GLOW_INTERVAL_TICKS);
         bedlessGlowTasks.put(ownerId, task);
     }
 
