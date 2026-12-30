@@ -249,6 +249,12 @@ class ArenaContractTests(unittest.TestCase):
             if team_count > 1:
                 representative = height_assignments[0]
                 self.assertEqual(len(set(height_variants[index] for index in representative)), team_count)
+        for cycle_height in range(5):
+            two_team_assignments = [assignment for assignment in itertools.permutations(range(5), 2)
+                                    if cycle_height in assignment and abs(assignment[0] - assignment[1]) <= 1]
+            self.assertTrue(two_team_assignments)
+            self.assertTrue(all(abs(assignment[0] - assignment[1]) == 1 for assignment in two_team_assignments))
+        self.assertEqual(set(range(5)), {cycle_height for cycle_height in range(5)})
 
         planner = SOURCE[SOURCE.index("private Map<Integer, BasePlacement> planTeamBasePlacements"):
                          SOURCE.index("private int baseFloorYForVariant")]
@@ -258,6 +264,8 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("permutations(List.of(0, 1, 2, 3, 4), teamIds.size())", planner)
         self.assertIn("int cycleHeightIndex = BASE_HEIGHT_VARIANTS.indexOf(selectedHeightVariant);", planner)
         self.assertIn("heights -> !heights.contains(cycleHeightIndex)", planner)
+        self.assertIn("if (teamIds.size() == 2)", planner)
+        self.assertIn("Math.abs(heights.get(0) - heights.get(1)) > 1", planner)
         self.assertIn("bestMinimumDistanceSquared", SOURCE)
         self.assertIn("minimumDistanceSquared > bestMinimumDistanceSquared", SOURCE)
         self.assertIn("candidates.clear();", SOURCE)
@@ -1153,10 +1161,22 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("respawnCountdown.contains(event.getPlayer().getUniqueId())", SOURCE)
         self.assertIn("onCountdownInventoryOpen(InventoryOpenEvent event)", SOURCE)
         self.assertIn("onCountdownFoodChange(FoodLevelChangeEvent event)", SOURCE)
+        self.assertIn("onCountdownInteract(PlayerInteractEvent event)", SOURCE)
+        self.assertIn("onCountdownProjectileLaunch(ProjectileLaunchEvent event)", SOURCE)
+        self.assertIn("onCountdownConsume(PlayerItemConsumeEvent event)", SOURCE)
+        combat = SOURCE[SOURCE.index("public void onFriendlyFire"):SOURCE.index("public void onEntityInteract")]
+        self.assertIn("respawnCountdown.contains(attacker.getUniqueId())", combat)
+        self.assertIn("event.setCancelled(true);", combat)
+        self.assertIn("private Player damageSourcePlayer(Entity damager)", combat)
+        self.assertIn("public void onCountdownDrop(PlayerDropItemEvent event)", SOURCE)
+        self.assertIn("public void onCountdownPickup(EntityPickupItemEvent event)", SOURCE)
+        self.assertIn("public void onInventoryClick(InventoryClickEvent event)", SOURCE)
+        self.assertIn("public void onInventoryDrag(InventoryDragEvent event)", SOURCE)
         self.assertNotIn("event.deathMessage(null);", SOURCE)
 
     def test_bedless_players_share_glow_cycle_started_by_first_bed_break(self):
         self.assertIn("MATCH_GLOW_INTERVAL_TICKS = (2L * 60L + 10L) * 20L", SOURCE)
+        self.assertIn("MATCH_GLOW_WARNING_SECONDS = 10", SOURCE)
         self.assertIn("MATCH_GLOW_DURATION_TICKS = 10 * 20", SOURCE)
         breaker = SOURCE[SOURCE.index("UUID bedOwner = arena.bedOwners.get(key);"):
                          SOURCE.index("if (arena.protectedBlocks.contains(key)", SOURCE.index("UUID bedOwner = arena.bedOwners.get(key);"))]
@@ -1178,6 +1198,9 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("Подсветка активирована", schedule)
         self.assertIn("Подсветка: ", schedule)
         self.assertIn("Подсветка закончилась.", schedule)
+        self.assertIn("bedlessGlowSecondsUntilActivation == MATCH_GLOW_WARNING_SECONDS", schedule)
+        self.assertIn("hasNonEliminatedBedlessPlayer()", schedule)
+        self.assertIn("Bukkit.broadcastMessage(ChatColor.GOLD + \"Внимание! Через 10 секунд", schedule)
         self.assertIn("applyCurrentBedlessGlow(participant, player);", SOURCE)
 
     def test_respawn_countdown_keeps_running_offline_and_resumes_on_rejoin(self):

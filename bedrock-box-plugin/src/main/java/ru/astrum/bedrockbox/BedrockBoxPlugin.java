@@ -82,10 +82,12 @@ import org.bukkit.event.inventory.InventoryMoveItemEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.inventory.FurnaceBurnEvent;
 import org.bukkit.event.inventory.FurnaceSmeltEvent;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
@@ -128,6 +130,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     private static final int BASE_EXIT_TUNNEL_LENGTH = 9;
     private static final long BEDROCK_RETURN_DELAY_TICKS = 14L;
     private static final long MATCH_GLOW_INTERVAL_TICKS = (2L * 60L + 10L) * 20L;
+    private static final int MATCH_GLOW_WARNING_SECONDS = 10;
     private static final int MATCH_GLOW_DURATION_TICKS = 10 * 20;
     private static final int BASE_RADIAL_WIDTH = 13;
     private static final int BASE_TANGENT_LENGTH = 15;
@@ -1356,6 +1359,10 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         int cycleHeightIndex = BASE_HEIGHT_VARIANTS.indexOf(selectedHeightVariant);
         List<List<Integer>> heightAssignments = new ArrayList<>(permutations(List.of(0, 1, 2, 3, 4), teamIds.size()));
         heightAssignments.removeIf(heights -> !heights.contains(cycleHeightIndex));
+        // With two teams, use adjacent levels from the five-height cycle instead of
+        // repeatedly maximizing vertical distance by putting one base at each extreme.
+        if (teamIds.size() == 2)
+            heightAssignments.removeIf(heights -> Math.abs(heights.get(0) - heights.get(1)) > 1);
 
         List<PlacementCandidate> candidates = collectFarPlacementCandidates(
                 arena, rosters, teamIds, sideAssignments, laneAssignments, heightAssignments);
@@ -1609,6 +1616,10 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             bedlessGlowActiveSecondsRemaining--;
         }
         bedlessGlowSecondsUntilActivation--;
+        if (bedlessGlowSecondsUntilActivation == MATCH_GLOW_WARNING_SECONDS
+                && hasNonEliminatedBedlessPlayer()) {
+            Bukkit.broadcastMessage(ChatColor.GOLD + "Внимание! Через 10 секунд игроки с разрушенной кроватью получат подсветку.");
+        }
         if (bedlessGlowSecondsUntilActivation <= 0) {
             bedlessGlowActiveSecondsRemaining = MATCH_GLOW_DURATION_TICKS / 20;
             for (Participant participant : participants.values()) {
@@ -1617,6 +1628,13 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             }
             bedlessGlowSecondsUntilActivation = (int) (MATCH_GLOW_INTERVAL_TICKS / 20L);
         }
+    }
+
+    private boolean hasNonEliminatedBedlessPlayer() {
+        for (Participant participant : participants.values()) {
+            if (!participant.eliminated && participant.base != null && !participant.base.alive) return true;
+        }
+        return false;
     }
 
     private void grantBedlessGlow(Participant participant, int durationSeconds) {
@@ -2651,14 +2669,21 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onFriendlyFire(EntityDamageByEntityEvent event) {
-        if (!(event.getEntity() instanceof Player victim)) return;
-        Player attacker = null;
-        if (event.getDamager() instanceof Player directPlayer) attacker = directPlayer;
-        else if (event.getDamager() instanceof Projectile projectile && projectile.getShooter() instanceof Player shooter) attacker = shooter;
-        if (attacker == null) return;
+        Player attacker = damageSourcePlayer(event.getDamager());
+        if (attacker != null && respawnCountdown.contains(attacker.getUniqueId())) {
+            event.setCancelled(true);
+            return;
+        }
+        if (!(event.getEntity() instanceof Player victim) || attacker == null) return;
         Participant attacking = participants.get(attacker.getUniqueId());
         Participant defending = participants.get(victim.getUniqueId());
         if (attacking != null && defending != null && attacking.teamId == defending.teamId) event.setCancelled(true);
+    }
+
+    private Player damageSourcePlayer(Entity damager) {
+        if (damager instanceof Player player) return player;
+        if (damager instanceof Projectile projectile && projectile.getShooter() instanceof Player shooter) return shooter;
+        return null;
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -2681,6 +2706,22 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     public void onCountdownInventoryOpen(InventoryOpenEvent event) {
         if (event.getPlayer() instanceof Player player && respawnCountdown.contains(player.getUniqueId()))
             event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onCountdownInteract(PlayerInteractEvent event) {
+        if (respawnCountdown.contains(event.getPlayer().getUniqueId())) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onCountdownProjectileLaunch(ProjectileLaunchEvent event) {
+        if (event.getEntity().getShooter() instanceof Player player
+                && respawnCountdown.contains(player.getUniqueId())) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onCountdownConsume(PlayerItemConsumeEvent event) {
+        if (respawnCountdown.contains(event.getPlayer().getUniqueId())) event.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
