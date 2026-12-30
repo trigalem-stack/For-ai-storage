@@ -95,6 +95,7 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
+import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
@@ -125,6 +126,8 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             HeightVariant.LOWEST, HeightVariant.LOW, HeightVariant.MIDDLE, HeightVariant.HIGH, HeightVariant.HIGHEST);
     private static final int BASE_EXIT_TUNNEL_LENGTH = 9;
     private static final long BEDROCK_RETURN_DELAY_TICKS = 14L;
+    private static final long MATCH_GLOW_INTERVAL_TICKS = (2L * 60L + 10L) * 20L;
+    private static final int MATCH_GLOW_DURATION_TICKS = 10 * 20;
     private static final int BASE_RADIAL_WIDTH = 13;
     private static final int BASE_TANGENT_LENGTH = 15;
     private static final int SOLO_BASE_TANGENT_LENGTH = 7;
@@ -271,6 +274,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     private final Set<UUID> respawnCountdown = new HashSet<>();
     private final Map<UUID, RespawnCountdownState> respawnCountdownStates = new HashMap<>();
     private final Map<UUID, Object> bedrockReturnChecks = new HashMap<>();
+    private final Map<UUID, BukkitTask> bedlessGlowTasks = new HashMap<>();
     private final Map<UUID, Boolean> deathBedSnapshot = new HashMap<>();
     private final Set<BlockKey> extraBreakGuard = new HashSet<>();
     private final List<Offer> offers = new ArrayList<>();
@@ -366,6 +370,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         world.setAutoSave(false);
         world.setDifficulty(Difficulty.NORMAL);
         world.setGameRule(GameRule.DO_MOB_SPAWNING, false);
+        world.setGameRule(GameRule.SHOW_DEATH_MESSAGES, true);
         return world;
     }
 
@@ -923,6 +928,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
 
     private void abortMatchStart(Exception exception, World fallbackWorld) {
         clearAllBedrockReturnChecks();
+        clearAllBedlessGlowTasks();
         String reason = exception.getMessage() == null ? exception.getClass().getSimpleName() : exception.getMessage();
         getLogger().severe("Не удалось создать Bedrock Box: " + reason);
         exception.printStackTrace();
@@ -1551,6 +1557,45 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         }
     }
 
+    private void scheduleBedlessGlow(UUID ownerId) {
+        Participant participant = participants.get(ownerId);
+        if (arena == null || participant == null || participant.base == null || participant.base.alive
+                || bedlessGlowTasks.containsKey(ownerId)) return;
+        BukkitTask task = Bukkit.getScheduler().runTaskTimer(this, cooldown -> {
+            if (arena == null || ending || participants.get(ownerId) != participant
+                    || participant.base == null || participant.base.alive) {
+                bedlessGlowTasks.remove(ownerId);
+                cooldown.cancel();
+                return;
+            }
+            Player player = Bukkit.getPlayer(ownerId);
+            if (player == null || !player.isOnline() || !player.getWorld().equals(arena.world)) return;
+            player.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING,
+                    MATCH_GLOW_DURATION_TICKS, 0, true, false, false), true);
+            player.sendMessage(ChatColor.GOLD + "Подсветка перезарядилась: эффект действует 10 секунд.");
+            int[] secondsLeft = {10};
+            Bukkit.getScheduler().runTaskTimer(this, countdown -> {
+                if (arena == null || participants.get(ownerId) != participant || !player.isOnline()) {
+                    countdown.cancel();
+                    return;
+                }
+                secondsLeft[0]--;
+                if (secondsLeft[0] <= 0) {
+                    countdown.cancel();
+                    player.sendMessage(ChatColor.GRAY + "Подсветка закончилась.");
+                } else {
+                    player.sendMessage(ChatColor.GRAY + "Подсветка: " + secondsLeft[0] + " сек.");
+                }
+            }, 20L, 20L);
+        }, MATCH_GLOW_INTERVAL_TICKS, MATCH_GLOW_INTERVAL_TICKS);
+        bedlessGlowTasks.put(ownerId, task);
+    }
+
+    private void clearAllBedlessGlowTasks() {
+        for (BukkitTask task : bedlessGlowTasks.values()) task.cancel();
+        bedlessGlowTasks.clear();
+    }
+
     private void spawnShopVillager(Location location, int teamId) {
         if (!arena.isSafeStanding(location))
             throw new IllegalStateException("Место жителя не является свободным блоком со сплошной опорой");
@@ -1608,7 +1653,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         addOffer(0, "Дубовые кнопки ×4", new ItemStack(Material.OAK_BUTTON, 4), cost(Material.COBBLESTONE, 16));
         addOffer(0, "Каменные кнопки ×4", new ItemStack(Material.STONE_BUTTON, 4), cost(Material.COBBLESTONE, 16));
         addOffer(0, "Железные двери ×4", new ItemStack(Material.IRON_DOOR, 4), cost(Material.COBBLESTONE, 32));
-        addOffer(0, "Дубовые плиты ×6", new ItemStack(Material.OAK_SLAB, 6), cost(Material.COBBLESTONE, 16));
+        addOffer(0, "Дубовые нажимные плиты ×6", new ItemStack(Material.OAK_PRESSURE_PLATE, 6), cost(Material.COBBLESTONE, 16));
         addOffer(0, "Каменные полублоки ×16", new ItemStack(Material.STONE_SLAB, 16), cost(Material.COBBLESTONE, 8));
         addOffer(0, "Деревянные полублоки ×12", new ItemStack(Material.OAK_SLAB, 12), cost(Material.COBBLESTONE, 16));
         addOffer(0, "Каменные ступени ×8", new ItemStack(Material.STONE_STAIRS, 8), cost(Material.COBBLESTONE, 8));
@@ -1750,7 +1795,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         addOffer(1, "Незеритовое копьё · Острота II · Прочность II", netheriteSpear,
                 cost(diamondSpear, 1), cost(Material.GOLD_INGOT, 3));
         addOffer(1, "Золотые яблоки ×3", new ItemStack(Material.GOLDEN_APPLE, 3), cost(Material.IRON_INGOT, 3));
-        addOffer(1, "Стейки ×8", new ItemStack(Material.COOKED_BEEF, 8), cost(Material.COBBLESTONE, 64));
+        addOffer(1, "Стейки ×8", new ItemStack(Material.COOKED_BEEF, 8), cost(Material.COBBLESTONE, 48));
         addOffer(1, "Щит", new ItemStack(Material.SHIELD), cost(Material.COBBLESTONE, 32), cost(Material.IRON_INGOT, 1));
         ItemStack unbreakingBow = enchantedTool(Material.BOW, "Лук · Прочность I", Enchantment.UNBREAKING, 1);
         ItemStack flameBow = enchantedTool(Material.BOW, "Лук · Прочность II · Воспламенение I",
@@ -1820,7 +1865,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             case STONE_PICKAXE, IRON_PICKAXE, DIAMOND_PICKAXE, NETHERITE_PICKAXE,
                     IRON_AXE, DIAMOND_AXE, DIAMOND_SHOVEL, END_STONE, OBSIDIAN,
                     WATER_BUCKET, LAVA_BUCKET, IRON_INGOT, GOLD_INGOT -> 1;
-            case STRING, POINTED_DRIPSTONE, IRON_TRAPDOOR, TRIPWIRE_HOOK, SLIME_BLOCK, HONEY_BLOCK, ARMOR_STAND,
+            case STRING, POINTED_DRIPSTONE, IRON_TRAPDOOR, OAK_PRESSURE_PLATE, TRIPWIRE_HOOK, SLIME_BLOCK, HONEY_BLOCK, ARMOR_STAND,
                     HOPPER_MINECART, RAIL, COMPOSTER, LEVER, REDSTONE, PISTON, STICKY_PISTON,
                     REDSTONE_TORCH, REDSTONE_BLOCK, REPEATER, COMPARATOR, HOPPER, DROPPER,
                     OBSERVER, DISPENSER -> 3;
@@ -2120,6 +2165,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             case IRON_DOOR -> "Железная дверь";
             case IRON_TRAPDOOR -> "Железный люк";
             case OAK_SLAB -> "Дубовая плита";
+            case OAK_PRESSURE_PLATE -> "Дубовая нажимная плита";
             case STONE_SLAB -> "Каменная плита";
             case STONE_STAIRS -> "Каменные ступени";
             case COBBLESTONE_WALL -> "Булыжниковая стена";
@@ -2218,6 +2264,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             }
             if (!bed.alive) return;
             bed.alive = false;
+            scheduleBedlessGlow(bed.ownerId);
             arena.bedOwners.remove(BlockKey.of(bed.foot));
             arena.bedOwners.remove(BlockKey.of(bed.head));
             bed.foot.setType(Material.AIR, false);
@@ -2368,8 +2415,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
 
     private boolean isWithinParticipantArea(Location location, Participant participant) {
         return arena != null && participant != null && location != null && arena.isPlayableLocation(location)
-                && (arena.isInsideBoxBoundary(location)
-                || arena.isWithinTeamBaseBoundary(location, participant.teamId));
+                && (arena.isInsideBoxBoundary(location) || arena.isWithinAnyTeamBaseBoundary(location));
     }
 
     private boolean isSafeParticipantLocation(Location location, Participant participant) {
@@ -2978,7 +3024,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         deathBedSnapshot.put(event.getEntity().getUniqueId(), participant.diedWithBedAvailable);
         for (Player viewer : Bukkit.getOnlinePlayers())
             if (!viewer.equals(event.getEntity())) viewer.hidePlayer(this, event.getEntity());
-        event.deathMessage(null);
+        // Keep Paper's exact death message (killer, damage type, fall, void, etc.) in chat.
         event.setKeepInventory(false);
         event.setKeepLevel(false);
     }
@@ -3218,6 +3264,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
 
     private void endGame(String winner, boolean announce) {
         clearAllBedrockReturnChecks();
+        clearAllBedlessGlowTasks();
         if (arena == null || ending) return;
         matchStarting = false;
         ending = true;
@@ -3744,6 +3791,13 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             return localRadial >= -BASE_EXIT_TUNNEL_LENGTH && localRadial < BASE_RADIAL_WIDTH
                     && localTangent >= 0 && localTangent < tangentLength
                     && y >= placement.floorY() + 1 && y < placement.floorY() + 4;
+        }
+
+        private boolean isWithinAnyTeamBaseBoundary(Location location) {
+            if (location == null || location.getWorld() == null || !location.getWorld().equals(world)) return false;
+            for (int teamId : basePlacementsByTeam.keySet())
+                if (isWithinTeamBaseBoundary(location, teamId)) return true;
+            return false;
         }
 
         private boolean isArenaShellBlock(int x, int y, int z) {

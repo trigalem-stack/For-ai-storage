@@ -524,6 +524,16 @@ class ArenaContractTests(unittest.TestCase):
                       SOURCE.index("private void clearBedrockReturnCheck")]
         self.assertIn("arena.isSpectatorWithinBoundary(lastSafe)", safe)
 
+    def test_all_teams_can_enter_any_base_in_live_play_and_spectator_mode(self):
+        area = SOURCE[SOURCE.index("private boolean isWithinParticipantArea"):SOURCE.index("private boolean isSafeParticipantLocation")]
+        self.assertIn("arena.isWithinAnyTeamBaseBoundary(location)", area)
+        any_base = SOURCE[SOURCE.index("private boolean isWithinAnyTeamBaseBoundary(Location location)"):
+                          SOURCE.index("private boolean isArenaShellBlock")]
+        self.assertIn("basePlacementsByTeam.keySet()", any_base)
+        self.assertIn("isWithinTeamBaseBoundary(location, teamId)", any_base)
+        spectator = SOURCE[SOURCE.index("private boolean isSpectatorWithinBoundary"):SOURCE.index("private boolean isPlayableLocation")]
+        self.assertIn("baseFootprint.contains(new BlockKey(x, y, z))", spectator)
+
     def test_spectator_bedrock_return_waits_14_ticks_and_ignores_stone(self):
         bedrock_check = SOURCE[SOURCE.index("private boolean isInsideBedrock"):
                                SOURCE.index("private Location spectatorLastSafeLocation")]
@@ -576,7 +586,7 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("visibleOffers.sort(Comparator.comparingInt((Integer index) -> shopOfferPriority(offers.get(index)))", shop)
         priority = SOURCE[SOURCE.index("private int shopOfferPriority"):SOURCE.index("private void openShop(Player player, int category)")]
         self.assertIn("if (offer.category == 1) return 0;", priority)
-        self.assertIn("case STRING, POINTED_DRIPSTONE, IRON_TRAPDOOR, TRIPWIRE_HOOK, SLIME_BLOCK, HONEY_BLOCK, ARMOR_STAND", priority)
+        self.assertIn("case STRING, POINTED_DRIPSTONE, IRON_TRAPDOOR, OAK_PRESSURE_PLATE, TRIPWIRE_HOOK", priority)
         raw_offers = re.findall(r'addOffer\(([01]),\s*"([^"]+)"', SOURCE)
         self.assertGreater(len(raw_offers), 45)
         essentials = {
@@ -682,8 +692,10 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn('pendingMarkerNames.get(id)', SOURCE[SOURCE.index('public void onJoin'):SOURCE.index('private void setupTeamScoreboards')])
         self.assertIn('arena.isPlayableLocation(location)', SOURCE)
         self.assertIn('arena.isInsideBoxBoundary(location)', SOURCE)
-        self.assertIn('arena.isWithinTeamBaseBoundary(location, participant.teamId)', SOURCE)
+        self.assertIn('arena.isWithinAnyTeamBaseBoundary(location)', SOURCE)
         self.assertIn('private boolean isWithinTeamBaseBoundary(Location location, int teamId)', SOURCE)
+        self.assertIn('for (int teamId : basePlacementsByTeam.keySet())', SOURCE)
+        self.assertIn('private boolean isWithinAnyTeamBaseBoundary(Location location)', SOURCE)
 
     def test_ender_pearl_inside_boundary_is_not_rejected_for_unsafe_standing(self):
         pearl = SOURCE[SOURCE.index("public void onEnderPearlBoundaryTeleport"):SOURCE.index("public void onMatchTeleportBoundary")]
@@ -847,7 +859,10 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn('addOffer(0, "Железные двери ×4", new ItemStack(Material.IRON_DOOR, 4), cost(Material.COBBLESTONE, 32));', SOURCE)
         self.assertIn('addOffer(0, "Железные люки ×6", new ItemStack(Material.IRON_TRAPDOOR, 6), cost(Material.COBBLESTONE, 16));', SOURCE)
         self.assertIn('case IRON_TRAPDOOR -> "Железный люк";', SOURCE)
-        self.assertIn('addOffer(0, "Дубовые плиты ×6", new ItemStack(Material.OAK_SLAB, 6), cost(Material.COBBLESTONE, 16));', SOURCE)
+        self.assertIn('addOffer(0, "Дубовые нажимные плиты ×6", new ItemStack(Material.OAK_PRESSURE_PLATE, 6), cost(Material.COBBLESTONE, 16));', SOURCE)
+        self.assertIn('case OAK_PRESSURE_PLATE -> "Дубовая нажимная плита";', SOURCE)
+        self.assertNotIn('addOffer(0, "Дубовые плиты ×6",', SOURCE)
+        self.assertIn('addOffer(1, "Стейки ×8", new ItemStack(Material.COOKED_BEEF, 8), cost(Material.COBBLESTONE, 48));', SOURCE)
         self.assertIn('addOffer(0, "Каменные полублоки ×16", new ItemStack(Material.STONE_SLAB, 16), cost(Material.COBBLESTONE, 8));', SOURCE)
         self.assertIn('addOffer(0, "Деревянные полублоки ×12", new ItemStack(Material.OAK_SLAB, 12), cost(Material.COBBLESTONE, 16));', SOURCE)
         self.assertIn('addOffer(0, "Каменные ступени ×8", new ItemStack(Material.STONE_STAIRS, 8), cost(Material.COBBLESTONE, 8));', SOURCE)
@@ -1105,7 +1120,9 @@ class ArenaContractTests(unittest.TestCase):
         death = SOURCE[SOURCE.index("public void onPlayerDeath"):SOURCE.index("public void onPlayerRespawn")]
         self.assertIn("participant.diedWithBedAvailable = participant.base != null && participant.base.alive", death)
         self.assertIn("deathBedSnapshot.put(event.getEntity().getUniqueId(), participant.diedWithBedAvailable);", death)
-        self.assertIn("event.deathMessage(null);", death)
+        self.assertNotIn("event.deathMessage(null);", death)
+        self.assertIn("exact death message", death.lower())
+        self.assertIn("GameRule.SHOW_DEATH_MESSAGES, true", SOURCE)
         self.assertIn("event.setKeepInventory(false);", death)
         self.assertNotIn("event.getDrops().clear();", death)
         respawn = SOURCE[SOURCE.index("public void onPlayerRespawn"):SOURCE.index("public void onEntityExplosion")]
@@ -1136,7 +1153,27 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("respawnCountdown.contains(event.getPlayer().getUniqueId())", SOURCE)
         self.assertIn("onCountdownInventoryOpen(InventoryOpenEvent event)", SOURCE)
         self.assertIn("onCountdownFoodChange(FoodLevelChangeEvent event)", SOURCE)
-        self.assertIn("event.deathMessage(null);", SOURCE)
+        self.assertNotIn("event.deathMessage(null);", SOURCE)
+
+    def test_bedless_player_gets_particle_free_glow_every_130_seconds_with_chat_countdown(self):
+        self.assertIn("MATCH_GLOW_INTERVAL_TICKS = (2L * 60L + 10L) * 20L", SOURCE)
+        self.assertIn("MATCH_GLOW_DURATION_TICKS = 10 * 20", SOURCE)
+        breaker = SOURCE[SOURCE.index("UUID bedOwner = arena.bedOwners.get(key);"):
+                         SOURCE.index("if (arena.protectedBlocks.contains(key)", SOURCE.index("UUID bedOwner = arena.bedOwners.get(key);"))]
+        self.assertIn("bed.alive = false;", breaker)
+        self.assertIn("scheduleBedlessGlow(bed.ownerId);", breaker)
+        schedule = SOURCE[SOURCE.index("private void scheduleBedlessGlow"):
+                          SOURCE.index("private void clearAllBedlessGlowTasks")]
+        self.assertIn("participant.base.alive", schedule)
+        self.assertIn("bedlessGlowTasks.containsKey(ownerId)", schedule)
+        self.assertIn("runTaskTimer(this, cooldown", schedule)
+        self.assertIn("MATCH_GLOW_INTERVAL_TICKS, MATCH_GLOW_INTERVAL_TICKS", schedule)
+        self.assertIn("PotionEffectType.GLOWING", schedule)
+        self.assertIn("MATCH_GLOW_DURATION_TICKS, 0, true, false, false", schedule)
+        self.assertIn("Подсветка перезарядилась", schedule)
+        self.assertIn("int[] secondsLeft = {10};", schedule)
+        self.assertIn("Подсветка: ", schedule)
+        self.assertIn("Подсветка закончилась.", schedule)
 
     def test_respawn_countdown_keeps_running_offline_and_resumes_on_rejoin(self):
         quit_handler = SOURCE[SOURCE.index("public void onQuit"):SOURCE.index("public void onJoin")]
