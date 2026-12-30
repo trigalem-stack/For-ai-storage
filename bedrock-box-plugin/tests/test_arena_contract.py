@@ -497,15 +497,39 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("Validate only the actual edited geometry", SOURCE)
         self.assertIn("Коробка", (ROOT / "bedrock-box-plugin/README.md").read_text(encoding="utf-8"))
 
-    def test_spectators_are_clamped_inside_the_arena_bedrock_boundary(self):
+    def test_spectators_noclip_through_stone_and_return_to_last_safe_from_void(self):
         move = SOURCE[SOURCE.index("public void onPlayerMove"):SOURCE.index("public void onCreatureSpawn")]
-        self.assertIn("event.getPlayer().getGameMode() == GameMode.SPECTATOR", move)
-        self.assertIn("arena.isSpectatorWithinBoundary(to)", move)
-        self.assertIn("event.setTo(arena.clamp(to));", move)
+        self.assertIn("participant.eliminated || event.getPlayer().getGameMode() == GameMode.SPECTATOR", move)
+        self.assertIn("player.setGameMode(GameMode.SPECTATOR);", move)
+        self.assertIn("if (isSpectatorInsideBedrock(to))", move)
+        self.assertIn("beginSpectatorBedrockCheck(player, participant);", move)
+        self.assertIn("if (!arena.isSpectatorWithinBoundary(to))", move)
+        self.assertIn("event.setTo(lastSafe);", move)
+        self.assertIn("participant.lastSafeLocation = to.clone();", move)
+        spectator_branch = move[move.index("if (participant.eliminated || event.getPlayer().getGameMode() == GameMode.SPECTATOR)"):
+                                move.index("if (!isWithinParticipantArea(to, participant))")]
+        self.assertNotIn("arena.clamp(to)", spectator_branch)
         boundary = SOURCE[SOURCE.index("private boolean isSpectatorWithinBoundary"):SOURCE.index("private boolean isPlayableLocation")]
         self.assertIn("x > minX && x < minX + size - 1", boundary)
         self.assertIn("z > minZ && z < minZ + size - 1", boundary)
         self.assertIn("y > baseY && y < baseY + height - 1", boundary)
+
+    def test_spectator_bedrock_return_waits_14_ticks_and_ignores_stone(self):
+        bedrock_check = SOURCE[SOURCE.index("private boolean isSpectatorInsideBedrock"):
+                               SOURCE.index("private void handleSpectatorTeleportBoundary")]
+        self.assertIn("getType() == Material.BEDROCK", bedrock_check)
+        self.assertNotIn("Material.STONE", bedrock_check)
+        self.assertIn("SPECTATOR_BEDROCK_RETURN_DELAY_TICKS = 14L", SOURCE)
+        timer = SOURCE[SOURCE.index("private void beginSpectatorBedrockCheck"):
+                       SOURCE.index("private void handleSpectatorTeleportBoundary")]
+        self.assertIn("player.getGameMode() != GameMode.SPECTATOR", timer)
+        self.assertIn("isSpectatorInsideBedrock(player.getLocation())", timer)
+        self.assertIn("teleportInternally(player, lastSafe);", timer)
+        pearl = SOURCE[SOURCE.index("public void onEnderPearlBoundaryTeleport"):
+                       SOURCE.index("public void onMatchTeleportBoundary")]
+        self.assertIn("handleSpectatorTeleportBoundary(event, participant);", pearl)
+        self.assertIn("if (!arena.isSpectatorWithinBoundary(target))", SOURCE)
+        self.assertIn("event.setTo(lastSafe);", SOURCE)
 
     def test_teams_are_assigned_distinct_arena_sides(self):
         planner = SOURCE[SOURCE.index("private Map<Integer, BasePlacement> planTeamBasePlacements"):
