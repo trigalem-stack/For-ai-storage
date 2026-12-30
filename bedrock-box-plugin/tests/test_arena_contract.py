@@ -388,8 +388,15 @@ class ArenaContractTests(unittest.TestCase):
             for tangent in (3, 7):
                 for level in range(4):
                     self.assertEqual(tunnel_volume[(radial, tangent, level)], "stone")
+        cap_radial = -EXIT_TUNNEL_LENGTH - 1
+        terminal_cap = {(cap_radial, tangent, level): "stone"
+                        for tangent in range(3, 8) for level in range(4)}
+        self.assertEqual(len(terminal_cap), 20)
+        self.assertTrue(all(block == "stone" for block in terminal_cap.values()))
         builder = SOURCE[SOURCE.index("private void buildBaseExitTunnel"):
                          SOURCE.index("private BlockKey setExitTunnelAir")]
+        self.assertIn("int tunnelCapRadial = -tunnelLength - 1;", builder)
+        self.assertIn("setExitTunnelStone(tunnelCapRadial, floorY + level, tangent, side);", builder)
         self.assertIn("for (int level = 0; level <= 3; level++)", builder)
         self.assertIn("setExitTunnelStone(radial, floorY + level, 3, side);", builder)
         self.assertIn("setExitTunnelStone(radial, floorY + level, 7, side);", builder)
@@ -533,6 +540,7 @@ class ArenaContractTests(unittest.TestCase):
             'addOffer(0, "Белый баннер ×6", new ItemStack(Material.WHITE_BANNER, 6), cost(Material.COBBLESTONE, 16));',
             'addOffer(0, "Рамки ×6", new ItemStack(Material.ITEM_FRAME, 6), cost(Material.COBBLESTONE, 16));',
             'addOffer(0, "Белая шерсть ×8", new ItemStack(Material.WHITE_WOOL, 8), cost(Material.COBBLESTONE, 16));',
+            'addOffer(0, "Белые ковры ×12", new ItemStack(Material.WHITE_CARPET, 12), cost(Material.COBBLESTONE, 16));',
             'addOffer(0, "Эндер-жемчуг", new ItemStack(Material.ENDER_PEARL), cost(Material.IRON_INGOT, 2));',
             'addOffer(0, "Паутина ×4", new ItemStack(Material.COBWEB, 4), cost(Material.IRON_INGOT, 3));',
             'addOffer(0, "Печи ×4", new ItemStack(Material.FURNACE, 4), cost(Material.COBBLESTONE, 16));',
@@ -542,7 +550,7 @@ class ArenaContractTests(unittest.TestCase):
         ):
             self.assertIn(expected, SOURCE)
         self.assertIn('cost(Material.COBBLESTONE, 32));', SOURCE[SOURCE.index('addOffer(0, "Обозначающий блок"'):])
-        self.assertIn('Enchantment.UNBREAKING, 1, Enchantment.FLAME, 1);', SOURCE)
+        self.assertIn('Enchantment.UNBREAKING, 2, Enchantment.FLAME, 1);', SOURCE)
         self.assertIn('onFurnaceBurn(FurnaceBurnEvent event)', SOURCE)
         self.assertIn('onFurnaceSmelt(FurnaceSmeltEvent event)', SOURCE)
         self.assertIn('onInventoryMoveItem(InventoryMoveItemEvent event)', SOURCE)
@@ -559,17 +567,19 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn('setVisibleByDefault(false)', SOURCE)
         self.assertIn('player.showEntity(this, text);', SOURCE)
         self.assertIn('player.hideEntity(this, text);', SOURCE)
-        self.assertIn('player.hideEntity(this, outline);', SOURCE)
-        self.assertIn('hasBlockLineOfSight(player, key)', SOURCE)
+        self.assertIn('private void renderMarkerOutline(Player viewer, BlockKey key)', SOURCE)
+        self.assertIn('if (maySee) renderMarkerOutline(player, key);', SOURCE)
+        self.assertIn('isMarkerPixelVisible(viewer, key, eye, x, y, z)', SOURCE)
         self.assertIn('rayTraceBlocks(eye, ray.normalize(), distance', SOURCE)
         self.assertIn('onMarkerNameChat(AsyncPlayerChatEvent event)', SOURCE)
         self.assertIn('codePoints > 5', SOURCE)
         self.assertIn('text.setSeeThrough(false);', SOURCE)
         self.assertNotIn('spawnParticle(Particle.END_ROD', SOURCE)
-        self.assertIn('BlockDisplay.class', SOURCE)
-        self.assertIn('marker.setGlowing(true);', SOURCE)
-        self.assertIn('new Vector3f(1.02f, 1.02f, 1.02f)', SOURCE)
-        self.assertIn('owner.showEntity(this, outline);', SOURCE)
+        self.assertIn('Particle.DUST', SOURCE)
+        self.assertIn('viewer.spawnParticle(Particle.DUST', SOURCE)
+        self.assertNotIn('BlockDisplay.class', SOURCE)
+        self.assertNotIn('marker.setGlowing(true);', SOURCE)
+        self.assertNotIn('owner.showEntity(this, outline);', SOURCE)
         self.assertIn('onEnderPearlBoundaryTeleport(PlayerTeleportEvent event)', SOURCE)
         self.assertIn('if (!isWithinParticipantArea(target, participant))', SOURCE)
         self.assertNotIn('if (!isSafeParticipantLocation(target, participant))', SOURCE)
@@ -588,7 +598,7 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn('getConfig().set(markerSharingConfigPath(playerId), enabled);', SOURCE)
         self.assertIn('refreshMarkerVisibility();', SOURCE)
         self.assertIn('player.hideEntity(this, text);', SOURCE)
-        self.assertIn('player.hideEntity(this, outline);', SOURCE)
+        self.assertNotIn('shownMarkerOutlineViewers', SOURCE)
         quit_handler = SOURCE[SOURCE.index('public void onQuit'):SOURCE.index('public void onJoin')]
         self.assertNotIn('pendingMarkerNames.remove(id);', quit_handler)
         self.assertIn('pendingMarkerNames.get(id)', SOURCE[SOURCE.index('public void onJoin'):SOURCE.index('private void setupTeamScoreboards')])
@@ -606,15 +616,22 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("event.getCause() == PlayerTeleportEvent.TeleportCause.ENDER_PEARL", teleport)
         self.assertIn("lastSafeLocation(participant)", teleport)
 
-    def test_marker_outline_is_shown_if_any_sampled_block_pixel_has_line_of_sight(self):
-        visibility = SOURCE[SOURCE.index("private boolean hasBlockLineOfSight"):SOURCE.index("private void refreshMarkerVisibility")]
+    def test_marker_outline_is_rendered_per_viewer_only_on_visible_block_pixels(self):
+        visibility = SOURCE[SOURCE.index("private boolean isMarkerPixelVisible"):SOURCE.index("private void refreshMarkerVisibility")]
         self.assertIn("private static final int MARKER_VISIBILITY_PIXEL_GRID = 16;", SOURCE)
-        self.assertIn("for (int pixelU = 0; pixelU < MARKER_VISIBILITY_PIXEL_GRID; pixelU++)", visibility)
-        self.assertIn("for (int pixelV = 0; pixelV < MARKER_VISIBILITY_PIXEL_GRID; pixelV++)", visibility)
+        self.assertIn("for (int pixel = 0; pixel < 4; pixel++)", visibility)
         self.assertIn("BlockKey.of(hit.getHitBlock()).equals(key)", visibility)
-        self.assertIn("return true;", visibility)
         self.assertIn("FluidCollisionMode.NEVER, true", visibility)
-        self.assertIn("boolean maySeeOutline = maySee && hasBlockLineOfSight(player, key);", SOURCE)
+        self.assertIn("viewer.spawnParticle(Particle.DUST", visibility)
+        self.assertIn("if (maySee) renderMarkerOutline(player, key);", SOURCE)
+        self.assertNotIn("BlockDisplay", SOURCE)
+
+    def test_marker_visibility_refreshes_quickly_after_view_and_block_changes(self):
+        self.assertIn('runTaskTimer(this, this::refreshMarkerVisibility, 4L, 4L)', SOURCE)
+        self.assertIn('runTaskLater(this, this::refreshMarkerVisibility, 1L)', SOURCE)
+        self.assertIn('if (maySee) renderMarkerOutline(player, key);', SOURCE)
+        self.assertIn('distanceSquared(new Location(arena.world,', SOURCE)
+        self.assertIn('for (int pixel = 0; pixel < 4; pixel++)', SOURCE)
 
     def test_marker_block_privacy_label_limit_rejoin_and_personal_team_toggle(self):
         self.assertIn("codePoints > 5", SOURCE)
@@ -629,6 +646,12 @@ class ArenaContractTests(unittest.TestCase):
         join_handler = SOURCE[SOURCE.index("public void onJoin"):SOURCE.index("private void setupTeamScoreboards")]
         self.assertIn("pendingMarkerNames.get(id)", join_handler)
         self.assertIn("напишите в чат до 5 символов", join_handler)
+
+    def test_flame_bow_has_unbreaking_two_and_costs_three_iron_and_64_cobblestone(self):
+        self.assertIn('ItemStack flameBow = enchantedTool(Material.BOW, "Лук · Прочность II · Воспламенение I",', SOURCE)
+        self.assertIn('Enchantment.UNBREAKING, 2, Enchantment.FLAME, 1);', SOURCE)
+        self.assertIn('addOffer(1, "Лук · Прочность II · Воспламенение I", flameBow,', SOURCE)
+        self.assertIn('cost(Material.IRON_INGOT, 3), cost(Material.COBBLESTONE, 64));', SOURCE)
 
     def test_fishing_rod_shop_offer_costs_one_iron_and_has_unbreaking_two(self):
         self.assertIn('ItemStack fishingRod = enchantedTool(Material.FISHING_ROD, "Удочка · Прочность II", Enchantment.UNBREAKING, 2);', SOURCE)
@@ -1001,6 +1024,20 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("if (testMatch && !survivors.isEmpty()) return;", winner)
         self.assertIn("if (survivingTeams.size() > 1) return;", winner)
         self.assertIn("endGame(winner, true);", winner)
+
+    def test_death_countdown_suppresses_actions_and_hides_player_until_respawn(self):
+        countdown = SOURCE[SOURCE.index("private void beginRespawnCountdown"):SOURCE.index("public void onPlayerDeath")]
+        self.assertIn("final int[] remaining = {5};", countdown)
+        self.assertIn("remaining[0]--", countdown)
+        self.assertIn("player.setGameMode(GameMode.SURVIVAL);", countdown)
+        self.assertIn("player.setInvulnerable(true);", countdown)
+        self.assertIn("viewer.hidePlayer(this, player)", countdown)
+        self.assertIn("viewer.showPlayer(this, player)", countdown)
+        self.assertIn("boolean bedAliveAtDeath = participant.base != null && participant.base.alive", countdown)
+        self.assertIn("respawnCountdown.contains(event.getPlayer().getUniqueId())", SOURCE)
+        self.assertIn("onCountdownInventoryOpen(InventoryOpenEvent event)", SOURCE)
+        self.assertIn("onCountdownFoodChange(FoodLevelChangeEvent event)", SOURCE)
+        self.assertIn("event.deathMessage(null);", SOURCE)
 
     def test_team_tags_are_visible_in_player_list_and_removed_after_match(self):
         visibility = SOURCE[SOURCE.index("private void setupTeamScoreboards()"):SOURCE.index("private void updateTeamVisibility()")]
