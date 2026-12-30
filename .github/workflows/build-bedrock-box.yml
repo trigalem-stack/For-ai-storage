@@ -53,5 +53,17 @@ jobs:
             echo "BedrockBox JAR is already current."
           else
             git commit -m "Build BedrockBox 1.1 for Paper 1.21.11"
-            git push origin "HEAD:${GITHUB_REF}"
+            for attempt in 1 2 3; do
+              if git push origin "HEAD:${GITHUB_REF}"; then
+                exit 0
+              fi
+              echo "Push attempt ${attempt} failed; rebasing on the latest branch before retrying."
+              git fetch origin "${GITHUB_REF}:refs/remotes/origin/${GITHUB_REF#refs/heads/}"
+              if ! git rebase "origin/${GITHUB_REF#refs/heads/}"; then
+                git rebase --abort || true
+                exit 1
+              fi
+            done
+            echo "Unable to publish the JAR after three push attempts."
+            exit 1
           fi
