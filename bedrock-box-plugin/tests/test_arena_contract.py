@@ -174,7 +174,8 @@ class ArenaContractTests(unittest.TestCase):
         base_layers = [FIXTURE_ROWS[index * 15:(index + 1) * 15] for index in range(5)]
         extension_rows = extract_trio_extension()
         extension = [extension_rows[index * 7:(index + 1) * 7] for index in range(5)]
-        # Only the 3-wide, 2-tangent, 3-high doorway is opened in the original base wall.
+        # Only the 3-wide, 2-tangent, 3-high doorway is opened in the original base wall;
+        # its confirmed missing lower end-corner is filled with stone, leaving both side lanes open.
         for layer in (0, 4):
             for radial in range(2, 5):
                 self.assertNotEqual(base_layers[layer][13][radial], ".")
@@ -182,6 +183,14 @@ class ArenaContractTests(unittest.TestCase):
         for layer in (1, 2, 3):
             self.assertEqual(base_layers[layer][13][2:5], "sss")
             self.assertEqual(base_layers[layer][14][2:5], "###")
+        effective_connector = {(layer, radial, tangent):
+                               ("stone" if (layer, radial, tangent) == (1, 3, 14) else "air")
+                               for layer in range(1, 4) for radial in range(2, 5) for tangent in (13, 14)}
+        self.assertEqual(sum(value == "stone" for value in effective_connector.values()), 1)
+        self.assertEqual(effective_connector[(1, 3, 14)], "stone")
+        self.assertEqual(effective_connector[(1, 2, 14)], "air")
+        self.assertEqual(effective_connector[(1, 4, 14)], "air")
+        self.assertIn("isTrioSideConnectorStoneCell", SOURCE)
         # The wing starts with a filled stone floor/ceiling and an interior opening, not a vertical gap.
         self.assertEqual(extension[0][0][2:5], "sss")
         self.assertEqual(extension[4][0][2:5], "sss")
@@ -388,15 +397,9 @@ class ArenaContractTests(unittest.TestCase):
             for tangent in (3, 7):
                 for level in range(4):
                     self.assertEqual(tunnel_volume[(radial, tangent, level)], "stone")
-        cap_radial = -EXIT_TUNNEL_LENGTH - 1
-        terminal_cap = {(cap_radial, tangent, level): "stone"
-                        for tangent in range(3, 8) for level in range(4)}
-        self.assertEqual(len(terminal_cap), 20)
-        self.assertTrue(all(block == "stone" for block in terminal_cap.values()))
+        self.assertNotIn("tunnelCapRadial", SOURCE)
         builder = SOURCE[SOURCE.index("private void buildBaseExitTunnel"):
                          SOURCE.index("private BlockKey setExitTunnelAir")]
-        self.assertIn("int tunnelCapRadial = -tunnelLength - 1;", builder)
-        self.assertIn("setExitTunnelStone(tunnelCapRadial, floorY + level, tangent, side);", builder)
         self.assertIn("for (int level = 0; level <= 3; level++)", builder)
         self.assertIn("setExitTunnelStone(radial, floorY + level, 3, side);", builder)
         self.assertIn("setExitTunnelStone(radial, floorY + level, 7, side);", builder)
@@ -933,6 +936,7 @@ class ArenaContractTests(unittest.TestCase):
                     trio_walkable.add((radial, tangent))
         # The uploaded map opens a 3-wide, 2-high doorway through the original side wall.
         trio_walkable.update((radial, tangent) for radial in range(2, 5) for tangent in (13, 14))
+        trio_walkable.discard((3, 14))  # filled single stone at the connector's far end; side lanes remain open
         trio_walkable.add((10, 16))  # third shop access
         trio_walkable.difference_update({(8, 16), (9, 16)})  # third double chest occupies its niche
         trio_spawns = ((7, 5), (7, 13), (7, 20))
@@ -956,6 +960,8 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("TRIO_THIRD_BERTH_TANGENT = 20", SOURCE)
         self.assertIn("isTrioSideConnectorCell", SOURCE)
         self.assertIn("trioSideConnectorAir.add(blockKey)", SOURCE)
+        self.assertIn("return layer == 1 && radial == 3 && tangent == 14;", SOURCE)
+        self.assertIn("block.setType(Material.STONE, false);", SOURCE[SOURCE.index("if (playerSlots >= 3 && isTrioSideConnectorStoneCell(layer, x, z))"):SOURCE.index("if (playerSlots >= 3 && isTrioSideConnectorCell(layer, x, z))")])
 
         trader = SOURCE[SOURCE.index("private Location traderLocation"):SOURCE.index("private boolean isInsideBox")]
         self.assertIn("int boothX = 11;", trader)
@@ -1012,13 +1018,14 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("player.setRespawnLocation(respawnLocation, true);", SOURCE)
         death = SOURCE[SOURCE.index("public void onPlayerDeath"):SOURCE.index("public void onPlayerRespawn")]
         self.assertIn("participant.diedWithBedAvailable = participant.base != null && participant.base.alive", death)
+        self.assertIn("deathBedSnapshot.put(event.getEntity().getUniqueId(), participant.diedWithBedAvailable);", death)
+        self.assertIn("event.deathMessage(null);", death)
         self.assertIn("event.setKeepInventory(false);", death)
         self.assertNotIn("event.getDrops().clear();", death)
         respawn = SOURCE[SOURCE.index("public void onPlayerRespawn"):SOURCE.index("public void onEntityExplosion")]
-        self.assertIn("boolean respawnWithBed = participant.diedWithBedAvailable && !participant.eliminated;", respawn)
-        self.assertIn("if (respawnWithBed)", respawn)
-        self.assertNotIn("if (participant.base.alive && !participant.eliminated)", respawn)
-        self.assertIn("player.getInventory().setItem(0, new ItemStack(Material.WOODEN_PICKAXE));", respawn)
+        self.assertIn("Boolean bedAliveAtDeath = deathBedSnapshot.remove(id);", respawn)
+        self.assertIn("beginRespawnCountdown(player, participant, bedAliveAtDeath);", respawn)
+        self.assertNotIn("participant.base.alive", respawn)
         winner = SOURCE[SOURCE.index("private void checkWinner()"):SOURCE.index("private void endGame(")]
         self.assertIn("if (arena == null || ending || matchStarting) return;", winner)
         self.assertIn("if (testMatch && !survivors.isEmpty()) return;", winner)
@@ -1027,13 +1034,17 @@ class ArenaContractTests(unittest.TestCase):
 
     def test_death_countdown_suppresses_actions_and_hides_player_until_respawn(self):
         countdown = SOURCE[SOURCE.index("private void beginRespawnCountdown"):SOURCE.index("public void onPlayerDeath")]
+        self.assertIn("boolean bedAliveAtDeath)", countdown)
         self.assertIn("final int[] remaining = {5};", countdown)
         self.assertIn("remaining[0]--", countdown)
         self.assertIn("player.setGameMode(GameMode.SURVIVAL);", countdown)
         self.assertIn("player.setInvulnerable(true);", countdown)
         self.assertIn("viewer.hidePlayer(this, player)", countdown)
         self.assertIn("viewer.showPlayer(this, player)", countdown)
-        self.assertIn("boolean bedAliveAtDeath = participant.base != null && participant.base.alive", countdown)
+        self.assertNotIn("player.setHealth(1.0);", countdown)
+        self.assertIn("GameRule.DO_IMMEDIATE_RESPAWN, true", SOURCE)
+        self.assertIn("beginRespawnCountdown(player, participant, bedAliveAtDeath);", SOURCE)
+        self.assertNotIn("onLethalDamage", SOURCE)
         self.assertIn("respawnCountdown.contains(event.getPlayer().getUniqueId())", SOURCE)
         self.assertIn("onCountdownInventoryOpen(InventoryOpenEvent event)", SOURCE)
         self.assertIn("onCountdownFoodChange(FoodLevelChangeEvent event)", SOURCE)
