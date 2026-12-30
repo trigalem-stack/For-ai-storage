@@ -581,7 +581,7 @@ class ArenaContractTests(unittest.TestCase):
         self.assertNotIn('spawnParticle(Particle.END_ROD', SOURCE)
         self.assertIn('BlockDisplay.class', SOURCE)
         self.assertIn('marker.setGlowing(true);', SOURCE)
-        self.assertIn('marker.setGlowColorOverride(Color.fromRGB(255, 220, 70));', SOURCE)
+        self.assertIn('marker.setGlowColorOverride(Color.fromRGB(255, 255, 0));', SOURCE)
         self.assertIn('new MarkerInfo(playerId, display.getUniqueId(), outline.getUniqueId())', SOURCE)
         self.assertNotIn('spawnParticle(Particle.DUST', SOURCE)
         self.assertNotIn('owner.showEntity(this, outline);', SOURCE)
@@ -629,7 +629,7 @@ class ArenaContractTests(unittest.TestCase):
         visibility = SOURCE[SOURCE.index("private boolean isMarkerBlockVisible"):SOURCE.index("private void refreshMarkerVisibility")]
         self.assertIn("BlockDisplay.class", SOURCE)
         self.assertIn("marker.setGlowing(true);", SOURCE)
-        self.assertIn("marker.setGlowColorOverride(Color.fromRGB(255, 220, 70));", SOURCE)
+        self.assertIn("marker.setGlowColorOverride(Color.fromRGB(255, 255, 0));", SOURCE)
         self.assertIn("marker.setVisibleByDefault(false);", SOURCE)
         self.assertIn("BlockKey.of(hit.getHitBlock()).equals(key)", visibility)
         self.assertIn("FluidCollisionMode.NEVER, true", visibility)

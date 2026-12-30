@@ -2684,7 +2684,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             marker.setTransformation(new Transformation(new Vector3f(-0.01f, -0.01f, -0.01f),
                     new Quaternionf(), new Vector3f(1.02f, 1.02f, 1.02f), new Quaternionf()));
             marker.setGlowing(true);
-            marker.setGlowColorOverride(Color.fromRGB(255, 220, 70));
+            marker.setGlowColorOverride(Color.fromRGB(255, 255, 0));
             marker.setVisibleByDefault(false);
             marker.setPersistent(false);
         });
