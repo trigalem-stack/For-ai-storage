@@ -3814,6 +3814,8 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             int x = location.getBlockX();
             int y = location.getBlockY();
             int z = location.getBlockZ();
+            // The built base footprint, including its overhang and exits, is valid spectator space too.
+            if (baseFootprint.contains(new BlockKey(x, y, z))) return true;
             // Spectators may fly through the arena, but must remain on the inside of the bedrock boundary.
             return x > minX && x < minX + size - 1
                     && z > minZ && z < minZ + size - 1

@@ -513,6 +513,16 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("x > minX && x < minX + size - 1", boundary)
         self.assertIn("z > minZ && z < minZ + size - 1", boundary)
         self.assertIn("y > baseY && y < baseY + height - 1", boundary)
+        self.assertIn("baseFootprint.contains(new BlockKey(x, y, z))", boundary)
+
+    def test_spectator_teleports_into_built_bases_and_overhangs_are_allowed(self):
+        boundary = SOURCE[SOURCE.index("private boolean isSpectatorWithinBoundary"):
+                          SOURCE.index("private boolean isPlayableLocation")]
+        self.assertIn("baseFootprint.contains(new BlockKey(x, y, z))", boundary)
+        self.assertLess(boundary.index("baseFootprint.contains"), boundary.index("return x > minX"))
+        safe = SOURCE[SOURCE.index("private Location spectatorLastSafeLocation"):
+                      SOURCE.index("private void clearBedrockReturnCheck")]
+        self.assertIn("arena.isSpectatorWithinBoundary(lastSafe)", safe)
 
     def test_spectator_bedrock_return_waits_14_ticks_and_ignores_stone(self):
         bedrock_check = SOURCE[SOURCE.index("private boolean isInsideBedrock"):
