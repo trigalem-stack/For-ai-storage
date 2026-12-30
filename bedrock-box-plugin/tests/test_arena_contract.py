@@ -501,8 +501,8 @@ class ArenaContractTests(unittest.TestCase):
         move = SOURCE[SOURCE.index("public void onPlayerMove"):SOURCE.index("public void onCreatureSpawn")]
         self.assertIn("participant.eliminated || event.getPlayer().getGameMode() == GameMode.SPECTATOR", move)
         self.assertIn("player.setGameMode(GameMode.SPECTATOR);", move)
-        self.assertIn("if (isSpectatorInsideBedrock(to))", move)
-        self.assertIn("beginSpectatorBedrockCheck(player, participant);", move)
+        self.assertIn("if (isInsideBedrock(to))", move)
+        self.assertIn("beginBedrockReturnCheck(player, participant);", move)
         self.assertIn("if (!arena.isSpectatorWithinBoundary(to))", move)
         self.assertIn("event.setTo(lastSafe);", move)
         self.assertIn("participant.lastSafeLocation = to.clone();", move)
@@ -515,21 +515,34 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("y > baseY && y < baseY + height - 1", boundary)
 
     def test_spectator_bedrock_return_waits_14_ticks_and_ignores_stone(self):
-        bedrock_check = SOURCE[SOURCE.index("private boolean isSpectatorInsideBedrock"):
-                               SOURCE.index("private void handleSpectatorTeleportBoundary")]
+        bedrock_check = SOURCE[SOURCE.index("private boolean isInsideBedrock"):
+                               SOURCE.index("private Location spectatorLastSafeLocation")]
         self.assertIn("getType() == Material.BEDROCK", bedrock_check)
         self.assertNotIn("Material.STONE", bedrock_check)
-        self.assertIn("SPECTATOR_BEDROCK_RETURN_DELAY_TICKS = 14L", SOURCE)
-        timer = SOURCE[SOURCE.index("private void beginSpectatorBedrockCheck"):
+        self.assertIn("BEDROCK_RETURN_DELAY_TICKS = 14L", SOURCE)
+        timer = SOURCE[SOURCE.index("private void beginBedrockReturnCheck"):
                        SOURCE.index("private void handleSpectatorTeleportBoundary")]
-        self.assertIn("player.getGameMode() != GameMode.SPECTATOR", timer)
-        self.assertIn("isSpectatorInsideBedrock(player.getLocation())", timer)
+        self.assertIn("isInsideBedrock(player.getLocation())", timer)
         self.assertIn("teleportInternally(player, lastSafe);", timer)
+        self.assertIn("lastSafeLocation(participant)", timer)
+        self.assertIn("clearBedrockReturnCheck(player.getUniqueId())", SOURCE)
         pearl = SOURCE[SOURCE.index("public void onEnderPearlBoundaryTeleport"):
                        SOURCE.index("public void onMatchTeleportBoundary")]
         self.assertIn("handleSpectatorTeleportBoundary(event, participant);", pearl)
-        self.assertIn("if (!arena.isSpectatorWithinBoundary(target))", SOURCE)
+        self.assertIn("if (isInsideBedrock(target))", pearl)
+        self.assertIn("beginBedrockReturnCheck(event.getPlayer(), participant);", pearl)
         self.assertIn("event.setTo(lastSafe);", SOURCE)
+
+    def test_survival_ender_pearl_gets_same_bedrock_delay_and_void_returns_immediately(self):
+        pearl = SOURCE[SOURCE.index("public void onEnderPearlBoundaryTeleport"):
+                       SOURCE.index("public void onMatchTeleportBoundary")]
+        survival_pearl = pearl[pearl.index("Location target = event.getTo();"):]
+        self.assertIn("if (isInsideBedrock(target))", survival_pearl)
+        self.assertIn("beginBedrockReturnCheck(event.getPlayer(), participant);", survival_pearl)
+        self.assertIn("if (!isWithinParticipantArea(target, participant))", survival_pearl)
+        self.assertIn("clearBedrockReturnCheck(event.getPlayer().getUniqueId());", survival_pearl)
+        self.assertIn("if (isInsideBedrock(to) && bedrockReturnChecks.containsKey", SOURCE)
+        self.assertIn("clearBedrockReturnCheck(event.getPlayer().getUniqueId());", SOURCE[SOURCE.index("public void onPlayerMove"):SOURCE.index("public void onCreatureSpawn")])
 
     def test_teams_are_assigned_distinct_arena_sides(self):
         planner = SOURCE[SOURCE.index("private Map<Integer, BasePlacement> planTeamBasePlacements"):

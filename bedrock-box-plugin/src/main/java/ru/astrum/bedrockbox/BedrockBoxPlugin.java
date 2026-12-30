@@ -124,7 +124,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     private static final List<HeightVariant> BASE_HEIGHT_VARIANTS = List.of(
             HeightVariant.LOWEST, HeightVariant.LOW, HeightVariant.MIDDLE, HeightVariant.HIGH, HeightVariant.HIGHEST);
     private static final int BASE_EXIT_TUNNEL_LENGTH = 9;
-    private static final long SPECTATOR_BEDROCK_RETURN_DELAY_TICKS = 14L;
+    private static final long BEDROCK_RETURN_DELAY_TICKS = 14L;
     private static final int BASE_RADIAL_WIDTH = 13;
     private static final int BASE_TANGENT_LENGTH = 15;
     private static final int SOLO_BASE_TANGENT_LENGTH = 7;
@@ -270,7 +270,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     private final Set<UUID> internalTeleports = new HashSet<>();
     private final Set<UUID> respawnCountdown = new HashSet<>();
     private final Map<UUID, RespawnCountdownState> respawnCountdownStates = new HashMap<>();
-    private final Map<UUID, Object> spectatorBedrockChecks = new HashMap<>();
+    private final Map<UUID, Object> bedrockReturnChecks = new HashMap<>();
     private final Map<UUID, Boolean> deathBedSnapshot = new HashMap<>();
     private final Set<BlockKey> extraBreakGuard = new HashSet<>();
     private final List<Offer> offers = new ArrayList<>();
@@ -922,7 +922,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     }
 
     private void abortMatchStart(Exception exception, World fallbackWorld) {
-        clearAllSpectatorBedrockChecks();
+        clearAllBedrockReturnChecks();
         String reason = exception.getMessage() == null ? exception.getClass().getSimpleName() : exception.getMessage();
         getLogger().severe("Не удалось создать Bedrock Box: " + reason);
         exception.printStackTrace();
@@ -2385,7 +2385,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         return participant.spawn == null ? null : participant.spawn.clone();
     }
 
-    private boolean isSpectatorInsideBedrock(Location location) {
+    private boolean isInsideBedrock(Location location) {
         if (arena == null || location == null || location.getWorld() == null
                 || !location.getWorld().equals(arena.world)) return false;
         World world = location.getWorld();
@@ -2400,43 +2400,43 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         if (arena == null || participant == null) return null;
         Location lastSafe = participant.lastSafeLocation;
         if (lastSafe != null && arena.isSpectatorWithinBoundary(lastSafe)
-                && !isSpectatorInsideBedrock(lastSafe)) return lastSafe.clone();
+                && !isInsideBedrock(lastSafe)) return lastSafe.clone();
         return arena.spectatorSpawn();
     }
 
-    private void clearSpectatorBedrockCheck(UUID playerId) {
-        spectatorBedrockChecks.remove(playerId);
+    private void clearBedrockReturnCheck(UUID playerId) {
+        bedrockReturnChecks.remove(playerId);
     }
 
-    private void clearAllSpectatorBedrockChecks() {
-        spectatorBedrockChecks.clear();
+    private void clearAllBedrockReturnChecks() {
+        bedrockReturnChecks.clear();
     }
 
-    private void beginSpectatorBedrockCheck(Player player, Participant participant) {
+    private void beginBedrockReturnCheck(Player player, Participant participant) {
         UUID id = player.getUniqueId();
-        if (spectatorBedrockChecks.containsKey(id) || arena == null) return;
+        if (bedrockReturnChecks.containsKey(id) || arena == null) return;
         Object token = new Object();
         GameArena checkedArena = arena;
-        spectatorBedrockChecks.put(id, token);
+        bedrockReturnChecks.put(id, token);
         Bukkit.getScheduler().runTaskLater(this, () -> {
-            if (spectatorBedrockChecks.get(id) != token) return;
-            spectatorBedrockChecks.remove(id);
+            if (bedrockReturnChecks.get(id) != token) return;
+            bedrockReturnChecks.remove(id);
             if (arena != checkedArena || participants.get(id) != participant || !player.isOnline()
-                    || player.getGameMode() != GameMode.SPECTATOR
-                    || !isSpectatorInsideBedrock(player.getLocation())) return;
-            Location lastSafe = spectatorLastSafeLocation(participant);
+                    || !isInsideBedrock(player.getLocation())) return;
+            Location lastSafe = participant.eliminated || player.getGameMode() == GameMode.SPECTATOR
+                    ? spectatorLastSafeLocation(participant) : lastSafeLocation(participant);
             if (lastSafe != null) teleportInternally(player, lastSafe);
-        }, SPECTATOR_BEDROCK_RETURN_DELAY_TICKS);
+        }, BEDROCK_RETURN_DELAY_TICKS);
     }
 
     private void handleSpectatorTeleportBoundary(PlayerTeleportEvent event, Participant participant) {
         Location target = event.getTo();
         if (target == null || arena == null) return;
-        if (isSpectatorInsideBedrock(target)) {
-            beginSpectatorBedrockCheck(event.getPlayer(), participant);
+        if (isInsideBedrock(target)) {
+            beginBedrockReturnCheck(event.getPlayer(), participant);
             return;
         }
-        clearSpectatorBedrockCheck(event.getPlayer().getUniqueId());
+        clearBedrockReturnCheck(event.getPlayer().getUniqueId());
         if (!arena.isSpectatorWithinBoundary(target)) {
             Location lastSafe = spectatorLastSafeLocation(participant);
             if (lastSafe != null) event.setTo(lastSafe);
@@ -2458,6 +2458,11 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             return;
         }
         Location target = event.getTo();
+        if (isInsideBedrock(target)) {
+            beginBedrockReturnCheck(event.getPlayer(), participant);
+            return;
+        }
+        clearBedrockReturnCheck(event.getPlayer().getUniqueId());
         if (!isWithinParticipantArea(target, participant)) {
             Location lastSafe = lastSafeLocation(participant);
             if (lastSafe != null) event.setTo(lastSafe);
@@ -2500,11 +2505,11 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             Player player = event.getPlayer();
             if (participant.eliminated && player.getGameMode() != GameMode.SPECTATOR)
                 player.setGameMode(GameMode.SPECTATOR);
-            if (isSpectatorInsideBedrock(to)) {
-                beginSpectatorBedrockCheck(player, participant);
+            if (isInsideBedrock(to)) {
+                beginBedrockReturnCheck(player, participant);
                 return;
             }
-            clearSpectatorBedrockCheck(player.getUniqueId());
+            clearBedrockReturnCheck(player.getUniqueId());
             if (!arena.isSpectatorWithinBoundary(to)) {
                 Location lastSafe = spectatorLastSafeLocation(participant);
                 if (lastSafe != null) event.setTo(lastSafe);
@@ -2514,6 +2519,8 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             participant.lastSafeLocation = to.clone();
             return;
         }
+        if (isInsideBedrock(to) && bedrockReturnChecks.containsKey(event.getPlayer().getUniqueId())) return;
+        clearBedrockReturnCheck(event.getPlayer().getUniqueId());
         if (!isWithinParticipantArea(to, participant)) {
             Location lastSafe = lastSafeLocation(participant);
             event.setTo(lastSafe == null ? arena.clamp(to) : lastSafe);
@@ -2935,7 +2942,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         } else {
             player.setGameMode(GameMode.SPECTATOR);
             participant.lastSafeLocation = respawnLocation.clone();
-            clearSpectatorBedrockCheck(id);
+            clearBedrockReturnCheck(id);
             checkWinner();
         }
         revealAndUnlock(player);
@@ -2998,7 +3005,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         event.setRespawnLocation(arena.spectatorSpawn());
         participant.eliminated = true;
         participant.lastSafeLocation = arena.spectatorSpawn();
-        clearSpectatorBedrockCheck(id);
+        clearBedrockReturnCheck(id);
         Bukkit.getScheduler().runTask(this, () -> {
             if (arena != null && participants.get(id) == participant) {
                 event.getPlayer().setGameMode(GameMode.SPECTATOR);
@@ -3021,7 +3028,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         UUID id = event.getPlayer().getUniqueId();
-        clearSpectatorBedrockCheck(id);
+        clearBedrockReturnCheck(id);
         for (Set<UUID> viewers : shownMarkerTextViewers.values()) viewers.remove(id);
         for (Set<UUID> viewers : shownMarkerOutlineViewers.values()) viewers.remove(id);
         Participant participant = participants.get(id);
@@ -3046,7 +3053,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
         UUID id = event.getPlayer().getUniqueId();
-        clearSpectatorBedrockCheck(id);
+        clearBedrockReturnCheck(id);
         PlayerState restore = pendingRestore.remove(id);
         if (restore != null && arena == null) {
             clearRespawnCountdown(id);
@@ -3210,7 +3217,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     }
 
     private void endGame(String winner, boolean announce) {
-        clearAllSpectatorBedrockChecks();
+        clearAllBedrockReturnChecks();
         if (arena == null || ending) return;
         matchStarting = false;
         ending = true;
