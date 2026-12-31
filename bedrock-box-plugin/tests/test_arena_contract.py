@@ -805,16 +805,17 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("Map.copyOf(item.getEnchantments())", item_cost)
         self.assertNotIn("getDisplayName", item_cost)
 
-    def test_shop_ignores_synthetic_double_clicks_to_prevent_duplicate_purchases(self):
+    def test_shop_counts_double_click_input_and_deduplicates_only_rapid_duplicate_callbacks(self):
         click = SOURCE[SOURCE.index("public void onInventoryClick(InventoryClickEvent event)"):
                        SOURCE.index("public void onInventoryDrag(InventoryDragEvent event)")]
         shop_click = click[click.index("if (!(holder instanceof ShopHolder shopHolder)) return;"):]
         self.assertIn("event.setCancelled(true);", shop_click)
-        self.assertIn("event.getClick() != ClickType.LEFT && event.getClick() != ClickType.RIGHT", shop_click)
-        self.assertIn("event.getAction() == InventoryAction.COLLECT_TO_CURSOR", shop_click)
-        self.assertIn("if (index != null) purchase(player, index);", shop_click)
-        self.assertLess(shop_click.index("event.getClick() != ClickType.LEFT"),
-                        shop_click.index("purchase(player, index)"))
+        self.assertIn("event.getClick() != ClickType.DOUBLE_CLICK", shop_click)
+        self.assertIn("if (index != null && !isDuplicateShopPurchaseClick(player, index)) purchase(player, index);", shop_click)
+        dedupe = SOURCE[SOURCE.index("private boolean isDuplicateShopPurchaseClick"):SOURCE.index("public void onInventoryDrag")]
+        self.assertIn("now - previous.nanoTime() < SHOP_DUPLICATE_EVENT_WINDOW_NANOS", dedupe)
+        self.assertIn("SHOP_DUPLICATE_EVENT_WINDOW_NANOS = 5_000_000L", SOURCE)
+        self.assertIn("new ShopClickStamp(offerIndex, now)", dedupe)
 
     def test_shop_pagination_turns_forward_and_back_and_exposes_every_offer(self):
         shop = SOURCE[SOURCE.index("private void openShop(Player player, int category, int requestedPage)"):
