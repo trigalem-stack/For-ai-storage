@@ -3,32 +3,64 @@ package com.trigalem.cardboardvr;
 import com.mojang.blaze3d.platform.Window;
 
 /**
- * Геометрия линз в стиле Google Cardboard — одна и та же математика
- * для шейдера и для мыши.
+ * Геометрия окна глаза и линз — одна и та же математика для шейдера
+ * и для мыши.
  *
- * <p>Алгоритм взят из классической реализации «lens distortion»
- * (Dolphin Emulator, `dolphin-emu/dolphin#4209`, по подходу Google
- * Cardboard SDK): исходный кадр вписывается в прямоугольник глаза
- * с сохранением пропорций (по центру, без растяжения и без обрезки),
- * дальше радиус гнётся Брауном–Конради вокруг центра линзы.
- * Базовый масштаб {@link #fitSize()} подбирается так, чтобы углы
- * кадра после изгиба оставались внутри текстуры — картинка не
- * режется, а края плавно уходят в изгиб линзы.</p>
+ * <p>Каждый глаз — округлённый прямоугольник окна (как в просмотрщике
+ * мобильного VR: картинка заполняет окно целиком, углы срезаны под
+ * линзы шлема). Кадр «накрывает» окно с сохранением пропорций:
+ * растяжения нет, по бокам может срезаться часть широкого кадра —
+ * ползунок масштаба отодвигает картинку назад, если нужно видеть
+ * больше. Дальше радиус гнётся полиномом Google Cardboard вокруг
+ * центра линзы (сдвиг — IPD). Базовый коэффициент {@link #fitSize()}
+ * подбирается так, чтобы изогнутая картинка не уезжала за текстуру.</p>
  *
- * <p>Мышь переводится ровно той же формулой, что и шейдер, поэтому
- * курсор (он рисуется игрой в исходный кадр) виден сразу в обоих
- * глазах и ровно под физической мышью. Итоговые координаты
- * зажимаются в экран, чтобы курсор не пропадал за пределами кадра
- * (например, в чёрных letterbox-полосах над/под картинкой он
- * прилипает к краю картинки, а не исчезает).</p>
+ * <p>Мышь переводится ровно той же формулой, что и шейдер, а результат
+ * зажимается в экран: курсор отрисован в исходном кадре и потому
+ * виден в <b>обоих</b> глазах сразу, ровно под физической мышью.
+ * Раньше курсор мог уехать за пределы видимой области одного глаза
+ * (сильный IPD/дисторсия от старого конфига) и там пропадать —
+ * теперь он прилипает к краю видимого, а не исчезает.</p>
  */
 public final class VrMath {
+	/** Отступ окна глаза от краёв половины экрана, доля стороны глаза. */
+	public static final double WINDOW_MARGIN_FRAC = 0.035;
+	/** Радиус закругления углов окна, доля меньшей стороны окна. */
+	public static final double CORNER_RADIUS_FRAC = 0.16;
+
 	private VrMath() {
 	}
 
 	/**
-	 * Базовый масштаб дисторсии в контентных NDC: наибольшее значение,
-	 * при котором углы и края вписанной картинки после изгиба всё ещё
+	 * Раскладка окна и картинки внутри одного глаза.
+	 *
+	 * @return {@code [winMarginX, winMarginY, winW, winH, contentOriginX,
+	 * 		contentOriginY, contentW, contentH, cornerRadius]} в пикселях;
+	 * 		origin — от левого-нижнего угла глаза (Y вверх), может быть
+	 * 		отрицательным по X, когда картинка шире окна и срезана по бокам.
+	 */
+	public static double[] contentLayout(int destW, int destH, int srcW, int srcH) {
+		double eyeW = destW / 2.0;
+		double eyeH = destH;
+		double mx = eyeW * WINDOW_MARGIN_FRAC;
+		double my = eyeH * WINDOW_MARGIN_FRAC;
+		double winW = eyeW - 2.0 * mx;
+		double winH = eyeH - 2.0 * my;
+
+		// Картинка накрывает окно целиком с сохранением пропорций.
+		double fit = Math.max(winW / srcW, winH / srcH);
+		double cw = srcW * fit;
+		double ch = srcH * fit;
+		double ox = mx + (winW - cw) / 2.0;
+		double oy = my + (winH - ch) / 2.0;
+
+		double corner = CORNER_RADIUS_FRAC * Math.min(winW, winH);
+		return new double[] {mx, my, winW, winH, ox, oy, cw, ch, corner};
+	}
+
+	/**
+	 * Базовый масштаб дисторсии (K[0]) в контентных NDC: наибольшее
+	 * значение, при котором углы и края картинки после изгиба всё ещё
 	 * попадают в текстуру. Считается по границам контентного
 	 * прямоугольника для обоих знаков IPD.
 	 */
@@ -73,26 +105,7 @@ public final class VrMath {
 		return Math.max(0.05, Math.min(3.0, size));
 	}
 
-	/**
-	 * Размер вписанной картинки (контента) внутри одного глаза в пикселях
-	 * кадра: исходный кадр с его пропорциями, вписанный в половину экрана.
-	 *
-	 * @return {@code [contentW, contentH, marginX, marginY]} — размер и
-	 * 		отступы от левого-нижнего угла глаза (Y — вниз для удобства
-	 * 		мыши; в шейдер отступ по Y симметричен, но передаётся тот же).
-	 */
-	public static double[] contentRect(int frameW, int frameH) {
-		double eyeW = frameW / 2.0;
-		double eyeH = frameH;
-		double fit = Math.min(eyeW / frameW, eyeH / frameH);
-		double cw = frameW * fit;
-		double ch = frameH * fit;
-		double mx = (eyeW - cw) / 2.0;
-		double my = (eyeH - ch) / 2.0;
-		return new double[] {cw, ch, mx, my};
-	}
-
-	/** Коэффициент радиального изгиба в точке контентных NDC (как в шейдере). */
+	/** Значение полинома дисторсии в точке контентных NDC (как в шейдере). */
 	public static double distortionFactor(double ex, double ey) {
 		VrConfig config = VrConfig.get();
 		double d2 = ex * ex + ey * ey;
@@ -124,15 +137,16 @@ public final class VrMath {
 		boolean left = rawX < fbW * 0.5;
 		double eyeX0 = left ? 0.0 : eyeW;
 
-		double[] rect = contentRect(fbW, fbH);
-		double cw = rect[0];
-		double ch = rect[1];
-		double mx = rect[2];
-		double myTop = rect[3];
+		double[] layout = contentLayout(fbW, fbH, fbW, fbH);
+		double contentOx = layout[4];
+		double contentOyBottom = layout[5];
+		double cw = layout[6];
+		double ch = layout[7];
 
 		// Контентный uv: u — по ширине картинки, v — вверх от её низа.
-		double cu = (rawX - eyeX0 - mx) / cw;
-		double cvDown = (rawY - myTop) / ch;
+		double cu = (rawX - eyeX0 - contentOx) / cw;
+		double topDown = fbH - contentOyBottom - ch;
+		double cvDown = (rawY - topDown) / ch;
 		double v = 1.0 - cvDown;
 
 		double off = (left ? -1.0 : 1.0) * config.ipd();

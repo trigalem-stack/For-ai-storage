@@ -107,6 +107,17 @@ public final class VrConfig {
 	}
 
 	private void readJson(JsonObject root) {
+		// Формат конфига младше 3 (версии до 1.3.0): другие единицы IPD
+		// и масштаба, старые значения ломают картинку — сбрасываем всё
+		// к значениям по умолчанию и переписываем файл в новом формате.
+		JsonElement versionElement = root.get("configVersion");
+		if (versionElement == null || !versionElement.isJsonPrimitive()
+				|| !versionElement.getAsJsonPrimitive().isNumber()
+				|| versionElement.getAsInt() < 3) {
+			CardboardVrSbs.LOGGER.warn("Старый формат конфига — настройки сброшены к значениям по умолчанию");
+			this.resetToDefaults();
+			return;
+		}
 		this.enabled = readBoolean(root, "enabled", this.enabled);
 		this.ipd = readDouble(root, "ipd", this.ipd);
 		this.k1 = readDouble(root, "k1", this.k1);
@@ -116,6 +127,7 @@ public final class VrConfig {
 
 	private JsonObject toJson() {
 		JsonObject root = new JsonObject();
+		root.addProperty("configVersion", 3);
 		root.addProperty("enabled", this.enabled);
 		root.addProperty("ipd", this.ipd);
 		root.addProperty("k1", this.k1);
