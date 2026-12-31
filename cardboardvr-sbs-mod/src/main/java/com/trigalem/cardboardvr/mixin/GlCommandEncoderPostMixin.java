@@ -1,13 +1,10 @@
 package com.trigalem.cardboardvr.mixin;
 
 import com.mojang.renderpearl.api.textures.GpuTextureView;
-import com.mojang.renderpearl.backend.opengl.GlCommandEncoder;
-import com.mojang.renderpearl.backend.opengl.GlDevice;
 import com.mojang.renderpearl.backend.opengl.GlTexture;
 import com.trigalem.cardboardvr.VrConfig;
 import com.trigalem.cardboardvr.render.VrPostProcessor;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -26,19 +23,29 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * же самую текстуру. Сцена при этом рендерится ровно один раз — потери
  * FPS нет, только один проход по уже готовому кадру. Если проход не
  * удался, блит не отменяется и игра показывает обычную картинку.</p>
+ *
+ * <p>Класс {@code GlCommandEncoder} пакетно-приватный, поэтому цель задана
+ * строкой через {@code targets}, а не классом. Точка перехвата — вызов
+ * {@code GlStateManager._disableScissorTest()}: это ровно та строка, где
+ * оригинальный метод уже сделал {@code makeCurrent(windowHandle)} (контекст
+ * текущего окна активен) и ещё не тронул GL-состояние, — то есть идеальное
+ * место, чтобы подменить блит своим проходом и при отмене ничего не
+ * ломать.</p>
  */
-@Mixin(GlCommandEncoder.class)
+@Mixin(targets = "com.mojang.renderpearl.backend.opengl.GlCommandEncoder")
 public abstract class GlCommandEncoderPostMixin {
-	@Shadow
-	private GlDevice device;
 
-	@Inject(method = "presentTexture", at = @At("HEAD"), cancellable = true)
+	@Inject(
+			method = "presentTexture",
+			at = @At(
+					value = "INVOKE",
+					target = "Lcom/mojang/renderpearl/backend/opengl/GlStateManager;._disableScissorTest()V"),
+			cancellable = true)
 	private void cardboardvr$presentTexture(long windowHandle, GpuTextureView textureView,
 			int swapchainWidth, int swapchainHeight, CallbackInfo ci) {
 		if (!VrConfig.get().isEnabled()) {
 			return;
 		}
-		((GlDeviceAccessor) (Object) this.device).cardboardvr$makeCurrent(windowHandle);
 		int texId = ((GlTexture) textureView.texture()).glId();
 		boolean drawn = VrPostProcessor.tryPresent(texId,
 				textureView.getWidth(0), textureView.getHeight(0),

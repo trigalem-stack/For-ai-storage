@@ -7,7 +7,7 @@ import net.minecraft.client.MouseHandler;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * Корректная мышь в VR-режиме.
@@ -36,7 +36,7 @@ public abstract class MouseHandlerMixin {
 			method = "getScaledXPos(Lcom/mojang/blaze3d/platform/Window;)D",
 			at = @At("RETURN"),
 			cancellable = true)
-	private void cardboardvr$scaledX(Window window, CallbackInfoReturnInfo cir) {
+	private void cardboardvr$scaledX(Window window, CallbackInfoReturnable<Double> cir) {
 		if (!VrConfig.get().isEnabled()) {
 			return;
 		}
@@ -51,7 +51,7 @@ public abstract class MouseHandlerMixin {
 			method = "getScaledYPos(Lcom/mojang/blaze3d/platform/Window;)D",
 			at = @At("RETURN"),
 			cancellable = true)
-	private void cardboardvr$scaledY(Window window, CallbackInfoReturnInfo cir) {
+	private void cardboardvr$scaledY(Window window, CallbackInfoReturnable<Double> cir) {
 		if (!VrConfig.get().isEnabled()) {
 			return;
 		}

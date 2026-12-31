@@ -4,7 +4,7 @@ import com.trigalem.cardboardvr.CardboardVrSbs;
 import com.trigalem.cardboardvr.VrConfig;
 import com.trigalem.cardboardvr.VrMath;
 import org.lwjgl.BufferUtils;
-import org.lwjgl.opengl.GL;
+import org.lwjgl.glfw.GLFW;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL15;
@@ -67,7 +67,7 @@ public final class VrPostProcessor {
 		if (srcTexId == 0 || srcW <= 0 || srcH <= 0 || swapW <= 0 || swapH <= 0) {
 			return false;
 		}
-		if (GL.getContext() == null) {
+		if (GLFW.glfwGetCurrentContext() == 0L) {
 			return false;
 		}
 		if (!ensureProgram()) {
@@ -98,10 +98,6 @@ public final class VrPostProcessor {
 		boolean prevScissorTest = GL11.glGetBoolean(GL11.GL_SCISSOR_TEST);
 		boolean prevStencilTest = GL11.glGetBoolean(GL11.GL_STENCIL_TEST);
 		boolean prevDepthMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK);
-		int prevBlendSrcRgb = GL11.glGetInteger(GL11.GL_BLEND_SRC_RGB);
-		int prevBlendDstRgb = GL11.glGetInteger(GL11.GL_BLEND_DST_RGB);
-		int prevBlendSrcAlpha = GL11.glGetInteger(GL11.GL_BLEND_SRC_ALPHA);
-		int prevBlendDstAlpha = GL11.glGetInteger(GL11.GL_BLEND_DST_ALPHA);
 		GL11.glGetIntegerv(GL11.GL_VIEWPORT, VIEWPORT_BUFFER);
 		int prevVpX = VIEWPORT_BUFFER.get(0);
 		int prevVpY = VIEWPORT_BUFFER.get(1);
@@ -161,7 +157,6 @@ public final class VrPostProcessor {
 			GL20.glUseProgram(prevProgram);
 			GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, prevFramebuffer);
 			GL11.glViewport(prevVpX, prevVpY, prevVpW, prevVpH);
-			GL11.glBlendFuncSeparate(prevBlendSrcRgb, prevBlendDstRgb, prevBlendSrcAlpha, prevBlendDstAlpha);
 			setEnabled(GL11.GL_BLEND, prevBlend);
 			setEnabled(GL11.GL_DEPTH_TEST, prevDepthTest);
 			setEnabled(GL11.GL_CULL_FACE, prevCullFace);
