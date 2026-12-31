@@ -1,4 +1,4 @@
-# Содержимое cardboardvr-sbs-mod/build/libs/cardboardvr-sbs-1.0.0.jar (сборка 52983532956)
+# Содержимое cardboardvr-sbs-mod/build/libs/cardboardvr-sbs-1.0.1.jar (сборка 52986571836)
 
 ## Манифест
 ```
@@ -17,7 +17,7 @@ Fabric-Mixin-Group: net.fabricmc
 
 ## Файлы
 ```
-Archive:  cardboardvr-sbs-mod/build/libs/cardboardvr-sbs-1.0.0.jar
+Archive:  cardboardvr-sbs-mod/build/libs/cardboardvr-sbs-1.0.1.jar
   Length      Date    Time    Name
 ---------  ---------- -----   ----
         0  1980-02-01 00:00   META-INF/
