@@ -39,8 +39,9 @@ public abstract class GlCommandEncoderPostMixin {
 			method = "presentTexture",
 			at = @At(
 					value = "INVOKE",
-					target = "Lcom/mojang/renderpearl/backend/opengl/GlStateManager;._disableScissorTest()V"),
-			cancellable = true)
+					target = "Lcom/mojang/renderpearl/backend/opengl/GlStateManager;_disableScissorTest()V"),
+			cancellable = true,
+			require = 0)
 	private void cardboardvr$presentTexture(long windowHandle, GpuTextureView textureView,
 			int swapchainWidth, int swapchainHeight, CallbackInfo ci) {
 		if (!VrConfig.get().isEnabled()) {
