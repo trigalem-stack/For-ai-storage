@@ -805,6 +805,17 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("Map.copyOf(item.getEnchantments())", item_cost)
         self.assertNotIn("getDisplayName", item_cost)
 
+    def test_shop_ignores_synthetic_double_clicks_to_prevent_duplicate_purchases(self):
+        click = SOURCE[SOURCE.index("public void onInventoryClick(InventoryClickEvent event)"):
+                       SOURCE.index("public void onInventoryDrag(InventoryDragEvent event)")]
+        shop_click = click[click.index("if (!(holder instanceof ShopHolder shopHolder)) return;"):]
+        self.assertIn("event.setCancelled(true);", shop_click)
+        self.assertIn("event.getClick() != ClickType.LEFT && event.getClick() != ClickType.RIGHT", shop_click)
+        self.assertIn("event.getAction() == InventoryAction.COLLECT_TO_CURSOR", shop_click)
+        self.assertIn("if (index != null) purchase(player, index);", shop_click)
+        self.assertLess(shop_click.index("event.getClick() != ClickType.LEFT"),
+                        shop_click.index("purchase(player, index)"))
+
     def test_shop_pagination_turns_forward_and_back_and_exposes_every_offer(self):
         shop = SOURCE[SOURCE.index("private void openShop(Player player, int category, int requestedPage)"):
                       SOURCE.index("private ItemStack shopPageButton")]
@@ -1177,7 +1188,7 @@ class ArenaContractTests(unittest.TestCase):
     def test_bedless_players_share_glow_cycle_started_by_first_bed_break(self):
         self.assertIn("MATCH_GLOW_INTERVAL_TICKS = (2L * 60L + 10L) * 20L", SOURCE)
         self.assertIn("MATCH_GLOW_WARNING_SECONDS = 10", SOURCE)
-        self.assertIn("MATCH_GLOW_DURATION_TICKS = 10 * 20", SOURCE)
+        self.assertIn("MATCH_GLOW_DURATION_TICKS = 12 * 20", SOURCE)
         breaker = SOURCE[SOURCE.index("UUID bedOwner = arena.bedOwners.get(key);"):
                          SOURCE.index("if (arena.protectedBlocks.contains(key)", SOURCE.index("UUID bedOwner = arena.bedOwners.get(key);"))]
         self.assertIn("bed.alive = false;", breaker)

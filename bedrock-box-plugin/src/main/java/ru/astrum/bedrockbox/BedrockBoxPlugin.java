@@ -75,6 +75,7 @@ import org.bukkit.event.entity.FoodLevelChangeEvent;
 import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryAction;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
@@ -131,7 +132,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     private static final long BEDROCK_RETURN_DELAY_TICKS = 14L;
     private static final long MATCH_GLOW_INTERVAL_TICKS = (2L * 60L + 10L) * 20L;
     private static final int MATCH_GLOW_WARNING_SECONDS = 10;
-    private static final int MATCH_GLOW_DURATION_TICKS = 10 * 20;
+    private static final int MATCH_GLOW_DURATION_TICKS = 12 * 20;
     private static final int BASE_RADIAL_WIDTH = 13;
     private static final int BASE_TANGENT_LENGTH = 15;
     private static final int SOLO_BASE_TANGENT_LENGTH = 7;
@@ -2843,6 +2844,11 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         if (!(holder instanceof ShopHolder shopHolder)) return;
         event.setCancelled(true);
         if (!(event.getWhoClicked() instanceof Player player)) return;
+        // Double-click/collect, shift, number-key and other synthetic inventory actions
+        // are not purchases. In particular, a DOUBLE_CLICK packet can follow the two
+        // physical clicks and otherwise dispatch an extra transaction for the same item.
+        if (event.getClick() != ClickType.LEFT && event.getClick() != ClickType.RIGHT) return;
+        if (event.getAction() == InventoryAction.COLLECT_TO_CURSOR) return;
         ItemStack clicked = event.getCurrentItem();
         if (clicked == null || !clicked.hasItemMeta()) return;
         if (clicked.getItemMeta().getPersistentDataContainer().has(markerSettingsOpenKey, PersistentDataType.BYTE)) {
