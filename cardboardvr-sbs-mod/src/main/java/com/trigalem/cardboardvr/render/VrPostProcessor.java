@@ -4,7 +4,6 @@ import com.trigalem.cardboardvr.CardboardVrSbs;
 import com.trigalem.cardboardvr.VrConfig;
 import com.trigalem.cardboardvr.VrMath;
 import org.lwjgl.BufferUtils;
-import org.lwjgl.glfw.GLFW;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL15;
@@ -67,9 +66,11 @@ public final class VrPostProcessor {
 		if (srcTexId == 0 || srcW <= 0 || srcH <= 0 || swapW <= 0 || swapH <= 0) {
 			return false;
 		}
-		if (GLFW.glfwGetCurrentContext() == 0L) {
-			return false;
-		}
+		// Контекст явно не проверяем: нас зовут из presentTexture сразу после
+		// ванильного makeCurrent(windowHandle), то есть контекст текущего
+		// окна гарантированно активен. Если это вдруг не так, первый же
+		// GL-вызов бросит исключение - оно поймается в catch ниже, и дальше
+		// работает обычный блит.
 		if (!ensureProgram()) {
 			return false;
 		}
