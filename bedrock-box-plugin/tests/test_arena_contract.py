@@ -805,17 +805,19 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("Map.copyOf(item.getEnchantments())", item_cost)
         self.assertNotIn("getDisplayName", item_cost)
 
-    def test_shop_counts_double_click_input_and_deduplicates_only_rapid_duplicate_callbacks(self):
+    def test_shop_ignores_collect_to_cursor_without_time_deduping_real_clicks(self):
         click = SOURCE[SOURCE.index("public void onInventoryClick(InventoryClickEvent event)"):
                        SOURCE.index("public void onInventoryDrag(InventoryDragEvent event)")]
         shop_click = click[click.index("if (!(holder instanceof ShopHolder shopHolder)) return;"):]
         self.assertIn("event.setCancelled(true);", shop_click)
         self.assertIn("event.getClick() != ClickType.DOUBLE_CLICK", shop_click)
-        self.assertIn("if (index != null && !isDuplicateShopPurchaseClick(player, index)) purchase(player, index);", shop_click)
-        dedupe = SOURCE[SOURCE.index("private boolean isDuplicateShopPurchaseClick"):SOURCE.index("public void onInventoryDrag")]
-        self.assertIn("now - previous.nanoTime() < SHOP_DUPLICATE_EVENT_WINDOW_NANOS", dedupe)
-        self.assertIn("SHOP_DUPLICATE_EVENT_WINDOW_NANOS = 60_000_000L", SOURCE)
-        self.assertIn("new ShopClickStamp(offerIndex, now)", dedupe)
+        collect_guard = shop_click.index("event.getAction() == InventoryAction.COLLECT_TO_CURSOR")
+        offer_lookup = shop_click.index("Integer index = clicked.getItemMeta()")
+        self.assertLess(collect_guard, offer_lookup)
+        self.assertIn("purchase(player, index);", shop_click)
+        self.assertNotIn("isDuplicateShopPurchaseClick", SOURCE)
+        self.assertNotIn("SHOP_DUPLICATE_EVENT_WINDOW_NANOS", SOURCE)
+        self.assertIn("[BedrockBox shop-click]", shop_click)
 
     def test_shop_pagination_turns_forward_and_back_and_exposes_every_offer(self):
         shop = SOURCE[SOURCE.index("private void openShop(Player player, int category, int requestedPage)"):

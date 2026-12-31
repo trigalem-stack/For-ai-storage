@@ -126,7 +126,6 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     private static final double MIN_TEAM_SPAWN_DISTANCE_SQUARED = 2500.0;
     private static final long MATCH_PREPARATION_TIMEOUT_TICKS = 20L * 120L;
     private static final int SHOP_PAGE_SIZE = 45;
-    private static final long SHOP_DUPLICATE_EVENT_WINDOW_NANOS = 60_000_000L;
     private static final List<HeightVariant> BASE_HEIGHT_VARIANTS = List.of(
             HeightVariant.LOWEST, HeightVariant.LOW, HeightVariant.MIDDLE, HeightVariant.HIGH, HeightVariant.HIGHEST);
     private static final int BASE_EXIT_TUNNEL_LENGTH = 9;
@@ -281,7 +280,6 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     private final Map<UUID, RespawnCountdownState> respawnCountdownStates = new HashMap<>();
     private final Map<UUID, Object> bedrockReturnChecks = new HashMap<>();
     private final Map<UUID, Integer> bedlessGlowCountdowns = new HashMap<>();
-    private final Map<UUID, ShopClickStamp> lastShopPurchaseClicks = new HashMap<>();
     private BukkitTask bedlessGlowTask;
     private int bedlessGlowSecondsUntilActivation;
     private int bedlessGlowActiveSecondsRemaining;
@@ -939,7 +937,6 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     private void abortMatchStart(Exception exception, World fallbackWorld) {
         clearAllBedrockReturnChecks();
         clearAllBedlessGlowTasks();
-        lastShopPurchaseClicks.clear();
         String reason = exception.getMessage() == null ? exception.getClass().getSimpleName() : exception.getMessage();
         getLogger().severe("Не удалось создать Bedrock Box: " + reason);
         exception.printStackTrace();
@@ -2847,9 +2844,14 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         if (!(holder instanceof ShopHolder shopHolder)) return;
         event.setCancelled(true);
         if (!(event.getWhoClicked() instanceof Player player)) return;
-        // Keep DOUBLE_CLICK as one real input (it is the second physical press on some
-        // clients). Collapse only duplicate callbacks for the same player/offer that arrive
-        // within a few milliseconds; normal quick clicks remain separate purchases.
+        // DOUBLE_CLICK is the inventory collect-to-cursor action, not a third purchase
+        // input. Cancel it with the rest of this GUI, but do not interpret it as a buy.
+        // Actual LEFT/RIGHT events each map to one purchase, even when sent rapidly.
+        if (event.getAction() == InventoryAction.COLLECT_TO_CURSOR) {
+            getLogger().fine("[BedrockBox shop-click] ignored collect-to-cursor: click="
+                    + event.getClick() + " rawSlot=" + event.getRawSlot());
+            return;
+        }
         if (event.getClick() != ClickType.LEFT && event.getClick() != ClickType.RIGHT
                 && event.getClick() != ClickType.DOUBLE_CLICK) return;
         ItemStack clicked = event.getCurrentItem();
@@ -2875,17 +2877,12 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
             return;
         }
         Integer index = clicked.getItemMeta().getPersistentDataContainer().get(offerKey, PersistentDataType.INTEGER);
-        if (index != null && !isDuplicateShopPurchaseClick(player, index)) purchase(player, index);
-    }
-
-    private boolean isDuplicateShopPurchaseClick(Player player, int offerIndex) {
-        long now = System.nanoTime();
-        UUID playerId = player.getUniqueId();
-        ShopClickStamp previous = lastShopPurchaseClicks.get(playerId);
-        if (previous != null && previous.offerIndex() == offerIndex
-                && now - previous.nanoTime() < SHOP_DUPLICATE_EVENT_WINDOW_NANOS) return true;
-        lastShopPurchaseClicks.put(playerId, new ShopClickStamp(offerIndex, now));
-        return false;
+        if (index != null && index >= 0 && index < offers.size()) {
+            getLogger().fine("[BedrockBox shop-click] accepted player=" + player.getName()
+                    + " offer=" + offers.get(index).title + " click=" + event.getClick()
+                    + " action=" + event.getAction() + " rawSlot=" + event.getRawSlot());
+            purchase(player, index);
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -3386,7 +3383,6 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     private void endGame(String winner, boolean announce) {
         clearAllBedrockReturnChecks();
         clearAllBedlessGlowTasks();
-        lastShopPurchaseClicks.clear();
         if (arena == null || ending) return;
         matchStarting = false;
         ending = true;
@@ -4100,7 +4096,6 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     private enum HeightVariant { LOWEST, LOW, MIDDLE, HIGH, HIGHEST }
     private record Cost(Material material, int amount, Map<Enchantment, Integer> enchantments) { }
     private record Offer(int category, String title, ItemStack product, List<Cost> costs) { }
-    private record ShopClickStamp(int offerIndex, long nanoTime) { }
     private record BasePlacement(int side, int lateralOffset, int floorY) { }
     private record MarkerInfo(UUID ownerId, UUID displayId, UUID outlineId) { }
     private record PlacementCandidate(Map<Integer, BasePlacement> placements, double minimumDistanceSquared) { }
