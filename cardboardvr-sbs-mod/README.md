@@ -1,3 +1,10 @@
+> **Актуальная рекомендация (Zalith Launcher 2 / Android):** используйте готовые моды
+> [StereoCraft](https://github.com/MitchellMarx/StereoCraft) — файл `stereoscopic-fabric-26.3-0.3.1.jar`
+> (настоящее стерео: мир и GUI рендерятся по разу на каждый глаз, поэтому курсор виден в обоих глазах)
+> и [Boardcraft VR](https://github.com/Jaisprint/Boardcraft-VR) поверх него (Cardboard-дисторсия,
+> сделан для мобильных лаунчеров). Этот мод — пост-обработка одного готового кадра: мышь в нём
+> принципиально не может корректно дублироваться по глазам, поэтому он остался как эксперимент.
+
 # CardboardVR-SBS
 
 Клиентский Fabric-мод для Minecraft Java Edition **26.3**: превращает весь
