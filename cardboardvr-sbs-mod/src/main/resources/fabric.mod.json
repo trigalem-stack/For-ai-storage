@@ -1,0 +1,40 @@
+{
+	"schemaVersion": 1,
+	"id": "cardboardvr-sbs",
+	"version": "${version}",
+	"name": "CardboardVR-SBS",
+	"description": "Turns the whole screen - world, HUD, menus, inventory and cursor - into a mobile VR (Cardboard / YouTube VR style) side-by-side view with lens barrel distortion and round eye masks. Single post-process pass over the final frame: the 3D world is rendered once, zero extra scene cost. F8 toggles, every lens parameter is calibratable in the settings screen.",
+	"authors": [
+		"trigalem-stack"
+	],
+	"contact": {
+		"homepage": "https://github.com/trigalem-stack/For-ai-storage",
+		"sources": "https://github.com/trigalem-stack/For-ai-storage",
+		"issues": "https://github.com/trigalem-stack/For-ai-storage/issues"
+	},
+	"license": "MIT",
+	"environment": "client",
+	"entrypoints": {
+		"client": [
+			"com.trigalem.cardboardvr.CardboardVrSbsClient"
+		],
+		"modmenu": [
+			"com.trigalem.cardboardvr.integration.CardboardVrModMenu"
+		]
+	},
+	"mixins": [
+		{
+			"config": "cardboardvr-sbs.mixins.json",
+			"environment": "client"
+		}
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.3",
+		"java": ">=25",
+		"fabric-api": "*"
+	},
+	"suggests": {
+		"modmenu": "*"
+	}
+}

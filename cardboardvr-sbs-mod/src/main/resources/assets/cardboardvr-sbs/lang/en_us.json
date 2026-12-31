@@ -1,0 +1,25 @@
+{
+	"modmenu.nameTranslation.cardboardvr-sbs": "CardboardVR-SBS",
+	"modmenu.descriptionTranslation.cardboardvr-sbs": "Turns the whole screen (world, HUD, menus, inventory and cursor) into a mobile VR headset view: side-by-side eye images with lens barrel distortion and a round mask. One post pass over the finished frame - the world is rendered once. F8 toggles; calibrate for any headset in the settings screen.",
+
+	"key.categories.cardboardvr-sbs.main": "CardboardVR-SBS",
+	"key.cardboardvr-sbs.toggle": "CardboardVR-SBS: toggle VR",
+	"key.cardboardvr-sbs.open_menu": "CardboardVR-SBS: settings screen",
+
+	"cardboardvr-sbs.toast.on": "CardboardVR-SBS: VR on (F8)",
+	"cardboardvr-sbs.toast.off": "CardboardVR-SBS: VR off (F8)",
+
+	"cardboardvr-sbs.screen.title": "CardboardVR-SBS - lens calibration",
+	"cardboardvr-sbs.slider": "%s: %s",
+
+	"cardboardvr-sbs.setting.ipd": "IPD (eye centre distance)",
+	"cardboardvr-sbs.setting.radius": "Circle size (lens radius)",
+	"cardboardvr-sbs.setting.k1": "Distortion k1 (bend strength)",
+	"cardboardvr-sbs.setting.k2": "Distortion k2 (bend strength)",
+	"cardboardvr-sbs.setting.scale": "Scale inside the circle",
+
+	"cardboardvr-sbs.vr_state_on": "VR mode: on",
+	"cardboardvr-sbs.vr_state_off": "VR mode: off",
+	"cardboardvr-sbs.reset": "Reset",
+	"cardboardvr-sbs.hint": "F8 toggles VR. Calibrate right on the picture - the mouse already accounts for the eye offset."
+}

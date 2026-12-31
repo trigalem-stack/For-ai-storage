@@ -1,0 +1,86 @@
+plugins {
+	// IMPORTANT: for Minecraft 26.1+ (unobfuscated) the plugin id is
+	// 'net.fabricmc.fabric-loom'. 'fabric-loom-remap' is only for the
+	// obfuscated 1.21.11-and-older line.
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+	id 'maven-publish'
+}
+
+version = project.mod_version
+group = project.maven_group
+
+base {
+	archivesName = project.archives_base_name
+}
+
+repositories {
+	// Mod Menu (optional integration, compileOnly)
+	maven {
+		name = 'TerraformersMC'
+		url = 'https://maven.terraformersmc.com/releases/'
+	}
+}
+
+loom {
+	// Client-only mod: every class lives in src/main/java, no split source sets.
+	mods {
+		"cardboardvr-sbs" {
+			sourceSet sourceSets.main
+		}
+	}
+}
+
+dependencies {
+	// To change the versions see the gradle.properties file
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+
+	// Fabric API (keybinding / client tick events used by this mod)
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+	// LWJGL comes with Minecraft itself; declared explicitly because the
+	// post-process pass issues raw OpenGL calls (GL11/GL20/GL30).
+
+	// Optional: Mod Menu config screen entrypoint. Compile-only, so a missing
+	// Mod Menu at runtime simply means the entrypoint is never called.
+	compileOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
+}
+
+processResources {
+	def props = [
+		version         : project.version,
+		minecraft_version: project.minecraft_version,
+		loader_version  : project.loader_version
+	]
+	inputs.properties props
+
+	filesMatching('fabric.mod.json') {
+		expand props
+	}
+}
+
+// Minecraft 26.3 и его библиотеки (Fabric API, Mod Menu) собраны под Java 25,
+// поэтому байткод мода — тоже 25: только так компилятор принимает их классы.
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 25
+	it.options.encoding = 'UTF-8'
+}
+
+java {
+	// Java 25 — родная версия для 26.3 (её же требует Loom 1.19.x и Fabric API).
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
+}
+
+jar {
+	def projectName = project.name
+	inputs.property 'projectName', projectName
+
+	from('LICENSE') {
+		rename { "${it}_${projectName}" }
+	}
+}
+
+// ВАЖНО: в необфусцированном тулчейне 26.x задачи remapJar НЕТ — игра и так
+// использует официальные имена Mojang, поэтому готовый файл выдаёт обычная
+// задача jar: build/libs/cardboardvr-sbs-<version>.jar

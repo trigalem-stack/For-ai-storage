@@ -1,0 +1,25 @@
+{
+	"modmenu.nameTranslation.cardboardvr-sbs": "CardboardVR-SBS",
+	"modmenu.descriptionTranslation.cardboardvr-sbs": "Превращает весь экран (мир, HUD, меню, инвентарь и курсор) в режим мобильного VR-шлема: две картинки для левого и правого глаза, бочкообразная дисторсия линз и круглая маска. Один пост-проход по готовому кадру — мир рендерится один раз. F8 — вкл/выкл, калибровка под любой шлем в настройках.",
+
+	"key.categories.cardboardvr-sbs.main": "CardboardVR-SBS",
+	"key.cardboardvr-sbs.toggle": "CardboardVR-SBS: включить/выключить VR",
+	"key.cardboardvr-sbs.open_menu": "CardboardVR-SBS: экран настроек",
+
+	"cardboardvr-sbs.toast.on": "CardboardVR-SBS: VR включён (F8)",
+	"cardboardvr-sbs.toast.off": "CardboardVR-SBS: VR выключен (F8)",
+
+	"cardboardvr-sbs.screen.title": "CardboardVR-SBS — калибровка линз",
+	"cardboardvr-sbs.slider": "%s: %s",
+
+	"cardboardvr-sbs.setting.ipd": "IPD (расстояние между центрами окуляров)",
+	"cardboardvr-sbs.setting.radius": "Размер круга (радиус окуляра)",
+	"cardboardvr-sbs.setting.k1": "Дисторсия k1 (сила изгиба)",
+	"cardboardvr-sbs.setting.k2": "Дисторсия k2 (сила изгиба)",
+	"cardboardvr-sbs.setting.scale": "Масштаб внутри круга",
+
+	"cardboardvr-sbs.vr_state_on": "VR-режим: включён",
+	"cardboardvr-sbs.vr_state_off": "VR-режим: выключен",
+	"cardboardvr-sbs.reset": "Сбросить",
+	"cardboardvr-sbs.hint": "F8 — вкл/выкл VR. Калибруйте прямо по картинке, мышь уже пересчитана под окуляры."
+}
