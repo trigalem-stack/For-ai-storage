@@ -57,8 +57,8 @@ public class VrConfigScreen extends Screen {
 		this.contentWidth = Math.min(MAX_CONTENT_WIDTH, Math.max(120, this.width - 32));
 		this.contentLeft = (this.width - this.contentWidth) / 2;
 
-		// 5 ползунков + ряд кнопок; на низком экране шаг строк сжимается.
-		int rows = 6;
+		// 4 ползунка + ряд кнопок; на низком экране шаг строк сжимается.
+		int rows = 5;
 		int avail = Math.max(ROW_HEIGHT, this.height - TOP - 30);
 		int step = Math.max(ROW_HEIGHT, Math.min(ROW_STEP, avail / rows));
 
@@ -67,13 +67,7 @@ public class VrConfigScreen extends Screen {
 				VrConfig.IPD_MIN, VrConfig.IPD_MAX,
 				() -> VrConfig.get().ipd(),
 				v -> VrConfig.get().setIpd(v),
-				VrConfigScreen::formatPercent);
-		y += step;
-		this.addSliderRow(y, "cardboardvr-sbs.setting.radius",
-				VrConfig.RADIUS_MIN, VrConfig.RADIUS_MAX,
-				() -> VrConfig.get().radius(),
-				v -> VrConfig.get().setRadius(v),
-				VrConfigScreen::formatPercent);
+				VrConfigScreen::formatIpd);
 		y += step;
 		this.addSliderRow(y, "cardboardvr-sbs.setting.k1",
 				VrConfig.K_MIN, VrConfig.K_MAX,
@@ -140,8 +134,9 @@ public class VrConfigScreen extends Screen {
 				: "cardboardvr-sbs.vr_state_off");
 	}
 
-	private static String formatPercent(double value) {
-		return String.format(java.util.Locale.ROOT, "%.0f%%", value * 100.0);
+	private static String formatIpd(double value) {
+		// NDC ±2.0 = полная ширина глаза: 100% = ±2.0.
+		return String.format(java.util.Locale.ROOT, "%.0f%%", value * 50.0);
 	}
 
 	private static String formatPlain(double value) {

@@ -12,8 +12,7 @@
 	"cardboardvr-sbs.screen.title": "CardboardVR-SBS - lens calibration",
 	"cardboardvr-sbs.slider": "%s: %s",
 
-	"cardboardvr-sbs.setting.ipd": "IPD (eye centre distance)",
-	"cardboardvr-sbs.setting.radius": "Circle size (lens radius)",
+	"cardboardvr-sbs.setting.ipd": "IPD (eye centres)",
 	"cardboardvr-sbs.setting.k1": "Distortion k1 (bend strength)",
 	"cardboardvr-sbs.setting.k2": "Distortion k2 (bend strength)",
 	"cardboardvr-sbs.setting.scale": "Scale inside the circle",

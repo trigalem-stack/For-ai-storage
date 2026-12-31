@@ -12,8 +12,7 @@
 	"cardboardvr-sbs.screen.title": "CardboardVR-SBS — калибровка линз",
 	"cardboardvr-sbs.slider": "%s: %s",
 
-	"cardboardvr-sbs.setting.ipd": "IPD (расстояние между центрами окуляров)",
-	"cardboardvr-sbs.setting.radius": "Размер круга (радиус окуляра)",
+	"cardboardvr-sbs.setting.ipd": "IPD (центры глаз)",
 	"cardboardvr-sbs.setting.k1": "Дисторсия k1 (сила изгиба)",
 	"cardboardvr-sbs.setting.k2": "Дисторсия k2 (сила изгиба)",
 	"cardboardvr-sbs.setting.scale": "Масштаб внутри круга",

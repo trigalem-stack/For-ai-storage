@@ -1,64 +1,59 @@
 #version 330 core
-// CardboardVR-SBS post-process: one source texture (the finished frame:
-// 3D world + GUI + menus + cursor) -> two eye images for a mobile VR
-// headset (Cardboard / YouTube VR style).
+// CardboardVR-SBS lens distortion.
 //
-// All geometry is computed in PIXEL space (gl_FragCoord), so circles are
-// really round and the image aspect ratio inside each eye is preserved
-// exactly - nothing gets squished horizontally or vertically.
+// Based on the Dolphin emulator "lens_distortion" post-processing shader
+// (dolphin-emu/dolphin#4209 by jasonphillips), which implements the
+// classic Google Cardboard / Oculus barrel-distortion approach:
+// work in per-eye NDC, bend the radius with Brown-Conrady
+// (r' = r * (1 + k1*r^2 + k2*r^4) style), then sample.
 //
-// Barrel distortion (Brown-Conrady):  r' = r * (1 + k1*r^2 + k2*r^4)
-// where r is the distance from the eye centre normalized by the radius.
-// Positive k1/k2 bend the straight lines outward into the "fisheye" look
-// that compensates the pincushion distortion of the headset lenses.
-//
-// uScale shrinks the content inside the circle (uScale < 1 shows MORE of
-// the screen inside the lens, so HUD corners and inventory edges fit).
+// Adapted from Dolphin's stereo layers to our duplicated mono frame:
+// the source texture is the finished frame (world + GUI + menus +
+// cursor), and EACH eye samples the WHOLE frame, so nothing is
+// cropped - the headset lenses provide the round viewport, there is
+// no painted-on circular mask. Black appears only where the
+// distorted sample lands outside the frame; the uSize term (computed
+// on the host to fit the frame corners) keeps the whole picture
+// visible at the default zoom.
 
 uniform sampler2D uTexture;    // finished frame texture
-uniform vec2 uResolution;      // presented rect size, px (copyW, copyH)
+uniform vec2 uResolution;      // presented rect size, px
 uniform vec2 uSrcSize;         // source texture size, px
 uniform vec2 uDestOrigin;      // where the rect sits in the swapchain (0, destY)
-uniform float uIpd;            // distance between eye centres, px
-uniform float uRadius;         // eye circle radius, px
+uniform float uIpd;            // eye centre offset, per-eye NDC units
 uniform float uK1;             // Brown-Conrady k1
 uniform float uK2;             // Brown-Conrady k2
-uniform float uScale;          // content scale inside the circle
+uniform float uSize;           // auto-fit base scale (host computed)
+uniform float uScale;          // user zoom: 1.0 = whole frame fits
 
 out vec4 fragColor;
 
 void main() {
-	// Pixel position inside the presented rect, y-up (OpenGL convention).
 	vec2 p = gl_FragCoord.xy - uDestOrigin;
-	vec2 center = uResolution * 0.5;
 
-	// Pick the eye by screen half, then work relative to its centre.
-	float eyeSign = p.x < center.x ? -1.0 : 1.0;
-	vec2 eyeCenter = center + vec2(eyeSign * uIpd * 0.5, 0.0);
-	vec2 o = p - eyeCenter;
+	// Which eye, and this eye's local uv in [0,1] (y up, GL convention).
+	float eyeSign = p.x < uResolution.x * 0.5 ? -1.0 : 1.0;
+	float eyeW = uResolution.x * 0.5;
+	float eyeX0 = eyeSign < 0.0 ? 0.0 : eyeW;
+	vec2 uv = vec2((p.x - eyeX0) / eyeW, p.y / uResolution.y);
 
-	// Round mask: smooth black falloff at the lens edge.
-	float d = length(o) / max(uRadius, 1.0);
-	float mask = 1.0 - smoothstep(0.965, 1.0, d);
-	if (mask <= 0.0) {
+	// Per-eye NDC with the IPD centre offset (Dolphin: stereoOffset).
+	float off = eyeSign * uIpd;
+	vec2 e = vec2(uv.x * 2.0 - 1.0, uv.y * 2.0 - 1.0) - vec2(off, 0.0);
+
+	// Brown-Conrady radial bend: r' = r * (uSize + k1*r^2 + k2*r^4).
+	float d2 = dot(e, e);
+	float f = max(0.05, uSize + uK1 * d2 + uK2 * d2 * d2);
+	vec2 radial = e * (f / uScale);
+
+	vec2 srcUv = radial * 0.5 + 0.5 + vec2(off * 0.5, 0.0);
+	if (srcUv.x < 0.0 || srcUv.x > 1.0 || srcUv.y < 0.0 || srcUv.y > 1.0) {
 		fragColor = vec4(0.0, 0.0, 0.0, 1.0);
 		return;
 	}
 
-	// Brown-Conrady barrel distortion.
-	float d2 = d * d;
-	float f = max(0.05, 1.0 + uK1 * d2 + uK2 * d2 * d2);
-
-	// Back into source pixels. texelFetch reads raw texels, so colors are
-	// bit-identical to the framebuffer blit this pass replaces (no sRGB
-	// decode surprises).
-	vec2 src = center + o * (f / uScale);
-	ivec2 texel = ivec2(floor(src));
-	if (texel.x < 0 || texel.y < 0 || texel.x >= int(uSrcSize.x) || texel.y >= int(uSrcSize.y)) {
-		fragColor = vec4(0.0, 0.0, 0.0, 1.0);
-		return;
-	}
-
-	vec4 col = texelFetch(uTexture, texel, 0);
-	fragColor = vec4(col.rgb * mask, 1.0);
+	// texelFetch: raw texels, colors identical to the vanilla blit.
+	ivec2 texel = ivec2(floor(srcUv * uSrcSize));
+	texel = clamp(texel, ivec2(0), ivec2(uSrcSize) - 1);
+	fragColor = vec4(texelFetch(uTexture, texel, 0).rgb, 1.0);
 }

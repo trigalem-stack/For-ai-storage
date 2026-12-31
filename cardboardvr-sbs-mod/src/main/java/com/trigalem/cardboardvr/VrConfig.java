@@ -17,50 +17,39 @@ import java.nio.file.Path;
 /**
  * Состояние CardboardVR-SBS и калибровка линз.
  *
- * <p>Все геометрические параметры хранятся в долях размера кадра, а не в
- * пикселях: тогда калибровка переживает смену разрешения и полноэкранного
- * режима.</p>
- *
  * <ul>
- *   <li>{@code ipd} — расстояние между центрами левого и правого окуляра,
- *       доля ширины кадра;</li>
- *   <li>{@code radius} — радиус окуляра, доля высоты кадра (круг остаётся
- *       кругом именно в пикселях, поэтому радиус привязан к высоте: на
- *       любом экране круг круглый);</li>
+ *   <li>{@code ipd} — сдвиг центров глаз относительно половин экрана
+ *       (по-глазные NDC единицы; 0 — центры по умолчанию);</li>
  *   <li>{@code k1}, {@code k2} — коэффициенты Брауна–Конради
  *       {@code r' = r·(1 + k1·r² + k2·r⁴)};</li>
- *   <li>{@code scale} — масштаб картинки внутри круга: меньше единицы —
- *       видно больше кадра, свой HUD и углы инвентаря целиком влезают
- *       в круг.</li>
+ *   <li>{@code scale} — масштаб картинки внутри глаза: 1.00 — весь кадр
+ *       целиком; больше — крупнее (края обрезаются), меньше — мельче
+ *       (по краям может появиться чёрное).</li>
  * </ul>
  *
  * <p>Всё автоматически пишется в {@code config/cardboardvr-sbs.json}.</p>
  */
 public final class VrConfig {
 	// --- диапазоны ползунков ---
-	public static final double IPD_MIN = 0.02;
-	public static final double IPD_MAX = 0.60;
-	public static final double RADIUS_MIN = 0.10;
-	public static final double RADIUS_MAX = 0.75;
+	public static final double IPD_MIN = -0.80;
+	public static final double IPD_MAX = 0.80;
 	public static final double K_MIN = -0.90;
 	public static final double K_MAX = 1.50;
-	public static final double SCALE_MIN = 0.30;
-	public static final double SCALE_MAX = 1.50;
+	public static final double SCALE_MIN = 0.40;
+	public static final double SCALE_MAX = 2.00;
 
 	// --- значения по умолчанию ---
 	public static final boolean DEFAULT_ENABLED = false;
-	public static final double DEFAULT_IPD = 0.46;
-	public static final double DEFAULT_RADIUS = 0.40;
-	public static final double DEFAULT_K1 = 0.18;
-	public static final double DEFAULT_K2 = 0.03;
-	public static final double DEFAULT_SCALE = 0.85;
+	public static final double DEFAULT_IPD = 0.0;
+	public static final double DEFAULT_K1 = 0.10;
+	public static final double DEFAULT_K2 = 0.02;
+	public static final double DEFAULT_SCALE = 1.00;
 
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	private static VrConfig instance;
 
 	private boolean enabled = DEFAULT_ENABLED;
 	private double ipd = DEFAULT_IPD;
-	private double radius = DEFAULT_RADIUS;
 	private double k1 = DEFAULT_K1;
 	private double k2 = DEFAULT_K2;
 	private double scale = DEFAULT_SCALE;
@@ -120,7 +109,6 @@ public final class VrConfig {
 	private void readJson(JsonObject root) {
 		this.enabled = readBoolean(root, "enabled", this.enabled);
 		this.ipd = readDouble(root, "ipd", this.ipd);
-		this.radius = readDouble(root, "radius", this.radius);
 		this.k1 = readDouble(root, "k1", this.k1);
 		this.k2 = readDouble(root, "k2", this.k2);
 		this.scale = readDouble(root, "scale", this.scale);
@@ -130,7 +118,6 @@ public final class VrConfig {
 		JsonObject root = new JsonObject();
 		root.addProperty("enabled", this.enabled);
 		root.addProperty("ipd", this.ipd);
-		root.addProperty("radius", this.radius);
 		root.addProperty("k1", this.k1);
 		root.addProperty("k2", this.k2);
 		root.addProperty("scale", this.scale);
@@ -155,7 +142,6 @@ public final class VrConfig {
 
 	private void normalize() {
 		this.ipd = clamp(this.ipd, IPD_MIN, IPD_MAX);
-		this.radius = clamp(this.radius, RADIUS_MIN, RADIUS_MAX);
 		this.k1 = clamp(this.k1, K_MIN, K_MAX);
 		this.k2 = clamp(this.k2, K_MIN, K_MAX);
 		this.scale = clamp(this.scale, SCALE_MIN, SCALE_MAX);
@@ -165,11 +151,10 @@ public final class VrConfig {
 		return Math.max(min, Math.min(max, value));
 	}
 
-	/** Сброс всех настроек к значениям по умолчанию (кроме включение — оно сбрасывается тоже). */
+	/** Сброс всех настроек к значениям по умолчанию (включая включение). */
 	public void resetToDefaults() {
 		this.enabled = DEFAULT_ENABLED;
 		this.ipd = DEFAULT_IPD;
-		this.radius = DEFAULT_RADIUS;
 		this.k1 = DEFAULT_K1;
 		this.k2 = DEFAULT_K2;
 		this.scale = DEFAULT_SCALE;
@@ -194,14 +179,9 @@ public final class VrConfig {
 	// Параметры линз
 	// ------------------------------------------------------------------
 
-	/** Расстояние между центрами окуляров, доля ширины кадра. */
+	/** Сдвиг центров глаз, по-глазные NDC единицы (−0.8..0.8). */
 	public double ipd() {
 		return this.ipd;
-	}
-
-	/** Радиус окуляра, доля высоты кадра. */
-	public double radius() {
-		return this.radius;
 	}
 
 	public double k1() {
@@ -218,11 +198,6 @@ public final class VrConfig {
 
 	public void setIpd(double value) {
 		this.ipd = clamp(value, IPD_MIN, IPD_MAX);
-		this.save();
-	}
-
-	public void setRadius(double value) {
-		this.radius = clamp(value, RADIUS_MIN, RADIUS_MAX);
 		this.save();
 	}
 
