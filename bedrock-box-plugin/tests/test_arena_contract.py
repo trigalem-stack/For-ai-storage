@@ -811,9 +811,10 @@ class ArenaContractTests(unittest.TestCase):
         shop_click = click[click.index("if (!(holder instanceof ShopHolder shopHolder)) return;"):]
         self.assertIn("event.setCancelled(true);", shop_click)
         self.assertIn("event.getClick() != ClickType.DOUBLE_CLICK", shop_click)
-        collect_guard = shop_click.index("event.getAction() == InventoryAction.COLLECT_TO_CURSOR")
+        self.assertIn("action == InventoryAction.NOTHING || action == InventoryAction.COLLECT_TO_CURSOR", shop_click)
+        action_guard = shop_click.index("action == InventoryAction.NOTHING || action == InventoryAction.COLLECT_TO_CURSOR")
         offer_lookup = shop_click.index("Integer index = clicked.getItemMeta()")
-        self.assertLess(collect_guard, offer_lookup)
+        self.assertLess(action_guard, offer_lookup)
         self.assertIn("purchase(player, index);", shop_click)
         self.assertNotIn("isDuplicateShopPurchaseClick", SOURCE)
         self.assertNotIn("SHOP_DUPLICATE_EVENT_WINDOW_NANOS", SOURCE)

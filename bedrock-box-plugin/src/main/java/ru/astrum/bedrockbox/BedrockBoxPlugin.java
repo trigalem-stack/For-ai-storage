@@ -2844,12 +2844,14 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
         if (!(holder instanceof ShopHolder shopHolder)) return;
         event.setCancelled(true);
         if (!(event.getWhoClicked() instanceof Player player)) return;
-        // DOUBLE_CLICK is the inventory collect-to-cursor action, not a third purchase
-        // input. Cancel it with the rest of this GUI, but do not interpret it as a buy.
-        // Actual LEFT/RIGHT events each map to one purchase, even when sent rapidly.
-        if (event.getAction() == InventoryAction.COLLECT_TO_CURSOR) {
-            getLogger().fine("[BedrockBox shop-click] ignored collect-to-cursor: click="
-                    + event.getClick() + " rawSlot=" + event.getRawSlot());
+        // Paper can emit a follow-up event for one double-click gesture. Once this GUI
+        // cancels the physical clicks, that follow-up is often action NOTHING (and may be
+        // DOUBLE_CLICK rather than a mouse-button click). Neither NOTHING nor collect-to-
+        // cursor is a purchase input; filtering by action preserves two real rapid clicks.
+        InventoryAction action = event.getAction();
+        if (action == InventoryAction.NOTHING || action == InventoryAction.COLLECT_TO_CURSOR) {
+            getLogger().fine("[BedrockBox shop-click] ignored non-purchase action: click="
+                    + event.getClick() + " action=" + action + " rawSlot=" + event.getRawSlot());
             return;
         }
         if (event.getClick() != ClickType.LEFT && event.getClick() != ClickType.RIGHT
