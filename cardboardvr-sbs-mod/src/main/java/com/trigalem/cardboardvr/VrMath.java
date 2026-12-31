@@ -3,32 +3,34 @@ package com.trigalem.cardboardvr;
 import com.mojang.blaze3d.platform.Window;
 
 /**
- * Геометрия линз — одна и та же математика для шейдера и для мыши.
+ * Геометрия линз в стиле Google Cardboard — одна и та же математика
+ * для шейдера и для мыши.
  *
- * <p>Алгоритм взят из классической реализации «lens distortion» для
- * мобильного VR (Dolphin Emulator, `dolphin-emu/dolphin#4209`, по
- * подходу Google Cardboard SDK): каждый глаз — прямоугольная половина
- * экрана, координаты переводятся в по-глазные NDC, радиус гнётся
- * Брауном–Конради, потом обратно в UV исходного кадра. Никакой
- * нарисованной круглой маски: круглый вьюпорт дают сами линзы шлема,
- * а кадр целиком влезает в каждый глаз (базовый масштаб
- * {@link #fitSize()} подбирается так, чтобы даже углы кадра после
- * дисторсии оставались внутри текстуры).</p>
+ * <p>Алгоритм взят из классической реализации «lens distortion»
+ * (Dolphin Emulator, `dolphin-emu/dolphin#4209`, по подходу Google
+ * Cardboard SDK): исходный кадр вписывается в прямоугольник глаза
+ * с сохранением пропорций (по центру, без растяжения и без обрезки),
+ * дальше радиус гнётся Брауном–Конради вокруг центра линзы.
+ * Базовый масштаб {@link #fitSize()} подбирается так, чтобы углы
+ * кадра после изгиба оставались внутри текстуры — картинка не
+ * режется, а края плавно уходят в изгиб линзы.</p>
  *
- * <p>Мышь переводится ровно той же формулой, что и шейдер: курсор,
- * нарисованный игрой в исходный кадр, появляется в окуляре ровно под
- * физической мышью, и клик уходит в ту точку кадра, которую игрок
- * видит под курсором, — в любом месте прямоугольного глаза, без
- * «мёртвых зон».</p>
+ * <p>Мышь переводится ровно той же формулой, что и шейдер, поэтому
+ * курсор (он рисуется игрой в исходный кадр) виден сразу в обоих
+ * глазах и ровно под физической мышью. Итоговые координаты
+ * зажимаются в экран, чтобы курсор не пропадал за пределами кадра
+ * (например, в чёрных letterbox-полосах над/под картинкой он
+ * прилипает к краю картинки, а не исчезает).</p>
  */
 public final class VrMath {
 	private VrMath() {
 	}
 
 	/**
-	 * Базовый масштаб дисторсии: наибольшее значение, при котором углы
-	 * и края кадра после изгиба всё ещё попадают в текстуру. Считается
-	 * по границам по-глазного прямоугольника для обоих знаков IPD.
+	 * Базовый масштаб дисторсии в контентных NDC: наибольшее значение,
+	 * при котором углы и края вписанной картинки после изгиба всё ещё
+	 * попадают в текстуру. Считается по границам контентного
+	 * прямоугольника для обоих знаков IPD.
 	 */
 	public static double fitSize() {
 		VrConfig config = VrConfig.get();
@@ -71,7 +73,26 @@ public final class VrMath {
 		return Math.max(0.05, Math.min(3.0, size));
 	}
 
-	/** Коэффициент радиального изгиба в точке по-глазного NDC (как в шейдере). */
+	/**
+	 * Размер вписанной картинки (контента) внутри одного глаза в пикселях
+	 * кадра: исходный кадр с его пропорциями, вписанный в половину экрана.
+	 *
+	 * @return {@code [contentW, contentH, marginX, marginY]} — размер и
+	 * 		отступы от левого-нижнего угла глаза (Y — вниз для удобства
+	 * 		мыши; в шейдер отступ по Y симметричен, но передаётся тот же).
+	 */
+	public static double[] contentRect(int frameW, int frameH) {
+		double eyeW = frameW / 2.0;
+		double eyeH = frameH;
+		double fit = Math.min(eyeW / frameW, eyeH / frameH);
+		double cw = frameW * fit;
+		double ch = frameH * fit;
+		double mx = (eyeW - cw) / 2.0;
+		double my = (eyeH - ch) / 2.0;
+		return new double[] {cw, ch, mx, my};
+	}
+
+	/** Коэффициент радиального изгиба в точке контентных NDC (как в шейдере). */
 	public static double distortionFactor(double ex, double ey) {
 		VrConfig config = VrConfig.get();
 		double d2 = ex * ex + ey * ey;
@@ -81,8 +102,9 @@ public final class VrMath {
 
 	/**
 	 * Переводит сырую позицию мыши (пиксели окна, Y — вниз от верхнего
-	 * края, как её отдаёт GLFW/SDL) в GUI-координаты исходного кадра по
-	 * формуле шейдера.
+	 * края) в GUI-координаты исходного кадра по формуле шейдера.
+	 * Результат зажимается в пределы экрана: курсор всегда отрисован
+	 * в кадре и потому виден в обоих глазах.
 	 *
 	 * @return {@code [guiX, guiY]} или {@code null}, если размеры окна
 	 * 		ещё неизвестны (стартовые кадры) — тогда вызывающий
@@ -102,20 +124,31 @@ public final class VrMath {
 		boolean left = rawX < fbW * 0.5;
 		double eyeX0 = left ? 0.0 : eyeW;
 
-		// По-глазной uv: u — по ширине половины, v — вверх от низа (GL).
-		double u = (rawX - eyeX0) / eyeW;
-		double v = 1.0 - rawY / fbH;
+		double[] rect = contentRect(fbW, fbH);
+		double cw = rect[0];
+		double ch = rect[1];
+		double mx = rect[2];
+		double myTop = rect[3];
+
+		// Контентный uv: u — по ширине картинки, v — вверх от её низа.
+		double cu = (rawX - eyeX0 - mx) / cw;
+		double cvDown = (rawY - myTop) / ch;
+		double v = 1.0 - cvDown;
 
 		double off = (left ? -1.0 : 1.0) * config.ipd();
-		double ex = (u * 2.0 - 1.0) - off;
+		double ex = (cu * 2.0 - 1.0) - off;
 		double ey = v * 2.0 - 1.0;
 
 		double factor = distortionFactor(ex, ey) / config.scale();
 		double srcU = ex * factor * 0.5 + 0.5 + off * 0.5;
 		double srcV = ey * factor * 0.5 + 0.5;
 
-		double guiX = srcU * guiW;
-		double guiY = (1.0 - srcV) * guiH;
+		double guiX = clamp01(srcU) * guiW;
+		double guiY = (1.0 - clamp01(srcV)) * guiH;
 		return new double[] {guiX, guiY};
+	}
+
+	private static double clamp01(double v) {
+		return Math.max(0.0, Math.min(1.0, v));
 	}
 }

@@ -43,6 +43,8 @@ public final class VrPostProcessor {
 	private static int uDestOriginLoc;
 	private static int uIpdLoc;
 	private static int uSizeLoc;
+	private static int uContentSizeLoc;
+	private static int uContentMarginLoc;
 	private static int uK1Loc;
 	private static int uK2Loc;
 	private static int uScaleLoc;
@@ -144,6 +146,9 @@ public final class VrPostProcessor {
 			GL20.glUniform2f(uDestOriginLoc, 0.0f, destY);
 			GL20.glUniform1f(uIpdLoc, (float) config.ipd());
 			GL20.glUniform1f(uSizeLoc, (float) VrMath.fitSize());
+			double[] rect = VrMath.contentRect(copyW, copyH);
+			GL20.glUniform2f(uContentSizeLoc, (float) rect[0], (float) rect[1]);
+			GL20.glUniform2f(uContentMarginLoc, (float) rect[2], (float) rect[3]);
 			GL20.glUniform1f(uK1Loc, (float) config.k1());
 			GL20.glUniform1f(uK2Loc, (float) config.k2());
 			GL20.glUniform1f(uScaleLoc, (float) config.scale());
@@ -221,6 +226,8 @@ public final class VrPostProcessor {
 			uDestOriginLoc = GL20.glGetUniformLocation(prog, "uDestOrigin");
 			uIpdLoc = GL20.glGetUniformLocation(prog, "uIpd");
 			uSizeLoc = GL20.glGetUniformLocation(prog, "uSize");
+			uContentSizeLoc = GL20.glGetUniformLocation(prog, "uContentSize");
+			uContentMarginLoc = GL20.glGetUniformLocation(prog, "uContentMargin");
 			uK1Loc = GL20.glGetUniformLocation(prog, "uK1");
 			uK2Loc = GL20.glGetUniformLocation(prog, "uK2");
 			uScaleLoc = GL20.glGetUniformLocation(prog, "uScale");

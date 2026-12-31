@@ -41,8 +41,8 @@ public final class VrConfig {
 	// --- значения по умолчанию ---
 	public static final boolean DEFAULT_ENABLED = false;
 	public static final double DEFAULT_IPD = 0.0;
-	public static final double DEFAULT_K1 = 0.10;
-	public static final double DEFAULT_K2 = 0.02;
+	public static final double DEFAULT_K1 = 0.05;
+	public static final double DEFAULT_K2 = 0.01;
 	public static final double DEFAULT_SCALE = 1.00;
 
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();

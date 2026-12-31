@@ -3,7 +3,7 @@
 	"id": "cardboardvr-sbs",
 	"version": "${version}",
 	"name": "CardboardVR-SBS",
-	"description": "Turns the whole screen - world, HUD, menus, inventory and cursor - into a mobile VR (Cardboard / YouTube VR style) side-by-side view with lens barrel distortion and round eye masks. Single post-process pass over the final frame: the 3D world is rendered once, zero extra scene cost. F8 toggles, every lens parameter is calibratable in the settings screen.",
+	"description": "Turns the whole screen - world, HUD, menus, inventory and cursor - into a mobile VR (Cardboard / YouTube VR style) side-by-side view with Google Cardboard-style lens distortion. Single post-process pass over the final frame: the 3D world is rendered once, zero extra scene cost. F8 toggles, every lens parameter is calibratable in the settings screen.",
 	"authors": [
 		"trigalem-stack"
 	],
