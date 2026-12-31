@@ -1,4 +1,4 @@
-# Хвост журнала сборки (run 52983115598, f8f2a55)
+# Хвост журнала сборки (run 52983347755, 2df1305)
 
 ```
 Fetching distribution.
@@ -20,73 +20,18 @@ Starting a Gradle Daemon (subsequent builds will be faster)
 Fabric Loom: 1.19.7
 
 > Task :compileJava
-/home/runner/work/For-ai-storage/For-ai-storage/cardboardvr-sbs-mod/src/main/java/com/trigalem/cardboardvr/mixin/GlDeviceAccessor.java:3: error: GlDevice is not public in com.mojang.renderpearl.backend.opengl; cannot be accessed from outside package
-import com.mojang.renderpearl.backend.opengl.GlDevice;
-                                            ^
-/home/runner/work/For-ai-storage/For-ai-storage/cardboardvr-sbs-mod/src/main/java/com/trigalem/cardboardvr/mixin/GlCommandEncoderPostMixin.java:4: error: GlCommandEncoder is not public in com.mojang.renderpearl.backend.opengl; cannot be accessed from outside package
-import com.mojang.renderpearl.backend.opengl.GlCommandEncoder;
-                                            ^
-/home/runner/work/For-ai-storage/For-ai-storage/cardboardvr-sbs-mod/src/main/java/com/trigalem/cardboardvr/mixin/GlCommandEncoderPostMixin.java:5: error: GlDevice is not public in com.mojang.renderpearl.backend.opengl; cannot be accessed from outside package
-import com.mojang.renderpearl.backend.opengl.GlDevice;
-                                            ^
-/home/runner/work/For-ai-storage/For-ai-storage/cardboardvr-sbs-mod/src/main/java/com/trigalem/cardboardvr/mixin/GlCommandEncoderPostMixin.java:33: error: GlDevice is not public in com.mojang.renderpearl.backend.opengl; cannot be accessed from outside package
-	private GlDevice device;
-	        ^
-/home/runner/work/For-ai-storage/For-ai-storage/cardboardvr-sbs-mod/src/main/java/com/trigalem/cardboardvr/mixin/MouseHandlerMixin.java:10: error: cannot find symbol
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnInfo;
-                                                     ^
-  symbol:   class CallbackInfoReturnInfo
-  location: package org.spongepowered.asm.mixin.injection.callback
-/home/runner/work/For-ai-storage/For-ai-storage/cardboardvr-sbs-mod/src/main/java/com/trigalem/cardboardvr/mixin/MouseHandlerMixin.java:39: error: cannot find symbol
-	private void cardboardvr$scaledX(Window window, CallbackInfoReturnInfo cir) {
-	                                                ^
-  symbol:   class CallbackInfoReturnInfo
-  location: class MouseHandlerMixin
-/home/runner/work/For-ai-storage/For-ai-storage/cardboardvr-sbs-mod/src/main/java/com/trigalem/cardboardvr/mixin/MouseHandlerMixin.java:54: error: cannot find symbol
-	private void cardboardvr$scaledY(Window window, CallbackInfoReturnInfo cir) {
-	                                                ^
-  symbol:   class CallbackInfoReturnInfo
-  location: class MouseHandlerMixin
-/home/runner/work/For-ai-storage/For-ai-storage/cardboardvr-sbs-mod/src/main/java/com/trigalem/cardboardvr/mixin/GlDeviceAccessor.java:13: error: GlDevice is not public in com.mojang.renderpearl.backend.opengl; cannot be accessed from outside package
-@Mixin(GlDevice.class)
-       ^
-/home/runner/work/For-ai-storage/For-ai-storage/cardboardvr-sbs-mod/src/main/java/com/trigalem/cardboardvr/mixin/GlCommandEncoderPostMixin.java:30: error: GlCommandEncoder is not public in com.mojang.renderpearl.backend.opengl; cannot be accessed from outside package
-@Mixin(GlCommandEncoder.class)
-       ^
+/home/runner/work/For-ai-storage/For-ai-storage/cardboardvr-sbs-mod/src/main/java/com/trigalem/cardboardvr/render/VrPostProcessor.java:7: error: package org.lwjgl.glfw does not exist
+import org.lwjgl.glfw.GLFW;
+                     ^
 /home/runner/work/For-ai-storage/For-ai-storage/cardboardvr-sbs-mod/src/main/java/com/trigalem/cardboardvr/render/VrPostProcessor.java:70: error: cannot find symbol
-		if (GL.getContext() == null) {
-		      ^
-  symbol:   method getContext()
-  location: class GL
-/home/runner/work/For-ai-storage/For-ai-storage/cardboardvr-sbs-mod/src/main/java/com/trigalem/cardboardvr/render/VrPostProcessor.java:101: error: cannot find symbol
-		int prevBlendSrcRgb = GL11.glGetInteger(GL11.GL_BLEND_SRC_RGB);
-		                                            ^
-  symbol:   variable GL_BLEND_SRC_RGB
-  location: class GL11
-/home/runner/work/For-ai-storage/For-ai-storage/cardboardvr-sbs-mod/src/main/java/com/trigalem/cardboardvr/render/VrPostProcessor.java:102: error: cannot find symbol
-		int prevBlendDstRgb = GL11.glGetInteger(GL11.GL_BLEND_DST_RGB);
-		                                            ^
-  symbol:   variable GL_BLEND_DST_RGB
-  location: class GL11
-/home/runner/work/For-ai-storage/For-ai-storage/cardboardvr-sbs-mod/src/main/java/com/trigalem/cardboardvr/render/VrPostProcessor.java:103: error: cannot find symbol
-		int prevBlendSrcAlpha = GL11.glGetInteger(GL11.GL_BLEND_SRC_ALPHA);
-		                                              ^
-  symbol:   variable GL_BLEND_SRC_ALPHA
-  location: class GL11
-/home/runner/work/For-ai-storage/For-ai-storage/cardboardvr-sbs-mod/src/main/java/com/trigalem/cardboardvr/render/VrPostProcessor.java:104: error: cannot find symbol
-		int prevBlendDstAlpha = GL11.glGetInteger(GL11.GL_BLEND_DST_ALPHA);
-		                                              ^
-  symbol:   variable GL_BLEND_DST_ALPHA
-  location: class GL11
-/home/runner/work/For-ai-storage/For-ai-storage/cardboardvr-sbs-mod/src/main/java/com/trigalem/cardboardvr/render/VrPostProcessor.java:164: error: cannot find symbol
-			GL11.glBlendFuncSeparate(prevBlendSrcRgb, prevBlendDstRgb, prevBlendSrcAlpha, prevBlendDstAlpha);
-			    ^
-  symbol:   method glBlendFuncSeparate(int,int,int,int)
-  location: class GL11
-15 errors
+		if (GLFW.glfwGetCurrentContext() == 0L) {
+		    ^
+  symbol:   variable GLFW
+  location: class VrPostProcessor
+2 errors
 
 > Task :compileJava FAILED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1798727849127.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1798727945808.json
 
 [Incubating] Problems report is available at: file:///home/runner/work/For-ai-storage/For-ai-storage/cardboardvr-sbs-mod/build/reports/problems/problems-report.html
 
@@ -95,70 +40,15 @@ FAILURE: Build failed with an exception.
 * What went wrong:
 Execution failed for task ':compileJava' (registered by plugin class 'org.gradle.api.plugins.JavaBasePlugin').
 > Compilation failed; see the compiler output below.
-  /home/runner/work/For-ai-storage/For-ai-storage/cardboardvr-sbs-mod/src/main/java/com/trigalem/cardboardvr/mixin/GlDeviceAccessor.java:3: error: GlDevice is not public in com.mojang.renderpearl.backend.opengl; cannot be accessed from outside package
-  import com.mojang.renderpearl.backend.opengl.GlDevice;
-                                              ^
-  /home/runner/work/For-ai-storage/For-ai-storage/cardboardvr-sbs-mod/src/main/java/com/trigalem/cardboardvr/mixin/GlCommandEncoderPostMixin.java:4: error: GlCommandEncoder is not public in com.mojang.renderpearl.backend.opengl; cannot be accessed from outside package
-  import com.mojang.renderpearl.backend.opengl.GlCommandEncoder;
-                                              ^
-  /home/runner/work/For-ai-storage/For-ai-storage/cardboardvr-sbs-mod/src/main/java/com/trigalem/cardboardvr/mixin/GlCommandEncoderPostMixin.java:5: error: GlDevice is not public in com.mojang.renderpearl.backend.opengl; cannot be accessed from outside package
-  import com.mojang.renderpearl.backend.opengl.GlDevice;
-                                              ^
-  /home/runner/work/For-ai-storage/For-ai-storage/cardboardvr-sbs-mod/src/main/java/com/trigalem/cardboardvr/mixin/GlCommandEncoderPostMixin.java:33: error: GlDevice is not public in com.mojang.renderpearl.backend.opengl; cannot be accessed from outside package
-  	private GlDevice device;
-  	        ^
-  /home/runner/work/For-ai-storage/For-ai-storage/cardboardvr-sbs-mod/src/main/java/com/trigalem/cardboardvr/mixin/GlDeviceAccessor.java:13: error: GlDevice is not public in com.mojang.renderpearl.backend.opengl; cannot be accessed from outside package
-  @Mixin(GlDevice.class)
-         ^
-  /home/runner/work/For-ai-storage/For-ai-storage/cardboardvr-sbs-mod/src/main/java/com/trigalem/cardboardvr/mixin/GlCommandEncoderPostMixin.java:30: error: GlCommandEncoder is not public in com.mojang.renderpearl.backend.opengl; cannot be accessed from outside package
-  @Mixin(GlCommandEncoder.class)
-         ^
-  /home/runner/work/For-ai-storage/For-ai-storage/cardboardvr-sbs-mod/src/main/java/com/trigalem/cardboardvr/mixin/MouseHandlerMixin.java:10: error: cannot find symbol
-  import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnInfo;
-                                                       ^
-    symbol:   class CallbackInfoReturnInfo
-    location: package org.spongepowered.asm.mixin.injection.callback
-  /home/runner/work/For-ai-storage/For-ai-storage/cardboardvr-sbs-mod/src/main/java/com/trigalem/cardboardvr/mixin/MouseHandlerMixin.java:39: error: cannot find symbol
-  	private void cardboardvr$scaledX(Window window, CallbackInfoReturnInfo cir) {
-  	                                                ^
-    symbol:   class CallbackInfoReturnInfo
-    location: class MouseHandlerMixin
-  /home/runner/work/For-ai-storage/For-ai-storage/cardboardvr-sbs-mod/src/main/java/com/trigalem/cardboardvr/mixin/MouseHandlerMixin.java:54: error: cannot find symbol
-  	private void cardboardvr$scaledY(Window window, CallbackInfoReturnInfo cir) {
-  	                                                ^
-    symbol:   class CallbackInfoReturnInfo
-    location: class MouseHandlerMixin
-  /home/runner/work/For-ai-storage/For-ai-storage/cardboardvr-sbs-mod/src/main/java/com/trigalem/cardboardvr/render/VrPostProcessor.java:101: error: cannot find symbol
-  		int prevBlendSrcRgb = GL11.glGetInteger(GL11.GL_BLEND_SRC_RGB);
-  		                                            ^
-    symbol:   variable GL_BLEND_SRC_RGB
-    location: class GL11
-  /home/runner/work/For-ai-storage/For-ai-storage/cardboardvr-sbs-mod/src/main/java/com/trigalem/cardboardvr/render/VrPostProcessor.java:102: error: cannot find symbol
-  		int prevBlendDstRgb = GL11.glGetInteger(GL11.GL_BLEND_DST_RGB);
-  		                                            ^
-    symbol:   variable GL_BLEND_DST_RGB
-    location: class GL11
-  /home/runner/work/For-ai-storage/For-ai-storage/cardboardvr-sbs-mod/src/main/java/com/trigalem/cardboardvr/render/VrPostProcessor.java:103: error: cannot find symbol
-  		int prevBlendSrcAlpha = GL11.glGetInteger(GL11.GL_BLEND_SRC_ALPHA);
-  		                                              ^
-    symbol:   variable GL_BLEND_SRC_ALPHA
-    location: class GL11
-  /home/runner/work/For-ai-storage/For-ai-storage/cardboardvr-sbs-mod/src/main/java/com/trigalem/cardboardvr/render/VrPostProcessor.java:104: error: cannot find symbol
-  		int prevBlendDstAlpha = GL11.glGetInteger(GL11.GL_BLEND_DST_ALPHA);
-  		                                              ^
-    symbol:   variable GL_BLEND_DST_ALPHA
-    location: class GL11
+  /home/runner/work/For-ai-storage/For-ai-storage/cardboardvr-sbs-mod/src/main/java/com/trigalem/cardboardvr/render/VrPostProcessor.java:7: error: package org.lwjgl.glfw does not exist
+  import org.lwjgl.glfw.GLFW;
+                       ^
   /home/runner/work/For-ai-storage/For-ai-storage/cardboardvr-sbs-mod/src/main/java/com/trigalem/cardboardvr/render/VrPostProcessor.java:70: error: cannot find symbol
-  		if (GL.getContext() == null) {
-  		      ^
-    symbol:   method getContext()
-    location: class GL
-  /home/runner/work/For-ai-storage/For-ai-storage/cardboardvr-sbs-mod/src/main/java/com/trigalem/cardboardvr/render/VrPostProcessor.java:164: error: cannot find symbol
-  			GL11.glBlendFuncSeparate(prevBlendSrcRgb, prevBlendDstRgb, prevBlendSrcAlpha, prevBlendDstAlpha);
-  			    ^
-    symbol:   method glBlendFuncSeparate(int,int,int,int)
-    location: class GL11
-  15 errors
+  		if (GLFW.glfwGetCurrentContext() == 0L) {
+  		    ^
+    symbol:   variable GLFW
+    location: class VrPostProcessor
+  2 errors
 
 * Try:
 > Check your code and dependencies to fix the compilation error(s)
@@ -195,70 +85,15 @@ org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':compile
 	at org.gradle.internal.concurrent.ExecutorPolicy$CatchAndRecordFailures.onExecute(ExecutorPolicy.java:65)
 	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:47)
 Caused by: org.gradle.api.internal.tasks.compile.CompilationFailedException: Compilation failed; see the compiler output below.
-/home/runner/work/For-ai-storage/For-ai-storage/cardboardvr-sbs-mod/src/main/java/com/trigalem/cardboardvr/mixin/GlDeviceAccessor.java:3: error: GlDevice is not public in com.mojang.renderpearl.backend.opengl; cannot be accessed from outside package
-import com.mojang.renderpearl.backend.opengl.GlDevice;
-                                            ^
-/home/runner/work/For-ai-storage/For-ai-storage/cardboardvr-sbs-mod/src/main/java/com/trigalem/cardboardvr/mixin/GlCommandEncoderPostMixin.java:4: error: GlCommandEncoder is not public in com.mojang.renderpearl.backend.opengl; cannot be accessed from outside package
-import com.mojang.renderpearl.backend.opengl.GlCommandEncoder;
-                                            ^
-/home/runner/work/For-ai-storage/For-ai-storage/cardboardvr-sbs-mod/src/main/java/com/trigalem/cardboardvr/mixin/GlCommandEncoderPostMixin.java:5: error: GlDevice is not public in com.mojang.renderpearl.backend.opengl; cannot be accessed from outside package
-import com.mojang.renderpearl.backend.opengl.GlDevice;
-                                            ^
-/home/runner/work/For-ai-storage/For-ai-storage/cardboardvr-sbs-mod/src/main/java/com/trigalem/cardboardvr/mixin/GlCommandEncoderPostMixin.java:33: error: GlDevice is not public in com.mojang.renderpearl.backend.opengl; cannot be accessed from outside package
-	private GlDevice device;
-	        ^
-/home/runner/work/For-ai-storage/For-ai-storage/cardboardvr-sbs-mod/src/main/java/com/trigalem/cardboardvr/mixin/MouseHandlerMixin.java:10: error: cannot find symbol
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnInfo;
-                                                     ^
-  symbol:   class CallbackInfoReturnInfo
-  location: package org.spongepowered.asm.mixin.injection.callback
-/home/runner/work/For-ai-storage/For-ai-storage/cardboardvr-sbs-mod/src/main/java/com/trigalem/cardboardvr/mixin/MouseHandlerMixin.java:39: error: cannot find symbol
-	private void cardboardvr$scaledX(Window window, CallbackInfoReturnInfo cir) {
-	                                                ^
-  symbol:   class CallbackInfoReturnInfo
-  location: class MouseHandlerMixin
-/home/runner/work/For-ai-storage/For-ai-storage/cardboardvr-sbs-mod/src/main/java/com/trigalem/cardboardvr/mixin/MouseHandlerMixin.java:54: error: cannot find symbol
-	private void cardboardvr$scaledY(Window window, CallbackInfoReturnInfo cir) {
-	                                                ^
-  symbol:   class CallbackInfoReturnInfo
-  location: class MouseHandlerMixin
-/home/runner/work/For-ai-storage/For-ai-storage/cardboardvr-sbs-mod/src/main/java/com/trigalem/cardboardvr/mixin/GlDeviceAccessor.java:13: error: GlDevice is not public in com.mojang.renderpearl.backend.opengl; cannot be accessed from outside package
-@Mixin(GlDevice.class)
-       ^
-/home/runner/work/For-ai-storage/For-ai-storage/cardboardvr-sbs-mod/src/main/java/com/trigalem/cardboardvr/mixin/GlCommandEncoderPostMixin.java:30: error: GlCommandEncoder is not public in com.mojang.renderpearl.backend.opengl; cannot be accessed from outside package
-@Mixin(GlCommandEncoder.class)
-       ^
+/home/runner/work/For-ai-storage/For-ai-storage/cardboardvr-sbs-mod/src/main/java/com/trigalem/cardboardvr/render/VrPostProcessor.java:7: error: package org.lwjgl.glfw does not exist
+import org.lwjgl.glfw.GLFW;
+                     ^
 /home/runner/work/For-ai-storage/For-ai-storage/cardboardvr-sbs-mod/src/main/java/com/trigalem/cardboardvr/render/VrPostProcessor.java:70: error: cannot find symbol
-		if (GL.getContext() == null) {
-		      ^
-  symbol:   method getContext()
-  location: class GL
-/home/runner/work/For-ai-storage/For-ai-storage/cardboardvr-sbs-mod/src/main/java/com/trigalem/cardboardvr/render/VrPostProcessor.java:101: error: cannot find symbol
-		int prevBlendSrcRgb = GL11.glGetInteger(GL11.GL_BLEND_SRC_RGB);
-		                                            ^
-  symbol:   variable GL_BLEND_SRC_RGB
-  location: class GL11
-/home/runner/work/For-ai-storage/For-ai-storage/cardboardvr-sbs-mod/src/main/java/com/trigalem/cardboardvr/render/VrPostProcessor.java:102: error: cannot find symbol
-		int prevBlendDstRgb = GL11.glGetInteger(GL11.GL_BLEND_DST_RGB);
-		                                            ^
-  symbol:   variable GL_BLEND_DST_RGB
-  location: class GL11
-/home/runner/work/For-ai-storage/For-ai-storage/cardboardvr-sbs-mod/src/main/java/com/trigalem/cardboardvr/render/VrPostProcessor.java:103: error: cannot find symbol
-		int prevBlendSrcAlpha = GL11.glGetInteger(GL11.GL_BLEND_SRC_ALPHA);
-		                                              ^
-  symbol:   variable GL_BLEND_SRC_ALPHA
-  location: class GL11
-/home/runner/work/For-ai-storage/For-ai-storage/cardboardvr-sbs-mod/src/main/java/com/trigalem/cardboardvr/render/VrPostProcessor.java:104: error: cannot find symbol
-		int prevBlendDstAlpha = GL11.glGetInteger(GL11.GL_BLEND_DST_ALPHA);
-		                                              ^
-  symbol:   variable GL_BLEND_DST_ALPHA
-  location: class GL11
-/home/runner/work/For-ai-storage/For-ai-storage/cardboardvr-sbs-mod/src/main/java/com/trigalem/cardboardvr/render/VrPostProcessor.java:164: error: cannot find symbol
-			GL11.glBlendFuncSeparate(prevBlendSrcRgb, prevBlendDstRgb, prevBlendSrcAlpha, prevBlendDstAlpha);
-			    ^
-  symbol:   method glBlendFuncSeparate(int,int,int,int)
-  location: class GL11
-15 errors
+		if (GLFW.glfwGetCurrentContext() == 0L) {
+		    ^
+  symbol:   variable GLFW
+  location: class VrPostProcessor
+2 errors
 	at org.gradle.api.internal.tasks.compile.JdkJavaCompiler.execute(JdkJavaCompiler.java:88)
 	at org.gradle.api.internal.tasks.compile.JdkJavaCompiler.execute(JdkJavaCompiler.java:49)
 	at org.gradle.api.internal.tasks.compile.NormalizingJavaCompiler.delegateAndHandleErrors(NormalizingJavaCompiler.java:98)
@@ -393,6 +228,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnInfo;
 	... 25 more
 
 
-BUILD FAILED in 32s
+BUILD FAILED in 36s
 1 actionable task: 1 executed
 ```
