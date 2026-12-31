@@ -2854,8 +2854,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
                     + event.getClick() + " action=" + action + " rawSlot=" + event.getRawSlot());
             return;
         }
-        if (event.getClick() != ClickType.LEFT && event.getClick() != ClickType.RIGHT
-                && event.getClick() != ClickType.DOUBLE_CLICK) return;
+        if (event.getClick() != ClickType.LEFT && event.getClick() != ClickType.RIGHT) return;
         ItemStack clicked = event.getCurrentItem();
         if (clicked == null || !clicked.hasItemMeta()) return;
         if (clicked.getItemMeta().getPersistentDataContainer().has(markerSettingsOpenKey, PersistentDataType.BYTE)) {

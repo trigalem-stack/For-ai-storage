@@ -810,7 +810,8 @@ class ArenaContractTests(unittest.TestCase):
                        SOURCE.index("public void onInventoryDrag(InventoryDragEvent event)")]
         shop_click = click[click.index("if (!(holder instanceof ShopHolder shopHolder)) return;"):]
         self.assertIn("event.setCancelled(true);", shop_click)
-        self.assertIn("event.getClick() != ClickType.DOUBLE_CLICK", shop_click)
+        self.assertIn("if (event.getClick() != ClickType.LEFT && event.getClick() != ClickType.RIGHT) return;", shop_click)
+        self.assertNotIn("event.getClick() != ClickType.DOUBLE_CLICK", shop_click)
         self.assertIn("action == InventoryAction.NOTHING || action == InventoryAction.COLLECT_TO_CURSOR", shop_click)
         action_guard = shop_click.index("action == InventoryAction.NOTHING || action == InventoryAction.COLLECT_TO_CURSOR")
         offer_lookup = shop_click.index("Integer index = clicked.getItemMeta()")
