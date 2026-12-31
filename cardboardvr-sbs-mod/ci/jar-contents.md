@@ -1,4 +1,4 @@
-# Содержимое cardboardvr-sbs-mod/build/libs/cardboardvr-sbs-1.0.1.jar (сборка 52986571836)
+# Содержимое cardboardvr-sbs-mod/build/libs/cardboardvr-sbs-1.0.2.jar (сборка 52988469176)
 
 ## Манифест
 ```
@@ -17,7 +17,7 @@ Fabric-Mixin-Group: net.fabricmc
 
 ## Файлы
 ```
-Archive:  cardboardvr-sbs-mod/build/libs/cardboardvr-sbs-1.0.1.jar
+Archive:  cardboardvr-sbs-mod/build/libs/cardboardvr-sbs-1.0.2.jar
   Length      Date    Time    Name
 ---------  ---------- -----   ----
         0  1980-02-01 00:00   META-INF/
@@ -32,7 +32,7 @@ Archive:  cardboardvr-sbs-mod/build/libs/cardboardvr-sbs-1.0.1.jar
         0  1980-02-01 00:00   com/trigalem/cardboardvr/integration/
      1278  1980-02-01 00:00   com/trigalem/cardboardvr/integration/CardboardVrModMenu.class
         0  1980-02-01 00:00   com/trigalem/cardboardvr/mixin/
-     2004  1980-02-01 00:00   com/trigalem/cardboardvr/mixin/GlCommandEncoderPostMixin.class
+     2023  1980-02-01 00:00   com/trigalem/cardboardvr/mixin/GlCommandEncoderPostMixin.class
      2332  1980-02-01 00:00   com/trigalem/cardboardvr/mixin/MouseHandlerMixin.class
         0  1980-02-01 00:00   com/trigalem/cardboardvr/render/
      9634  1980-02-01 00:00   com/trigalem/cardboardvr/render/VrPostProcessor.class
@@ -53,5 +53,5 @@ Archive:  cardboardvr-sbs-mod/build/libs/cardboardvr-sbs-1.0.1.jar
       286  1980-02-01 00:00   assets/cardboardvr-sbs/shaders/sbs_vr.vsh
      1071  1980-02-01 00:00   LICENSE_cardboardvr-sbs
 ---------                     -------
-    57434                     32 files
+    57453                     32 files
 ```
