@@ -1,4 +1,4 @@
-# Содержимое cardboardvr-sbs-mod/build/libs/cardboardvr-sbs-1.3.0.jar (сборка 52995108138)
+# Содержимое cardboardvr-sbs-mod/build/libs/cardboardvr-sbs-1.3.0.jar (сборка 52996577711)
 
 ## Манифест
 ```
