@@ -1,4 +1,4 @@
-# Содержимое cardboardvr-sbs-mod/build/libs/cardboardvr-sbs-1.2.0.jar (сборка 52993687358)
+# Содержимое cardboardvr-sbs-mod/build/libs/cardboardvr-sbs-1.3.0.jar (сборка 52995108138)
 
 ## Манифест
 ```
@@ -17,7 +17,7 @@ Fabric-Mixin-Group: net.fabricmc
 
 ## Файлы
 ```
-Archive:  cardboardvr-sbs-mod/build/libs/cardboardvr-sbs-1.2.0.jar
+Archive:  cardboardvr-sbs-mod/build/libs/cardboardvr-sbs-1.3.0.jar
   Length      Date    Time    Name
 ---------  ---------- -----   ----
         0  1980-02-01 00:00   META-INF/
@@ -27,15 +27,15 @@ Archive:  cardboardvr-sbs-mod/build/libs/cardboardvr-sbs-1.2.0.jar
         0  1980-02-01 00:00   com/trigalem/cardboardvr/
       647  1980-02-01 00:00   com/trigalem/cardboardvr/CardboardVrSbs.class
      4540  1980-02-01 00:00   com/trigalem/cardboardvr/CardboardVrSbsClient.class
-     6963  1980-02-01 00:00   com/trigalem/cardboardvr/VrConfig.class
-     3487  1980-02-01 00:00   com/trigalem/cardboardvr/VrMath.class
+     7378  1980-02-01 00:00   com/trigalem/cardboardvr/VrConfig.class
+     3889  1980-02-01 00:00   com/trigalem/cardboardvr/VrMath.class
         0  1980-02-01 00:00   com/trigalem/cardboardvr/integration/
      1278  1980-02-01 00:00   com/trigalem/cardboardvr/integration/CardboardVrModMenu.class
         0  1980-02-01 00:00   com/trigalem/cardboardvr/mixin/
      2023  1980-02-01 00:00   com/trigalem/cardboardvr/mixin/GlCommandEncoderPostMixin.class
      2332  1980-02-01 00:00   com/trigalem/cardboardvr/mixin/MouseHandlerMixin.class
         0  1980-02-01 00:00   com/trigalem/cardboardvr/render/
-     9873  1980-02-01 00:00   com/trigalem/cardboardvr/render/VrPostProcessor.class
+    10151  1980-02-01 00:00   com/trigalem/cardboardvr/render/VrPostProcessor.class
         0  1980-02-01 00:00   com/trigalem/cardboardvr/ui/
     10168  1980-02-01 00:00   com/trigalem/cardboardvr/ui/VrConfigScreen.class
         0  1980-02-01 00:00   com/trigalem/cardboardvr/ui/widget/
@@ -49,9 +49,9 @@ Archive:  cardboardvr-sbs-mod/build/libs/cardboardvr-sbs-1.2.0.jar
      1337  1980-02-01 00:00   assets/cardboardvr-sbs/lang/en_us.json
      1796  1980-02-01 00:00   assets/cardboardvr-sbs/lang/ru_ru.json
         0  1980-02-01 00:00   assets/cardboardvr-sbs/shaders/
-     2988  1980-02-01 00:00   assets/cardboardvr-sbs/shaders/sbs_vr.fsh
+     3526  1980-02-01 00:00   assets/cardboardvr-sbs/shaders/sbs_vr.fsh
       286  1980-02-01 00:00   assets/cardboardvr-sbs/shaders/sbs_vr.vsh
      1071  1980-02-01 00:00   LICENSE_cardboardvr-sbs
 ---------                     -------
-    58508                     32 files
+    60141                     32 files
 ```
