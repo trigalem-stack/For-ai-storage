@@ -814,7 +814,7 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("if (index != null && !isDuplicateShopPurchaseClick(player, index)) purchase(player, index);", shop_click)
         dedupe = SOURCE[SOURCE.index("private boolean isDuplicateShopPurchaseClick"):SOURCE.index("public void onInventoryDrag")]
         self.assertIn("now - previous.nanoTime() < SHOP_DUPLICATE_EVENT_WINDOW_NANOS", dedupe)
-        self.assertIn("SHOP_DUPLICATE_EVENT_WINDOW_NANOS = 5_000_000L", SOURCE)
+        self.assertIn("SHOP_DUPLICATE_EVENT_WINDOW_NANOS = 60_000_000L", SOURCE)
         self.assertIn("new ShopClickStamp(offerIndex, now)", dedupe)
 
     def test_shop_pagination_turns_forward_and_back_and_exposes_every_offer(self):

@@ -126,7 +126,7 @@ public final class BedrockBoxPlugin extends org.bukkit.plugin.java.JavaPlugin im
     private static final double MIN_TEAM_SPAWN_DISTANCE_SQUARED = 2500.0;
     private static final long MATCH_PREPARATION_TIMEOUT_TICKS = 20L * 120L;
     private static final int SHOP_PAGE_SIZE = 45;
-    private static final long SHOP_DUPLICATE_EVENT_WINDOW_NANOS = 5_000_000L;
+    private static final long SHOP_DUPLICATE_EVENT_WINDOW_NANOS = 60_000_000L;
     private static final List<HeightVariant> BASE_HEIGHT_VARIANTS = List.of(
             HeightVariant.LOWEST, HeightVariant.LOW, HeightVariant.MIDDLE, HeightVariant.HIGH, HeightVariant.HIGHEST);
     private static final int BASE_EXIT_TUNNEL_LENGTH = 9;
