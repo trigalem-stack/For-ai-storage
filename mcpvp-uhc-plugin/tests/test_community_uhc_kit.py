@@ -55,9 +55,31 @@ class ScreenshotDefaultKitTests(unittest.TestCase):
         self.assertIn('putIfPositive(kit, 8, Material.ARROW, amount("game.kit.arrows", 10, 1, 64))', JAVA)
         self.assertIn("Material.OAK_PLANKS", JAVA)
 
+    def test_netherpot_kit_uses_the_screenshot_layout_and_requested_enchantments(self):
+        for token in (
+            "defaultNetherpotKit()", "Material.NETHERITE_HELMET", "Material.NETHERITE_CHESTPLATE",
+            "Material.NETHERITE_LEGGINGS", "Material.NETHERITE_BOOTS", "Material.NETHERITE_SWORD",
+            "Enchantment.PROTECTION, 4", "Enchantment.UNBREAKING, 3", "Enchantment.MENDING, 1",
+            "Enchantment.FEATHER_FALLING, 4", "Enchantment.SHARPNESS, 5", "Enchantment.FIRE_ASPECT, 2",
+            "Enchantment.SWEEPING_EDGE, 3", "PotionType.HEALING", "PotionType.FIRE_RESISTANCE",
+            "PotionType.SWIFTNESS", "Material.TOTEM_OF_UNDYING", "Material.GOLDEN_APPLE, 64",
+        ):
+            self.assertIn(token, JAVA)
+
+    def test_editor_selects_two_independent_kits_and_uses_requested_icons(self):
+        self.assertIn("openKitSelection(player)", JAVA)
+        self.assertIn("openBattleKitSelection(Player player, Consumer<KitType> selected)", JAVA)
+        self.assertIn("inventory.setItem(11, kitIcon(KitType.UHC))", JAVA)
+        self.assertIn("inventory.setItem(15, kitIcon(KitType.NETHERPOT))", JAVA)
+        self.assertIn('UHC("uhc", "UHC", Material.LAVA_BUCKET)',
+                      (ROOT / "mcpvp-uhc-plugin/src/main/java/ru/astrum/mcpvpuhc/KitType.java").read_text(encoding="utf-8"))
+        self.assertIn('NETHERPOT("netherpot", "Netherpot", Material.NETHERITE_HELMET)',
+                      (ROOT / "mcpvp-uhc-plugin/src/main/java/ru/astrum/mcpvpuhc/KitType.java").read_text(encoding="utf-8"))
+        self.assertIn("meta.addEnchant(Enchantment.PROTECTION, 1, true)", JAVA)
+
     def test_readme_documents_screenshot_defaults_and_personal_reset(self):
         self.assertIn("соответствует присланному скриншоту", README)
-        self.assertIn("/mcpvpuhc kit reset", README)
+        self.assertIn("/mcpvp kit reset", README)
 
 
 if __name__ == "__main__":

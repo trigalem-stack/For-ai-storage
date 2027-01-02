@@ -16,6 +16,21 @@ class UhcPluginContractTests(unittest.TestCase):
         self.assertIn("MAX_TEAMS = 4", MATCH)
         self.assertIn('List.of("2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12")', MATCH)
 
+    def test_primary_command_is_mcpvp_and_legacy_names_remain_aliases(self):
+        self.assertIn('getCommand("mcpvp")', SOURCE)
+        descriptor = (ROOT / "src/main/resources/plugin.yml").read_text(encoding="utf-8")
+        self.assertIn("mcpvp:", descriptor)
+        self.assertIn("aliases: [mcpvpuhc, muhc]", descriptor)
+        self.assertIn("mcpvp.admin", descriptor)
+
+    def test_round_kit_selection_is_required_at_match_start_and_each_round(self):
+        self.assertIn("beginRoundKitSelection(true, playerCount, rosters.size())", MATCH)
+        self.assertIn("beginRoundKitSelection(false, 0, 0)", MATCH)
+        self.assertIn("openBattleKitSelection(player", MATCH)
+        self.assertIn("participant.kitType = selected", MATCH)
+        self.assertIn("giveKit(player, participant.kitType)", MATCH)
+        self.assertIn("finishRoundKitSelection()", MATCH)
+
     def test_round_count_defaults_to_one_and_can_be_set_with_p_command(self):
         self.assertIn("private int configuredRounds = 1", MATCH)
         self.assertIn("int rounds = 1;", MATCH)
@@ -23,7 +38,7 @@ class UhcPluginContractTests(unittest.TestCase):
         self.assertIn("configuredRounds = rounds", MATCH)
         self.assertIn("seriesScores.merge(roundWinner, 1, Integer::sum)", MATCH)
         self.assertIn("if (currentRound < roundsToPlay)", MATCH)
-        self.assertIn("/mcpvpuhc p <2–12> [раунды]", MATCH)
+        self.assertIn("/mcpvp p <2–12> [раунды]", MATCH)
 
     def test_scoreboard_shows_only_joined_teams_with_colors_and_scores(self):
         self.assertIn("rosters.keySet().forEach(team -> seriesScores.put(team, 0))", MATCH)
@@ -108,13 +123,13 @@ class UhcPluginContractTests(unittest.TestCase):
 
     def test_single_player_test_mode_starts_a_temporary_match_for_one_selected_team(self):
         self.assertIn('case "test" ->', MATCH)
-        self.assertIn('sender.hasPermission(McpvpUhcPlugin.ADMIN_PERMISSION)', MATCH)
+        self.assertIn('McpvpUhcPlugin.hasAdminPermission(sender)', MATCH)
         self.assertIn('UhcTeam team = args.length == 2 ? UhcTeam.find(args[1]) : UhcTeam.RED', MATCH)
         self.assertIn('queue.put(player.getUniqueId(), team)', MATCH)
         self.assertIn('invalidTestRoster = soloTestMode && (playerCount != 1 || rosters.size() != 1)', MATCH)
         self.assertIn('if (alive.size() == 1) return', MATCH)
         self.assertIn('if (soloTestMode) {', MATCH)
-        self.assertIn('/mcpvpuhc stop', MATCH)
+        self.assertIn('/mcpvp stop', MATCH)
         self.assertIn('соло-тест арены', (ROOT / "README.md").read_text(encoding="utf-8"))
 
     def test_player_state_restoration_is_persisted_for_offline_joins(self):
@@ -126,8 +141,9 @@ class UhcPluginContractTests(unittest.TestCase):
 
     def test_admin_commands_and_license_notices_are_packaged(self):
         descriptor = (ROOT / "src/main/resources/plugin.yml").read_text(encoding="utf-8")
-        self.assertIn("mcpvpuhc:", descriptor)
-        self.assertIn("mcpvpuhc.admin", descriptor)
+        self.assertIn("mcpvp:", descriptor)
+        self.assertIn("mcpvp.admin", descriptor)
+        self.assertIn("mcpvpuhc", descriptor)
         self.assertTrue((ROOT / "src/main/resources/THIRD-PARTY-NOTICES.md").is_file())
         notice = (ROOT / "THIRD-PARTY-NOTICES.md").read_text(encoding="utf-8")
         self.assertIn("rGoldenHeads", notice)
@@ -167,10 +183,11 @@ class KitEditorContractTests(unittest.TestCase):
 
     def test_personal_yaml_persistence_uses_uuid_files(self):
         self.assertIn('resolve("player-kits")', self.editor)
-        self.assertIn('kitDirectory.resolve(playerId + ".yml")', self.editor)
-        self.assertIn('loadKit(player.getUniqueId())', self.editor)
-        self.assertIn('saveKit(player.getUniqueId(), kit)', self.editor)
-        self.assertIn('plugin.kitEditorManager().applyKit(player)', MATCH)
+        self.assertIn('kitDirectory.resolve(type == KitType.UHC ? playerId + ".yml"', self.editor)
+        self.assertIn('playerId + "-" + type.key + ".yml"', self.editor)
+        self.assertIn('loadKit(player.getUniqueId(), type)', self.editor)
+        self.assertIn('saveKit(player.getUniqueId(), holder.type, kit)', self.editor)
+        self.assertIn('plugin.kitEditorManager().applyKit(player, type)', MATCH)
         self.assertIn('yaml.set("format-version", 1)', self.editor)
         self.assertIn('yaml.set("items." + slot', self.editor)
 
@@ -181,10 +198,10 @@ class KitEditorContractTests(unittest.TestCase):
         self.assertIn("Files.deleteIfExists(temporary)", self.editor)
 
     def test_loaded_inventory_is_cloned_and_editor_slots_map_to_player_rows(self):
-        self.assertIn("public void applyKit(Player player)", self.editor)
+        self.assertIn("public void applyKit(Player player, KitType type)", self.editor)
         self.assertIn("storage[editorSlot + 9] = cloneOrNull(kit[editorSlot])", self.editor)
         self.assertIn("storage[editorSlot - 27] = cloneOrNull(kit[editorSlot])", self.editor)
-        self.assertIn("plugin.kitEditorManager().applyKit(player)", MATCH)
+        self.assertIn("plugin.kitEditorManager().applyKit(player, type)", MATCH)
 
     def test_editor_validates_armor_types_and_amounts_before_persisting(self):
         self.assertIn("validateArmor(kit)", self.editor)
@@ -199,10 +216,12 @@ class KitEditorContractTests(unittest.TestCase):
         self.assertIn("raw == INFO_SLOT", self.editor)
 
     def test_click_and_drag_cannot_route_items_through_control_slots(self):
-        self.assertIn("event.isShiftClick()", self.editor)
         self.assertIn("event.getClick().isKeyboardClick()", self.editor)
         self.assertIn("for (int raw : event.getRawSlots())", self.editor)
         self.assertIn("!isEditable(raw)", self.editor)
+        self.assertIn("if (raw >= GUI_SIZE) {", self.editor)
+        self.assertIn("Only items already", self.editor)
+        self.assertIn("event.setCancelled(true);", self.editor)
 
     def test_save_refuses_an_unplaced_cursor_item(self):
         self.assertIn("event.getCursor()", self.editor)
@@ -216,7 +235,7 @@ class KitEditorContractTests(unittest.TestCase):
     def test_editor_changes_do_not_apply_to_active_participants(self):
         self.assertIn("kitEditingBlocked(player)", self.editor)
         self.assertIn("isMatchActive() && matchManager.isParticipant(player)", self.plugin)
-        self.assertIn("Во время матча редактировать или сбрасывать кит нельзя", self.plugin)
+        self.assertIn("Во время матча редактировать или сбрасывать набор нельзя", self.plugin)
 
     def test_editor_close_and_cancel_do_not_save_implicitly(self):
         self.assertIn("public void onClose(InventoryCloseEvent event)", self.editor)
@@ -224,9 +243,9 @@ class KitEditorContractTests(unittest.TestCase):
         self.assertIn("Изменения кита отменены", self.editor)
 
     def test_saved_kits_are_loaded_again_after_restart(self):
-        self.assertIn("private ItemStack[] loadKit(UUID playerId)", self.editor)
+        self.assertIn("private ItemStack[] loadKit(UUID playerId, KitType type)", self.editor)
         self.assertIn("YamlConfiguration.loadConfiguration(file.toFile())", self.editor)
-        self.assertIn("return defaultKit()", self.editor)
+        self.assertIn("return defaultKit(type)", self.editor)
 
     def test_real_player_inventory_is_snapshotted_before_editor_open(self):
         self.assertIn("snapshotPlayerInventory(player)", self.editor)
@@ -253,7 +272,7 @@ class KitEditorContractTests(unittest.TestCase):
     def test_corrupt_saved_kit_falls_back_without_breaking_match_start(self):
         self.assertIn("Could not load saved kit", self.editor)
         self.assertIn("using built-in defaults", self.editor)
-        self.assertIn("plugin.kitEditorManager().applyKit(player)", MATCH)
+        self.assertIn("plugin.kitEditorManager().applyKit(player, type)", MATCH)
 
 
 if __name__ == "__main__":

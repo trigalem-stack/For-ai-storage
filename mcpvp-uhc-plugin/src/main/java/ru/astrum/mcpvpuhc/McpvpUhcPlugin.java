@@ -46,7 +46,11 @@ import java.util.UUID;
 
 /** Main plugin bootstrap and the native edible Golden Head item factory. */
 public final class McpvpUhcPlugin extends JavaPlugin implements CommandExecutor, TabCompleter {
-    static final String ADMIN_PERMISSION = "mcpvpuhc.admin";
+    static final String ADMIN_PERMISSION = "mcpvp.admin";
+    static final String LEGACY_ADMIN_PERMISSION = "mcpvpuhc.admin";
+    static boolean hasAdminPermission(CommandSender sender) {
+        return sender.hasPermission(ADMIN_PERMISSION) || sender.hasPermission(LEGACY_ADMIN_PERMISSION);
+    }
     static final String MATCH_WORLD_PREFIX = "mcpvp_uhc_match_";
     private static final String HEAD_PDC = "golden_head";
     private final MiniMessage miniMessage = MiniMessage.miniMessage();
@@ -62,9 +66,9 @@ public final class McpvpUhcPlugin extends JavaPlugin implements CommandExecutor,
         kitEditorManager = new KitEditorManager(this);
         Bukkit.getPluginManager().registerEvents(matchManager, this);
         Bukkit.getPluginManager().registerEvents(kitEditorManager, this);
-        var command = getCommand("mcpvpuhc");
+        var command = getCommand("mcpvp");
         if (command == null) {
-            getLogger().severe("plugin.yml is missing the mcpvpuhc command; disabling.");
+            getLogger().severe("plugin.yml is missing the mcpvp command; disabling.");
             getServer().getPluginManager().disablePlugin(this);
             return;
         }
@@ -175,34 +179,42 @@ public final class McpvpUhcPlugin extends JavaPlugin implements CommandExecutor,
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (args.length >= 1 && args[0].equalsIgnoreCase("kit")) {
             if (!(sender instanceof Player player)) {
-                sender.sendMessage(Component.text("Личный редактор кита доступен только игрокам."));
+                sender.sendMessage(Component.text("Редактор набора доступен только игрокам."));
                 return true;
             }
             if (matchManager.isMatchActive() && matchManager.isParticipant(player)) {
-                player.sendMessage(Component.text("Во время матча редактировать или сбрасывать кит нельзя."));
+                player.sendMessage(Component.text("Во время матча редактировать или сбрасывать набор нельзя."));
                 return true;
             }
             if (args.length == 1) {
                 kitEditorManager.open(player);
                 return true;
             }
-            if (args.length == 2 && args[1].equalsIgnoreCase("reset")) {
+            KitType type = args.length == 2 ? KitType.find(args[1])
+                    : args.length == 3 && args[1].equalsIgnoreCase("reset") ? KitType.find(args[2]) : null;
+            if (type != null && args.length == 2) {
+                kitEditorManager.edit(player, type);
+                return true;
+            }
+            if ((args.length == 2 && args[1].equalsIgnoreCase("reset"))
+                    || (args.length == 3 && args[1].equalsIgnoreCase("reset") && type != null)) {
+                KitType resetType = args.length == 3 ? type : KitType.UHC;
                 try {
-                    boolean hadPersonalKit = kitEditorManager.resetKit(player.getUniqueId());
+                    boolean hadPersonalKit = kitEditorManager.resetKit(player.getUniqueId(), resetType);
                     player.sendMessage(Component.text(hadPersonalKit
-                            ? "Ваш личный кит сброшен к текущему набору по умолчанию. Другие игроки не изменены."
-                            : "У вас уже используется текущий набор по умолчанию."));
+                            ? "Ваш личный набор " + resetType.title + " сброшен к стандартной раскладке. Другие игроки не изменены."
+                            : "Для набора " + resetType.title + " уже используется стандартная раскладка."));
                 } catch (IOException exception) {
                     getLogger().severe("Could not reset personal kit for " + player.getUniqueId() + ": " + exception.getMessage());
-                    player.sendMessage(Component.text("Не удалось сбросить ваш личный кит; сохранённый набор не изменён."));
+                    player.sendMessage(Component.text("Не удалось сбросить набор; сохранённый вариант не изменён."));
                 }
                 return true;
             }
-            player.sendMessage(Component.text("Использование: /mcpvpuhc kit [reset]"));
+            player.sendMessage(Component.text("Использование: /mcpvp kit [uhc|netherpot|reset [uhc|netherpot]]"));
             return true;
         }
         if (args.length == 1 && args[0].equalsIgnoreCase("reload")) {
-            if (!sender.hasPermission(ADMIN_PERMISSION)) {
+            if (!hasAdminPermission(sender)) {
                 sender.sendMessage(Component.text("Недостаточно прав."));
                 return true;
             }
@@ -216,7 +228,7 @@ public final class McpvpUhcPlugin extends JavaPlugin implements CommandExecutor,
             return true;
         }
         if (args.length >= 2 && args[0].equalsIgnoreCase("head") && args[1].equalsIgnoreCase("give")) {
-            if (!sender.hasPermission(ADMIN_PERMISSION)) {
+            if (!hasAdminPermission(sender)) {
                 sender.sendMessage(Component.text("Недостаточно прав."));
                 return true;
             }
@@ -230,7 +242,7 @@ public final class McpvpUhcPlugin extends JavaPlugin implements CommandExecutor,
                 }
             } else if (sender instanceof Player player) target = player;
             else {
-                sender.sendMessage(Component.text("Использование: /mcpvpuhc head give <игрок> [количество]"));
+                sender.sendMessage(Component.text("Использование: /mcpvp head give <игрок> [количество]"));
                 return true;
             }
             if (args.length >= 4) {
@@ -262,7 +274,9 @@ public final class McpvpUhcPlugin extends JavaPlugin implements CommandExecutor,
             return root.stream().filter(value -> value.startsWith(args[0].toLowerCase())).toList();
         }
         if (args.length == 2 && args[0].equalsIgnoreCase("head")) return List.of("give");
-        if (args.length == 2 && args[0].equalsIgnoreCase("kit")) return List.of("reset");
+        if (args.length == 2 && args[0].equalsIgnoreCase("kit")) return List.of("uhc", "netherpot", "reset");
+        if (args.length == 3 && args[0].equalsIgnoreCase("kit") && args[1].equalsIgnoreCase("reset"))
+            return List.of("uhc", "netherpot");
         if (args.length == 3 && args[0].equalsIgnoreCase("head") && args[1].equalsIgnoreCase("give")) {
             String prefix = args[2].toLowerCase();
             return Bukkit.getOnlinePlayers().stream().map(Player::getName)

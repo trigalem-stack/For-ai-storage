@@ -18,7 +18,7 @@ arena:
     yellow: {x: 0, z: 14}
 
 game:
-  # Match size selected with /mcpvpuhc p 2..12. This is the initial/default mode.
+  # Match size selected with /mcpvp p 2..12. This is the initial/default mode.
   target-players: 4
   reconnect-grace-seconds: 300
   start-countdown-seconds: 5

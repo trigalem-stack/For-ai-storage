@@ -106,6 +106,7 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
     private final Map<UUID, Participant> participants = new LinkedHashMap<>();
     private final Set<BlockKey> playerPlaced = new HashSet<>();
     private final Set<UUID> internalTeleports = new HashSet<>();
+    private final Set<UUID> pendingKitSelections = new HashSet<>();
     private final Map<UUID, Scoreboard> originalScoreboards = new HashMap<>();
     private final Map<UUID, PlayerSnapshot> pendingRestore = new LinkedHashMap<>();
     private final Map<BlockKey, BlockState> lobbyOriginals = new LinkedHashMap<>();
@@ -118,6 +119,10 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
     private BukkitTask startTask;
     private boolean starting;
     private boolean ending;
+    private boolean selectingRoundKit;
+    private boolean initialKitSelection;
+    private int initialSelectionPlayerCount;
+    private int initialSelectionTeamCount;
     private boolean seriesFinished;
     private boolean soloTestMode;
     private int targetCount = 4;
@@ -182,7 +187,7 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
             }
             case "p" -> {
                 if (args.length < 2 || args.length > 3) {
-                    sender.sendMessage(ChatColor.YELLOW + "Использование: /mcpvpuhc p <2–12> [раунды; по умолчанию 1]");
+                    sender.sendMessage(ChatColor.YELLOW + "Использование: /mcpvp p <2–12> [раунды; по умолчанию 1]");
                     return true;
                 }
                 int count;
@@ -210,7 +215,7 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
                 configuredRounds = rounds;
                 if (sender instanceof Player player) createLobbyTeamSigns(player);
                 Bukkit.broadcastMessage(ChatColor.AQUA + "MCPvP UHC: набор на " + count + " игроков, раундов: "
-                        + rounds + "; максимум " + teamCapacity() + " игрок(а) в команде. Выбор команд: /mcpvpuhc team.");
+                        + rounds + "; максимум " + teamCapacity() + " игрок(а) в команде. Выбор команд: /mcpvp team.");
                 return true;
             }
             case "join" -> {
@@ -229,7 +234,7 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
                 return true;
             }
             case "stop" -> {
-                if (!sender.hasPermission(McpvpUhcPlugin.ADMIN_PERMISSION)) { sender.sendMessage(ChatColor.RED + "Недостаточно прав."); return true; }
+                if (!McpvpUhcPlugin.hasAdminPermission(sender)) { sender.sendMessage(ChatColor.RED + "Недостаточно прав."); return true; }
                 if (startTask != null) startTask.cancel();
                 startTask = null;
                 starting = false;
@@ -241,7 +246,7 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
                 return true;
             }
             case "start" -> {
-                if (!sender.hasPermission(McpvpUhcPlugin.ADMIN_PERMISSION)) { sender.sendMessage(ChatColor.RED + "Недостаточно прав."); return true; }
+                if (!McpvpUhcPlugin.hasAdminPermission(sender)) { sender.sendMessage(ChatColor.RED + "Недостаточно прав."); return true; }
                 if (queue.size() < 2 || queue.values().stream().distinct().count() < 2) {
                     sender.sendMessage(ChatColor.RED + "Для старта нужны хотя бы два игрока в разных командах.");
                     return true;
@@ -251,16 +256,16 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
                 return true;
             }
             case "test" -> {
-                if (!sender.hasPermission(McpvpUhcPlugin.ADMIN_PERMISSION)) {
+                if (!McpvpUhcPlugin.hasAdminPermission(sender)) {
                     sender.sendMessage(ChatColor.RED + "Тестовый соло-матч доступен оператору.");
                     return true;
                 }
                 if (!(sender instanceof Player player)) {
-                    sender.sendMessage(ChatColor.RED + "Запустите тест из игры: /mcpvpuhc test [red|blue|green|yellow].");
+                    sender.sendMessage(ChatColor.RED + "Запустите тест из игры: /mcpvp test [red|blue|green|yellow].");
                     return true;
                 }
                 if (args.length > 2) {
-                    player.sendMessage(ChatColor.YELLOW + "Использование: /mcpvpuhc test [red|blue|green|yellow]");
+                    player.sendMessage(ChatColor.YELLOW + "Использование: /mcpvp test [red|blue|green|yellow]");
                     return true;
                 }
                 UhcTeam team = args.length == 2 ? UhcTeam.find(args[1]) : UhcTeam.RED;
@@ -275,7 +280,7 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
                 soloTestMode = true;
                 queue.put(player.getUniqueId(), team);
                 player.sendMessage(ChatColor.YELLOW + "Запускаю изолированный тестовый матч за команду "
-                        + team.display + ". Для досрочного выхода используйте /mcpvpuhc stop.");
+                        + team.display + ". Для досрочного выхода используйте /mcpvp stop.");
                 beginMatch(true);
                 return true;
             }
@@ -292,9 +297,9 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
     }
 
     private void sendHelp(CommandSender sender) {
-        sender.sendMessage(ChatColor.GOLD + "MCPvP UHC: /mcpvpuhc team [red|blue|green|yellow], "
-                + "/mcpvpuhc p <2–12> [раунды], /mcpvpuhc join, /mcpvpuhc leave, "
-                + "/mcpvpuhc test [team], /mcpvpuhc status");
+        sender.sendMessage(ChatColor.GOLD + "MCPvP UHC: /mcpvp team [red|blue|green|yellow], "
+                + "/mcpvp p <2–12> [раунды], /mcpvp join, /mcpvp leave, "
+                + "/mcpvp test [team], /mcpvp status");
     }
 
     private int teamCapacity() {
@@ -461,27 +466,93 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
                 }
             }
             savePendingRestores();
-            for (Participant participant : participants.values()) {
-                Player player = Bukkit.getPlayer(participant.id);
-                if (player == null || !player.isOnline())
-                    throw new IllegalStateException("Игрок отключился во время подготовки арены: " + participant.name);
-                prepareMatchPlayer(player, participant);
-            }
-            setupTeamScoreboards();
+            for (Participant participant : participants.values()) participant.pendingRoundStart = true;
             queue.clear();
             restoreLobbyPlatform();
-            starting = false;
-            Bukkit.broadcastMessage(soloTestMode
-                    ? ChatColor.YELLOW + "MCPvP UHC: соло-тест запущен для " + participants.values().iterator().next().name + "."
-                    : ChatColor.GOLD + "MCPvP UHC начался! " + playerCount + " игроков · " + rosters.size()
-                        + " команд · раундов: " + roundsToPlay + ".");
-            for (Player player : Bukkit.getOnlinePlayers()) {
-                Participant participant = participants.get(player.getUniqueId());
-                if (participant != null) player.sendMessage(participant.team.color + "Ваша команда: "
-                        + participant.team.display + ChatColor.GRAY + ". Натуральная регенерация отключена.");
-            }
+            beginRoundKitSelection(true, playerCount, rosters.size());
         } catch (Exception exception) {
             failMatchStart(created, exception);
+        }
+    }
+
+    private void beginRoundKitSelection(boolean initial, int playerCount, int teamCount) {
+        if (matchWorld == null || ending) return;
+        starting = true;
+        selectingRoundKit = true;
+        initialKitSelection = initial;
+        initialSelectionPlayerCount = playerCount;
+        initialSelectionTeamCount = teamCount;
+        pendingKitSelections.clear();
+        for (Participant participant : participants.values()) {
+            participant.pendingRoundStart = true;
+            Player player = Bukkit.getPlayer(participant.id);
+            if (player == null || !player.isOnline()) continue;
+            pendingKitSelections.add(participant.id);
+            if (!player.isDead()) {
+                preparePlayerForKitSelection(player, participant);
+                openKitSelectionFor(player, participant);
+            }
+        }
+        if (initial) Bukkit.broadcastMessage(ChatColor.GOLD + "Арена готова: выберите набор "
+                + ChatColor.GRAY + "(меню открыто каждому участнику).");
+        if (pendingKitSelections.isEmpty()) finishRoundKitSelection();
+    }
+
+    private void preparePlayerForKitSelection(Player player, Participant participant) {
+        player.closeInventory();
+        player.setGameMode(GameMode.SPECTATOR);
+        player.setAllowFlight(true);
+        player.setFlying(true);
+        player.setItemOnCursor(null);
+        player.getInventory().clear();
+        player.getInventory().setArmorContents(new ItemStack[4]);
+        player.getInventory().setItemInOffHand(null);
+        internalTeleport(player, participant.lastSafe);
+    }
+
+    private void openKitSelectionFor(Player player, Participant participant) {
+        plugin.kitEditorManager().openBattleKitSelection(player, selected -> {
+            if (!selectingRoundKit || participants.get(participant.id) != participant
+                    || !pendingKitSelections.remove(participant.id)) return;
+            participant.kitType = selected;
+            player.sendMessage(ChatColor.GREEN + "На раунд выбран набор " + selected.title + ".");
+            if (pendingKitSelections.isEmpty()) finishRoundKitSelection();
+        });
+    }
+
+    private void finishRoundKitSelection() {
+        if (!selectingRoundKit || !pendingKitSelections.isEmpty() || matchWorld == null || ending) return;
+        boolean initial = initialKitSelection;
+        selectingRoundKit = false;
+        pendingKitSelections.clear();
+        try {
+            for (Participant participant : participants.values()) {
+                if (!participant.pendingRoundStart) continue;
+                Player player = Bukkit.getPlayer(participant.id);
+                if (player == null || !player.isOnline() || player.isDead()) continue;
+                if (initial) prepareMatchPlayer(player, participant);
+                else prepareRoundPlayer(player, participant);
+                participant.pendingRoundStart = false;
+            }
+            setupTeamScoreboards();
+            starting = false;
+            if (initial) {
+                Bukkit.broadcastMessage(soloTestMode
+                        ? ChatColor.YELLOW + "MCPvP: соло-тест запущен для " + participants.values().iterator().next().name + "."
+                        : ChatColor.GOLD + "MCPvP начался! " + initialSelectionPlayerCount + " игроков · "
+                            + initialSelectionTeamCount + " команд · раундов: " + roundsToPlay + ".");
+                for (Player player : Bukkit.getOnlinePlayers()) {
+                    Participant participant = participants.get(player.getUniqueId());
+                    if (participant != null) player.sendMessage(participant.team.color + "Ваша команда: "
+                            + participant.team.display + ChatColor.GRAY + ". Натуральная регенерация отключена.");
+                }
+            } else {
+                Bukkit.broadcastMessage(ChatColor.GOLD + "Раунд " + currentRound + "/" + roundsToPlay + " начался.");
+            }
+            initialKitSelection = false;
+            checkWinner();
+        } catch (Exception exception) {
+            failMatchStart(matchWorld, exception);
         }
     }
 
@@ -498,6 +569,8 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
             }
         }
         participants.clear();
+        pendingKitSelections.clear();
+        selectingRoundKit = false;
         queue.clear();
         seriesScores.clear();
         soloTestMode = false;
@@ -657,7 +730,7 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
         player.getInventory().clear();
         player.getInventory().setArmorContents(new ItemStack[4]);
         player.getInventory().setItemInOffHand(null);
-        giveKit(player);
+        giveKit(player, participant.kitType);
         internalTeleport(player, participant.lastSafe);
         // Teleports and other plugins can update player state during the same tick;
         // enforce full health/hunger after the teleport and once more on the next tick.
@@ -678,8 +751,8 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
         player.setExhaustion(0.0f);
     }
 
-    private void giveKit(Player player) {
-        plugin.kitEditorManager().applyKit(player);
+    private void giveKit(Player player, KitType type) {
+        plugin.kitEditorManager().applyKit(player, type);
     }
 
     private void setupTeamScoreboards() {
@@ -725,7 +798,7 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
             counts.append(team.color).append(team.display).append(" ").append(countTeam(queue, team)).append("/").append(teamCapacity());
         }
         String message = ChatColor.GOLD + "MCPvP UHC: " + queue.size() + "/" + targetCount + ChatColor.GRAY + " игроков — " + counts
-                + ChatColor.GRAY + ". /mcpvpuhc team — команда; /mcpvpuhc leave — выйти.";
+                + ChatColor.GRAY + ". /mcpvp team — команда; /mcpvp leave — выйти.";
         for (UUID id : queue.keySet()) {
             Player player = Bukkit.getPlayer(id);
             if (player != null) player.sendMessage(message);
@@ -995,14 +1068,15 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onDamage(EntityDamageEvent event) {
-        if (seriesFinished || (event.getEntity() instanceof Player player && isEliminated(player.getUniqueId())))
+        if (seriesFinished || (event.getEntity() instanceof Player player
+                && (isEliminated(player.getUniqueId()) || starting && participants.containsKey(player.getUniqueId()))))
             event.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onDeath(PlayerDeathEvent event) {
         Participant participant = participants.get(event.getEntity().getUniqueId());
-        if (participant == null || participant.eliminated || matchWorld == null || seriesFinished) return;
+        if (participant == null || participant.eliminated || matchWorld == null || seriesFinished || starting) return;
         Player killer = event.getEntity().getKiller();
         Participant killerParticipant = killer == null ? null : participants.get(killer.getUniqueId());
         if (killerParticipant != null && !killerParticipant.eliminated && killerParticipant.team != participant.team) {
@@ -1037,6 +1111,9 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
                 player.getInventory().setItemInOffHand(null);
                 player.setGameMode(GameMode.SPECTATOR);
                 internalTeleport(player, spectatorSpawn(matchWorld));
+            } else if (selectingRoundKit && pendingKitSelections.contains(participant.id)) {
+                preparePlayerForKitSelection(player, participant);
+                openKitSelectionFor(player, participant);
             } else if (participant.pendingRoundStart) {
                 prepareRoundPlayer(player, participant);
                 participant.pendingRoundStart = false;
@@ -1047,8 +1124,11 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onQuit(PlayerQuitEvent event) {
-        queue.remove(event.getPlayer().getUniqueId());
-        Participant participant = participants.get(event.getPlayer().getUniqueId());
+        UUID playerId = event.getPlayer().getUniqueId();
+        queue.remove(playerId);
+        Participant participant = participants.get(playerId);
+        if (participant != null && selectingRoundKit && pendingKitSelections.remove(playerId)
+                && pendingKitSelections.isEmpty()) finishRoundKitSelection();
         if (participant == null || participant.eliminated || participant.reconnectTask != null) { broadcastQueue(); return; }
         participant.disconnected = true;
         participant.reconnectTask = Bukkit.getScheduler().runTaskLater(plugin, () -> {
@@ -1076,6 +1156,10 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
                     player.setGameMode(GameMode.SPECTATOR);
                     internalTeleport(player, spectatorSpawn(matchWorld));
                     player.sendMessage(ChatColor.GRAY + "Вы вернулись зрителем: команда уже засчитала выбывание.");
+                } else if (selectingRoundKit && participant.pendingRoundStart) {
+                    pendingKitSelections.add(participant.id);
+                    preparePlayerForKitSelection(player, participant);
+                    openKitSelectionFor(player, participant);
                 } else if (participant.pendingRoundStart) {
                     prepareRoundPlayer(player, participant);
                     participant.pendingRoundStart = false;
@@ -1108,6 +1192,10 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
     public void onMove(PlayerMoveEvent event) {
         Participant participant = participants.get(event.getPlayer().getUniqueId());
         if (participant == null || matchWorld == null || !event.getPlayer().getWorld().equals(matchWorld) || ending || seriesFinished) return;
+        if (selectingRoundKit) {
+            event.setTo(event.getFrom());
+            return;
+        }
         Location to = event.getTo();
         if (to == null) return;
         if (!isInsideBorder(to)) {
@@ -1124,6 +1212,10 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
         Participant participant = participants.get(event.getPlayer().getUniqueId());
         if (participant == null || matchWorld == null || ending || seriesFinished
                 || internalTeleports.contains(event.getPlayer().getUniqueId())) return;
+        if (selectingRoundKit) {
+            event.setCancelled(true);
+            return;
+        }
         Location destination = event.getTo();
         if (destination == null) return;
         if (destination.getWorld() == null || !destination.getWorld().equals(matchWorld)) {
@@ -1244,7 +1336,6 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
 
     private void startNextRound() {
         if (matchWorld == null || ending) return;
-        starting = true;
         Map<UhcTeam, List<Participant>> teams = new EnumMap<>(UhcTeam.class);
         for (Participant participant : participants.values())
             teams.computeIfAbsent(participant.team, ignored -> new ArrayList<>()).add(participant);
@@ -1255,15 +1346,9 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
                 participant.eliminated = false;
                 participant.lastSafe = findTeamSpawn(matchWorld, participant.team, i, members.size());
                 participant.pendingRoundStart = true;
-                Player player = Bukkit.getPlayer(participant.id);
-                if (player != null && player.isOnline() && !player.isDead()) {
-                    prepareRoundPlayer(player, participant);
-                    participant.pendingRoundStart = false;
-                }
             }
         }
-        setupTeamScoreboards();
-        starting = false;
+        beginRoundKitSelection(false, 0, 0);
     }
 
     private void prepareRoundPlayer(Player player, Participant participant) {
@@ -1276,7 +1361,7 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
         player.getInventory().clear();
         player.getInventory().setArmorContents(new ItemStack[4]);
         player.getInventory().setItemInOffHand(null);
-        giveKit(player);
+        giveKit(player, participant.kitType);
         internalTeleport(player, participant.lastSafe);
         resetMatchVitals(player);
     }
@@ -1297,6 +1382,8 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
             } else pendingRestore.put(participant.id, participant.snapshot);
         }
         participants.clear();
+        pendingKitSelections.clear();
+        selectingRoundKit = false;
         queue.clear();
         playerPlaced.clear();
         soloTestMode = false;
@@ -1465,6 +1552,7 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
         private final String name;
         private final UhcTeam team;
         private final PlayerSnapshot snapshot;
+        private KitType kitType = KitType.UHC;
         private Location lastSafe;
         private boolean eliminated;
         private boolean disconnected;
