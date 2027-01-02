@@ -119,6 +119,12 @@ class UhcPluginContractTests(unittest.TestCase):
     def test_queue_lobby_and_temp_map_are_configurable_and_restored(self):
         self.assertIn("createLobbyTeamSigns", MATCH)
         self.assertIn("restoreLobbyPlatform", MATCH)
+        protected_lobby = MATCH.split("private boolean isLobbyPlatformBlock(Block block)", 1)[1].split("@EventHandler", 1)[0]
+        self.assertIn("lobbyOriginals.containsKey(key)", protected_lobby)
+        self.assertIn("lobbySigns.containsKey(key)", protected_lobby)
+        self.assertIn("if (isLobbyPlatformBlock(block))", MATCH)
+        self.assertIn("event.blockList().removeIf(this::isLobbyPlatformBlock)", MATCH)
+        self.assertIn("if (isLobbyPlatformBlock(event.getBlock())", MATCH)
         self.assertIn("arena-template", CONFIG)
         self.assertIn("copyTemplate(template, target)", MATCH)
         self.assertIn("MATCH_WORLD_PREFIX", MATCH)

@@ -881,14 +881,26 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onBlockBreak(BlockBreakEvent event) {
-        if (matchWorld == null || !event.getBlock().getWorld().equals(matchWorld)) return;
+        Block block = event.getBlock();
+        if (isLobbyPlatformBlock(block)) {
+            event.setCancelled(true);
+            event.getPlayer().sendMessage(ChatColor.RED + "Временное лобби и таблички MCPvP защищены от разрушения.");
+            return;
+        }
+        if (matchWorld == null || !block.getWorld().equals(matchWorld)) return;
         Participant participant = participants.get(event.getPlayer().getUniqueId());
-        BlockKey key = BlockKey.of(event.getBlock());
+        BlockKey key = BlockKey.of(block);
         if (participant == null || participant.eliminated || !playerPlaced.contains(key)) {
             event.setCancelled(true);
             event.getPlayer().sendMessage(ChatColor.RED + "Исходные блоки карты защищены; ломать можно только блоки, поставленные игроками.");
             return;
         }
+    }
+
+    private boolean isLobbyPlatformBlock(Block block) {
+        if (lobbyWorld == null || block == null || !block.getWorld().equals(lobbyWorld)) return false;
+        BlockKey key = BlockKey.of(block);
+        return lobbyOriginals.containsKey(key) || lobbySigns.containsKey(key);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -933,6 +945,7 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onBlockExplode(BlockExplodeEvent event) {
+        event.blockList().removeIf(this::isLobbyPlatformBlock);
         if (matchWorld != null && event.getBlock().getWorld().equals(matchWorld)) {
             List<BlockKey> affected = event.blockList().stream().filter(block -> playerPlaced.contains(BlockKey.of(block)))
                     .map(BlockKey::of).toList();
@@ -943,6 +956,7 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onEntityExplode(EntityExplodeEvent event) {
+        event.blockList().removeIf(this::isLobbyPlatformBlock);
         if (matchWorld != null && event.getLocation().getWorld().equals(matchWorld)) {
             List<BlockKey> affected = event.blockList().stream().filter(block -> playerPlaced.contains(BlockKey.of(block)))
                     .map(BlockKey::of).toList();
@@ -961,7 +975,8 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onBlockBurn(BlockBurnEvent event) {
-        if (matchWorld != null && event.getBlock().getWorld().equals(matchWorld)) event.setCancelled(true);
+        if (isLobbyPlatformBlock(event.getBlock())
+                || matchWorld != null && event.getBlock().getWorld().equals(matchWorld)) event.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
