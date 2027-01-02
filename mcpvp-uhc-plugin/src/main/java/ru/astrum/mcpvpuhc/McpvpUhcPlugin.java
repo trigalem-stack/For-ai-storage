@@ -38,6 +38,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -172,16 +173,32 @@ public final class McpvpUhcPlugin extends JavaPlugin implements CommandExecutor,
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (args.length == 1 && args[0].equalsIgnoreCase("kit")) {
+        if (args.length >= 1 && args[0].equalsIgnoreCase("kit")) {
             if (!(sender instanceof Player player)) {
-                sender.sendMessage(Component.text("Редактор кита доступен только игрокам."));
+                sender.sendMessage(Component.text("Личный редактор кита доступен только игрокам."));
                 return true;
             }
             if (matchManager.isMatchActive() && matchManager.isParticipant(player)) {
-                player.sendMessage(Component.text("Во время матча редактировать кит нельзя."));
+                player.sendMessage(Component.text("Во время матча редактировать или сбрасывать кит нельзя."));
                 return true;
             }
-            kitEditorManager.open(player);
+            if (args.length == 1) {
+                kitEditorManager.open(player);
+                return true;
+            }
+            if (args.length == 2 && args[1].equalsIgnoreCase("reset")) {
+                try {
+                    boolean hadPersonalKit = kitEditorManager.resetKit(player.getUniqueId());
+                    player.sendMessage(Component.text(hadPersonalKit
+                            ? "Ваш личный кит сброшен к текущему набору по умолчанию. Другие игроки не изменены."
+                            : "У вас уже используется текущий набор по умолчанию."));
+                } catch (IOException exception) {
+                    getLogger().severe("Could not reset personal kit for " + player.getUniqueId() + ": " + exception.getMessage());
+                    player.sendMessage(Component.text("Не удалось сбросить ваш личный кит; сохранённый набор не изменён."));
+                }
+                return true;
+            }
+            player.sendMessage(Component.text("Использование: /mcpvpuhc kit [reset]"));
             return true;
         }
         if (args.length == 1 && args[0].equalsIgnoreCase("reload")) {
@@ -245,6 +262,7 @@ public final class McpvpUhcPlugin extends JavaPlugin implements CommandExecutor,
             return root.stream().filter(value -> value.startsWith(args[0].toLowerCase())).toList();
         }
         if (args.length == 2 && args[0].equalsIgnoreCase("head")) return List.of("give");
+        if (args.length == 2 && args[0].equalsIgnoreCase("kit")) return List.of("reset");
         if (args.length == 3 && args[0].equalsIgnoreCase("head") && args[1].equalsIgnoreCase("give")) {
             String prefix = args[2].toLowerCase();
             return Bukkit.getOnlinePlayers().stream().map(Player::getName)

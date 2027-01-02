@@ -46,6 +46,8 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("MIT License", NOTICES)
         self.assertIn("Colosseum UHC Arena", README)
         self.assertIn("arena-colosseum.mcfunction", README)
+        self.assertIn("пустой временный мир", README)
+        self.assertIn("Y=101", README)
         self.assertIn("Practice-Server-Template", README)
 
 

@@ -58,6 +58,7 @@ import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
+import org.bukkit.generator.ChunkGenerator;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
@@ -87,6 +88,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
@@ -459,9 +461,9 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
         long configuredSeed = plugin.getConfig().getLong("arena.seed", 0L);
         long seed = configuredSeed == 0L ? ThreadLocalRandom.current().nextLong() : configuredSeed;
         World world = new WorldCreator(name).environment(World.Environment.NORMAL).seed(seed)
-                .generateStructures(false).createWorld();
-        if (world == null) throw new IllegalStateException("Paper не создал новый временный мир");
-        plugin.getLogger().info("Шаблон мира отсутствует: создаётся новый процедурный мир, затем автоматически строится Colosseum UHC Arena.");
+                .generator(new EmptyArenaChunkGenerator()).generateStructures(false).createWorld();
+        if (world == null) throw new IllegalStateException("Paper не создал пустой временный мир арены");
+        plugin.getLogger().info("Создан изолированный пустой временный мир; в нём будет построена только Colosseum UHC Arena.");
         return world;
     }
 
@@ -498,7 +500,10 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
         int coordinateLimit = (int) Math.max(2, world.getWorldBorder().getSize() / 2.0 - 3.0);
         baseX = Math.max(-coordinateLimit, Math.min(coordinateLimit, baseX));
         baseZ = Math.max(-coordinateLimit, Math.min(coordinateLimit, baseZ));
-        Location safe = findSafeColumn(world, baseX, baseZ);
+        int configuredSpawnY = plugin.getConfig().getInt("arena.spawn-y", 101);
+        Location safe = configuredSpawnY >= world.getMinHeight() + 2 && configuredSpawnY < world.getMaxHeight() - 2
+                ? findSafeColumnAtY(world, baseX, baseZ, configuredSpawnY) : null;
+        if (safe == null) safe = findSafeColumn(world, baseX, baseZ);
         if (safe == null) {
             int y = Math.max(world.getMinHeight() + 2, Math.min(world.getMaxHeight() - 3, 90));
             for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++)
@@ -517,18 +522,34 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
                 if (radius > 0 && Math.abs(dx) != radius && Math.abs(dz) != radius) continue;
                 int bx = x + dx, bz = z + dz;
                 int y = world.getHighestBlockYAt(bx, bz) + 1;
-                if (y <= world.getMinHeight() + 1 || y >= world.getMaxHeight() - 2) continue;
-                Block ground = world.getBlockAt(bx, y - 1, bz);
-                Block feet = world.getBlockAt(bx, y, bz);
-                Block head = world.getBlockAt(bx, y + 1, bz);
-                Material groundType = ground.getType();
-                if (!groundType.isSolid() || groundType == Material.MAGMA_BLOCK || groundType == Material.CACTUS
-                        || groundType == Material.CAMPFIRE || feet.isLiquid() || head.isLiquid()
-                        || !feet.isPassable() || !head.isPassable()) continue;
-                return new Location(world, bx + 0.5, y, bz + 0.5);
+                Location safe = safeLocationAt(world, bx, bz, y);
+                if (safe != null) return safe;
             }
         }
         return null;
+    }
+
+    private Location findSafeColumnAtY(World world, int x, int z, int y) {
+        for (int radius = 0; radius <= 4; radius++) {
+            for (int dx = -radius; dx <= radius; dx++) for (int dz = -radius; dz <= radius; dz++) {
+                if (radius > 0 && Math.abs(dx) != radius && Math.abs(dz) != radius) continue;
+                Location safe = safeLocationAt(world, x + dx, z + dz, y);
+                if (safe != null) return safe;
+            }
+        }
+        return null;
+    }
+
+    private Location safeLocationAt(World world, int x, int z, int y) {
+        if (y <= world.getMinHeight() + 1 || y >= world.getMaxHeight() - 2) return null;
+        Block ground = world.getBlockAt(x, y - 1, z);
+        Block feet = world.getBlockAt(x, y, z);
+        Block head = world.getBlockAt(x, y + 1, z);
+        Material groundType = ground.getType();
+        if (!groundType.isSolid() || groundType == Material.MAGMA_BLOCK || groundType == Material.CACTUS
+                || groundType == Material.CAMPFIRE || feet.isLiquid() || head.isLiquid()
+                || !feet.isPassable() || !head.isPassable()) return null;
+        return new Location(world, x + 0.5, y, z + 0.5);
     }
 
     private void prepareMatchPlayer(Player player, Participant participant) {
@@ -1193,6 +1214,22 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
     private static final class TeamMenuHolder implements InventoryHolder {
         private Inventory inventory;
         @Override public Inventory getInventory() { return inventory; }
+    }
+
+    /** Empty terrain generator used for fresh matches so only the packaged arena exists. */
+    private static final class EmptyArenaChunkGenerator extends ChunkGenerator {
+        @Override
+        public ChunkData generateChunkData(World world, Random random, int chunkX, int chunkZ, BiomeGrid biome) {
+            return createChunkData(world);
+        }
+
+        @Override public boolean shouldGenerateNoise() { return false; }
+        @Override public boolean shouldGenerateSurface() { return false; }
+        @Override public boolean shouldGenerateBedrock() { return false; }
+        @Override public boolean shouldGenerateCaves() { return false; }
+        @Override public boolean shouldGenerateDecorations() { return false; }
+        @Override public boolean shouldGenerateMobs() { return false; }
+        @Override public boolean shouldGenerateStructures() { return false; }
     }
 
     private static final class Participant {

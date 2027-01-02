@@ -24,6 +24,7 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.CrossbowMeta;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -70,25 +71,29 @@ public final class KitEditorManager implements Listener {
             player.sendMessage(Component.text("Редактор не открыт: не удалось безопасно сохранить ваше текущее состояние инвентаря."));
             return;
         }
-        Inventory inventory = Bukkit.createInventory(holder, GUI_SIZE, Component.text("Редактор UHC-кита"));
+        Inventory inventory = Bukkit.createInventory(holder, GUI_SIZE, Component.text("Личный UHC-кит"));
         holder.inventory = inventory;
         for (int slot = 0; slot < 36; slot++) inventory.setItem(slot, cloneOrNull(kit[slot]));
         for (int i = 36; i < KIT_SLOTS; i++) inventory.setItem(i, cloneOrNull(kit[i]));
-        inventory.setItem(INFO_SLOT, control(Material.KNOWLEDGE_BOOK, "Кит матча",
-                "Слоты брони и второй руки — 36–40", "Изменения вступят в силу после сохранения."));
+        inventory.setItem(INFO_SLOT, control(Material.KNOWLEDGE_BOOK, "Ваш личный кит",
+                "Слоты брони и второй руки — 36–40", "Сохранение относится только к вашему UUID."));
         inventory.setItem(41, control(Material.GRAY_STAINED_GLASS_PANE, "Над головой", "Слот шлема: 36"));
         inventory.setItem(42, control(Material.GRAY_STAINED_GLASS_PANE, "На груди", "Слот нагрудника: 37"));
         inventory.setItem(43, control(Material.GRAY_STAINED_GLASS_PANE, "На ногах", "Слот поножей: 38"));
         inventory.setItem(44, control(Material.GRAY_STAINED_GLASS_PANE, "На ступнях", "Слот ботинок: 39"));
         inventory.setItem(CANCEL_SLOT, control(Material.BARRIER, "Отмена", "Закрыть без сохранения"));
         inventory.setItem(46, control(Material.GRAY_STAINED_GLASS_PANE, "Вторая рука", "Слот offhand: 40"));
-        inventory.setItem(SAVE_SLOT, control(Material.LIME_CONCRETE, "Сохранить кит", "Сохранение на сервере", "Кит будет использоваться в следующих матчах."));
+        inventory.setItem(SAVE_SLOT, control(Material.LIME_CONCRETE, "Сохранить кит", "Сохранение только для вас", "Кит будет использоваться в следующих матчах."));
         openEditors.put(player.getUniqueId(), holder);
         player.openInventory(inventory);
     }
 
     public ItemStack[] getKit(UUID playerId) {
         return loadKit(playerId);
+    }
+
+    public boolean resetKit(UUID playerId) throws IOException {
+        return Files.deleteIfExists(kitFile(playerId));
     }
 
     public void applyKit(Player player) {
@@ -165,29 +170,48 @@ public final class KitEditorManager implements Listener {
                 level("game.kit.leggings-protection", 2));
         kit[39] = enchanted(armorPiece(armor, "_BOOTS", Material.DIAMOND_BOOTS), Enchantment.PROTECTION,
                 level("game.kit.boots-protection", 3));
-        kit[0] = enchanted(material("game.kit.sword", Material.DIAMOND_SWORD), Enchantment.SHARPNESS,
+
+        // Bukkit storage slots 0..26 are the three main rows; 27..35 are the hotbar.
+        // This maps the user's screenshot exactly, including its distinct hotbar row.
+        kit[27] = enchanted(material("game.kit.sword", Material.DIAMOND_SWORD), Enchantment.SHARPNESS,
                 level("game.kit.sword-sharpness", 4));
-        kit[1] = enchanted(material("game.kit.axe", Material.DIAMOND_AXE), Enchantment.SHARPNESS,
+        kit[28] = enchanted(material("game.kit.axe", Material.DIAMOND_AXE), Enchantment.SHARPNESS,
                 level("game.kit.axe-sharpness", 1));
-        kit[2] = enchanted(material("game.kit.bow", Material.BOW), Enchantment.POWER,
-                level("game.kit.bow-power", 4));
-        kit[3] = enchanted(material("game.kit.pickaxe", Material.DIAMOND_PICKAXE), Enchantment.EFFICIENCY,
-                level("game.kit.pickaxe-efficiency", 4));
-        kit[4] = new ItemStack(Material.SHIELD);
-        kit[5] = new ItemStack(Material.COBBLESTONE, amount("game.kit.blocks", 48, 1, 64));
-        kit[6] = new ItemStack(Material.WATER_BUCKET);
-        kit[7] = new ItemStack(Material.LAVA_BUCKET);
-        putIfPositive(kit, 8, Material.GOLDEN_APPLE, amount("game.kit.golden-apples", 3, 0, 64));
-        int heads = amount("game.kit.golden-heads", 1, 0, 64);
+        int heads = amount("game.kit.golden-heads", 2, 0, 64);
         if (heads > 0 && plugin instanceof McpvpUhcPlugin uhc && plugin.getConfig().getBoolean("golden-head.enabled", true)) {
-            kit[9] = uhc.createGoldenHead();
-            kit[9].setAmount(Math.min(heads, kit[9].getMaxStackSize()));
+            kit[29] = uhc.createGoldenHead();
+            kit[29].setAmount(Math.min(heads, kit[29].getMaxStackSize()));
         }
-        putIfPositive(kit, 10, Material.ARROW, amount("game.kit.arrows", 24, 1, 64));
-        putIfPositive(kit, 11, Material.COOKED_BEEF, amount("game.kit.food", 16, 1, 64));
-        kit[12] = enchanted(material("game.kit.crossbow", Material.CROSSBOW), Enchantment.QUICK_CHARGE,
-                level("game.kit.crossbow-quick-charge", 1));
+        putIfPositive(kit, 30, Material.GOLDEN_APPLE, amount("game.kit.golden-apples", 3, 0, 64));
+        kit[31] = new ItemStack(Material.WATER_BUCKET);
+        kit[32] = new ItemStack(Material.LAVA_BUCKET);
+        kit[33] = unchargedCrossbow(level("game.kit.crossbow-quick-charge", 1));
+        kit[34] = new ItemStack(Material.OAK_PLANKS, amount("game.kit.blocks", 64, 1, 64));
+        kit[35] = new ItemStack(Material.COBWEB, amount("game.kit.cobwebs", 8, 1, 64));
+
+        kit[0] = new ItemStack(Material.WATER_BUCKET);
+        kit[1] = new ItemStack(Material.WATER_BUCKET);
+        kit[2] = new ItemStack(Material.WATER_BUCKET);
+        putIfPositive(kit, 8, Material.ARROW, amount("game.kit.arrows", 16, 1, 64));
+        kit[13] = new ItemStack(Material.LAVA_BUCKET);
+        kit[17] = enchanted(material("game.kit.bow", Material.BOW), Enchantment.POWER,
+                level("game.kit.bow-power", 4));
+        kit[22] = enchanted(material("game.kit.pickaxe", Material.DIAMOND_PICKAXE), Enchantment.EFFICIENCY,
+                level("game.kit.pickaxe-efficiency", 3));
+        kit[26] = new ItemStack(Material.OAK_PLANKS, amount("game.kit.blocks", 64, 1, 64));
+        kit[40] = new ItemStack(Material.SHIELD);
+        putIfPositive(kit, 9, Material.COOKED_BEEF, amount("game.kit.food", 0, 0, 64));
         return kit;
+    }
+
+    private ItemStack unchargedCrossbow(int quickChargeLevel) {
+        ItemStack crossbow = new ItemStack(material("game.kit.crossbow", Material.CROSSBOW));
+        if (crossbow.getItemMeta() instanceof CrossbowMeta meta) {
+            meta.setChargedProjectiles(java.util.List.of());
+            crossbow.setItemMeta(meta);
+        }
+        if (quickChargeLevel > 0) crossbow.addUnsafeEnchantment(Enchantment.QUICK_CHARGE, quickChargeLevel);
+        return crossbow;
     }
 
     private void putIfPositive(ItemStack[] kit, int slot, Material material, int amount) {
@@ -266,7 +290,7 @@ public final class KitEditorManager implements Listener {
                 validateArmor(kit);
                 saveKit(player.getUniqueId(), kit);
                 player.closeInventory();
-                player.sendMessage(Component.text("Кит сохранён и будет применён в следующих матчах."));
+                player.sendMessage(Component.text("Ваш личный кит сохранён отдельно и будет применён в следующих матчах."));
             } catch (IllegalArgumentException exception) {
                 player.sendMessage(Component.text("Нельзя сохранить: " + exception.getMessage()));
             } catch (IOException exception) {

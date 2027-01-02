@@ -44,6 +44,15 @@ class UhcPluginContractTests(unittest.TestCase):
         self.assertIn("MATCH_WORLD_PREFIX", MATCH)
         self.assertIn("disposeWorld(finishedWorld)", MATCH)
 
+    def test_default_match_world_is_void_and_spawn_uses_arena_floor_height(self):
+        self.assertIn("generator(new EmptyArenaChunkGenerator())", MATCH)
+        self.assertIn("class EmptyArenaChunkGenerator extends ChunkGenerator", MATCH)
+        self.assertIn("return createChunkData(world)", MATCH)
+        self.assertIn('getInt("arena.spawn-y", 101)', MATCH)
+        self.assertIn("findSafeColumnAtY(world, baseX, baseZ, configuredSpawnY)", MATCH)
+        self.assertIn("spawn-y: 101", CONFIG)
+        self.assertIn("spawn-y: -1", (ROOT / "README.md").read_text(encoding="utf-8"))
+
     def test_match_world_is_permanent_day_clear_and_disables_mob_spawning(self):
         self.assertIn("DO_DAYLIGHT_CYCLE, false", MATCH)
         self.assertIn("DO_WEATHER_CYCLE, false", MATCH)
@@ -170,7 +179,7 @@ class KitEditorContractTests(unittest.TestCase):
     def test_editor_changes_do_not_apply_to_active_participants(self):
         self.assertIn("kitEditingBlocked(player)", self.editor)
         self.assertIn("isMatchActive() && matchManager.isParticipant(player)", self.plugin)
-        self.assertIn("Во время матча редактировать кит нельзя", self.plugin)
+        self.assertIn("Во время матча редактировать или сбрасывать кит нельзя", self.plugin)
 
     def test_editor_close_and_cancel_do_not_save_implicitly(self):
         self.assertIn("public void onClose(InventoryCloseEvent event)", self.editor)

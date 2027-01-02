@@ -6,6 +6,8 @@
 arena:
   template-directory: arena-template
   border-size: 96.0
+  # Colosseum floor is at Y=100; spawn at Y=101 inside the barrier roof. Set -1 for a custom surface world.
+  spawn-y: 101
   # 0 chooses a fresh seed for every match; any other value repeats terrain generation.
   seed: 0
   # Default pads in Colosseum UHC Arena; adjust for a custom template world.
@@ -26,10 +28,8 @@ game:
     duo-mode: 2
     trio-mode: 3
   kit:
-    # These values are defaults only. Saved player layouts are isolated by UUID under player-kits/.
-    # Community-reported MCTiers UHC tier-test enchantments (Reddit, 2026),
-    # used as a provisional baseline—not verified as MCPvP's official/default kit.
-    # Source: https://www.reddit.com/r/MinecraftPVP/comments/1w1lk43/mctiers_kits/
+    # Default item positions and enchantments match the screenshot supplied by the server owner.
+    # Per-player saved layouts override these defaults and remain separate by UUID.
     armor: DIAMOND
     helmet-protection: 3
     chestplate-protection: 3
@@ -44,13 +44,14 @@ game:
     crossbow: CROSSBOW
     crossbow-quick-charge: 1
     pickaxe: DIAMOND_PICKAXE
-    pickaxe-efficiency: 4
-    # Item counts/hotbar slots are still approximate; player posts do not establish an official MCPvP layout.
-    blocks: 48
+    pickaxe-efficiency: 3
+    blocks: 64
+    cobwebs: 8
     golden-apples: 3
-    golden-heads: 1
-    arrows: 24
-    food: 16
+    golden-heads: 2
+    arrows: 16
+    # The supplied layout has no food stack. Positive values add cooked beef in storage slot 9.
+    food: 0
 
 golden-head:
   enabled: true
