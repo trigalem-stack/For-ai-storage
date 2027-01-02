@@ -302,11 +302,14 @@ public final class KitEditorManager implements Listener {
         sword.addUnsafeEnchantment(Enchantment.SWEEPING_EDGE, 3);
         kit[27] = sword;
 
-        for (int slot : new int[]{0, 1, 2, 3, 4, 9, 10, 11, 12, 13,
-                18, 19, 20, 21, 22, 23, 24, 28, 29, 30, 31, 32})
-            kit[slot] = splashPotion(PotionType.HEALING);
-        for (int slot : new int[]{5, 6, 7, 8, 33}) kit[slot] = splashPotion(PotionType.FIRE_RESISTANCE);
-        for (int slot : new int[]{14, 15, 16, 17, 34}) kit[slot] = splashPotion(PotionType.SWIFTNESS);
+        // Fill every free storage slot with Healing II. Keep two Strength II and two
+        // Speed II splashes (one in the hotbar and one spare in the main inventory).
+        for (int slot = 0; slot < 36; slot++) {
+            if (slot == 25 || slot == 26 || slot == 27 || slot == 35) continue;
+            if (slot == 5 || slot == 33) kit[slot] = splashPotion(PotionType.STRONG_STRENGTH);
+            else if (slot == 14 || slot == 34) kit[slot] = splashPotion(PotionType.STRONG_SWIFTNESS);
+            else kit[slot] = splashPotion(PotionType.STRONG_HEALING);
+        }
         kit[25] = new ItemStack(Material.ENDER_PEARL, 2);
         kit[26] = new ItemStack(Material.TOTEM_OF_UNDYING);
         kit[35] = new ItemStack(Material.TOTEM_OF_UNDYING);

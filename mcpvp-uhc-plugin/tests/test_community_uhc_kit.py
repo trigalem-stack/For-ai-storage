@@ -61,8 +61,10 @@ class ScreenshotDefaultKitTests(unittest.TestCase):
             "Material.NETHERITE_LEGGINGS", "Material.NETHERITE_BOOTS", "Material.NETHERITE_SWORD",
             "Enchantment.PROTECTION, 4", "Enchantment.UNBREAKING, 3", "Enchantment.MENDING, 1",
             "Enchantment.FEATHER_FALLING, 4", "Enchantment.SHARPNESS, 5", "Enchantment.FIRE_ASPECT, 2",
-            "Enchantment.SWEEPING_EDGE, 3", "PotionType.HEALING", "PotionType.FIRE_RESISTANCE",
-            "PotionType.SWIFTNESS", "Material.TOTEM_OF_UNDYING", "Material.GOLDEN_APPLE, 64",
+            "Enchantment.SWEEPING_EDGE, 3", "PotionType.STRONG_HEALING", "PotionType.STRONG_STRENGTH",
+            "PotionType.STRONG_SWIFTNESS", "Material.TOTEM_OF_UNDYING", "Material.GOLDEN_APPLE, 64",
+            "for (int slot = 0; slot < 36; slot++)", "slot == 25 || slot == 26 || slot == 27 || slot == 35",
+            "slot == 5 || slot == 33", "slot == 14 || slot == 34",
         ):
             self.assertIn(token, JAVA)
 
