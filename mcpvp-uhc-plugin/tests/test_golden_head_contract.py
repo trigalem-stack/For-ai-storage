@@ -62,6 +62,16 @@ class UhcPluginContractTests(unittest.TestCase):
         self.assertIn("event.getBlockPlaced().getBlockData() instanceof Bed", MATCH)
         self.assertIn("NATURAL_REGENERATION, false", MATCH)
 
+    def test_single_player_test_mode_starts_a_temporary_match_for_one_selected_team(self):
+        self.assertIn('case "test" ->', MATCH)
+        self.assertIn('sender.hasPermission(McpvpUhcPlugin.ADMIN_PERMISSION)', MATCH)
+        self.assertIn('UhcTeam team = args.length == 2 ? UhcTeam.find(args[1]) : UhcTeam.RED', MATCH)
+        self.assertIn('queue.put(player.getUniqueId(), team)', MATCH)
+        self.assertIn('invalidTestRoster = soloTestMode && (playerCount != 1 || rosters.size() != 1)', MATCH)
+        self.assertIn('if (soloTestMode && alive.size() == 1) return', MATCH)
+        self.assertIn('/mcpvpuhc stop', MATCH)
+        self.assertIn('соло-тест арены', (ROOT / "README.md").read_text(encoding="utf-8"))
+
     def test_player_state_restoration_is_persisted_for_offline_joins(self):
         self.assertIn("pending-restores.yml", MATCH)
         self.assertIn("savePendingRestores()", MATCH)
@@ -112,7 +122,10 @@ class KitEditorContractTests(unittest.TestCase):
 
     def test_personal_yaml_persistence_uses_uuid_files(self):
         self.assertIn('resolve("player-kits")', self.editor)
-        self.assertIn('resolve(playerId + ".yml")', self.editor)
+        self.assertIn('kitDirectory.resolve(playerId + ".yml")', self.editor)
+        self.assertIn('loadKit(player.getUniqueId())', self.editor)
+        self.assertIn('saveKit(player.getUniqueId(), kit)', self.editor)
+        self.assertIn('plugin.kitEditorManager().applyKit(player)', MATCH)
         self.assertIn('yaml.set("format-version", 1)', self.editor)
         self.assertIn('yaml.set("items." + slot', self.editor)
 

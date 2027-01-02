@@ -113,6 +113,7 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
     private BukkitTask startTask;
     private boolean starting;
     private boolean ending;
+    private boolean soloTestMode;
     private int targetCount = 4;
 
     UhcMatchManager(McpvpUhcPlugin plugin) {
@@ -129,7 +130,7 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
     boolean isParticipant(Player player) { return participants.containsKey(player.getUniqueId()); }
 
     List<String> rootCommands() {
-        return List.of("team", "p", "join", "leave", "stop", "start", "status");
+        return List.of("team", "p", "join", "leave", "stop", "start", "test", "status");
     }
 
     List<String> tabComplete(String[] args) {
@@ -138,6 +139,8 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
         if (args.length == 2 && args[0].equalsIgnoreCase("p"))
             return List.of("2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12");
         if (args.length == 2 && args[0].equalsIgnoreCase("start")) return List.of("force");
+        if (args.length == 2 && args[0].equalsIgnoreCase("test"))
+            return UhcTeam.all().stream().map(team -> team.key).toList();
         return List.of();
     }
 
@@ -198,6 +201,7 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
                 if (startTask != null) startTask.cancel();
                 startTask = null;
                 starting = false;
+                soloTestMode = false;
                 queue.clear();
                 restoreLobbyPlatform();
                 if (matchWorld != null) endMatch(null, false);
@@ -214,9 +218,38 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
                 beginMatch(true);
                 return true;
             }
+            case "test" -> {
+                if (!sender.hasPermission(McpvpUhcPlugin.ADMIN_PERMISSION)) {
+                    sender.sendMessage(ChatColor.RED + "Тестовый соло-матч доступен оператору.");
+                    return true;
+                }
+                if (!(sender instanceof Player player)) {
+                    sender.sendMessage(ChatColor.RED + "Запустите тест из игры: /mcpvpuhc test [red|blue|green|yellow].");
+                    return true;
+                }
+                if (args.length > 2) {
+                    player.sendMessage(ChatColor.YELLOW + "Использование: /mcpvpuhc test [red|blue|green|yellow]");
+                    return true;
+                }
+                UhcTeam team = args.length == 2 ? UhcTeam.find(args[1]) : UhcTeam.RED;
+                if (team == null) {
+                    player.sendMessage(ChatColor.RED + "Команда не найдена. Выберите red, blue, green или yellow.");
+                    return true;
+                }
+                if (matchWorld != null || starting || !queue.isEmpty()) {
+                    player.sendMessage(ChatColor.RED + "Соло-тест запускается только при пустой очереди и вне матча.");
+                    return true;
+                }
+                soloTestMode = true;
+                queue.put(player.getUniqueId(), team);
+                player.sendMessage(ChatColor.YELLOW + "Запускаю изолированный тестовый матч за команду "
+                        + team.display + ". Для досрочного выхода используйте /mcpvpuhc stop.");
+                beginMatch(true);
+                return true;
+            }
             case "status" -> {
                 sender.sendMessage(ChatColor.AQUA + "MCPvP UHC · " + (matchWorld == null
-                        ? (starting ? "подготовка" : "лобби") : "матч")
+                        ? (starting ? "подготовка" : "лобби") : soloTestMode ? "соло-тест" : "матч")
                         + " · очередь " + queue.size() + "/" + targetCount
                         + " · режим команды до " + teamCapacity() + " · команд максимум " + MAX_TEAMS);
                 return true;
@@ -227,7 +260,7 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
 
     private void sendHelp(CommandSender sender) {
         sender.sendMessage(ChatColor.GOLD + "MCPvP UHC: /mcpvpuhc team [red|blue|green|yellow], /mcpvpuhc p <2–12>, "
-                + "/mcpvpuhc join, /mcpvpuhc leave, /mcpvpuhc status");
+                + "/mcpvpuhc join, /mcpvpuhc leave, /mcpvpuhc test [team], /mcpvpuhc status");
     }
 
     private int teamCapacity() {
@@ -305,8 +338,12 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
         }
         notReady.forEach(queue::remove);
         int playerCount = rosters.values().stream().mapToInt(List::size).sum();
-        if ((!force && playerCount != targetCount) || playerCount < 2 || rosters.size() < 2 || rosters.size() > MAX_TEAMS) {
+        boolean invalidTestRoster = soloTestMode && (playerCount != 1 || rosters.size() != 1);
+        boolean invalidNormalRoster = !soloTestMode
+                && ((!force && playerCount != targetCount) || playerCount < 2 || rosters.size() < 2);
+        if (invalidTestRoster || invalidNormalRoster || rosters.size() > MAX_TEAMS) {
             starting = false;
+            soloTestMode = false;
             broadcastQueue();
             return;
         }
@@ -348,7 +385,9 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
             queue.clear();
             restoreLobbyPlatform();
             starting = false;
-            Bukkit.broadcastMessage(ChatColor.GOLD + "MCPvP UHC начался! " + playerCount + " игроков · " + rosters.size() + " команд.");
+            Bukkit.broadcastMessage(soloTestMode
+                    ? ChatColor.YELLOW + "MCPvP UHC: соло-тест запущен для " + participants.values().iterator().next().name + "."
+                    : ChatColor.GOLD + "MCPvP UHC начался! " + playerCount + " игроков · " + rosters.size() + " команд.");
             for (Player player : Bukkit.getOnlinePlayers()) {
                 Participant participant = participants.get(player.getUniqueId());
                 if (participant != null) player.sendMessage(participant.team.color + "Ваша команда: " + participant.team.display + ChatColor.GRAY + ". Натуральная регенерация отключена.");
@@ -367,6 +406,7 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
             }
             participants.clear();
             queue.clear();
+            soloTestMode = false;
             restoreLobbyPlatform();
             if (created != null) disposeWorld(created);
             matchWorld = null;
@@ -996,6 +1036,8 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
         if (matchWorld == null || ending || starting) return;
         Set<UhcTeam> alive = new HashSet<>();
         for (Participant participant : participants.values()) if (!participant.eliminated) alive.add(participant.team);
+        // A one-player test stays open while its tester is alive (including reconnects).
+        if (soloTestMode && alive.size() == 1) return;
         if (alive.size() > 1) return;
         String winner = alive.isEmpty() ? null : alive.iterator().next().display;
         endMatch(winner, true);
@@ -1019,6 +1061,7 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
         participants.clear();
         queue.clear();
         playerPlaced.clear();
+        soloTestMode = false;
         restoreLobbyPlatform();
         matchWorld = null;
         evacuateWorld(finishedWorld);

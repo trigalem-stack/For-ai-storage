@@ -26,6 +26,7 @@ game:
     duo-mode: 2
     trio-mode: 3
   kit:
+    # These values are defaults only. Saved player layouts are isolated by UUID under player-kits/.
     # Community-reported MCTiers UHC tier-test enchantments (Reddit, 2026),
     # used as a provisional baseline—not verified as MCPvP's official/default kit.
     # Source: https://www.reddit.com/r/MinecraftPVP/comments/1w1lk43/mctiers_kits/
