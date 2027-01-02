@@ -19,13 +19,11 @@ import amulet
 SOURCE_X_MIN, SOURCE_X_MAX = 202, 262
 SOURCE_Z_MIN, SOURCE_Z_MAX = 0, 60
 CENTER_X, CENTER_Z = 232, 30
-RADIUS = 30
-GATE_SOURCE_Z = {SOURCE_Z_MIN, SOURCE_Z_MAX}
-GATE_X_OFFSETS = range(-6, 3)  # keep the source gate-endcaps at both sides of the circle
+RADIUS = 33  # the full circular outer colonnade reaches 32.45 blocks from center
 SOURCE_Y_MIN, SOURCE_Y_MAX = -53, -34
 JAVA_Y_OFFSET = 153
 SAFETY_FLOOR_Y = 99
-SAFETY_BORDER_RADIUS = 32
+SAFETY_BORDER_RADIUS = 36
 JAVA_TRANSLATION_VERSION = (1, 21, 9)  # closest available translator; blockstates are 1.21.11-compatible
 DIMENSION = "minecraft:overworld"
 
@@ -66,10 +64,10 @@ def convert(world_path: Path, output_path: Path) -> collections.Counter:
     lines = [
         "# ColPvP Christmas Update: converted from the Bedrock Colosseum in the supplied world.",
         "# Source arena bounds from behavior_packs/Colosseum/scripts/main.js: x=202..262, z=0..60.",
-        "# Cropped to the circular arena footprint centered at (232, 30), radius 30 blocks.",
-        "# Both source gate endcaps are preserved at the north/south edge so the passage thresholds are closed symmetrically.",
+        "# Cropped to the circular arena footprint centered at (232, 30), radius 33 blocks; this retains the complete outer colonnade (max radius 32.45).",
+        "# The two source gate endcaps and upper ring are preserved, instead of clipping them at radius 30.",
         "# Source Y=-53..-34 is shifted to Java Y=100..119; source command blocks are omitted.",
-        "# An invisible barrier safety floor spans the 64-block WorldBorder below the arena.",
+        "# An invisible barrier safety floor spans the 72-block WorldBorder below the arena.",
         "# All blocks are translated to vanilla Java block IDs/states; custom coldecor blocks were not present in this arena region.",
     ]
     version = level.translation_manager.get_version("java", JAVA_TRANSLATION_VERSION)
@@ -77,9 +75,7 @@ def convert(world_path: Path, output_path: Path) -> collections.Counter:
         for source_z in range(SOURCE_Z_MIN, SOURCE_Z_MAX + 1):
             for source_x in range(SOURCE_X_MIN, SOURCE_X_MAX + 1):
                 dx, dz = source_x - CENTER_X, source_z - CENTER_Z
-                in_circle = dx * dx + dz * dz <= RADIUS * RADIUS
-                is_gate_endcap = source_z in GATE_SOURCE_Z and dx in GATE_X_OFFSETS
-                if not in_circle and not is_gate_endcap:
+                if dx * dx + dz * dz > RADIUS * RADIUS:
                     continue
                 chunk = level.get_chunk(source_x // 16, source_z // 16, DIMENSION)
                 for source_y in range(SOURCE_Y_MIN, SOURCE_Y_MAX + 1):

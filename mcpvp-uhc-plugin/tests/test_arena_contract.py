@@ -20,7 +20,7 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("copyTemplate(template, target)", MANAGER)
 
     def test_imported_map_is_circular_cropped_and_has_java_block_states(self):
-        for expected in ("MIN_X = -32", "MAX_X = 32", "MIN_Z = -32", "MAX_Z = 32", "FLOOR_Y = 100"):
+        for expected in ("MIN_X = -36", "MAX_X = 36", "MIN_Z = -36", "MAX_Z = 36", "FLOOR_Y = 100"):
             self.assertIn(expected, BUILDER)
         self.assertIn("blockData(token[4])", BUILDER)
         self.assertIn("blockData(token[7])", BUILDER)
@@ -39,7 +39,7 @@ class ArenaContractTests(unittest.TestCase):
                             for line in instructions))
         self.assertIn("barrier", MAP_DATA)
         self.assertRegex(MAP_DATA, r"stone_brick_stairs\[facing=(north|south|east|west),")
-        self.assertIn("fill -32 99 -32 32 99 32 barrier", MAP_DATA)
+        self.assertIn("fill -36 99 -36 36 99 36 barrier", MAP_DATA)
         block_cells = {}
         for line in instructions:
             token = line.split()
@@ -49,32 +49,35 @@ class ArenaContractTests(unittest.TestCase):
             for x in range(-6, 3):
                 for y in (100, 101, 102, 103):
                     self.assertIn((x, y, z), block_cells, f"open gate cell at {(x, y, z)}")
+        outer_ring_radius = max(
+            (x * x + z * z) ** 0.5 for x, y, z in block_cells if 106 <= y <= 114
+        )
+        self.assertGreaterEqual(outer_ring_radius, 32.4)
         self.assertNotIn("command_block", MAP_DATA)
         self.assertNotIn("coldecor:", MAP_DATA)
 
         for line in instructions:
             token = line.split()
             if token[0] == "fill":
-                self.assertEqual(token, ["fill", "-32", "99", "-32", "32", "99", "32", "barrier"])
+                self.assertEqual(token, ["fill", "-36", "99", "-36", "36", "99", "36", "barrier"])
                 continue
             _, x, y, z, _ = token
             x, y, z = int(x), int(y), int(z)
-            gate_endcap = abs(z) == 30 and -6 <= x <= 2
-            self.assertTrue(x * x + z * z <= 30 * 30 or gate_endcap)
+            self.assertLessEqual(x * x + z * z, 33 * 33)
             self.assertIn(y, range(100, 120))
 
     def test_default_spawns_fit_the_imported_circle(self):
-        self.assertIn("border-size: 64.0", CONFIG)
+        self.assertIn("border-size: 72.0", CONFIG)
         self.assertIn("red: {x: -20, z: 0}", CONFIG)
         self.assertIn("blue: {x: 20, z: 0}", CONFIG)
         self.assertIn("green: {x: 0, z: -20}", CONFIG)
         self.assertIn("yellow: {x: 0, z: 20}", CONFIG)
         self.assertIn("adjust for a custom template world", CONFIG)
-        self.assertIn("Math.max(64.0", MANAGER)
+        self.assertIn("Math.max(72.0", MANAGER)
 
     def test_conversion_provenance_and_template_documentation(self):
         self.assertIn("ColPvP-Christmas-Update-Bug-Fixes.mcworld", NOTICES)
-        self.assertIn("radius-30", NOTICES)
+        self.assertIn("radius-33", NOTICES)
         self.assertNotIn("aubergine-ux/Practice-Server-Template", NOTICES)
         self.assertIn("ColPvP Colosseum", README)
         self.assertIn("`±20`", README)

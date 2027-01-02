@@ -18,10 +18,10 @@ import java.util.concurrent.CompletableFuture;
 
 /** Builds the circular ColPvP Colosseum from the bundled Java block-layout data. */
 final class ArenaMapBuilder {
-    private static final int MIN_X = -32;
-    private static final int MAX_X = 32;
-    private static final int MIN_Z = -32;
-    private static final int MAX_Z = 32;
+    private static final int MIN_X = -36;
+    private static final int MAX_X = 36;
+    private static final int MIN_Z = -36;
+    private static final int MAX_Z = 36;
     private static final int FLOOR_Y = 100;
     private static final int BLOCKS_PER_TICK = 1_500;
 

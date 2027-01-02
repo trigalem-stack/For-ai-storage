@@ -5,7 +5,7 @@
 # Match worlds are configured by the plugin: fixed daytime, clear weather, and no mob spawning.
 arena:
   template-directory: arena-template
-  border-size: 64.0
+  border-size: 72.0
   # Colosseum floor is at Y=100; spawn at Y=101 inside the barrier roof. Set -1 for a custom surface world.
   spawn-y: 101
   # 0 chooses a fresh seed for every match; any other value repeats terrain generation.

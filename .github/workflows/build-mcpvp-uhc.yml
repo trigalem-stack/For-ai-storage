@@ -40,7 +40,7 @@ jobs:
           unzip -p mcpvp-0.9.5-1.21.11.jar plugin.yml | grep -F "api-version: '1.21.11'"
           unzip -p mcpvp-0.9.5-1.21.11.jar arena-colosseum.mcfunction | grep -Fx 'setblock 0 100 -30 coarse_dirt'
           unzip -p mcpvp-0.9.5-1.21.11.jar arena-colosseum.mcfunction | grep -F 'stone_brick_stairs[facing='
-          unzip -p mcpvp-0.9.5-1.21.11.jar arena-colosseum.mcfunction | grep -F '# Cropped to the circular arena footprint centered at (232, 30), radius 30 blocks.'
+          unzip -p mcpvp-0.9.5-1.21.11.jar arena-colosseum.mcfunction | grep -F '# Cropped to the circular arena footprint centered at (232, 30), radius 33 blocks; this retains the complete outer colonnade (max radius 32.45).'
           unzip -p mcpvp-0.9.5-1.21.11.jar arena-colosseum.mcfunction | grep -Fx 'setblock -6 101 -30 barrier'
           unzip -p mcpvp-0.9.5-1.21.11.jar arena-colosseum.mcfunction | grep -Fx 'setblock -6 101 30 barrier'
           unzip -p mcpvp-0.9.5-1.21.11.jar arena-colosseum.mcfunction | grep -Fx 'fill -32 99 -32 32 99 32 barrier'
