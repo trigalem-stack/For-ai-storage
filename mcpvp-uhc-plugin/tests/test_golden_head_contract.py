@@ -66,6 +66,16 @@ class UhcPluginContractTests(unittest.TestCase):
         self.assertIn("hasAdminPermission(sender)", test_command)
         self.assertIn("requestMatchStart(player)", test_command)
 
+    def test_stop_clears_queue_round_state_and_pending_start_without_resetting_saved_kits(self):
+        stop = MATCH.split('case "stop" -> {', 1)[1].split('case "start" -> {', 1)[0]
+        for reset in ("starting = false", "soloTestMode = false", "queue.clear()", "cancelPendingMatchSelections()",
+                      "playerPlaced.clear()", "seriesScores.clear()", "currentRound = 1",
+                      "roundsToPlay = configuredRounds", "seriesFinished = false", "restoreLobbyPlatform()"):
+            self.assertIn(reset, stop)
+        self.assertIn("if (matchWorld != null) endMatch(null, false)", stop)
+        self.assertIn("queuedPlayer.sendMessage", stop)
+        self.assertNotIn("resetKit(", stop)
+
     def test_round_count_defaults_to_one_and_can_be_set_with_p_command(self):
         self.assertIn("private int configuredRounds = 1", MATCH)
         self.assertIn("int rounds = 1;", MATCH)
@@ -193,6 +203,13 @@ class KitEditorContractTests(unittest.TestCase):
         self.editor = (ROOT / "src/main/java/ru/astrum/mcpvpuhc/KitEditorManager.java").read_text(encoding="utf-8")
         self.plugin = (ROOT / "src/main/java/ru/astrum/mcpvpuhc/McpvpUhcPlugin.java").read_text(encoding="utf-8")
         self.descriptor = (ROOT / "src/main/resources/plugin.yml").read_text(encoding="utf-8")
+
+    def test_admin_stop_can_close_pending_match_kit_selection(self):
+        self.assertIn("public void cancelPendingMatchSelections()", self.editor)
+        self.assertIn("List.copyOf(openSelections.values())", self.editor)
+        self.assertIn("!selection.matchSelection", self.editor)
+        self.assertIn("openSelections.remove(selection.playerId, selection)", self.editor)
+        self.assertIn("player.closeInventory()", self.editor)
 
     def test_editor_previews_and_buttons_are_tagged_and_cannot_escape_to_player(self):
         self.assertIn('new NamespacedKey(plugin, "kit_editor_preview_item")', self.editor)

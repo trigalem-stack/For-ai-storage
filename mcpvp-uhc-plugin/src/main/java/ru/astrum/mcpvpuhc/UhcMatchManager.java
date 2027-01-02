@@ -232,10 +232,27 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
                 if (!McpvpUhcPlugin.hasAdminPermission(sender)) { sender.sendMessage(ChatColor.RED + "Недостаточно прав."); return true; }
                 starting = false;
                 soloTestMode = false;
+                plugin.kitEditorManager().cancelPendingMatchSelections();
+                List<UUID> queuedPlayers = List.copyOf(queue.keySet());
                 queue.clear();
-                restoreLobbyPlatform();
+                for (Player online : Bukkit.getOnlinePlayers()) {
+                    if (online.getOpenInventory().getTopInventory().getHolder() instanceof TeamMenuHolder)
+                        online.closeInventory();
+                }
+                for (UUID id : queuedPlayers) {
+                    Player queuedPlayer = Bukkit.getPlayer(id);
+                    if (queuedPlayer != null && queuedPlayer.isOnline())
+                        queuedPlayer.sendMessage(ChatColor.YELLOW + "Администратор остановил MCPvP. Вы удалены из очереди.");
+                }
                 if (matchWorld != null) endMatch(null, false);
-                sender.sendMessage(ChatColor.GREEN + "MCPvP остановлен; временный мир очищен.");
+                playerPlaced.clear();
+                seriesScores.clear();
+                currentRound = 1;
+                roundsToPlay = configuredRounds;
+                seriesFinished = false;
+                matchKitType = KitType.UHC;
+                restoreLobbyPlatform();
+                sender.sendMessage(ChatColor.GREEN + "MCPvP остановлен: очередь и данные раундов сброшены, временная арена удалена.");
                 return true;
             }
             case "start" -> {

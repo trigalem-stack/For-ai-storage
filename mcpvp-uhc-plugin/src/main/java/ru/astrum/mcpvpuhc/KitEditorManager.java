@@ -86,6 +86,17 @@ public final class KitEditorManager implements Listener {
         showKitSelection(admin, true, selected);
     }
 
+    public void cancelPendingMatchSelections() {
+        for (SelectionHolder selection : java.util.List.copyOf(openSelections.values())) {
+            if (!selection.matchSelection || !openSelections.remove(selection.playerId, selection)) continue;
+            Player player = Bukkit.getPlayer(selection.playerId);
+            if (player != null && player.isOnline()
+                    && player.getOpenInventory().getTopInventory().getHolder() == selection) {
+                player.closeInventory();
+            }
+        }
+    }
+
     private void openKitSelection(Player player) {
         if (hasCursorItem(player)) {
             player.sendMessage(Component.text("Сначала верните предмет с курсора в свой инвентарь, затем откройте редактор."));
