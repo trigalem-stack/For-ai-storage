@@ -28,7 +28,12 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("preloadChunks(World world)", BUILDER)
         self.assertIn("buildAsync(World world, Plugin plugin)", BUILDER)
         self.assertIn("BLOCKS_PER_TICK = 1_500", BUILDER)
-        self.assertIn("expandAndDecorate(changes)", BUILDER)
+        self.assertIn("MIN_X = -35", BUILDER)
+        self.assertIn("MAX_X = 35", BUILDER)
+        self.assertIn("MIN_Z = -25", BUILDER)
+        self.assertIn("MAX_Z = 25", BUILDER)
+        self.assertNotIn("expandAndDecorate", BUILDER)
+        self.assertNotIn("EXPANDED_", BUILDER)
         self.assertNotIn("clearArenaVolume", BUILDER)
         self.assertIn("commands < 300", BUILDER)
         instructions = [line for line in MAP_DATA.splitlines() if line and not line.startswith("#")]

@@ -701,7 +701,8 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
                     ChatColor.GOLD + "UHC · раунд " + currentRound + "/" + roundsToPlay);
             sidebar.setDisplaySlot(DisplaySlot.SIDEBAR);
             for (UhcTeam team : UhcTeam.values()) {
-                sidebar.getScore(team.color + team.display).setScore(seriesScores.getOrDefault(team, 0));
+                Integer score = seriesScores.get(team);
+                if (score != null) sidebar.getScore(team.color + team.display).setScore(score);
             }
             player.setScoreboard(board);
         }
@@ -1218,9 +1219,10 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
     private String scoreSummary() {
         StringBuilder summary = new StringBuilder();
         for (UhcTeam team : UhcTeam.values()) {
+            Integer score = seriesScores.get(team);
+            if (score == null) continue;
             if (summary.length() > 0) summary.append(ChatColor.DARK_GRAY).append(" | ");
-            summary.append(team.color).append(team.display).append(ChatColor.WHITE).append(" ")
-                    .append(seriesScores.getOrDefault(team, 0));
+            summary.append(team.color).append(team.display).append(ChatColor.WHITE).append(" ").append(score);
         }
         return summary.toString();
     }

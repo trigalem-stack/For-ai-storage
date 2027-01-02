@@ -29,7 +29,9 @@ class UhcPluginContractTests(unittest.TestCase):
         self.assertIn("rosters.keySet().forEach(team -> seriesScores.put(team, 0))", MATCH)
         self.assertIn("DisplaySlot.SIDEBAR", MATCH)
         self.assertIn("for (UhcTeam team : UhcTeam.values())", MATCH)
-        self.assertIn("sidebar.getScore(team.color + team.display).setScore(seriesScores.getOrDefault(team, 0))", MATCH)
+        self.assertIn("Integer score = seriesScores.get(team)", MATCH)
+        self.assertIn("if (score != null) sidebar.getScore(team.color + team.display).setScore(score)", MATCH)
+        self.assertIn("if (score == null) continue", MATCH)
         self.assertIn("announceSeriesWinner()", MATCH)
         self.assertIn("teams.computeIfAbsent(participant.team", MATCH)
 

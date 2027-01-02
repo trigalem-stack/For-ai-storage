@@ -21,16 +21,11 @@ import java.util.concurrent.CompletableFuture;
 
 /** Builds the bundled, MIT-licensed Colosseum UHC map from its block-layout data. */
 final class ArenaMapBuilder {
-    private static final int MIN_X = -36;
-    private static final int MAX_X = 36;
-    private static final int MIN_Z = -21;
-    private static final int MAX_Z = 21;
-    private static final int EXPANDED_MIN_X = -43;
-    private static final int EXPANDED_MAX_X = 43;
-    private static final int EXPANDED_MIN_Z = -29;
-    private static final int EXPANDED_MAX_Z = 29;
+    private static final int MIN_X = -35;
+    private static final int MAX_X = 35;
+    private static final int MIN_Z = -25;
+    private static final int MAX_Z = 25;
     private static final int FLOOR_Y = 100;
-    private static final int CLEAR_TOP = 130;
     private static final int BLOCKS_PER_TICK = 1_500;
     private static final Map<Material, BlockData> MATERIAL_DATA = new EnumMap<>(Material.class);
 
@@ -38,10 +33,10 @@ final class ArenaMapBuilder {
 
     static CompletableFuture<Void> preloadChunks(World world) {
         List<CompletableFuture<Chunk>> chunks = new ArrayList<>();
-        int minChunkX = Math.floorDiv(EXPANDED_MIN_X, 16);
-        int maxChunkX = Math.floorDiv(EXPANDED_MAX_X, 16);
-        int minChunkZ = Math.floorDiv(EXPANDED_MIN_Z, 16);
-        int maxChunkZ = Math.floorDiv(EXPANDED_MAX_Z, 16);
+        int minChunkX = Math.floorDiv(MIN_X, 16);
+        int maxChunkX = Math.floorDiv(MAX_X, 16);
+        int minChunkZ = Math.floorDiv(MIN_Z, 16);
+        int maxChunkZ = Math.floorDiv(MAX_Z, 16);
         for (int chunkX = minChunkX; chunkX <= maxChunkX; chunkX++) {
             for (int chunkZ = minChunkZ; chunkZ <= maxChunkZ; chunkZ++) {
                 chunks.add(world.getChunkAtAsync(chunkX, chunkZ, true, true));
@@ -72,7 +67,6 @@ final class ArenaMapBuilder {
 
         spawnPad(changes, 0, -14);
         spawnPad(changes, 0, 14);
-        expandAndDecorate(changes);
 
         CompletableFuture<Void> completion = new CompletableFuture<>();
         new BukkitRunnable() {
@@ -118,73 +112,6 @@ final class ArenaMapBuilder {
             return;
         }
         throw new IllegalArgumentException("Unsupported map instruction: " + line);
-    }
-
-    private static void expandAndDecorate(List<BlockChange> changes) {
-        // Fresh match worlds are void, so don't scan/clear ~90k air blocks. Load the
-        // new outer play area and extend the floor, perimeter and sealed roof outward.
-        for (int x = EXPANDED_MIN_X; x <= EXPANDED_MAX_X; x++) {
-            for (int z = EXPANDED_MIN_Z; z <= EXPANDED_MAX_Z; z++) {
-                if (x >= MIN_X && x <= MAX_X && z >= MIN_Z && z <= MAX_Z) continue;
-                add(changes, x, FLOOR_Y - 1, z, Material.SANDSTONE);
-                Material floor = (x == EXPANDED_MIN_X || x == EXPANDED_MAX_X
-                        || z == EXPANDED_MIN_Z || z == EXPANDED_MAX_Z)
-                        ? Material.CUT_SANDSTONE : Material.SMOOTH_SANDSTONE;
-                add(changes, x, FLOOR_Y, z, floor);
-            }
-        }
-
-        // Remove the old outer cage so the newly-built, wider arena remains playable.
-        BlockData air = Bukkit.createBlockData(Material.AIR);
-        for (int y = FLOOR_Y + 1; y <= CLEAR_TOP; y++) {
-            for (int z = MIN_Z; z <= MAX_Z; z++) {
-                add(changes, MIN_X + 1, y, z, air);
-                add(changes, MAX_X - 1, y, z, air);
-            }
-            for (int x = MIN_X; x <= MAX_X; x++) {
-                add(changes, x, y, MIN_Z + 1, air);
-                add(changes, x, y, MAX_Z - 1, air);
-            }
-        }
-
-        BlockData cutSandstone = Bukkit.createBlockData(Material.CUT_SANDSTONE);
-        for (int y = FLOOR_Y + 1; y <= 108; y++) {
-            for (int z = EXPANDED_MIN_Z; z <= EXPANDED_MAX_Z; z++) {
-                add(changes, EXPANDED_MIN_X, y, z, cutSandstone);
-                add(changes, EXPANDED_MAX_X, y, z, cutSandstone);
-            }
-            for (int x = EXPANDED_MIN_X; x <= EXPANDED_MAX_X; x++) {
-                add(changes, x, y, EXPANDED_MIN_Z, cutSandstone);
-                add(changes, x, y, EXPANDED_MAX_Z, cutSandstone);
-            }
-        }
-        // Invisible upper safety walls and roof keep combat inside the void arena.
-        BlockData barrier = Bukkit.createBlockData(Material.BARRIER);
-        for (int y = 109; y <= CLEAR_TOP; y++) {
-            for (int z = EXPANDED_MIN_Z; z <= EXPANDED_MAX_Z; z++) {
-                add(changes, EXPANDED_MIN_X, y, z, barrier);
-                add(changes, EXPANDED_MAX_X, y, z, barrier);
-            }
-            for (int x = EXPANDED_MIN_X; x <= EXPANDED_MAX_X; x++) {
-                add(changes, x, y, EXPANDED_MIN_Z, barrier);
-                add(changes, x, y, EXPANDED_MAX_Z, barrier);
-            }
-        }
-        for (int x = EXPANDED_MIN_X; x <= EXPANDED_MAX_X; x++)
-            for (int z = EXPANDED_MIN_Z; z <= EXPANDED_MAX_Z; z++)
-                add(changes, x, CLEAR_TOP, z, barrier);
-
-        // Sandstone gate-towers with lantern crowns add landmarks around the larger ring.
-        for (int x : new int[]{-39, 39}) for (int z : new int[]{-25, 25}) {
-            for (int y = FLOOR_Y + 1; y <= 107; y++)
-                add(changes, x, y, z, (y == FLOOR_Y + 1 || y == 107)
-                        ? Material.CHISELED_SANDSTONE : Material.CUT_SANDSTONE);
-            add(changes, x, 108, z, Material.LANTERN);
-            add(changes, x - 1, 107, z, Material.SANDSTONE_SLAB);
-            add(changes, x + 1, 107, z, Material.SANDSTONE_SLAB);
-            add(changes, x, 107, z - 1, Material.SANDSTONE_SLAB);
-            add(changes, x, 107, z + 1, Material.SANDSTONE_SLAB);
-        }
     }
 
     private static void spawnPad(List<BlockChange> changes, int x, int z) {
