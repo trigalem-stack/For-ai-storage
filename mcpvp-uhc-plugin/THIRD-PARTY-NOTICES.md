@@ -1,30 +1,8 @@
 # Third-party notices
 
-## Colosseum UHC Arena map data
+## ColPvP Colosseum arena data
 
-The bundled `arena-colosseum.mcfunction` block layout is the `colosseum` arena generated from `tools/generate_maps.py` and the published `defaults/world/datapacks/practice/data/practice/function/maps/colosseum/blocks.mcfunction` in [aubergine-ux/Practice-Server-Template](https://github.com/aubergine-ux/Practice-Server-Template). The upstream coordinates and block instructions are retained as map data; this plugin applies them through Paper block APIs and adds two UHC spawn pads. The upstream project is MIT licensed.
-
-MIT License
-
-Copyright (c) 2026 Aubergine-UX
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+`arena-colosseum.mcfunction` is a vanilla-Java block-data conversion of the circular arena in the Bedrock world `ColPvP-Christmas-Update-Bug-Fixes.mcworld`, supplied from this project's `main` branch. The arena crop is based on the source behavior pack's declared bounds (X 202..262, Z 0..60), centered at (232, 30), and restricted to the radius-30 circular footprint. Source Y -53..-34 is translated to Java Y 100..119. The source command block is intentionally omitted; no `coldecor` custom blocks occur in the selected arena region.
 
 ## Golden Head skin profile value
 

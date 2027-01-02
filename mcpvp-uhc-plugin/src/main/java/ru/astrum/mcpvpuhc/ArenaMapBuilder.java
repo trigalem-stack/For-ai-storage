@@ -2,7 +2,6 @@ package ru.astrum.mcpvpuhc;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Chunk;
-import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.plugin.Plugin;
@@ -14,20 +13,17 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
-/** Builds the bundled, MIT-licensed Colosseum UHC map from its block-layout data. */
+/** Builds the circular ColPvP Colosseum from the bundled Java block-layout data. */
 final class ArenaMapBuilder {
-    private static final int MIN_X = -35;
-    private static final int MAX_X = 35;
-    private static final int MIN_Z = -25;
-    private static final int MAX_Z = 25;
+    private static final int MIN_X = -30;
+    private static final int MAX_X = 30;
+    private static final int MIN_Z = -30;
+    private static final int MAX_Z = 30;
     private static final int FLOOR_Y = 100;
     private static final int BLOCKS_PER_TICK = 1_500;
-    private static final Map<Material, BlockData> MATERIAL_DATA = new EnumMap<>(Material.class);
 
     private ArenaMapBuilder() { }
 
@@ -65,9 +61,6 @@ final class ArenaMapBuilder {
         }
         if (commands < 300) throw new IllegalStateException("Bundled Colosseum map data is incomplete: " + commands + " commands");
 
-        spawnPad(changes, 0, -14);
-        spawnPad(changes, 0, 14);
-
         CompletableFuture<Void> completion = new CompletableFuture<>();
         new BukkitRunnable() {
             private int index;
@@ -98,14 +91,13 @@ final class ArenaMapBuilder {
     private static void collect(List<BlockChange> changes, String line) {
         String[] token = line.split("\\s+");
         if (token[0].equals("setblock") && token.length == 5) {
-            add(changes, integer(token[1]), integer(token[2]), integer(token[3]),
-                    Bukkit.createBlockData("minecraft:" + token[4]));
+            add(changes, integer(token[1]), integer(token[2]), integer(token[3]), blockData(token[4]));
             return;
         }
         if (token[0].equals("fill") && token.length == 8) {
             int x1 = integer(token[1]), y1 = integer(token[2]), z1 = integer(token[3]);
             int x2 = integer(token[4]), y2 = integer(token[5]), z2 = integer(token[6]);
-            BlockData data = Bukkit.createBlockData("minecraft:" + token[7]);
+            BlockData data = blockData(token[7]);
             for (int x = Math.min(x1, x2); x <= Math.max(x1, x2); x++)
                 for (int y = Math.min(y1, y2); y <= Math.max(y1, y2); y++)
                     for (int z = Math.min(z1, z2); z <= Math.max(z1, z2); z++) add(changes, x, y, z, data);
@@ -114,18 +106,8 @@ final class ArenaMapBuilder {
         throw new IllegalArgumentException("Unsupported map instruction: " + line);
     }
 
-    private static void spawnPad(List<BlockChange> changes, int x, int z) {
-        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
-            Material material = (Math.abs(dx) + Math.abs(dz)) % 2 == 0
-                    ? Material.CHISELED_SANDSTONE : Material.CUT_SANDSTONE;
-            add(changes, x + dx, FLOOR_Y, z + dz, material);
-        }
-        add(changes, x, FLOOR_Y + 1, z, Material.AIR);
-        add(changes, x, FLOOR_Y + 2, z, Material.AIR);
-    }
-
-    private static void add(List<BlockChange> changes, int x, int y, int z, Material material) {
-        add(changes, x, y, z, MATERIAL_DATA.computeIfAbsent(material, Bukkit::createBlockData));
+    private static BlockData blockData(String value) {
+        return Bukkit.createBlockData(value.indexOf(':') >= 0 ? value : "minecraft:" + value);
     }
 
     private static void add(List<BlockChange> changes, int x, int y, int z, BlockData data) {

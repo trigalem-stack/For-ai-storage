@@ -5,17 +5,17 @@
 # Match worlds are configured by the plugin: fixed daytime, clear weather, and no mob spawning.
 arena:
   template-directory: arena-template
-  border-size: 96.0
+  border-size: 64.0
   # Colosseum floor is at Y=100; spawn at Y=101 inside the barrier roof. Set -1 for a custom surface world.
   spawn-y: 101
   # 0 chooses a fresh seed for every match; any other value repeats terrain generation.
   seed: 0
-  # Default pads in Colosseum UHC Arena; adjust for a custom template world.
+  # Safe interior starting points in the imported circular Colosseum; adjust for a custom template world.
   spawns:
-    red: {x: -28, z: 0}
-    blue: {x: 28, z: 0}
-    green: {x: 0, z: -14}
-    yellow: {x: 0, z: 14}
+    red: {x: -20, z: 0}
+    blue: {x: 20, z: 0}
+    green: {x: 0, z: -20}
+    yellow: {x: 0, z: 20}
 
 game:
   # Match size selected with /mcpvp p 2..12. This is the initial/default mode.

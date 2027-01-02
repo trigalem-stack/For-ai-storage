@@ -570,7 +570,7 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
         world.setTime(1000L);
         world.setStorm(false);
         world.setThundering(false);
-        double borderSize = Math.max(96.0, plugin.getConfig().getDouble("arena.border-size", 128.0));
+        double borderSize = Math.max(64.0, plugin.getConfig().getDouble("arena.border-size", 64.0));
         WorldBorder border = world.getWorldBorder();
         border.setCenter(0.0, 0.0);
         border.setSize(borderSize);

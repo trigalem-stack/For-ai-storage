@@ -19,46 +19,53 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("Files.isRegularFile(template.resolve(\"level.dat\"))", MANAGER)
         self.assertIn("copyTemplate(template, target)", MANAGER)
 
-    def test_builtin_arena_has_team_pads_and_cover(self):
-        for material in ("CHISELED_SANDSTONE", "CUT_SANDSTONE"):
-            self.assertIn(f"Material.{material}", BUILDER)
-        self.assertIn("spawnPad(changes, 0, -14)", BUILDER)
-        self.assertIn("spawnPad(changes, 0, 14)", BUILDER)
-        self.assertIn("arena-colosseum.mcfunction", BUILDER)
+    def test_imported_map_is_circular_cropped_and_has_java_block_states(self):
+        for expected in ("MIN_X = -30", "MAX_X = 30", "MIN_Z = -30", "MAX_Z = 30", "FLOOR_Y = 100"):
+            self.assertIn(expected, BUILDER)
+        self.assertIn("blockData(token[4])", BUILDER)
+        self.assertIn("blockData(token[7])", BUILDER)
+        self.assertIn("Bukkit.createBlockData(value.indexOf(':') >= 0 ? value : \"minecraft:\" + value)", BUILDER)
         self.assertIn("preloadChunks(World world)", BUILDER)
         self.assertIn("buildAsync(World world, Plugin plugin)", BUILDER)
         self.assertIn("BLOCKS_PER_TICK = 1_500", BUILDER)
-        self.assertIn("MIN_X = -35", BUILDER)
-        self.assertIn("MAX_X = 35", BUILDER)
-        self.assertIn("MIN_Z = -25", BUILDER)
-        self.assertIn("MAX_Z = 25", BUILDER)
-        self.assertNotIn("expandAndDecorate", BUILDER)
-        self.assertNotIn("EXPANDED_", BUILDER)
+        self.assertNotIn("spawnPad(", BUILDER)
         self.assertNotIn("clearArenaVolume", BUILDER)
         self.assertIn("commands < 300", BUILDER)
+
         instructions = [line for line in MAP_DATA.splitlines() if line and not line.startswith("#")]
-        self.assertGreaterEqual(len(instructions), 300)
-        self.assertEqual({line.split()[0] for line in instructions}, {"fill", "setblock"})
-        self.assertTrue(all(len(line.split()) == (8 if line.startswith("fill ") else 5)
-                            for line in instructions))
+        self.assertGreater(len(instructions), 10_000)
+        self.assertEqual({line.split()[0] for line in instructions}, {"setblock"})
+        self.assertTrue(all(len(line.split()) == 5 for line in instructions))
+        self.assertIn("barrier", MAP_DATA)
+        self.assertRegex(MAP_DATA, r"stone_brick_stairs\[facing=(north|south|east|west),")
+        self.assertNotIn("command_block", MAP_DATA)
+        self.assertNotIn("coldecor:", MAP_DATA)
 
-    def test_default_spawns_align_with_builtin_arena_and_can_be_changed(self):
-        self.assertIn("border-size: 96.0", CONFIG)
-        self.assertIn("red: {x: -28, z: 0}", CONFIG)
-        self.assertIn("blue: {x: 28, z: 0}", CONFIG)
-        self.assertIn("green: {x: 0, z: -14}", CONFIG)
-        self.assertIn("yellow: {x: 0, z: 14}", CONFIG)
+        for line in instructions:
+            _, x, y, z, _ = line.split()
+            x, y, z = int(x), int(y), int(z)
+            self.assertLessEqual(x * x + z * z, 30 * 30)
+            self.assertIn(y, range(100, 120))
+
+    def test_default_spawns_fit_the_imported_circle(self):
+        self.assertIn("border-size: 64.0", CONFIG)
+        self.assertIn("red: {x: -20, z: 0}", CONFIG)
+        self.assertIn("blue: {x: 20, z: 0}", CONFIG)
+        self.assertIn("green: {x: 0, z: -20}", CONFIG)
+        self.assertIn("yellow: {x: 0, z: 20}", CONFIG)
         self.assertIn("adjust for a custom template world", CONFIG)
+        self.assertIn("Math.max(64.0", MANAGER)
 
-    def test_mit_source_attribution_and_license_are_included(self):
-        self.assertIn("aubergine-ux/Practice-Server-Template", NOTICES)
-        self.assertIn("Copyright (c) 2026 Aubergine-UX", NOTICES)
-        self.assertIn("MIT License", NOTICES)
-        self.assertIn("Colosseum UHC Arena", README)
+    def test_conversion_provenance_and_template_documentation(self):
+        self.assertIn("ColPvP-Christmas-Update-Bug-Fixes.mcworld", NOTICES)
+        self.assertIn("radius-30", NOTICES)
+        self.assertNotIn("aubergine-ux/Practice-Server-Template", NOTICES)
+        self.assertIn("ColPvP Colosseum", README)
+        self.assertIn("`±20`", README)
         self.assertIn("arena-colosseum.mcfunction", README)
         self.assertIn("пустой временный мир", README)
         self.assertIn("Y=101", README)
-        self.assertIn("Practice-Server-Template", README)
+        self.assertIn("THIRD-PARTY-NOTICES.md", README)
 
 
 if __name__ == "__main__":
