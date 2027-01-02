@@ -24,6 +24,13 @@
             <version>1.21.11-R0.1-SNAPSHOT</version>
             <scope>provided</scope>
         </dependency>
+        <!-- Paper's Transformation API exposes these compile-time types; Paper supplies them at runtime. -->
+        <dependency>
+            <groupId>org.joml</groupId>
+            <artifactId>joml</artifactId>
+            <version>1.10.9</version>
+            <scope>provided</scope>
+        </dependency>
     </dependencies>
     <build>
         <finalName>BedrockBox-1.1-1.21.11</finalName>

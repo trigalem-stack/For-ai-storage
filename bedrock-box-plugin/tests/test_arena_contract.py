@@ -101,6 +101,13 @@ def connected(cells, start, goal):
 
 
 class ArenaContractTests(unittest.TestCase):
+    def test_shop_sells_eight_note_blocks_for_sixteen_cobblestone(self):
+        self.assertRegex(
+            SOURCE,
+            r'addOffer\(0, "Нотные блоки ×8", new ItemStack\(Material\.NOTE_BLOCK, 8\), '
+            r'cost\(Material\.COBBLESTONE, 16\)\);',
+        )
+
     def test_template_is_exact_extracted_map_fixture(self):
         rows = extract_blueprint()
         self.assertEqual(len(rows), 75)
