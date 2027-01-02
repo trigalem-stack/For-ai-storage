@@ -86,7 +86,7 @@ class ScreenshotDefaultKitTests(unittest.TestCase):
 
     def test_editor_selects_two_independent_kits_and_uses_requested_icons(self):
         self.assertIn("openKitSelection(player)", JAVA)
-        self.assertIn("openBattleKitSelection(Player player, Consumer<KitType> selected)", JAVA)
+        self.assertIn("openMatchKitSelection(Player admin, Consumer<KitType> selected)", JAVA)
         self.assertIn("inventory.setItem(11, kitIcon(KitType.UHC))", JAVA)
         self.assertIn("inventory.setItem(15, kitIcon(KitType.NETHERPOT))", JAVA)
         self.assertIn('UHC("uhc", "UHC", Material.LAVA_BUCKET)',

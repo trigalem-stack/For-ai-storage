@@ -49,7 +49,9 @@ public final class KitEditorManager implements Listener {
     private static final int GUI_SIZE = 54;
     private static final int SAVE_SLOT = 49;
     private static final int CANCEL_SLOT = 45;
+    private static final int RESET_SLOT = 47;
     private static final int INFO_SLOT = 53;
+    private static final int CANCEL_SELECTION_SLOT = 22;
     private static final int KIT_SLOTS = 41; // 0..35 storage, 36..39 armor, 40 offhand
     private final JavaPlugin plugin;
     private final Path kitDirectory;
@@ -77,8 +79,8 @@ public final class KitEditorManager implements Listener {
         openEditor(player, type);
     }
 
-    public void openBattleKitSelection(Player player, Consumer<KitType> selected) {
-        showKitSelection(player, true, selected);
+    public void openMatchKitSelection(Player admin, Consumer<KitType> selected) {
+        showKitSelection(admin, true, selected);
     }
 
     private void openKitSelection(Player player) {
@@ -89,17 +91,19 @@ public final class KitEditorManager implements Listener {
         showKitSelection(player, false, null);
     }
 
-    private void showKitSelection(Player player, boolean battle, Consumer<KitType> selected) {
+    private void showKitSelection(Player player, boolean matchSelection, Consumer<KitType> selected) {
         if (!player.isOnline()) return;
         SelectionHolder old = openSelections.remove(player.getUniqueId());
         if (old != null && player.getOpenInventory().getTopInventory().getHolder() == old)
             player.closeInventory();
-        SelectionHolder holder = new SelectionHolder(player.getUniqueId(), battle, selected);
+        SelectionHolder holder = new SelectionHolder(player.getUniqueId(), matchSelection, selected);
         Inventory inventory = Bukkit.createInventory(holder, 27,
-                Component.text(battle ? "Выберите набор на раунд" : "Выберите кит для редактора"));
+                Component.text(matchSelection ? "Набор матча — выбор администратора" : "Выбор набора для редактора"));
         holder.inventory = inventory;
         inventory.setItem(11, kitIcon(KitType.UHC));
         inventory.setItem(15, kitIcon(KitType.NETHERPOT));
+        if (matchSelection) inventory.setItem(CANCEL_SELECTION_SLOT,
+                control(Material.BARRIER, "Отменить запуск", "Арена не будет подготавливаться."));
         openSelections.put(player.getUniqueId(), holder);
         player.openInventory(inventory);
     }
@@ -107,13 +111,13 @@ public final class KitEditorManager implements Listener {
     private ItemStack kitIcon(KitType type) {
         ItemStack item = new ItemStack(type.icon);
         ItemMeta meta = item.getItemMeta();
-        meta.displayName(Component.text(type.title));
+        meta.displayName(Component.text(type == KitType.UHC ? "Стандартный UHC" : "Netherpot"));
         if (type == KitType.NETHERPOT) {
             meta.addEnchant(Enchantment.PROTECTION, 1, true);
             meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
         }
         meta.lore(java.util.List.of(Component.text(type == KitType.UHC
-                ? "Выбрать стандартный набор UHC" : "Выбрать зелья и незеритовую броню")));
+                ? "Снаряжение стандартного UHC" : "Зелья и незеритовая броня")));
         item.setItemMeta(meta);
         return item;
     }
@@ -134,19 +138,22 @@ public final class KitEditorManager implements Listener {
             player.sendMessage(Component.text("Редактор не открыт: не удалось безопасно сохранить ваше текущее состояние инвентаря."));
             return;
         }
-        Inventory inventory = Bukkit.createInventory(holder, GUI_SIZE, Component.text("Личный набор: " + type.title));
+        Inventory inventory = Bukkit.createInventory(holder, GUI_SIZE, Component.text("Редактор набора: " + type.title));
         holder.inventory = inventory;
         for (int slot = 0; slot < 36; slot++) inventory.setItem(slot, cloneOrNull(kit[slot]));
         for (int i = 36; i < KIT_SLOTS; i++) inventory.setItem(i, cloneOrNull(kit[i]));
-        inventory.setItem(INFO_SLOT, control(Material.KNOWLEDGE_BOOK, "Ваш набор: " + type.title,
-                "Слоты брони и второй руки — 36–40", "Набор и сохранение относятся только к вашему UUID."));
-        inventory.setItem(41, control(Material.GRAY_STAINED_GLASS_PANE, "Над головой", "Слот шлема: 36"));
-        inventory.setItem(42, control(Material.GRAY_STAINED_GLASS_PANE, "На груди", "Слот нагрудника: 37"));
-        inventory.setItem(43, control(Material.GRAY_STAINED_GLASS_PANE, "На ногах", "Слот поножей: 38"));
-        inventory.setItem(44, control(Material.GRAY_STAINED_GLASS_PANE, "На ступнях", "Слот ботинок: 39"));
-        inventory.setItem(CANCEL_SLOT, control(Material.BARRIER, "Отмена", "Закрыть без сохранения"));
-        inventory.setItem(46, control(Material.GRAY_STAINED_GLASS_PANE, "Вторая рука", "Слот offhand: 40"));
-        inventory.setItem(SAVE_SLOT, control(Material.LIME_CONCRETE, "Сохранить кит", "Сохранение только для вас", "Кит будет использоваться в следующих матчах."));
+        inventory.setItem(INFO_SLOT, control(Material.KNOWLEDGE_BOOK, "Набор: " + type.title,
+                "Слоты брони и второй руки: 36–40", "Личная раскладка хранится отдельно для вас."));
+        inventory.setItem(41, control(Material.GRAY_STAINED_GLASS_PANE, "Шлем", "Слот 36"));
+        inventory.setItem(42, control(Material.GRAY_STAINED_GLASS_PANE, "Нагрудник", "Слот 37"));
+        inventory.setItem(43, control(Material.GRAY_STAINED_GLASS_PANE, "Поножи", "Слот 38"));
+        inventory.setItem(44, control(Material.GRAY_STAINED_GLASS_PANE, "Ботинки", "Слот 39"));
+        inventory.setItem(CANCEL_SLOT, control(Material.BARRIER, "Отменить изменения", "Закрыть без сохранения"));
+        inventory.setItem(46, control(Material.GRAY_STAINED_GLASS_PANE, "Вторая рука", "Слот 40"));
+        inventory.setItem(RESET_SLOT, control(Material.CLOCK, "Сбросить до стандартного набора",
+                "Удалить личное сохранение этого набора", "Стандартная раскладка применится сразу."));
+        inventory.setItem(SAVE_SLOT, control(Material.LIME_CONCRETE, "Сохранить изменения",
+                "Сохранится только ваш набор " + type.title + "."));
         openEditors.put(player.getUniqueId(), holder);
         player.openInventory(inventory);
     }
@@ -412,6 +419,21 @@ public final class KitEditorManager implements Listener {
             return;
         }
         int raw = event.getRawSlot();
+        if (raw == RESET_SLOT) {
+            event.setCancelled(true);
+            try {
+                resetKit(player.getUniqueId(), holder.type);
+                ItemStack[] defaults = defaultKit(holder.type);
+                Inventory editor = event.getView().getTopInventory();
+                for (int slot = 0; slot < KIT_SLOTS; slot++) editor.setItem(slot, cloneOrNull(defaults[slot]));
+                player.sendMessage(Component.text("Личный набор сброшен до стандартной раскладки "
+                        + holder.type.title + "."));
+            } catch (IOException exception) {
+                plugin.getLogger().severe("Failed to reset kit for " + player.getUniqueId() + ": " + exception.getMessage());
+                player.sendMessage(Component.text("Не удалось сбросить набор. Сохранённая раскладка не изменена."));
+            }
+            return;
+        }
         if (raw == CANCEL_SLOT) {
             event.setCancelled(true);
             player.closeInventory();
@@ -471,12 +493,19 @@ public final class KitEditorManager implements Listener {
     private void handleKitSelectionClick(InventoryClickEvent event, SelectionHolder holder) {
         event.setCancelled(true);
         if (!(event.getWhoClicked() instanceof Player player) || !holder.playerId.equals(player.getUniqueId())) return;
-        KitType type = event.getRawSlot() == 11 ? KitType.UHC
-                : event.getRawSlot() == 15 ? KitType.NETHERPOT : null;
+        int raw = event.getRawSlot();
+        if (holder.matchSelection && raw == CANCEL_SELECTION_SLOT) {
+            openSelections.remove(holder.playerId, holder);
+            player.closeInventory();
+            player.sendMessage(Component.text("Запуск матча отменён. Арена не создавалась."));
+            if (holder.selected != null) holder.selected.accept(null);
+            return;
+        }
+        KitType type = raw == 11 ? KitType.UHC : raw == 15 ? KitType.NETHERPOT : null;
         if (type == null) return;
         openSelections.remove(holder.playerId, holder);
         player.closeInventory();
-        if (holder.battleSelection) {
+        if (holder.matchSelection) {
             if (holder.selected != null) holder.selected.accept(type);
         } else {
             openEditor(player, type);
@@ -515,15 +544,9 @@ public final class KitEditorManager implements Listener {
     @EventHandler
     public void onClose(InventoryCloseEvent event) {
         if (event.getInventory().getHolder() instanceof SelectionHolder selection) {
-            if (!selection.battleSelection) {
-                openSelections.remove(selection.playerId, selection);
-            } else if (openSelections.get(selection.playerId) == selection) {
-                Bukkit.getScheduler().runTask(plugin, () -> {
-                    Player player = Bukkit.getPlayer(selection.playerId);
-                    if (player != null && player.isOnline() && openSelections.get(selection.playerId) == selection)
-                        showKitSelection(player, true, selection.selected);
-                });
-            }
+            boolean wasOpen = openSelections.remove(selection.playerId, selection);
+            if (wasOpen && selection.matchSelection && selection.selected != null)
+                selection.selected.accept(null);
             return;
         }
         if (!(event.getInventory().getHolder() instanceof EditorHolder holder)) return;
@@ -536,7 +559,9 @@ public final class KitEditorManager implements Listener {
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
-        openSelections.remove(event.getPlayer().getUniqueId());
+        SelectionHolder selection = openSelections.remove(event.getPlayer().getUniqueId());
+        if (selection != null && selection.matchSelection && selection.selected != null)
+            selection.selected.accept(null);
         EditorHolder holder = openEditors.remove(event.getPlayer().getUniqueId());
         if (holder != null) {
             restorePlayerInventory(event.getPlayer(), holder.originalInventory);
@@ -700,12 +725,12 @@ public final class KitEditorManager implements Listener {
 
     private static final class SelectionHolder implements InventoryHolder {
         private final UUID playerId;
-        private final boolean battleSelection;
+        private final boolean matchSelection;
         private final Consumer<KitType> selected;
         private Inventory inventory;
-        private SelectionHolder(UUID playerId, boolean battleSelection, Consumer<KitType> selected) {
+        private SelectionHolder(UUID playerId, boolean matchSelection, Consumer<KitType> selected) {
             this.playerId = playerId;
-            this.battleSelection = battleSelection;
+            this.matchSelection = matchSelection;
             this.selected = selected;
         }
         @Override public Inventory getInventory() { return inventory; }

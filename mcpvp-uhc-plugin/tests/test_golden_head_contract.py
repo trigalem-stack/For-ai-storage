@@ -30,20 +30,40 @@ class UhcPluginContractTests(unittest.TestCase):
         self.assertIn("aliases: [mcpvpuhc, muhc]", descriptor)
         self.assertIn("mcpvp.admin", descriptor)
 
-    def test_kit_is_selected_before_round_one_and_reused_for_every_round(self):
-        self.assertIn("beginRoundKitSelection(true, playerCount, rosters.size())", MATCH)
-        self.assertNotIn("beginRoundKitSelection(false", MATCH)
-        self.assertIn("openBattleKitSelection(player", MATCH)
-        self.assertIn("participant.kitType = selected", MATCH)
-        self.assertIn("selected.title", MATCH)
-        self.assertIn("во всех раундах", MATCH)
+    def test_admin_selects_match_kit_before_world_preparation_for_all_rounds(self):
+        start_command = MATCH.split('case "start" -> {', 1)[1].split('case "test" -> {', 1)[0]
+        self.assertIn("hasAdminPermission(sender)", start_command)
+        self.assertIn("requestMatchStart(admin)", start_command)
+        request = MATCH.split("private void requestMatchStart(Player admin)", 1)[1].split(
+            "private void beginMatch", 1
+        )[0]
+        self.assertIn("openMatchKitSelection(admin", request)
+        self.assertIn("if (selected == null)", request)
+        self.assertIn("beginMatch(true)", request)
+        self.assertLess(request.index("openMatchKitSelection"), request.index("beginMatch(true)"))
+        self.assertIn("participant.kitType = matchKitType", MATCH)
         self.assertIn("giveKit(player, participant.kitType)", MATCH)
+        self.assertNotIn("openBattleKitSelection", MATCH)
+        self.assertNotIn("beginRoundKitSelection", MATCH)
         next_round = MATCH.split("private void startNextRound()", 1)[1].split(
             "private void prepareRoundPlayer", 1
         )[0]
         self.assertIn("prepareRoundPlayer(player, participant)", next_round)
-        self.assertNotIn("beginRoundKitSelection", next_round)
-        self.assertIn("finishRoundKitSelection()", MATCH)
+        self.assertNotIn("KitSelection", next_round)
+
+    def test_filling_queue_never_starts_game_without_admin_command(self):
+        ready = MATCH.split("private void maybeStartMatch()", 1)[1].split(
+            "private void requestMatchStart", 1
+        )[0]
+        self.assertIn("/mcpvp start", ready)
+        self.assertNotIn("beginMatch(", ready)
+        self.assertNotIn("runTaskLater", ready)
+        self.assertIn("Запустите /mcpvp start из игры", MATCH)
+
+    def test_only_admin_can_start_solo_test(self):
+        test_command = MATCH.split('case "test" -> {', 1)[1].split('case "status" -> {', 1)[0]
+        self.assertIn("hasAdminPermission(sender)", test_command)
+        self.assertIn("requestMatchStart(player)", test_command)
 
     def test_round_count_defaults_to_one_and_can_be_set_with_p_command(self):
         self.assertIn("private int configuredRounds = 1", MATCH)
@@ -144,8 +164,9 @@ class UhcPluginContractTests(unittest.TestCase):
         self.assertIn('invalidTestRoster = soloTestMode && (playerCount != 1 || rosters.size() != 1)', MATCH)
         self.assertIn('if (alive.size() == 1) return', MATCH)
         self.assertIn('if (soloTestMode) {', MATCH)
-        self.assertIn('/mcpvp stop', MATCH)
-        self.assertIn('соло-тест арены', (ROOT / "README.md").read_text(encoding="utf-8"))
+        self.assertIn("Выберите набор для изолированного теста", MATCH)
+        self.assertIn("requestMatchStart(player)", MATCH)
+        self.assertIn('изолированный соло-тест', (ROOT / "README.md").read_text(encoding="utf-8"))
 
     def test_player_state_restoration_is_persisted_for_offline_joins(self):
         self.assertIn("pending-restores.yml", MATCH)
@@ -188,13 +209,17 @@ class KitEditorContractTests(unittest.TestCase):
         self.assertIn("setItemInOffHand(cloneOrNull(kit[40]))", self.editor)
 
     def test_editor_exposes_labeled_slots_and_save_cancel_controls(self):
-        for label in ("Над головой", "На груди", "На ногах", "На ступнях", "Вторая рука"):
+        for label in ("Шлем", "Нагрудник", "Поножи", "Ботинки", "Вторая рука"):
             self.assertIn(label, self.editor)
         self.assertIn("SAVE_SLOT = 49", self.editor)
         self.assertIn("CANCEL_SLOT = 45", self.editor)
         self.assertIn("INFO_SLOT = 53", self.editor)
-        self.assertIn("Сохранить кит", self.editor)
-        self.assertIn("Отмена", self.editor)
+        self.assertIn("Сохранить изменения", self.editor)
+        self.assertIn("Отменить изменения", self.editor)
+        self.assertIn("Сбросить до стандартного набора", self.editor)
+        self.assertIn("RESET_SLOT = 47", self.editor)
+        self.assertIn("resetKit(player.getUniqueId(), holder.type)", self.editor)
+        self.assertIn("Стандартная раскладка применится сразу.", self.editor)
 
     def test_personal_yaml_persistence_uses_uuid_files(self):
         self.assertIn('resolve("player-kits")', self.editor)
