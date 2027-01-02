@@ -1,0 +1,14 @@
+name: McpvpUhc
+version: 0.4.0-1.21.11
+main: ru.astrum.mcpvpuhc.McpvpUhcPlugin
+api-version: '1.21.11'
+description: MCPvP-style team UHC minigame for Paper 1.21.11
+commands:
+  mcpvpuhc:
+    description: Очередь, команды и управление MCPvP UHC
+    usage: /mcpvpuhc [team <red|blue|green|yellow>|p <2-12>|join|leave|kit|status|start|stop|head give|reload]
+    aliases: [muhc]
+permissions:
+  mcpvpuhc.admin:
+    description: Останавливать и вручную запускать матчи, выдавать предметы и менять настройки
+    default: op

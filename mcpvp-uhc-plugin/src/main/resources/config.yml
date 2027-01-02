@@ -1,0 +1,76 @@
+# Paper 1.21.11. Without a server-provided world template, the plugin builds
+# its included Colosseum UHC Arena in every fresh match world. A Java world copy
+# with level.dat in plugins/McpvpUhc/arena-template/ overrides that default.
+# Each match gets a separate clone; the template itself is never loaded or changed.
+# Match worlds are configured by the plugin: fixed daytime, clear weather, and no mob spawning.
+arena:
+  template-directory: arena-template
+  border-size: 96.0
+  # 0 chooses a fresh seed for every match; any other value repeats terrain generation.
+  seed: 0
+  # Default pads in Colosseum UHC Arena; adjust for a custom template world.
+  spawns:
+    red: {x: -28, z: 0}
+    blue: {x: 28, z: 0}
+    green: {x: 0, z: -14}
+    yellow: {x: 0, z: 14}
+
+game:
+  # Match size selected with /mcpvpuhc p 2..12. This is the initial/default mode.
+  target-players: 4
+  reconnect-grace-seconds: 240
+  start-countdown-seconds: 5
+  team-capacity:
+    # BedrockBox-style mapping: p2 -> 1/team, p3 -> 2/team, p4..12 -> 3/team.
+    solo-mode: 1
+    duo-mode: 2
+    trio-mode: 3
+  kit:
+    # Community-reported MCTiers UHC tier-test enchantments (Reddit, 2026),
+    # used as a provisional baseline—not verified as MCPvP's official/default kit.
+    # Source: https://www.reddit.com/r/MinecraftPVP/comments/1w1lk43/mctiers_kits/
+    armor: DIAMOND
+    helmet-protection: 3
+    chestplate-protection: 3
+    leggings-protection: 2
+    boots-protection: 3
+    sword: DIAMOND_SWORD
+    sword-sharpness: 4
+    axe: DIAMOND_AXE
+    axe-sharpness: 1
+    bow: BOW
+    bow-power: 4
+    crossbow: CROSSBOW
+    crossbow-quick-charge: 1
+    pickaxe: DIAMOND_PICKAXE
+    pickaxe-efficiency: 4
+    # Item counts/hotbar slots are still approximate; player posts do not establish an official MCPvP layout.
+    blocks: 48
+    golden-apples: 3
+    golden-heads: 1
+    arrows: 24
+    food: 16
+
+golden-head:
+  enabled: true
+  item-name: "<gold>Golden Head"
+  # MCPvP plugin description confirms Regeneration II, Absorption I and configurable cooldown,
+  # but not its default values. The times below use a separate open-source compatible reference.
+  eat-seconds: 1.0
+  cooldown-seconds: 10.0
+  speed:
+    enabled: false
+    level: 1
+    duration-seconds: 5
+  effects:
+    regeneration:
+      level: 2
+      duration-seconds: 5
+    absorption:
+      level: 1
+      duration-seconds: 120
+  recipe:
+    enabled: true
+  # Built-in GPL-3.0-only rGoldenHeads modern head profile. This is an embedded
+  # Minecraft player-head texture and does not need a resource pack.
+  head-texture: "e3RleHR1cmVzOntTS0lOOnt1cmw6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvZmUxNTUxYjk0MzRmYWUxZThlOTMyN2Y3YzFjZWFjN2JjYWUzY2Y3MWZiZDY3ZTc5NDJmMGMyY2U2MjgwNWMxOCJ9fX0="

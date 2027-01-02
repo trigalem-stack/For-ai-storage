@@ -1,0 +1,205 @@
+import base64
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+CONFIG = (ROOT / "src/main/resources/config.yml").read_text(encoding="utf-8")
+SOURCE = (ROOT / "src/main/java/ru/astrum/mcpvpuhc/McpvpUhcPlugin.java").read_text(encoding="utf-8")
+MATCH = (ROOT / "src/main/java/ru/astrum/mcpvpuhc/UhcMatchManager.java").read_text(encoding="utf-8")
+
+
+class UhcPluginContractTests(unittest.TestCase):
+    def test_team_modes_match_bedrockbox_capacity_mapping(self):
+        self.assertIn("targetCount == 2 ? 1 : targetCount == 3 ? 2 : 3", MATCH)
+        self.assertIn("MAX_PLAYERS = 12", MATCH)
+        self.assertIn("MAX_TEAMS = 4", MATCH)
+        self.assertIn('List.of("2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12")', MATCH)
+
+    def test_mcpvp_head_effects_and_configurable_timing(self):
+        self.assertRegex(CONFIG, r"regeneration:\s*\n\s+level: 2\s*\n\s+duration-seconds: 5")
+        self.assertRegex(CONFIG, r"absorption:\s*\n\s+level: 1\s*\n\s+duration-seconds: 120")
+        self.assertRegex(CONFIG, r"eat-seconds: 1\.0")
+        self.assertRegex(CONFIG, r"cooldown-seconds: 10\.0")
+        self.assertIn("not its default values", CONFIG)
+
+    def test_head_is_native_edible_profile_item_without_resource_pack(self):
+        self.assertIn("Material.GOLDEN_CARROT", SOURCE)
+        self.assertIn("DataComponentTypes.ITEM_MODEL, Key.key(\"minecraft\", \"player_head\")", SOURCE)
+        self.assertIn("DataComponentTypes.PROFILE", SOURCE)
+        self.assertIn("DataComponentTypes.FOOD", SOURCE)
+        self.assertIn("canAlwaysEat(true)", SOURCE)
+        self.assertIn("DataComponentTypes.CONSUMABLE", SOURCE)
+        self.assertIn("DataComponentTypes.USE_COOLDOWN", SOURCE)
+        encoded = re.search(r'^  head-texture: "([^"]+)"$', CONFIG, re.MULTILINE).group(1)
+        decoded = base64.b64decode(encoded, validate=True).decode("utf-8")
+        self.assertIn("textures", decoded)
+        self.assertIn("textures.minecraft.net/texture/", decoded)
+
+    def test_queue_lobby_and_temp_map_are_configurable_and_restored(self):
+        self.assertIn("createLobbyTeamSigns", MATCH)
+        self.assertIn("restoreLobbyPlatform", MATCH)
+        self.assertIn("arena-template", CONFIG)
+        self.assertIn("copyTemplate(template, target)", MATCH)
+        self.assertIn("MATCH_WORLD_PREFIX", MATCH)
+        self.assertIn("disposeWorld(finishedWorld)", MATCH)
+
+    def test_match_world_is_permanent_day_clear_and_disables_mob_spawning(self):
+        self.assertIn("DO_DAYLIGHT_CYCLE, false", MATCH)
+        self.assertIn("DO_WEATHER_CYCLE, false", MATCH)
+        self.assertIn("DO_MOB_SPAWNING, false", MATCH)
+        self.assertIn("world.setTime(1000L)", MATCH)
+        self.assertIn("world.setStorm(false)", MATCH)
+        self.assertIn("world.setThundering(false)", MATCH)
+
+    def test_players_spectators_pvp_and_reconnect_respect_match_boundaries(self):
+        self.assertIn('getLong("game.reconnect-grace-seconds", 240L)', MATCH)
+        self.assertIn("clampToBorder", MATCH)
+        self.assertIn("isInsideBorder", MATCH)
+        self.assertIn("GameMode.SPECTATOR", MATCH)
+        self.assertIn("defending.team == attacking.team", MATCH)
+        self.assertIn("playerPlaced.contains(key)", MATCH)
+        self.assertIn("event.getBlockPlaced().getBlockData() instanceof Bed", MATCH)
+        self.assertIn("NATURAL_REGENERATION, false", MATCH)
+
+    def test_player_state_restoration_is_persisted_for_offline_joins(self):
+        self.assertIn("pending-restores.yml", MATCH)
+        self.assertIn("savePendingRestores()", MATCH)
+        self.assertIn("restorePending(player)", MATCH)
+        self.assertIn("setStorageContents", MATCH)
+        self.assertIn("setRespawnLocation", MATCH)
+
+    def test_admin_commands_and_license_notices_are_packaged(self):
+        descriptor = (ROOT / "src/main/resources/plugin.yml").read_text(encoding="utf-8")
+        self.assertIn("mcpvpuhc:", descriptor)
+        self.assertIn("mcpvpuhc.admin", descriptor)
+        self.assertTrue((ROOT / "src/main/resources/THIRD-PARTY-NOTICES.md").is_file())
+        notice = (ROOT / "THIRD-PARTY-NOTICES.md").read_text(encoding="utf-8")
+        self.assertIn("rGoldenHeads", notice)
+        self.assertIn("GPL-3.0-only", notice)
+        self.assertTrue((ROOT / "LICENSE").is_file())
+
+
+class KitEditorContractTests(unittest.TestCase):
+    def setUp(self):
+        self.editor = (ROOT / "src/main/java/ru/astrum/mcpvpuhc/KitEditorManager.java").read_text(encoding="utf-8")
+        self.plugin = (ROOT / "src/main/java/ru/astrum/mcpvpuhc/McpvpUhcPlugin.java").read_text(encoding="utf-8")
+        self.descriptor = (ROOT / "src/main/resources/plugin.yml").read_text(encoding="utf-8")
+
+    def test_editor_command_is_public_and_registered_as_listener(self):
+        self.assertIn('args[0].equalsIgnoreCase("kit")', self.plugin)
+        self.assertIn("kitEditorManager.open(player)", self.plugin)
+        self.assertIn("registerEvents(kitEditorManager, this)", self.plugin)
+        self.assertIn("kit", self.descriptor)
+
+    def test_editor_has_independent_storage_armor_and_offhand_slots(self):
+        self.assertIn("KIT_SLOTS = 41", self.editor)
+        self.assertIn("slot < 36", self.editor)
+        self.assertIn("setHelmet(cloneOrNull(kit[36]))", self.editor)
+        self.assertIn("setChestplate(cloneOrNull(kit[37]))", self.editor)
+        self.assertIn("setLeggings(cloneOrNull(kit[38]))", self.editor)
+        self.assertIn("setBoots(cloneOrNull(kit[39]))", self.editor)
+        self.assertIn("setItemInOffHand(cloneOrNull(kit[40]))", self.editor)
+
+    def test_editor_exposes_labeled_slots_and_save_cancel_controls(self):
+        for label in ("Над головой", "На груди", "На ногах", "На ступнях", "Вторая рука"):
+            self.assertIn(label, self.editor)
+        self.assertIn("SAVE_SLOT = 49", self.editor)
+        self.assertIn("CANCEL_SLOT = 45", self.editor)
+        self.assertIn("INFO_SLOT = 53", self.editor)
+        self.assertIn("Сохранить кит", self.editor)
+        self.assertIn("Отмена", self.editor)
+
+    def test_personal_yaml_persistence_uses_uuid_files(self):
+        self.assertIn('resolve("player-kits")', self.editor)
+        self.assertIn('resolve(playerId + ".yml")', self.editor)
+        self.assertIn('yaml.set("format-version", 1)', self.editor)
+        self.assertIn('yaml.set("items." + slot', self.editor)
+
+    def test_atomic_save_uses_temp_then_atomic_move_with_fallback(self):
+        self.assertIn("Files.createTempFile(kitDirectory", self.editor)
+        self.assertIn("StandardCopyOption.ATOMIC_MOVE", self.editor)
+        self.assertIn("AtomicMoveNotSupportedException", self.editor)
+        self.assertIn("Files.deleteIfExists(temporary)", self.editor)
+
+    def test_loaded_inventory_is_cloned_before_applying_to_match_player(self):
+        self.assertIn("public void applyKit(Player player)", self.editor)
+        self.assertIn("cloneOrNull(kit[slot])", self.editor)
+        self.assertIn("plugin.kitEditorManager().applyKit(player)", MATCH)
+
+    def test_editor_validates_armor_types_and_amounts_before_persisting(self):
+        self.assertIn("validateArmor(kit)", self.editor)
+        self.assertIn("fitsArmorSlot(36 + i, item.getType())", self.editor)
+        self.assertIn("item.getAmount() > item.getMaxStackSize()", self.editor)
+        self.assertIn("item.getAmount() != 1", self.editor)
+
+    def test_control_items_are_tagged_and_noneditable(self):
+        self.assertIn('new NamespacedKey(plugin, "kit_editor_control")', self.editor)
+        self.assertIn("PersistentDataType.STRING", self.editor)
+        self.assertIn("isControl(event.getCurrentItem())", self.editor)
+        self.assertIn("raw == INFO_SLOT", self.editor)
+
+    def test_click_and_drag_cannot_route_items_through_control_slots(self):
+        self.assertIn("event.isShiftClick()", self.editor)
+        self.assertIn("event.getClick().isKeyboardClick()", self.editor)
+        self.assertIn("for (int raw : event.getRawSlots())", self.editor)
+        self.assertIn("!isEditable(raw)", self.editor)
+
+    def test_save_refuses_an_unplaced_cursor_item(self):
+        self.assertIn("event.getCursor()", self.editor)
+        self.assertIn("Сначала положите предмет с курсора", self.editor)
+
+    def test_save_failure_keeps_previous_file_and_reports_error(self):
+        self.assertIn("Старый сохранённый вариант не изменён", self.editor)
+        self.assertIn("catch (IOException exception)", self.editor)
+        self.assertIn("Files.move(temporary, destination", self.editor)
+
+    def test_editor_changes_do_not_apply_to_active_participants(self):
+        self.assertIn("kitEditingBlocked(player)", self.editor)
+        self.assertIn("isMatchActive() && matchManager.isParticipant(player)", self.plugin)
+        self.assertIn("Во время матча редактировать кит нельзя", self.plugin)
+
+    def test_editor_close_and_cancel_do_not_save_implicitly(self):
+        self.assertIn("public void onClose(InventoryCloseEvent event)", self.editor)
+        self.assertIn("openEditors.remove(holder.playerId, holder)", self.editor)
+        self.assertIn("Изменения кита отменены", self.editor)
+
+    def test_saved_kits_are_loaded_again_after_restart(self):
+        self.assertIn("private ItemStack[] loadKit(UUID playerId)", self.editor)
+        self.assertIn("YamlConfiguration.loadConfiguration(file.toFile())", self.editor)
+        self.assertIn("return defaultKit()", self.editor)
+
+    def test_real_player_inventory_is_snapshotted_before_editor_open(self):
+        self.assertIn("snapshotPlayerInventory(player)", self.editor)
+        self.assertIn("player.closeInventory()", self.editor)
+        self.assertIn("restorePlayerInventory(player, holder.originalInventory)", self.editor)
+
+    def test_crash_recovery_snapshot_is_atomic_and_restored_on_next_join(self):
+        self.assertIn('resolve("kit-editor-recovery")', self.editor)
+        self.assertIn("persistRecoverySnapshot(holder.playerId", self.editor)
+        self.assertIn("StandardCopyOption.ATOMIC_MOVE", self.editor)
+        self.assertIn("public void onJoin(PlayerJoinEvent event)", self.editor)
+        self.assertIn("kit-editor inventory for", self.editor)
+
+    def test_editor_snapshots_are_removed_after_restore_and_on_shutdown(self):
+        self.assertIn("deleteRecoverySnapshot(holder.playerId)", self.editor)
+        self.assertIn("public void shutdown()", self.editor)
+        self.assertIn("kitEditorManager.shutdown()", self.plugin)
+
+    def test_match_closes_editor_before_capturing_match_snapshot(self):
+        close_at_start = MATCH.index("rosters.values().stream().flatMap(List::stream).forEach(Player::closeInventory)")
+        capture = MATCH.index("PlayerSnapshot snapshot = PlayerSnapshot.capture(player)")
+        self.assertLess(close_at_start, capture)
+
+    def test_corrupt_saved_kit_falls_back_without_breaking_match_start(self):
+        self.assertIn("Could not load saved kit", self.editor)
+        self.assertIn("using built-in defaults", self.editor)
+        self.assertIn("plugin.kitEditorManager().applyKit(player)", MATCH)
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+if __name__ == "__main__":
+    unittest.main()
