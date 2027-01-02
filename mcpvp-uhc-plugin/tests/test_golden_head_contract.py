@@ -16,6 +16,23 @@ class UhcPluginContractTests(unittest.TestCase):
         self.assertIn("MAX_TEAMS = 4", MATCH)
         self.assertIn('List.of("2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12")', MATCH)
 
+    def test_round_count_defaults_to_one_and_can_be_set_with_p_command(self):
+        self.assertIn("private int configuredRounds = 1", MATCH)
+        self.assertIn("int rounds = 1;", MATCH)
+        self.assertIn("if (args.length == 3) rounds = Integer.parseInt(args[2])", MATCH)
+        self.assertIn("configuredRounds = rounds", MATCH)
+        self.assertIn("seriesScores.merge(roundWinner, 1, Integer::sum)", MATCH)
+        self.assertIn("if (currentRound < roundsToPlay)", MATCH)
+        self.assertIn("/mcpvpuhc p <2–12> [раунды]", MATCH)
+
+    def test_scoreboard_shows_only_joined_teams_with_colors_and_scores(self):
+        self.assertIn("rosters.keySet().forEach(team -> seriesScores.put(team, 0))", MATCH)
+        self.assertIn("DisplaySlot.SIDEBAR", MATCH)
+        self.assertIn("for (UhcTeam team : UhcTeam.values())", MATCH)
+        self.assertIn("sidebar.getScore(team.color + team.display).setScore(seriesScores.getOrDefault(team, 0))", MATCH)
+        self.assertIn("announceSeriesWinner()", MATCH)
+        self.assertIn("teams.computeIfAbsent(participant.team", MATCH)
+
     def test_mcpvp_head_effects_and_configurable_timing(self):
         self.assertRegex(CONFIG, r"regeneration:\s*\n\s+level: 2\s*\n\s+duration-seconds: 5")
         self.assertRegex(CONFIG, r"absorption:\s*\n\s+level: 1\s*\n\s+duration-seconds: 120")
@@ -70,7 +87,8 @@ class UhcPluginContractTests(unittest.TestCase):
         self.assertIn("world.setThundering(false)", MATCH)
 
     def test_players_spectators_pvp_and_reconnect_respect_match_boundaries(self):
-        self.assertIn('getLong("game.reconnect-grace-seconds", 240L)', MATCH)
+        self.assertIn('getLong("game.reconnect-grace-seconds", 300L)', MATCH)
+        self.assertRegex(CONFIG, r"(?m)^  reconnect-grace-seconds: 300$")
         self.assertIn("clampToBorder", MATCH)
         self.assertIn("isInsideBorder", MATCH)
         self.assertIn("GameMode.SPECTATOR", MATCH)
@@ -92,7 +110,8 @@ class UhcPluginContractTests(unittest.TestCase):
         self.assertIn('UhcTeam team = args.length == 2 ? UhcTeam.find(args[1]) : UhcTeam.RED', MATCH)
         self.assertIn('queue.put(player.getUniqueId(), team)', MATCH)
         self.assertIn('invalidTestRoster = soloTestMode && (playerCount != 1 || rosters.size() != 1)', MATCH)
-        self.assertIn('if (soloTestMode && alive.size() == 1) return', MATCH)
+        self.assertIn('if (alive.size() == 1) return', MATCH)
+        self.assertIn('if (soloTestMode) {', MATCH)
         self.assertIn('/mcpvpuhc stop', MATCH)
         self.assertIn('соло-тест арены', (ROOT / "README.md").read_text(encoding="utf-8"))
 

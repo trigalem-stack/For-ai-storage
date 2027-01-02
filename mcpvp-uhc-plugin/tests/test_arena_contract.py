@@ -14,17 +14,22 @@ README = (ROOT / "mcpvp-uhc-plugin/README.md").read_text(encoding="utf-8")
 class ArenaContractTests(unittest.TestCase):
     def test_default_match_builds_colosseum_only_without_user_template(self):
         self.assertIn("if (!hasArenaTemplate())", MANAGER)
-        self.assertIn("ArenaMapBuilder.build(created)", MANAGER)
+        self.assertIn("ArenaMapBuilder.preloadChunks(arenaWorld)", MANAGER)
+        self.assertIn("ArenaMapBuilder.buildAsync(arenaWorld, plugin)", MANAGER)
         self.assertIn("Files.isRegularFile(template.resolve(\"level.dat\"))", MANAGER)
         self.assertIn("copyTemplate(template, target)", MANAGER)
 
     def test_builtin_arena_has_team_pads_and_cover(self):
         for material in ("CHISELED_SANDSTONE", "CUT_SANDSTONE"):
             self.assertIn(f"Material.{material}", BUILDER)
-        self.assertIn("spawnPad(world, 0, -14)", BUILDER)
-        self.assertIn("spawnPad(world, 0, 14)", BUILDER)
+        self.assertIn("spawnPad(changes, 0, -14)", BUILDER)
+        self.assertIn("spawnPad(changes, 0, 14)", BUILDER)
         self.assertIn("arena-colosseum.mcfunction", BUILDER)
-        self.assertIn("clearArenaVolume(world)", BUILDER)
+        self.assertIn("preloadChunks(World world)", BUILDER)
+        self.assertIn("buildAsync(World world, Plugin plugin)", BUILDER)
+        self.assertIn("BLOCKS_PER_TICK = 1_500", BUILDER)
+        self.assertIn("expandAndDecorate(changes)", BUILDER)
+        self.assertNotIn("clearArenaVolume", BUILDER)
         self.assertIn("commands < 300", BUILDER)
         instructions = [line for line in MAP_DATA.splitlines() if line and not line.startswith("#")]
         self.assertGreaterEqual(len(instructions), 300)

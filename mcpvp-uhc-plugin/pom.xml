@@ -5,7 +5,7 @@
     <modelVersion>4.0.0</modelVersion>
     <groupId>ru.astrum</groupId>
     <artifactId>McpvpUhc</artifactId>
-    <version>0.6.2-1.21.11</version>
+    <version>0.7.0-1.21.11</version>
     <packaging>jar</packaging>
     <properties>
         <maven.compiler.release>21</maven.compiler.release>
@@ -26,7 +26,7 @@
         </dependency>
     </dependencies>
     <build>
-        <finalName>McpvpUhc-0.6.2-1.21.11</finalName>
+        <finalName>McpvpUhc-0.7.0-1.21.11</finalName>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
