@@ -99,7 +99,13 @@ public final class KitEditorManager implements Listener {
     public void applyKit(Player player) {
         ItemStack[] kit = loadKit(player.getUniqueId());
         ItemStack[] storage = new ItemStack[36];
-        for (int slot = 0; slot < storage.length; slot++) storage[slot] = cloneOrNull(kit[slot]);
+        // Editor slots are laid out as three main rows (0..26) followed by the hotbar
+        // (27..35). Bukkit's PlayerInventory storage order is the reverse: hotbar 0..8,
+        // then main inventory 9..35. Translate the saved/editor layout before applying.
+        for (int editorSlot = 0; editorSlot < 27; editorSlot++)
+            storage[editorSlot + 9] = cloneOrNull(kit[editorSlot]);
+        for (int editorSlot = 27; editorSlot < 36; editorSlot++)
+            storage[editorSlot - 27] = cloneOrNull(kit[editorSlot]);
         player.getInventory().setStorageContents(storage);
         player.getInventory().setHelmet(cloneOrNull(kit[36]));
         player.getInventory().setChestplate(cloneOrNull(kit[37]));
@@ -171,8 +177,8 @@ public final class KitEditorManager implements Listener {
         kit[39] = enchanted(armorPiece(armor, "_BOOTS", Material.DIAMOND_BOOTS), Enchantment.PROTECTION,
                 level("game.kit.boots-protection", 3));
 
-        // Bukkit storage slots 0..26 are the three main rows; 27..35 are the hotbar.
-        // This maps the user's screenshot exactly, including its distinct hotbar row.
+        // Editor slots 0..26 are the three main rows; 27..35 are the hotbar.
+        // applyKit() converts this display order to Bukkit's player-storage order.
         kit[27] = enchanted(material("game.kit.sword", Material.DIAMOND_SWORD), Enchantment.SHARPNESS,
                 level("game.kit.sword-sharpness", 4));
         kit[28] = enchanted(material("game.kit.axe", Material.DIAMOND_AXE), Enchantment.SHARPNESS,

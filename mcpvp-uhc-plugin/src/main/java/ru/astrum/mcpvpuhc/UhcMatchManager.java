@@ -559,12 +559,7 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
         player.setAllowFlight(false);
         player.setFlying(false);
         for (PotionEffect effect : player.getActivePotionEffects()) player.removePotionEffect(effect.getType());
-        AttributeInstance maxHealth = player.getAttribute(Attribute.MAX_HEALTH);
-        if (maxHealth != null) maxHealth.setBaseValue(20.0);
-        player.setHealth(20.0);
-        player.setFoodLevel(20);
-        player.setSaturation(5.0f);
-        player.setExhaustion(0.0f);
+        resetMatchVitals(player);
         player.setLevel(0);
         player.setExp(0.0f);
         player.setTotalExperience(0);
@@ -573,6 +568,23 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
         player.getInventory().setItemInOffHand(null);
         giveKit(player);
         internalTeleport(player, participant.lastSafe);
+        // Teleports and other plugins can update player state during the same tick;
+        // enforce full health/hunger after the teleport and once more on the next tick.
+        resetMatchVitals(player);
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (player.isOnline() && participants.get(participant.id) == participant && matchWorld != null)
+                resetMatchVitals(player);
+        });
+    }
+
+    private void resetMatchVitals(Player player) {
+        AttributeInstance maxHealth = player.getAttribute(Attribute.MAX_HEALTH);
+        if (maxHealth != null) maxHealth.setBaseValue(20.0);
+        double max = maxHealth == null ? 20.0 : maxHealth.getValue();
+        player.setHealth(max);
+        player.setFoodLevel(20);
+        player.setSaturation(20.0f);
+        player.setExhaustion(0.0f);
     }
 
     private void giveKit(Player player) {

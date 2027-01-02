@@ -79,6 +79,13 @@ class UhcPluginContractTests(unittest.TestCase):
         self.assertIn("event.getBlockPlaced().getBlockData() instanceof Bed", MATCH)
         self.assertIn("NATURAL_REGENERATION, false", MATCH)
 
+    def test_match_start_resets_full_vitals_after_teleport(self):
+        self.assertIn("resetMatchVitals(player)", MATCH)
+        self.assertIn("player.setFoodLevel(20)", MATCH)
+        self.assertIn("player.setSaturation(20.0f)", MATCH)
+        self.assertIn("player.setExhaustion(0.0f)", MATCH)
+        self.assertIn("participants.get(participant.id) == participant", MATCH)
+
     def test_single_player_test_mode_starts_a_temporary_match_for_one_selected_team(self):
         self.assertIn('case "test" ->', MATCH)
         self.assertIn('sender.hasPermission(McpvpUhcPlugin.ADMIN_PERMISSION)', MATCH)
@@ -152,9 +159,10 @@ class KitEditorContractTests(unittest.TestCase):
         self.assertIn("AtomicMoveNotSupportedException", self.editor)
         self.assertIn("Files.deleteIfExists(temporary)", self.editor)
 
-    def test_loaded_inventory_is_cloned_before_applying_to_match_player(self):
+    def test_loaded_inventory_is_cloned_and_editor_slots_map_to_player_rows(self):
         self.assertIn("public void applyKit(Player player)", self.editor)
-        self.assertIn("cloneOrNull(kit[slot])", self.editor)
+        self.assertIn("storage[editorSlot + 9] = cloneOrNull(kit[editorSlot])", self.editor)
+        self.assertIn("storage[editorSlot - 27] = cloneOrNull(kit[editorSlot])", self.editor)
         self.assertIn("plugin.kitEditorManager().applyKit(player)", MATCH)
 
     def test_editor_validates_armor_types_and_amounts_before_persisting(self):
