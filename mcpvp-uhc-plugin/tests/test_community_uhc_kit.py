@@ -56,11 +56,15 @@ class ScreenshotDefaultKitTests(unittest.TestCase):
         self.assertIn("Material.OAK_PLANKS", JAVA)
 
     def test_netherpot_kit_uses_the_screenshot_layout_and_requested_enchantments(self):
+        netherpot = JAVA.split("private ItemStack[] defaultNetherpotKit()", 1)[1].split(
+            "private ItemStack netherArmor", 1
+        )[0]
+        self.assertNotIn("FIRE_ASPECT", netherpot)
         for token in (
             "defaultNetherpotKit()", "Material.NETHERITE_HELMET", "Material.NETHERITE_CHESTPLATE",
             "Material.NETHERITE_LEGGINGS", "Material.NETHERITE_BOOTS", "Material.NETHERITE_SWORD",
             "Enchantment.PROTECTION, 4", "Enchantment.UNBREAKING, 3", "Enchantment.MENDING, 1",
-            "Enchantment.FEATHER_FALLING, 4", "Enchantment.SHARPNESS, 5", "Enchantment.FIRE_ASPECT, 2",
+            "Enchantment.FEATHER_FALLING, 4", "Enchantment.SHARPNESS, 5",
             "Enchantment.SWEEPING_EDGE, 3", "PotionType.STRONG_HEALING", "PotionType.STRONG_STRENGTH",
             "PotionType.STRONG_SWIFTNESS", "Material.TOTEM_OF_UNDYING", "Material.GOLDEN_APPLE, 64",
             "for (int slot = 0; slot < 36; slot++)", "slot == 25 || slot == 26 || slot == 27 || slot == 35",

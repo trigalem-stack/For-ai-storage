@@ -298,7 +298,6 @@ public final class KitEditorManager implements Listener {
         ItemStack sword = new ItemStack(Material.NETHERITE_SWORD);
         sword.addUnsafeEnchantment(Enchantment.SHARPNESS, 5);
         sword.addUnsafeEnchantment(Enchantment.UNBREAKING, 3);
-        sword.addUnsafeEnchantment(Enchantment.FIRE_ASPECT, 2);
         sword.addUnsafeEnchantment(Enchantment.SWEEPING_EDGE, 3);
         kit[27] = sword;
 
