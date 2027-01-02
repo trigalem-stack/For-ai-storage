@@ -49,7 +49,7 @@ game:
     cobwebs: 8
     golden-apples: 8
     golden-heads: 2
-    arrows: 16
+    arrows: 10
     # The supplied layout has no food stack. Positive values add cooked beef in storage slot 9.
     food: 0
 

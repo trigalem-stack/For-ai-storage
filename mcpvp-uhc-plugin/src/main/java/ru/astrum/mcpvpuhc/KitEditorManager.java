@@ -198,7 +198,7 @@ public final class KitEditorManager implements Listener {
         kit[3] = new ItemStack(Material.WATER_BUCKET);
         kit[4] = new ItemStack(Material.WATER_BUCKET);
         kit[5] = new ItemStack(Material.WATER_BUCKET);
-        putIfPositive(kit, 8, Material.ARROW, amount("game.kit.arrows", 16, 1, 64));
+        putIfPositive(kit, 8, Material.ARROW, amount("game.kit.arrows", 10, 1, 64));
         kit[13] = new ItemStack(Material.LAVA_BUCKET);
         kit[17] = enchanted(material("game.kit.bow", Material.BOW), Enchantment.POWER,
                 level("game.kit.bow-power", 4));

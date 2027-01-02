@@ -1,4 +1,4 @@
-name: Build MCPvP UHC 0.7.1 for Paper 1.21.11
+name: Build MCPvP UHC 0.7.2 for Paper 1.21.11
 
 on:
   push:
@@ -33,17 +33,17 @@ jobs:
       - name: Stage and verify JAR
         run: |
           set -euo pipefail
-          cp mcpvp-uhc-plugin/target/McpvpUhc-0.7.1-1.21.11.jar McpvpUhc-0.7.1-1.21.11.jar
-          jar tf McpvpUhc-0.7.1-1.21.11.jar | grep -Fx 'plugin.yml'
-          jar tf McpvpUhc-0.7.1-1.21.11.jar | grep -Fx 'arena-colosseum.mcfunction'
-          jar tf McpvpUhc-0.7.1-1.21.11.jar | grep -F 'UhcMatchManager$EmptyArenaChunkGenerator.class'
-          unzip -p McpvpUhc-0.7.1-1.21.11.jar plugin.yml | grep -F "api-version: '1.21.11'"
-          unzip -p McpvpUhc-0.7.1-1.21.11.jar arena-colosseum.mcfunction | grep -F 'fill -35 100 -20 35 100 20 smooth_sandstone'
+          cp mcpvp-uhc-plugin/target/McpvpUhc-0.7.2-1.21.11.jar McpvpUhc-0.7.2-1.21.11.jar
+          jar tf McpvpUhc-0.7.2-1.21.11.jar | grep -Fx 'plugin.yml'
+          jar tf McpvpUhc-0.7.2-1.21.11.jar | grep -Fx 'arena-colosseum.mcfunction'
+          jar tf McpvpUhc-0.7.2-1.21.11.jar | grep -F 'UhcMatchManager$EmptyArenaChunkGenerator.class'
+          unzip -p McpvpUhc-0.7.2-1.21.11.jar plugin.yml | grep -F "api-version: '1.21.11'"
+          unzip -p McpvpUhc-0.7.2-1.21.11.jar arena-colosseum.mcfunction | grep -F 'fill -35 100 -20 35 100 20 smooth_sandstone'
       - name: Upload distributable
         uses: actions/upload-artifact@v4
         with:
-          name: McpvpUhc-0.7.1-Paper-1.21.11
-          path: McpvpUhc-0.7.1-1.21.11.jar
+          name: McpvpUhc-0.7.2-Paper-1.21.11
+          path: McpvpUhc-0.7.2-1.21.11.jar
           if-no-files-found: error
       - name: Publish JAR in this branch
         shell: bash
@@ -51,11 +51,11 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+users.noreply.github.com"
-          git add McpvpUhc-0.7.1-1.21.11.jar
+          git add McpvpUhc-0.7.2-1.21.11.jar
           if git diff --cached --quiet; then
             echo "MCPvP UHC JAR is already current."
           else
-            git commit -m "Build MCPvP UHC 0.7.1 for Paper 1.21.11"
+            git commit -m "Build MCPvP UHC 0.7.2 for Paper 1.21.11"
             for attempt in 1 2 3; do
               if git push origin "HEAD:${GITHUB_REF}"; then
                 exit 0
