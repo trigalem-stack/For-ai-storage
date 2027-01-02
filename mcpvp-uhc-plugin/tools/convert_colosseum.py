@@ -20,8 +20,12 @@ SOURCE_X_MIN, SOURCE_X_MAX = 202, 262
 SOURCE_Z_MIN, SOURCE_Z_MAX = 0, 60
 CENTER_X, CENTER_Z = 232, 30
 RADIUS = 30
+GATE_SOURCE_Z = {SOURCE_Z_MIN, SOURCE_Z_MAX}
+GATE_X_OFFSETS = range(-6, 3)  # keep the source gate-endcaps at both sides of the circle
 SOURCE_Y_MIN, SOURCE_Y_MAX = -53, -34
 JAVA_Y_OFFSET = 153
+SAFETY_FLOOR_Y = 99
+SAFETY_BORDER_RADIUS = 32
 JAVA_TRANSLATION_VERSION = (1, 21, 9)  # closest available translator; blockstates are 1.21.11-compatible
 DIMENSION = "minecraft:overworld"
 
@@ -63,7 +67,9 @@ def convert(world_path: Path, output_path: Path) -> collections.Counter:
         "# ColPvP Christmas Update: converted from the Bedrock Colosseum in the supplied world.",
         "# Source arena bounds from behavior_packs/Colosseum/scripts/main.js: x=202..262, z=0..60.",
         "# Cropped to the circular arena footprint centered at (232, 30), radius 30 blocks.",
+        "# Both source gate endcaps are preserved at the north/south edge so the passage thresholds are closed symmetrically.",
         "# Source Y=-53..-34 is shifted to Java Y=100..119; source command blocks are omitted.",
+        "# An invisible barrier safety floor spans the 64-block WorldBorder below the arena.",
         "# All blocks are translated to vanilla Java block IDs/states; custom coldecor blocks were not present in this arena region.",
     ]
     version = level.translation_manager.get_version("java", JAVA_TRANSLATION_VERSION)
@@ -71,7 +77,9 @@ def convert(world_path: Path, output_path: Path) -> collections.Counter:
         for source_z in range(SOURCE_Z_MIN, SOURCE_Z_MAX + 1):
             for source_x in range(SOURCE_X_MIN, SOURCE_X_MAX + 1):
                 dx, dz = source_x - CENTER_X, source_z - CENTER_Z
-                if dx * dx + dz * dz > RADIUS * RADIUS:
+                in_circle = dx * dx + dz * dz <= RADIUS * RADIUS
+                is_gate_endcap = source_z in GATE_SOURCE_Z and dx in GATE_X_OFFSETS
+                if not in_circle and not is_gate_endcap:
                     continue
                 chunk = level.get_chunk(source_x // 16, source_z // 16, DIMENSION)
                 for source_y in range(SOURCE_Y_MIN, SOURCE_Y_MAX + 1):
@@ -92,6 +100,10 @@ def convert(world_path: Path, output_path: Path) -> collections.Counter:
     finally:
         level.close()
 
+    lines.append(
+        f"fill {-SAFETY_BORDER_RADIUS} {SAFETY_FLOOR_Y} {-SAFETY_BORDER_RADIUS} "
+        f"{SAFETY_BORDER_RADIUS} {SAFETY_FLOOR_Y} {SAFETY_BORDER_RADIUS} barrier"
+    )
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return counts

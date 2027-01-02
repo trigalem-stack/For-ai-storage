@@ -20,7 +20,7 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("copyTemplate(template, target)", MANAGER)
 
     def test_imported_map_is_circular_cropped_and_has_java_block_states(self):
-        for expected in ("MIN_X = -30", "MAX_X = 30", "MIN_Z = -30", "MAX_Z = 30", "FLOOR_Y = 100"):
+        for expected in ("MIN_X = -32", "MAX_X = 32", "MIN_Z = -32", "MAX_Z = 32", "FLOOR_Y = 100"):
             self.assertIn(expected, BUILDER)
         self.assertIn("blockData(token[4])", BUILDER)
         self.assertIn("blockData(token[7])", BUILDER)
@@ -33,18 +33,34 @@ class ArenaContractTests(unittest.TestCase):
         self.assertIn("commands < 300", BUILDER)
 
         instructions = [line for line in MAP_DATA.splitlines() if line and not line.startswith("#")]
-        self.assertGreater(len(instructions), 10_000)
-        self.assertEqual({line.split()[0] for line in instructions}, {"setblock"})
-        self.assertTrue(all(len(line.split()) == 5 for line in instructions))
+        self.assertGreater(len(instructions), 11_000)
+        self.assertEqual({line.split()[0] for line in instructions}, {"setblock", "fill"})
+        self.assertTrue(all(len(line.split()) == (5 if line.startswith("setblock ") else 8)
+                            for line in instructions))
         self.assertIn("barrier", MAP_DATA)
         self.assertRegex(MAP_DATA, r"stone_brick_stairs\[facing=(north|south|east|west),")
+        self.assertIn("fill -32 99 -32 32 99 32 barrier", MAP_DATA)
+        block_cells = {}
+        for line in instructions:
+            token = line.split()
+            if token[0] == "setblock":
+                block_cells[tuple(map(int, token[1:4]))] = token[4]
+        for z in (-30, 30):
+            for x in range(-6, 3):
+                for y in (100, 101, 102, 103):
+                    self.assertIn((x, y, z), block_cells, f"open gate cell at {(x, y, z)}")
         self.assertNotIn("command_block", MAP_DATA)
         self.assertNotIn("coldecor:", MAP_DATA)
 
         for line in instructions:
-            _, x, y, z, _ = line.split()
+            token = line.split()
+            if token[0] == "fill":
+                self.assertEqual(token, ["fill", "-32", "99", "-32", "32", "99", "32", "barrier"])
+                continue
+            _, x, y, z, _ = token
             x, y, z = int(x), int(y), int(z)
-            self.assertLessEqual(x * x + z * z, 30 * 30)
+            gate_endcap = abs(z) == 30 and -6 <= x <= 2
+            self.assertTrue(x * x + z * z <= 30 * 30 or gate_endcap)
             self.assertIn(y, range(100, 120))
 
     def test_default_spawns_fit_the_imported_circle(self):
