@@ -40,9 +40,12 @@ import org.bukkit.potion.PotionEffectType;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 /** Main plugin bootstrap and the native edible Golden Head item factory. */
 public final class McpvpUhcPlugin extends JavaPlugin implements CommandExecutor, TabCompleter {
@@ -60,6 +63,7 @@ public final class McpvpUhcPlugin extends JavaPlugin implements CommandExecutor,
 
     @Override
     public void onEnable() {
+        migrateLegacyDataFolder();
         saveDefaultConfig();
         headKey = new NamespacedKey(this, HEAD_PDC);
         matchManager = new UhcMatchManager(this);
@@ -76,7 +80,38 @@ public final class McpvpUhcPlugin extends JavaPlugin implements CommandExecutor,
         command.setTabCompleter(this);
         registerGoldenHeadRecipe();
         matchManager.cleanupStaleWorlds();
-        getLogger().info("McpvpUhc for Paper 1.21.11 enabled.");
+        getLogger().info("mcpvp for Paper 1.21.11 enabled.");
+    }
+
+    private void migrateLegacyDataFolder() {
+        Path current = getDataFolder().toPath();
+        Path legacy = current.resolveSibling("McpvpUhc");
+        if (!Files.exists(legacy) || legacy.equals(current)) return;
+        try {
+            if (!Files.exists(current)) {
+                try {
+                    Files.move(legacy, current);
+                    getLogger().info("Перенесена папка данных McpvpUhc в mcpvp.");
+                    return;
+                } catch (IOException ignored) {
+                    // Fall through and copy missing files if a filesystem rename is unavailable.
+                }
+            }
+            Files.createDirectories(current);
+            try (Stream<Path> files = Files.walk(legacy)) {
+                for (Path source : files.sorted().toList()) {
+                    Path destination = current.resolve(legacy.relativize(source));
+                    if (Files.isDirectory(source)) Files.createDirectories(destination);
+                    else if (!Files.exists(destination)) {
+                        Files.createDirectories(destination.getParent());
+                        Files.copy(source, destination);
+                    }
+                }
+            }
+            getLogger().info("Сохранённые данные скопированы из McpvpUhc в mcpvp; исходная папка оставлена как резервная.");
+        } catch (IOException exception) {
+            getLogger().warning("Не удалось полностью перенести plugins/McpvpUhc в plugins/mcpvp: " + exception.getMessage());
+        }
     }
 
     KitEditorManager kitEditorManager() { return kitEditorManager; }

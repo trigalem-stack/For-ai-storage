@@ -515,7 +515,8 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
             if (!selectingRoundKit || participants.get(participant.id) != participant
                     || !pendingKitSelections.remove(participant.id)) return;
             participant.kitType = selected;
-            player.sendMessage(ChatColor.GREEN + "На раунд выбран набор " + selected.title + ".");
+            player.sendMessage(ChatColor.GREEN + "Выбран набор " + selected.title
+                    + "; он будет использоваться во всех раундах.");
             if (pendingKitSelections.isEmpty()) finishRoundKitSelection();
         });
     }
@@ -771,7 +772,7 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
                 for (Participant target : participants.values()) if (target.team == team) scoreTeam.addEntry(target.name);
             }
             Objective sidebar = board.registerNewObjective("uhc_round", "dummy",
-                    ChatColor.GOLD + "UHC · раунд " + currentRound + "/" + roundsToPlay);
+                    ChatColor.GOLD + viewer.kitType.title + " · раунд " + currentRound + "/" + roundsToPlay);
             sidebar.setDisplaySlot(DisplaySlot.SIDEBAR);
             for (UhcTeam team : UhcTeam.values()) {
                 Integer score = seriesScores.get(team);
@@ -1348,7 +1349,17 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
                 participant.pendingRoundStart = true;
             }
         }
-        beginRoundKitSelection(false, 0, 0);
+        starting = true;
+        for (Participant participant : participants.values()) {
+            if (!participant.pendingRoundStart) continue;
+            Player player = Bukkit.getPlayer(participant.id);
+            if (player == null || !player.isOnline() || player.isDead()) continue;
+            prepareRoundPlayer(player, participant);
+            participant.pendingRoundStart = false;
+        }
+        setupTeamScoreboards();
+        starting = false;
+        Bukkit.broadcastMessage(ChatColor.GOLD + "Раунд " + currentRound + "/" + roundsToPlay + " начался.");
     }
 
     private void prepareRoundPlayer(Player player, Participant participant) {

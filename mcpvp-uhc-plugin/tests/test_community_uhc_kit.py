@@ -60,6 +60,17 @@ class ScreenshotDefaultKitTests(unittest.TestCase):
             "private ItemStack netherArmor", 1
         )[0]
         self.assertNotIn("FIRE_ASPECT", netherpot)
+        self.assertNotIn("ENDER_PEARL", netherpot)
+        self.assertIn("Material.EXPERIENCE_BOTTLE, 64", netherpot)
+        potion_slots = {}
+        for match in re.finditer(
+            r"new int\[\]\{([^}]+)\}\)\s+kit\[slot\] = splashPotion\(PotionType\.(STRONG_[A-Z]+)\)",
+            netherpot,
+        ):
+            potion_slots[match.group(2)] = [int(slot.strip()) for slot in match.group(1).split(",")]
+        self.assertEqual(potion_slots["STRONG_HEALING"], [0, 1, 2, 3, 4, 9, 10, 11, 12, 13, 18, 19, 20, 21, 22, 23, 24, 28, 29, 30, 31, 32])
+        self.assertEqual(potion_slots["STRONG_STRENGTH"], [5, 6, 7, 8, 33])
+        self.assertEqual(potion_slots["STRONG_SWIFTNESS"], [14, 15, 16, 17, 34])
         for token in (
             "defaultNetherpotKit()", "Material.NETHERITE_HELMET", "Material.NETHERITE_CHESTPLATE",
             "Material.NETHERITE_LEGGINGS", "Material.NETHERITE_BOOTS", "Material.NETHERITE_SWORD",
@@ -67,8 +78,9 @@ class ScreenshotDefaultKitTests(unittest.TestCase):
             "Enchantment.FEATHER_FALLING, 4", "Enchantment.SHARPNESS, 5",
             "Enchantment.SWEEPING_EDGE, 3", "PotionType.STRONG_HEALING", "PotionType.STRONG_STRENGTH",
             "PotionType.STRONG_SWIFTNESS", "Material.TOTEM_OF_UNDYING", "Material.GOLDEN_APPLE, 64",
-            "for (int slot = 0; slot < 36; slot++)", "slot == 25 || slot == 26 || slot == 27 || slot == 35",
-            "slot == 5 || slot == 33", "slot == 14 || slot == 34",
+            "new int[]{0, 1, 2, 3, 4, 9, 10, 11, 12, 13,",
+            "18, 19, 20, 21, 22, 23, 24, 28, 29, 30, 31, 32}",
+            "new int[]{5, 6, 7, 8, 33}", "new int[]{14, 15, 16, 17, 34}",
         ):
             self.assertIn(token, JAVA)
 
@@ -84,7 +96,7 @@ class ScreenshotDefaultKitTests(unittest.TestCase):
         self.assertIn("meta.addEnchant(Enchantment.PROTECTION, 1, true)", JAVA)
 
     def test_readme_documents_screenshot_defaults_and_personal_reset(self):
-        self.assertIn("соответствует присланному скриншоту", README)
+        self.assertIn("повторяет присланную раскладку", README)
         self.assertIn("/mcpvp kit reset", README)
 
 

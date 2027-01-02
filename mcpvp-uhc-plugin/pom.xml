@@ -4,8 +4,8 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
     <groupId>ru.astrum</groupId>
-    <artifactId>McpvpUhc</artifactId>
-    <version>0.8.0-1.21.11</version>
+    <artifactId>mcpvp</artifactId>
+    <version>0.9.0-1.21.11</version>
     <packaging>jar</packaging>
     <properties>
         <maven.compiler.release>21</maven.compiler.release>
@@ -26,7 +26,7 @@
         </dependency>
     </dependencies>
     <build>
-        <finalName>McpvpUhc-0.8.0-1.21.11</finalName>
+        <finalName>mcpvp-0.9.0-1.21.11</finalName>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

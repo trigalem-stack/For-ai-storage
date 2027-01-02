@@ -1,6 +1,6 @@
 # Paper 1.21.11. Without a server-provided world template, the plugin builds
 # its included Colosseum UHC Arena in every fresh match world. A Java world copy
-# with level.dat in plugins/McpvpUhc/arena-template/ overrides that default.
+# with level.dat in plugins/mcpvp/arena-template/ overrides that default.
 # Each match gets a separate clone; the template itself is never loaded or changed.
 # Match worlds are configured by the plugin: fixed daytime, clear weather, and no mob spawning.
 arena:

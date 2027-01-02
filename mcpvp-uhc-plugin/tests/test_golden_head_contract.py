@@ -16,6 +16,13 @@ class UhcPluginContractTests(unittest.TestCase):
         self.assertIn("MAX_TEAMS = 4", MATCH)
         self.assertIn('List.of("2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12")', MATCH)
 
+    def test_plugin_and_data_folder_use_mcpvp_with_legacy_data_migration(self):
+        descriptor = (ROOT / "src/main/resources/plugin.yml").read_text(encoding="utf-8")
+        self.assertRegex(descriptor, r"(?m)^name: mcpvp$")
+        self.assertIn("migrateLegacyDataFolder();", SOURCE)
+        self.assertIn('resolveSibling("McpvpUhc")', SOURCE)
+        self.assertIn('current.resolve(legacy.relativize(source))', SOURCE)
+
     def test_primary_command_is_mcpvp_and_legacy_names_remain_aliases(self):
         self.assertIn('getCommand("mcpvp")', SOURCE)
         descriptor = (ROOT / "src/main/resources/plugin.yml").read_text(encoding="utf-8")
@@ -23,12 +30,19 @@ class UhcPluginContractTests(unittest.TestCase):
         self.assertIn("aliases: [mcpvpuhc, muhc]", descriptor)
         self.assertIn("mcpvp.admin", descriptor)
 
-    def test_round_kit_selection_is_required_at_match_start_and_each_round(self):
+    def test_kit_is_selected_before_round_one_and_reused_for_every_round(self):
         self.assertIn("beginRoundKitSelection(true, playerCount, rosters.size())", MATCH)
-        self.assertIn("beginRoundKitSelection(false, 0, 0)", MATCH)
+        self.assertNotIn("beginRoundKitSelection(false", MATCH)
         self.assertIn("openBattleKitSelection(player", MATCH)
         self.assertIn("participant.kitType = selected", MATCH)
+        self.assertIn("selected.title", MATCH)
+        self.assertIn("во всех раундах", MATCH)
         self.assertIn("giveKit(player, participant.kitType)", MATCH)
+        next_round = MATCH.split("private void startNextRound()", 1)[1].split(
+            "private void prepareRoundPlayer", 1
+        )[0]
+        self.assertIn("prepareRoundPlayer(player, participant)", next_round)
+        self.assertNotIn("beginRoundKitSelection", next_round)
         self.assertIn("finishRoundKitSelection()", MATCH)
 
     def test_round_count_defaults_to_one_and_can_be_set_with_p_command(self):
@@ -43,6 +57,7 @@ class UhcPluginContractTests(unittest.TestCase):
     def test_scoreboard_shows_only_joined_teams_with_colors_and_scores(self):
         self.assertIn("rosters.keySet().forEach(team -> seriesScores.put(team, 0))", MATCH)
         self.assertIn("DisplaySlot.SIDEBAR", MATCH)
+        self.assertIn("viewer.kitType.title + \" · раунд \"", MATCH)
         self.assertIn("for (UhcTeam team : UhcTeam.values())", MATCH)
         self.assertIn("Integer score = seriesScores.get(team)", MATCH)
         self.assertIn("if (score != null) sidebar.getScore(team.color + team.display).setScore(score)", MATCH)

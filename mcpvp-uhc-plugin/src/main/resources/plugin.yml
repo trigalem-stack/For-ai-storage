@@ -1,5 +1,5 @@
-name: McpvpUhc
-version: 0.8.0-1.21.11
+name: mcpvp
+version: 0.9.0-1.21.11
 main: ru.astrum.mcpvpuhc.McpvpUhcPlugin
 api-version: '1.21.11'
 description: MCPvP-style team UHC minigame for Paper 1.21.11
