@@ -47,11 +47,19 @@ class UhcPluginContractTests(unittest.TestCase):
     def test_default_match_world_is_void_and_spawn_uses_arena_floor_height(self):
         self.assertIn("generator(new EmptyArenaChunkGenerator())", MATCH)
         self.assertIn("class EmptyArenaChunkGenerator extends ChunkGenerator", MATCH)
+        self.assertIn("getFixedSpawnLocation(World world, Random random)", MATCH)
+        self.assertIn("return new Location(world, 0.5, 101.0, 0.5)", MATCH)
         self.assertIn("return createChunkData(world)", MATCH)
         self.assertIn('getInt("arena.spawn-y", 101)', MATCH)
         self.assertIn("findSafeColumnAtY(world, baseX, baseZ, configuredSpawnY)", MATCH)
         self.assertIn("spawn-y: 101", CONFIG)
         self.assertIn("spawn-y: -1", (ROOT / "README.md").read_text(encoding="utf-8"))
+
+    def test_bucket_sources_and_flow_destinations_are_tracked_for_physics(self):
+        self.assertIn("playerPlaced.add(BlockKey.of(event.getBlock()));", MATCH)
+        self.assertNotIn("event.getBlock().getRelative(event.getBlockFace())", MATCH)
+        self.assertIn("if (target.getType().isAir()) playerPlaced.add(BlockKey.of(target));", MATCH)
+        self.assertIn("playerPlaced.contains(BlockKey.of(block))", MATCH)
 
     def test_match_world_is_permanent_day_clear_and_disables_mob_spawning(self):
         self.assertIn("DO_DAYLIGHT_CYCLE, false", MATCH)

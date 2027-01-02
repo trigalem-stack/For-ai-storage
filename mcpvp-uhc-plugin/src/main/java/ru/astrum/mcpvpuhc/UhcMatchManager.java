@@ -764,10 +764,9 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onAcceptedBucketEmpty(PlayerBucketEmptyEvent event) {
         if (matchWorld == null || !event.getBlock().getWorld().equals(matchWorld)) return;
-        Block placed = event.getBlock().getRelative(event.getBlockFace());
-        Bukkit.getScheduler().runTask(plugin, () -> {
-            if (placed.getType() != Material.AIR) playerPlaced.add(BlockKey.of(placed));
-        });
+        // PlayerBucketEmptyEvent#getBlock is already the target block being filled;
+        // offsetting it by the face marks a neighboring air block instead of the liquid source.
+        playerPlaced.add(BlockKey.of(event.getBlock()));
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -818,9 +817,9 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
             return;
         }
         Block target = event.getToBlock();
-        if (target.getType().isAir()) Bukkit.getScheduler().runTask(plugin, () -> {
-            if (target.isLiquid()) playerPlaced.add(BlockKey.of(target));
-        });
+        // Mark the destination before the flow tick changes it to liquid. The physics
+        // protection handler runs on that change and must recognize player-created flow.
+        if (target.getType().isAir()) playerPlaced.add(BlockKey.of(target));
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -1218,6 +1217,13 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
 
     /** Empty terrain generator used for fresh matches so only the packaged arena exists. */
     private static final class EmptyArenaChunkGenerator extends ChunkGenerator {
+        @Override
+        public Location getFixedSpawnLocation(World world, Random random) {
+            // Avoid Paper's default spawn-finder scanning an endless void during createWorld().
+            // ArenaMapBuilder installs the real arena floor at y=100 before players can join it.
+            return new Location(world, 0.5, 101.0, 0.5);
+        }
+
         @Override
         public ChunkData generateChunkData(World world, Random random, int chunkX, int chunkZ, BiomeGrid biome) {
             return createChunkData(world);

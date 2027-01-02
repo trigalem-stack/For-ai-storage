@@ -47,7 +47,7 @@ game:
     pickaxe-efficiency: 3
     blocks: 64
     cobwebs: 8
-    golden-apples: 3
+    golden-apples: 8
     golden-heads: 2
     arrows: 16
     # The supplied layout has no food stack. Positive values add cooked beef in storage slot 9.

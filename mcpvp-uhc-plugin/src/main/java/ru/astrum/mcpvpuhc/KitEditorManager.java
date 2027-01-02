@@ -182,16 +182,16 @@ public final class KitEditorManager implements Listener {
             kit[29] = uhc.createGoldenHead();
             kit[29].setAmount(Math.min(heads, kit[29].getMaxStackSize()));
         }
-        putIfPositive(kit, 30, Material.GOLDEN_APPLE, amount("game.kit.golden-apples", 3, 0, 64));
+        putIfPositive(kit, 30, Material.GOLDEN_APPLE, amount("game.kit.golden-apples", 8, 0, 64));
         kit[31] = new ItemStack(Material.WATER_BUCKET);
         kit[32] = new ItemStack(Material.LAVA_BUCKET);
         kit[33] = unchargedCrossbow(level("game.kit.crossbow-quick-charge", 1));
         kit[34] = new ItemStack(Material.OAK_PLANKS, amount("game.kit.blocks", 64, 1, 64));
         kit[35] = new ItemStack(Material.COBWEB, amount("game.kit.cobwebs", 8, 1, 64));
 
-        kit[0] = new ItemStack(Material.WATER_BUCKET);
-        kit[1] = new ItemStack(Material.WATER_BUCKET);
-        kit[2] = new ItemStack(Material.WATER_BUCKET);
+        kit[3] = new ItemStack(Material.WATER_BUCKET);
+        kit[4] = new ItemStack(Material.WATER_BUCKET);
+        kit[5] = new ItemStack(Material.WATER_BUCKET);
         putIfPositive(kit, 8, Material.ARROW, amount("game.kit.arrows", 16, 1, 64));
         kit[13] = new ItemStack(Material.LAVA_BUCKET);
         kit[17] = enchanted(material("game.kit.bow", Material.BOW), Enchantment.POWER,

@@ -24,7 +24,7 @@ class ScreenshotDefaultKitTests(unittest.TestCase):
         }
         for key, value in expected.items():
             self.assertRegex(CONFIG, rf"(?m)^    {re.escape(key)}: {value}$")
-        for key, value in {"blocks": 64, "cobwebs": 8, "golden-apples": 3,
+        for key, value in {"blocks": 64, "cobwebs": 8, "golden-apples": 8,
                            "golden-heads": 2, "arrows": 16, "food": 0}.items():
             self.assertRegex(CONFIG, rf"(?m)^    {re.escape(key)}: {value}$")
         self.assertIn("supplied by the server owner", CONFIG)
@@ -49,9 +49,9 @@ class ScreenshotDefaultKitTests(unittest.TestCase):
         self.assertIn("kit[28] = enchanted", JAVA)
         self.assertIn("kit[29] = uhc.createGoldenHead()", JAVA)
         self.assertIn("kit[33] = unchargedCrossbow", JAVA)
-        for slot in (0, 1, 2, 13, 17, 22, 26, 31, 32, 34, 35, 40):
+        for slot in (3, 4, 5, 13, 17, 22, 26, 31, 32, 34, 35, 40):
             self.assertIn(f"kit[{slot}] =", JAVA)
-        self.assertIn("putIfPositive(kit, 30, Material.GOLDEN_APPLE", JAVA)
+        self.assertIn("putIfPositive(kit, 30, Material.GOLDEN_APPLE, amount(\"game.kit.golden-apples\", 8, 0, 64))", JAVA)
         self.assertIn("putIfPositive(kit, 8, Material.ARROW", JAVA)
         self.assertIn("Material.OAK_PLANKS", JAVA)
 
