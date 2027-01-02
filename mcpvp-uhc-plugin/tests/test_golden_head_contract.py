@@ -7,6 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CONFIG = (ROOT / "src/main/resources/config.yml").read_text(encoding="utf-8")
 SOURCE = (ROOT / "src/main/java/ru/astrum/mcpvpuhc/McpvpUhcPlugin.java").read_text(encoding="utf-8")
 MATCH = (ROOT / "src/main/java/ru/astrum/mcpvpuhc/UhcMatchManager.java").read_text(encoding="utf-8")
+KIT_EDITOR = (ROOT / "src/main/java/ru/astrum/mcpvpuhc/KitEditorManager.java").read_text(encoding="utf-8")
 
 
 class UhcPluginContractTests(unittest.TestCase):
@@ -192,6 +193,23 @@ class KitEditorContractTests(unittest.TestCase):
         self.editor = (ROOT / "src/main/java/ru/astrum/mcpvpuhc/KitEditorManager.java").read_text(encoding="utf-8")
         self.plugin = (ROOT / "src/main/java/ru/astrum/mcpvpuhc/McpvpUhcPlugin.java").read_text(encoding="utf-8")
         self.descriptor = (ROOT / "src/main/resources/plugin.yml").read_text(encoding="utf-8")
+
+    def test_editor_previews_and_buttons_are_tagged_and_cannot_escape_to_player(self):
+        self.assertIn('new NamespacedKey(plugin, "kit_editor_preview_item")', self.editor)
+        self.assertIn('new NamespacedKey(plugin, "kit_editor_control")', self.editor)
+        self.assertIn('"kit-preview:" + type.name().toLowerCase', self.editor)
+        self.assertIn('"select-kit:" + type.name().toLowerCase', self.editor)
+        self.assertIn('editorPreviewItem(kit[slot], type, slot)', self.editor)
+        self.assertIn('editorPreviewItem(defaults[slot], holder.type, slot)', self.editor)
+        self.assertIn('meta.getPersistentDataContainer().remove(editorItemKey)', self.editor)
+        self.assertIn('discardEditorPreviewItems(player)', self.editor)
+        self.assertIn('if (isEditorPreviewItem(player.getItemOnCursor())) player.setItemOnCursor(null)', self.editor)
+        for blocked_action in ('MOVE_TO_OTHER_INVENTORY', 'HOTBAR_SWAP', 'DROP_ALL_SLOT', 'DROP_ONE_SLOT'):
+            self.assertIn(f'InventoryAction.{blocked_action}', self.editor)
+
+    def test_player_facing_messages_use_mcpvp_brand_without_uhc_suffix(self):
+        self.assertNotIn("MCPvP UHC", MATCH)
+        self.assertNotIn("Конфигурация MCPvP UHC перезагружена.", self.plugin)
 
     def test_editor_command_is_public_and_registered_as_listener(self):
         self.assertIn('args[0].equalsIgnoreCase("kit")', self.plugin)

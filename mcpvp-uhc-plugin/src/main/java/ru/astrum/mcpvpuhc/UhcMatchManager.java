@@ -97,7 +97,7 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Stream;
 
-/** Queue, match, temporary world and boundary protections for MCPvP UHC. */
+/** Queue, match, temporary world and boundary protections for MCPvP. */
 final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
     private static final int MAX_PLAYERS = 12;
     private static final int MAX_TEAMS = 4;
@@ -209,7 +209,7 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
                 targetCount = count;
                 configuredRounds = rounds;
                 if (sender instanceof Player player) createLobbyTeamSigns(player);
-                Bukkit.broadcastMessage(ChatColor.AQUA + "MCPvP UHC: набор на " + count + " игроков, раундов: "
+                Bukkit.broadcastMessage(ChatColor.AQUA + "MCPvP: набор на " + count + " игроков, раундов: "
                         + rounds + "; максимум " + teamCapacity() + " игрок(а) в команде. Выбор команд: /mcpvp team.");
                 return true;
             }
@@ -223,7 +223,7 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
                 if (participants.containsKey(player.getUniqueId())) {
                     player.sendMessage(ChatColor.YELLOW + "Во время матча место сохраняется на " + reconnectGraceMinutes() + " мин. для возвращения.");
                 } else if (queue.remove(player.getUniqueId()) != null) {
-                    player.sendMessage(ChatColor.GREEN + "Вы вышли из очереди MCPvP UHC.");
+                    player.sendMessage(ChatColor.GREEN + "Вы вышли из очереди MCPvP.");
                     broadcastQueue();
                 } else player.sendMessage(ChatColor.GRAY + "Вы не состоите в очереди.");
                 return true;
@@ -235,7 +235,7 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
                 queue.clear();
                 restoreLobbyPlatform();
                 if (matchWorld != null) endMatch(null, false);
-                sender.sendMessage(ChatColor.GREEN + "MCPvP UHC остановлен; временный мир очищен.");
+                sender.sendMessage(ChatColor.GREEN + "MCPvP остановлен; временный мир очищен.");
                 return true;
             }
             case "start" -> {
@@ -281,7 +281,7 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
                 return true;
             }
             case "status" -> {
-                sender.sendMessage(ChatColor.AQUA + "MCPvP UHC · " + (matchWorld == null
+                sender.sendMessage(ChatColor.AQUA + "MCPvP · " + (matchWorld == null
                         ? (starting ? "подготовка" : "лобби") : soloTestMode ? "соло-тест" : "матч")
                         + " · очередь " + queue.size() + "/" + targetCount
                         + " · раундов " + configuredRounds + " · режим команды до " + teamCapacity()
@@ -293,7 +293,7 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
     }
 
     private void sendHelp(CommandSender sender) {
-        sender.sendMessage(ChatColor.GOLD + "MCPvP UHC: /mcpvp team [red|blue|green|yellow], "
+        sender.sendMessage(ChatColor.GOLD + "MCPvP: /mcpvp team [red|blue|green|yellow], "
                 + "/mcpvp p <2–12> [раунды], /mcpvp join, /mcpvp leave, "
                 + "/mcpvp test [team], /mcpvp status");
     }
@@ -313,7 +313,7 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
     private void openTeamMenu(Player player) {
         if (isMatchActive()) { player.sendMessage(ChatColor.RED + "Матч уже идёт."); return; }
         TeamMenuHolder holder = new TeamMenuHolder();
-        Inventory inventory = Bukkit.createInventory(holder, 9, ChatColor.DARK_AQUA + "MCPvP UHC · команда");
+        Inventory inventory = Bukkit.createInventory(holder, 9, ChatColor.DARK_AQUA + "MCPvP · команда");
         holder.inventory = inventory;
         int[] slots = {1, 3, 5, 7};
         for (int i = 0; i < UhcTeam.values().length; i++) {
@@ -541,7 +541,7 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
         matchWorld = null;
         starting = false;
         savePendingRestores();
-        Bukkit.broadcastMessage(ChatColor.RED + "Старт MCPvP UHC отменён: " + failure.getMessage());
+        Bukkit.broadcastMessage(ChatColor.RED + "Старт MCPvP отменён: " + failure.getMessage());
     }
 
     private void configureMatchWorld(World world) {
@@ -759,7 +759,7 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
             if (counts.length() > 0) counts.append(ChatColor.DARK_GRAY).append(" | ");
             counts.append(team.color).append(team.display).append(" ").append(countTeam(queue, team)).append("/").append(teamCapacity());
         }
-        String message = ChatColor.GOLD + "MCPvP UHC: " + queue.size() + "/" + targetCount + ChatColor.GRAY + " игроков — " + counts
+        String message = ChatColor.GOLD + "MCPvP: " + queue.size() + "/" + targetCount + ChatColor.GRAY + " игроков — " + counts
                 + ChatColor.GRAY + ". /mcpvp team — команда; /mcpvp leave — выйти.";
         for (UUID id : queue.keySet()) {
             Player player = Bukkit.getPlayer(id);
@@ -852,7 +852,7 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
             if (matchWorld != null && block.getWorld().equals(matchWorld)
                     && block.getBlockData() instanceof Bed) {
                 event.setCancelled(true);
-                player.sendMessage(ChatColor.RED + "В MCPvP UHC кровати отключены.");
+                player.sendMessage(ChatColor.RED + "В MCPvP кровати отключены.");
             }
         }
     }
@@ -887,7 +887,7 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
         if (participant == null || participant.eliminated || event.getBlockPlaced().getBlockData() instanceof Bed) {
             event.setCancelled(true);
             if (event.getBlockPlaced().getBlockData() instanceof Bed)
-                event.getPlayer().sendMessage(ChatColor.RED + "Кровати в MCPvP UHC ставить нельзя.");
+                event.getPlayer().sendMessage(ChatColor.RED + "Кровати в MCPvP ставить нельзя.");
             return;
         }
     }
@@ -1053,7 +1053,7 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
         participant.eliminated = true;
         participant.lastSafe = spectatorSpawn(matchWorld);
         event.getEntity().setRespawnLocation(spectatorSpawn(matchWorld), true);
-        Bukkit.broadcastMessage(participant.team.color + participant.name + ChatColor.GRAY + " выбыл из MCPvP UHC.");
+        Bukkit.broadcastMessage(participant.team.color + participant.name + ChatColor.GRAY + " выбыл из MCPvP.");
         Bukkit.getScheduler().runTask(plugin, this::checkWinner);
     }
 
@@ -1138,7 +1138,7 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
         restorePlayer(player, snapshot, false);
         originalScoreboards.remove(player.getUniqueId());
         savePendingRestores();
-        player.sendMessage(ChatColor.GREEN + "Ваше состояние до MCPvP UHC восстановлено.");
+        player.sendMessage(ChatColor.GREEN + "Ваше состояние до MCPvP восстановлено.");
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -1326,8 +1326,8 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
         ending = true;
         World finishedWorld = matchWorld;
         if (announce) Bukkit.broadcastMessage(winner == null
-                ? ChatColor.YELLOW + "MCPvP UHC завершился без победившей команды."
-                : ChatColor.GOLD + "Победила команда " + winner + " в MCPvP UHC!");
+                ? ChatColor.YELLOW + "MCPvP завершился без победившей команды."
+                : ChatColor.GOLD + "Победила команда " + winner + " в MCPvP!");
         for (Participant participant : new ArrayList<>(participants.values())) {
             if (participant.reconnectTask != null) participant.reconnectTask.cancel();
             Player player = Bukkit.getPlayer(participant.id);

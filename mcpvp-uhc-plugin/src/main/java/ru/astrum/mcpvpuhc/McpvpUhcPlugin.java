@@ -259,7 +259,7 @@ public final class McpvpUhcPlugin extends JavaPlugin implements CommandExecutor,
             }
             reloadConfig();
             registerGoldenHeadRecipe();
-            sender.sendMessage(Component.text("Конфигурация MCPvP UHC перезагружена."));
+            sender.sendMessage(Component.text("Конфигурация MCPvP перезагружена."));
             return true;
         }
         if (args.length >= 2 && args[0].equalsIgnoreCase("head") && args[1].equalsIgnoreCase("give")) {

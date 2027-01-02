@@ -21,6 +21,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryAction;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
@@ -57,6 +58,7 @@ public final class KitEditorManager implements Listener {
     private final Path kitDirectory;
     private final Path recoveryDirectory;
     private final NamespacedKey controlKey;
+    private final NamespacedKey editorItemKey;
     private final Map<UUID, EditorHolder> openEditors = new HashMap<>();
     private final Map<UUID, SelectionHolder> openSelections = new HashMap<>();
 
@@ -65,6 +67,7 @@ public final class KitEditorManager implements Listener {
         this.kitDirectory = plugin.getDataFolder().toPath().resolve("player-kits");
         this.recoveryDirectory = plugin.getDataFolder().toPath().resolve("kit-editor-recovery");
         this.controlKey = new NamespacedKey(plugin, "kit_editor_control");
+        this.editorItemKey = new NamespacedKey(plugin, "kit_editor_preview_item");
     }
 
     public void open(Player player) {
@@ -112,6 +115,7 @@ public final class KitEditorManager implements Listener {
         ItemStack item = new ItemStack(type.icon);
         ItemMeta meta = item.getItemMeta();
         meta.displayName(Component.text(type == KitType.UHC ? "Стандартный UHC" : "Netherpot"));
+        meta.getPersistentDataContainer().set(controlKey, PersistentDataType.STRING, "select-kit:" + type.name().toLowerCase(java.util.Locale.ROOT));
         if (type == KitType.NETHERPOT) {
             meta.addEnchant(Enchantment.PROTECTION, 1, true);
             meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
@@ -140,8 +144,7 @@ public final class KitEditorManager implements Listener {
         }
         Inventory inventory = Bukkit.createInventory(holder, GUI_SIZE, Component.text("Редактор набора: " + type.title));
         holder.inventory = inventory;
-        for (int slot = 0; slot < 36; slot++) inventory.setItem(slot, cloneOrNull(kit[slot]));
-        for (int i = 36; i < KIT_SLOTS; i++) inventory.setItem(i, cloneOrNull(kit[i]));
+        for (int slot = 0; slot < KIT_SLOTS; slot++) inventory.setItem(slot, editorPreviewItem(kit[slot], type, slot));
         inventory.setItem(INFO_SLOT, control(Material.KNOWLEDGE_BOOK, "Набор: " + type.title,
                 "Слоты брони и второй руки: 36–40", "Личная раскладка хранится отдельно для вас."));
         inventory.setItem(41, control(Material.GRAY_STAINED_GLASS_PANE, "Шлем", "Слот 36"));
@@ -379,6 +382,39 @@ public final class KitEditorManager implements Listener {
         return item;
     }
 
+    private ItemStack editorPreviewItem(ItemStack source, KitType type, int slot) {
+        if (source == null || source.getType().isAir()) return null;
+        ItemStack item = source.clone();
+        ItemMeta meta = item.getItemMeta();
+        meta.getPersistentDataContainer().set(editorItemKey, PersistentDataType.STRING,
+                "kit-preview:" + type.name().toLowerCase(java.util.Locale.ROOT) + ":" + slot);
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    private boolean isEditorPreviewItem(ItemStack item) {
+        return item != null && item.hasItemMeta()
+                && item.getItemMeta().getPersistentDataContainer().has(editorItemKey, PersistentDataType.STRING);
+    }
+
+    private void discardEditorPreviewItems(Player player) {
+        if (isEditorPreviewItem(player.getItemOnCursor())) player.setItemOnCursor(null);
+        ItemStack[] storage = player.getInventory().getStorageContents();
+        boolean changed = false;
+        for (int slot = 0; slot < storage.length; slot++) {
+            if (isEditorPreviewItem(storage[slot])) {
+                storage[slot] = null;
+                changed = true;
+            }
+        }
+        if (changed) player.getInventory().setStorageContents(storage);
+        if (isEditorPreviewItem(player.getInventory().getHelmet())) player.getInventory().setHelmet(null);
+        if (isEditorPreviewItem(player.getInventory().getChestplate())) player.getInventory().setChestplate(null);
+        if (isEditorPreviewItem(player.getInventory().getLeggings())) player.getInventory().setLeggings(null);
+        if (isEditorPreviewItem(player.getInventory().getBoots())) player.getInventory().setBoots(null);
+        if (isEditorPreviewItem(player.getInventory().getItemInOffHand())) player.getInventory().setItemInOffHand(null);
+    }
+
     private ItemStack control(Material material, String name, String... lore) {
         ItemStack item = new ItemStack(material);
         ItemMeta meta = item.getItemMeta();
@@ -425,7 +461,7 @@ public final class KitEditorManager implements Listener {
                 resetKit(player.getUniqueId(), holder.type);
                 ItemStack[] defaults = defaultKit(holder.type);
                 Inventory editor = event.getView().getTopInventory();
-                for (int slot = 0; slot < KIT_SLOTS; slot++) editor.setItem(slot, cloneOrNull(defaults[slot]));
+                for (int slot = 0; slot < KIT_SLOTS; slot++) editor.setItem(slot, editorPreviewItem(defaults[slot], holder.type, slot));
                 player.sendMessage(Component.text("Личный набор сброшен до стандартной раскладки "
                         + holder.type.title + "."));
             } catch (IOException exception) {
@@ -475,7 +511,16 @@ public final class KitEditorManager implements Listener {
             event.setCancelled(true);
             return;
         }
-        if (event.getClick().isKeyboardClick() || event.getClick().isCreativeAction()
+        if (event.getClick().isShiftClick() || event.getClick().isKeyboardClick() || event.getClick().isCreativeAction()
+                || event.getClick() == ClickType.DROP || event.getClick() == ClickType.CONTROL_DROP
+                || event.getAction() == InventoryAction.MOVE_TO_OTHER_INVENTORY
+                || event.getAction() == InventoryAction.HOTBAR_SWAP
+                || event.getAction() == InventoryAction.HOTBAR_MOVE_AND_READD
+                || event.getAction() == InventoryAction.DROP_ALL_CURSOR
+                || event.getAction() == InventoryAction.DROP_ONE_CURSOR
+                || event.getAction() == InventoryAction.DROP_ALL_SLOT
+                || event.getAction() == InventoryAction.DROP_ONE_SLOT
+                || event.getAction() == InventoryAction.CLONE_STACK
                 || event.getAction() == InventoryAction.COLLECT_TO_CURSOR) {
             event.setCancelled(true);
             return;
@@ -553,6 +598,10 @@ public final class KitEditorManager implements Listener {
         openEditors.remove(holder.playerId, holder);
         if (event.getPlayer() instanceof Player player && holder.playerId.equals(player.getUniqueId())) {
             restorePlayerInventory(player, holder.originalInventory);
+            discardEditorPreviewItems(player);
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (player.isOnline()) discardEditorPreviewItems(player);
+            });
             deleteRecoverySnapshot(holder.playerId);
         }
     }
@@ -565,6 +614,7 @@ public final class KitEditorManager implements Listener {
         EditorHolder holder = openEditors.remove(event.getPlayer().getUniqueId());
         if (holder != null) {
             restorePlayerInventory(event.getPlayer(), holder.originalInventory);
+            discardEditorPreviewItems(event.getPlayer());
             deleteRecoverySnapshot(holder.playerId);
         }
     }
@@ -572,10 +622,11 @@ public final class KitEditorManager implements Listener {
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
         Path recoveryFile = recoveryFile(event.getPlayer().getUniqueId());
-        if (!Files.isRegularFile(recoveryFile)) return;
         Bukkit.getScheduler().runTask(plugin, () -> {
             Player player = event.getPlayer();
             if (!player.isOnline()) return;
+            discardEditorPreviewItems(player);
+            if (!Files.isRegularFile(recoveryFile)) return;
             try {
                 YamlConfiguration yaml = YamlConfiguration.loadConfiguration(recoveryFile.toFile());
                 ItemStack[] snapshot = new ItemStack[KIT_SLOTS];
@@ -588,6 +639,7 @@ public final class KitEditorManager implements Listener {
                     snapshot[slot] = item.clone();
                 }
                 restorePlayerInventory(player, snapshot);
+                discardEditorPreviewItems(player);
                 deleteRecoverySnapshot(player.getUniqueId());
                 player.sendMessage(Component.text("После аварийного закрытия редактора восстановлен ваш исходный инвентарь."));
             } catch (Exception exception) {
@@ -605,6 +657,7 @@ public final class KitEditorManager implements Listener {
                 if (player.getOpenInventory().getTopInventory().getHolder() == holder) player.closeInventory();
                 else {
                     restorePlayerInventory(player, holder.originalInventory);
+                    discardEditorPreviewItems(player);
                     openEditors.remove(playerId, holder);
                     deleteRecoverySnapshot(playerId);
                 }
@@ -673,6 +726,13 @@ public final class KitEditorManager implements Listener {
         ItemStack[] kit = new ItemStack[KIT_SLOTS];
         for (int slot = 0; slot < 36; slot++) kit[slot] = cloneOrNull(inventory.getItem(slot));
         for (int slot = 36; slot < KIT_SLOTS; slot++) kit[slot] = cloneOrNull(inventory.getItem(slot));
+        for (ItemStack item : kit) {
+            if (item != null && item.hasItemMeta()) {
+                ItemMeta meta = item.getItemMeta();
+                meta.getPersistentDataContainer().remove(editorItemKey);
+                item.setItemMeta(meta);
+            }
+        }
         return kit;
     }
 
