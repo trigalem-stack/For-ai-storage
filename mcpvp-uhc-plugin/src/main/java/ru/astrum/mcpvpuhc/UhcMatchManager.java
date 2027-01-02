@@ -63,7 +63,6 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
-import org.bukkit.inventory.meta.SkullMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
@@ -1070,18 +1069,10 @@ final class UhcMatchManager implements Listener, CommandExecutor, TabCompleter {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onDeath(PlayerDeathEvent event) {
         Participant participant = participants.get(event.getEntity().getUniqueId());
-        if (participant == null || participant.eliminated || matchWorld == null || seriesFinished || starting) return;
-        Player killer = event.getEntity().getKiller();
-        Participant killerParticipant = killer == null ? null : participants.get(killer.getUniqueId());
-        if (killerParticipant != null && !killerParticipant.eliminated && killerParticipant.team != participant.team) {
-            ItemStack playerHead = new ItemStack(Material.PLAYER_HEAD);
-            if (playerHead.getItemMeta() instanceof SkullMeta skullMeta) {
-                skullMeta.setOwningPlayer(event.getEntity());
-                skullMeta.setDisplayName(ChatColor.GOLD + event.getEntity().getName() + "'s head");
-                playerHead.setItemMeta(skullMeta);
-                event.getDrops().add(playerHead);
-            }
-        }
+        if (participant == null || matchWorld == null || !event.getEntity().getWorld().equals(matchWorld)) return;
+        event.getDrops().clear();
+        event.setDroppedExp(0);
+        if (participant.eliminated || seriesFinished || starting) return;
         participant.eliminated = true;
         participant.lastSafe = spectatorSpawn(matchWorld);
         event.getEntity().setRespawnLocation(spectatorSpawn(matchWorld), true);

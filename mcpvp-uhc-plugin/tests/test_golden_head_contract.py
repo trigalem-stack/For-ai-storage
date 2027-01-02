@@ -96,6 +96,16 @@ class UhcPluginContractTests(unittest.TestCase):
         self.assertIn("announceSeriesWinner()", MATCH)
         self.assertIn("teams.computeIfAbsent(participant.team", MATCH)
 
+    def test_duel_deaths_drop_no_items_or_experience(self):
+        death = MATCH.split("public void onDeath(PlayerDeathEvent event)", 1)[1].split(
+            "public void onRespawn", 1
+        )[0]
+        self.assertIn("event.getDrops().clear()", death)
+        self.assertIn("event.setDroppedExp(0)", death)
+        self.assertIn("event.getEntity().getWorld().equals(matchWorld)", death)
+        self.assertNotIn("event.getDrops().add", death)
+        self.assertNotIn("PLAYER_HEAD", death)
+
     def test_mcpvp_head_effects_and_configurable_timing(self):
         self.assertRegex(CONFIG, r"regeneration:\s*\n\s+level: 2\s*\n\s+duration-seconds: 5")
         self.assertRegex(CONFIG, r"absorption:\s*\n\s+level: 1\s*\n\s+duration-seconds: 120")
